@@ -1,0 +1,109 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scenes/environment/characters/roof_collector_pose.gd" id="pose"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_trunk.tres" id="collector_trunk"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_head.tres" id="collector_head"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_sleeve_l.tres" id="collector_sleeve_l"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_forearm_l.tres" id="collector_forearm_l"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_sleeve_r.tres" id="collector_sleeve_r"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_forearm_r.tres" id="collector_forearm_r"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_trousers_l.tres" id="collector_trousers_l"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_shin_l.tres" id="collector_shin_l"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_shoe.tres" id="collector_shoe"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_trousers_r.tres" id="collector_trousers_r"]
+[ext_resource type="ArrayMesh" path="res://scenes/environment/characters/roof_collector_meshes/collector_shin_r.tres" id="collector_shin_r"]
+
+[sub_resource type="StandardMaterial3D" id="ClothAndSkin"]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+roughness = 0.94
+
+[node name="RoofCollector" type="Node3D"]
+script = ExtResource("pose")
+
+[node name="Hip" type="Node3D" parent="."]
+position = Vector3(0, 0.872, 0)
+
+[node name="Trunk" type="Node3D" parent="Hip"]
+position = Vector3(0, 0, 0)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/Trunk"]
+mesh = ExtResource("collector_trunk")
+material_override = SubResource("ClothAndSkin")
+
+[node name="Head" type="Node3D" parent="Hip/Trunk"]
+position = Vector3(0, 0.548, -0.016)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/Trunk/Head"]
+mesh = ExtResource("collector_head")
+material_override = SubResource("ClothAndSkin")
+
+[node name="ArmL" type="Node3D" parent="Hip/Trunk"]
+position = Vector3(-0.217, 0.434, 0.01)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/Trunk/ArmL"]
+mesh = ExtResource("collector_sleeve_l")
+material_override = SubResource("ClothAndSkin")
+
+[node name="Elbow" type="Node3D" parent="Hip/Trunk/ArmL"]
+position = Vector3(-0.035, -0.234, 0.007)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/Trunk/ArmL/Elbow"]
+mesh = ExtResource("collector_forearm_l")
+material_override = SubResource("ClothAndSkin")
+
+[node name="ArmR" type="Node3D" parent="Hip/Trunk"]
+position = Vector3(0.217, 0.421, 0.01)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/Trunk/ArmR"]
+mesh = ExtResource("collector_sleeve_r")
+material_override = SubResource("ClothAndSkin")
+
+[node name="Elbow" type="Node3D" parent="Hip/Trunk/ArmR"]
+position = Vector3(0.035, -0.234, 0.007)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/Trunk/ArmR/Elbow"]
+mesh = ExtResource("collector_forearm_r")
+material_override = SubResource("ClothAndSkin")
+
+[node name="ThighL" type="Node3D" parent="Hip"]
+position = Vector3(-0.103, 0, 0.012)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/ThighL"]
+mesh = ExtResource("collector_trousers_l")
+material_override = SubResource("ClothAndSkin")
+
+[node name="Shin" type="Node3D" parent="Hip/ThighL"]
+position = Vector3(0, -0.445, 0)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/ThighL/Shin"]
+mesh = ExtResource("collector_shin_l")
+material_override = SubResource("ClothAndSkin")
+
+[node name="Boot" type="Node3D" parent="Hip/ThighL/Shin"]
+position = Vector3(0, -0.345, 0)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/ThighL/Shin/Boot"]
+mesh = ExtResource("collector_shoe")
+material_override = SubResource("ClothAndSkin")
+
+[node name="ThighR" type="Node3D" parent="Hip"]
+position = Vector3(0.103, 0, 0.012)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/ThighR"]
+mesh = ExtResource("collector_trousers_r")
+material_override = SubResource("ClothAndSkin")
+
+[node name="Shin" type="Node3D" parent="Hip/ThighR"]
+position = Vector3(0, -0.445, 0)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/ThighR/Shin"]
+mesh = ExtResource("collector_shin_r")
+material_override = SubResource("ClothAndSkin")
+
+[node name="Boot" type="Node3D" parent="Hip/ThighR/Shin"]
+position = Vector3(0, -0.345, 0)
+
+[node name="Pigment" type="MeshInstance3D" parent="Hip/ThighR/Shin/Boot"]
+mesh = ExtResource("collector_shoe")
+material_override = SubResource("ClothAndSkin")
