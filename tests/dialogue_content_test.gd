@@ -268,6 +268,19 @@ func _check_q_studying(library: DialogueLibrary, characters: CharacterDirectory)
 		{"flags": {StoryFlags.MET_Q: true, StoryFlags.CLASS_DISMISSED: true}, "want": &"q_after_dismissal"},
 		{"flags": {StoryFlags.TEXTBOOK_MISSING: true, StoryFlags.CLASS_DISMISSED: true}, "want": &"q_after_dismissal"},
 		{"flags": {StoryFlags.BAG_WAIT_EXPIRED: true, StoryFlags.MET_Q: true}, "want": &"q_studying"},
+		# The waiting phase: Q's talk and the imagined lesson are behind the player and
+		# the bell has not rung, so the pre-bell chat wins; the bell or the dismissal
+		# sends the same flags back to the studying / dismissal responses.
+		{"flags": {StoryFlags.MET_Q: true, StoryFlags.EXPECTATION_PLAYED: true}, "want": &"q_waiting"},
+		{"flags": {StoryFlags.MET_Q: true, StoryFlags.EXPECTATION_SKIPPED: true}, "want": &"q_waiting"},
+		{"flags": {
+			StoryFlags.MET_Q: true, StoryFlags.EXPECTATION_PLAYED: true,
+			StoryFlags.BELL_RUNG: true,
+		}, "want": &"q_studying"},
+		{"flags": {
+			StoryFlags.MET_Q: true, StoryFlags.EXPECTATION_SKIPPED: true,
+			StoryFlags.CLASS_DISMISSED: true,
+		}, "want": &"q_after_dismissal"},
 	]
 	for case: Dictionary in routes:
 		var got := ConversationRouter.select(&"q", case["flags"])
