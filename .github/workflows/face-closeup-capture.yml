@@ -86,8 +86,11 @@ jobs:
             # A leaked resource only names itself under --verbose; carry the detail
             # into an annotation because the log itself is not downloadable.
             if grep -q "still in use" "${RUNNER_TEMP}/record.log"; then
-              detail=$(grep -A6 -m1 "still in use" "${RUNNER_TEMP}/record.log" | tr '\n' ' ' | cut -c1-700)
+              detail=$(grep -E "still in use|not freed|leaked|Leaked|orphan" "${RUNNER_TEMP}/record.log" | tr '\n' ' ' | cut -c1-700)
               printf '::error title=leak detail::%s\n' "${detail}"
+              tail -n 45 "${RUNNER_TEMP}/record.log" | tr '\n' '|' | cut -c1-900 | while IFS= read -r msg; do
+                printf '::error title=shutdown tail::%s\n' "$msg"
+              done
             fi
             # Ten annotations is the step's cap, so the verdict lines come first and
             # FACE_CLOSEUP beats stay out of them: the failure itself is what matters.
