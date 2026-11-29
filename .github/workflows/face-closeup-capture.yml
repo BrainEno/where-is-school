@@ -72,6 +72,7 @@ jobs:
           xvfb-run -a --server-args="-screen 0 1280x720x24" \
             godot --path . --resolution 1280x720 --rendering-driver opengl3 --audio-driver Dummy \
             --write-movie build/face_closeup/frame.png --fixed-fps 24 \
+            --verbose \
             --script res://tests/capture_face_closeup.gd \
             > "${RUNNER_TEMP}/record.log" 2>&1
           code=$?
@@ -82,6 +83,12 @@ jobs:
               grep -Eq 'SCRIPT ERROR|TEST FAILURE|^FAIL:|^ERROR:' "${RUNNER_TEMP}/record.log" || \
               ! grep -q '^PASS:' "${RUNNER_TEMP}/record.log"; then
             echo "::error title=face close-up::${frames} frames were written (exit ${code}); PASS=$(grep -c '^PASS:' "${RUNNER_TEMP}/record.log" || true) SCRIPT_ERROR=$(grep -c 'SCRIPT ERROR' "${RUNNER_TEMP}/record.log" || true) TEST_FAILURE=$(grep -c 'TEST FAILURE' "${RUNNER_TEMP}/record.log" || true) FAIL=$(grep -c '^FAIL:' "${RUNNER_TEMP}/record.log" || true)"
+            # A leaked resource only names itself under --verbose; carry the detail
+            # into an annotation because the log itself is not downloadable.
+            if grep -q "still in use" "${RUNNER_TEMP}/record.log"; then
+              detail=$(grep -A6 -m1 "still in use" "${RUNNER_TEMP}/record.log" | tr '\n' ' ' | cut -c1-700)
+              printf '::error title=leak detail::%s\n' "${detail}"
+            fi
             # Ten annotations is the step's cap, so the verdict lines come first and
             # FACE_CLOSEUP beats stay out of them: the failure itself is what matters.
             grep -E '^ERROR:|SCRIPT ERROR|TEST FAILURE|^FAIL:|^PASS:' \
