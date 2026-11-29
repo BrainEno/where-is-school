@@ -135,10 +135,14 @@ jobs:
           evidence="${RUNNER_TEMP}/evidence/docs/screenshots"
           dest="docs/screenshots/exploration"
           mkdir -p "$dest"
-          cp "$evidence"/*.png "$dest/"
-          for frame in "$dest"/*.png; do
+          for frame in "$evidence"/*.png; do
             echo "::notice title=exploration sha::$(sha256sum "$frame")"
           done
+          if [ -n "$(ls "$dest"/*.png 2>/dev/null)" ]; then
+            echo "The collection already has frames; this run's bytes stay in the artifact."
+            exit 0
+          fi
+          cp "$evidence"/*.png "$dest/"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$dest"
