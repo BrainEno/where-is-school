@@ -105,7 +105,10 @@ func _run() -> void:
 		await _frames(10)
 		_expect(
 			_interaction.get_current_target() == stationery,
-			"interaction: facing the stationery selected %s." % _name_of(_interaction.get_current_target())
+			(
+				"interaction: facing the stationery selected %s."
+				% _name_of(_interaction.get_current_target())
+			)
 		)
 		var prompt := _hud_prompt()
 		_expect(not prompt.is_empty(), "interaction: no prompt over the stationery.")
@@ -117,7 +120,9 @@ func _run() -> void:
 	#    player, the delay is running, N is still out of the room, and the player -
 	#    still in control - can target the clock from here.
 	for flag: StringName in [
-		StoryFlags.MET_Q, StoryFlags.Q_FIRST_TALK_DONE, StoryFlags.EXPECTATION_SKIPPED,
+		StoryFlags.MET_Q,
+		StoryFlags.Q_FIRST_TALK_DONE,
+		StoryFlags.EXPECTATION_SKIPPED,
 	]:
 		_state.set_flag(flag, true)
 	_sequence._beats.n_entry_delay_seconds = WAIT_DELAY
@@ -125,8 +130,9 @@ func _run() -> void:
 	var waiting := false
 	var started := Time.get_ticks_msec()
 	# The wait begins the moment the beat runs; start it and photograph the state it
-	# holds, driving the conversation the pump below would otherwise have to.
-	var drive := _drive_arrival()
+	# holds, driving the conversation the pump below would otherwise have to. The
+	# coroutine runs on its own: dismissal (pumped below) is its finish line.
+	_drive_arrival()
 	while Time.get_ticks_msec() - started < 8000:
 		if event != null and event.state_name() == "WAITING":
 			waiting = true
@@ -161,11 +167,15 @@ func _run() -> void:
 	# below keeps advancing whatever dialogue those steps put on screen.
 	Engine.time_scale = TIME_SCALE
 	await _pump_until(
-		func() -> bool: return bool(_state.get_flag(StoryFlags.CLASS_DISMISSED, false)) \
-			and not _dialogue.is_busy() and _player.is_control_enabled(),
-		240.0, "N to come in and dismiss the class"
+		func() -> bool:
+			return (
+				bool(_state.get_flag(StoryFlags.CLASS_DISMISSED, false))
+				and not _dialogue.is_busy()
+				and _player.is_control_enabled()
+			),
+		240.0,
+		"N to come in and dismiss the class"
 	)
-	await drive
 	Engine.time_scale = 1.0
 	await _view(VIEW_FROM)
 	_report("entered")
@@ -176,7 +186,8 @@ func _run() -> void:
 	Harness.clear_session_state(self)
 	print("EXPLORATION frames written to %s: %s" % [_out, " | ".join(_notes)])
 	Harness.finish(
-		self, _failures,
+		self,
+		_failures,
 		"explorable classroom, new interaction prompt, post-Q wait, N entered (%s)." % _out
 	)
 
@@ -189,7 +200,7 @@ func _run() -> void:
 ## advances the dialogue these beats await.
 func _drive_arrival() -> void:
 	await _sequence.call("_beat_bell")
-	_sequence.call("_beat_substitute")
+	await _sequence.call("_beat_substitute")
 
 
 func _view(where: Vector3) -> void:
@@ -210,9 +221,15 @@ func _shot(file_name: String) -> void:
 		return
 	var small := image.duplicate() as Image
 	small.resize(CROP_SIZE.x, CROP_SIZE.y, Image.INTERPOLATE_LANCZOS)
-	print("CROP: %s %s" % [
-		file_name.get_basename() + ".jpg", Marshalls.raw_to_base64(small.save_jpg_to_buffer(0.6))
-	])
+	print(
+		(
+			"CROP: %s %s"
+			% [
+				file_name.get_basename() + ".jpg",
+				Marshalls.raw_to_base64(small.save_jpg_to_buffer(0.6))
+			]
+		)
+	)
 
 
 func _report(moment: String) -> void:
@@ -224,14 +241,19 @@ func _report(moment: String) -> void:
 	var stand: Vector3 = points[points.size() - 1] if not points.is_empty() else Vector3.INF
 	var distance := n.global_position.distance_to(stand) if n != null else INF
 	var event := _sequence.get_n_entry()
-	print("EXPLORATION %s: state %s, N visible %s at %.2f m from the stand, control %s, prompt '%s'" % [
-		moment,
-		event.state_name() if event != null else "?",
-		str(n.is_visible_in_tree()) if n != null else "absent",
-		distance,
-		str(_player.is_control_enabled()),
-		_hud_prompt(),
-	])
+	print(
+		(
+			"EXPLORATION %s: state %s, N visible %s at %.2f m from the stand, control %s, prompt '%s'"
+			% [
+				moment,
+				event.state_name() if event != null else "?",
+				str(n.is_visible_in_tree()) if n != null else "absent",
+				distance,
+				str(_player.is_control_enabled()),
+				_hud_prompt(),
+			]
+		)
+	)
 
 
 func _pump_until(predicate: Callable, timeout_seconds: float, label: String) -> bool:
@@ -243,7 +265,10 @@ func _pump_until(predicate: Callable, timeout_seconds: float, label: String) -> 
 			else:
 				_dialogue.advance_presentation()
 		await process_frame
-		if timeout_seconds > 0.0 and Time.get_ticks_msec() - started > int(timeout_seconds * 1000.0):
+		if (
+			timeout_seconds > 0.0
+			and Time.get_ticks_msec() - started > int(timeout_seconds * 1000.0)
+		):
 			_failures.append("Timed out waiting for %s." % label)
 			return false
 	return true
@@ -267,9 +292,9 @@ func _stand_in_reach(target: Interactable) -> bool:
 			var yaw := atan2(-to_target.x, -to_target.z)
 			if is_zero_approx(yaw):
 				yaw = deg_to_rad(0.01)
-			_player.teleport(Transform3D(
-				Basis(Vector3.UP, yaw), Vector3(snapped.x, snapped.y + 0.05, snapped.z)
-			))
+			_player.teleport(
+				Transform3D(Basis(Vector3.UP, yaw), Vector3(snapped.x, snapped.y + 0.05, snapped.z))
+			)
 			await _frames(8)
 			return true
 	return false
