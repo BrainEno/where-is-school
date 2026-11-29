@@ -131,7 +131,7 @@
     "prompt": "Look at the empty desk",
     "speaker": "protagonist",
     "source": "observed",
-    "text": "The spot against the wall in the last row is empty. The top is cleaner than the rest, the two bright marks from a chair back are still there, and a surname is carved into the corner — the last stroke drags off like somebody stopped mid-letter. Nobody sits here, but this doesn't look like a place nobody has sat.",
+    "text": "The last-row spot by the wall is empty. The top is cleaner than the rest, two chair-back marks still bright, and a surname carved into the corner, its last stroke dragged off mid-letter. Nobody sits here, but it doesn't look like a place nobody has sat.",
     "repeat_text": "Still empty. Nobody came back.",
     "recall": {
       "entry_id": "recall_empty_desk",
@@ -148,7 +148,7 @@
     "prompt": "Look at the stationery",
     "speaker": "protagonist",
     "source": "observed",
-    "text": "A pencil case, two pens with the caps off, a comb with teeth missing, a small roll of tape crossed like a figure eight. All yours, none of it quite yours: a hair is caught in the case's zip, a different colour from your own. You push them back into place — that counts as tidying.",
+    "text": "A pencil case, two pens with the caps off, a comb with teeth missing, a small roll of tape crossed like a figure eight. All yours, none of it quite yours: a hair in the zip, not your colour. You push them back into place — that counts as tidying.",
     "repeat_text": "The stationery is back where it was, as if nobody had touched it.",
     "record": {
       "entry_id": "saw_stationery",
