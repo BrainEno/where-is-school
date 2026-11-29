@@ -156,11 +156,20 @@ jobs:
               || grep -q 'SCRIPT ERROR' "$log"; then
             printf 'Ordinary-window Godot exit code: %s\n' "$result"
             printf '::error title=Ordinary desktop Godot exit::exit code %s\n' "$result"
-            printf '%s\n' '--- Godot startup log (last 120 lines) ---'
-            tail -n 120 "$log"
-            while IFS= read -r evidence; do
-              printf '::error title=Ordinary desktop startup log::%s\n' "$evidence"
-            done < <(tail -n 35 "$log")
+            if grep -q 'SCRIPT ERROR' "$log"; then
+              printf '::error title=Ordinary desktop failure kind::SCRIPT ERROR found in the boot log\n'
+              grep -n -m 4 -A 2 'SCRIPT ERROR' "$log" | cut -c1-400 | while IFS= read -r line; do
+                printf '::error title=Ordinary desktop script error::%s\n' "$line"
+              done
+            fi
+            if ! grep -q 'StoryEditor: live line editor attached' "$log"; then
+              printf '::error title=Ordinary desktop failure kind::the live line editor never attached\n'
+              grep -n -m 4 'StoryEditor:' "$log" | cut -c1-400 | while IFS= read -r line; do
+                printf '::error title=Ordinary desktop editor trace::%s\n' "$line"
+              done
+            fi
+            printf '%s\n' '--- Godot startup log (last 25 lines) ---'
+            tail -n 25 "$log"
             exit 1
           fi
       - name: Install the live editor in an ordinary desktop development window

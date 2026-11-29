@@ -69,7 +69,7 @@ static func development_window() -> bool:
 		OS.has_feature("android"),
 		DisplayServer.get_name() == "headless",
 		OS.get_environment("GITHUB_ACTIONS") == "true",
-		"--script" not in OS.get_cmdline_args(),
+		"--script" in OS.get_cmdline_args(),
 	)
 
 
