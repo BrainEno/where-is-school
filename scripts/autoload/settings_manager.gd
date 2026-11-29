@@ -528,7 +528,7 @@ func load_settings() -> void:
 		_story_editor = true
 	_apply_all_volumes()
 	_apply_ui_scale()
-	_sync_story_editor.call_deferred()
+	_sync_story_editor()
 	setting_changed.emit(&"all")
 	bindings_changed.emit()
 
