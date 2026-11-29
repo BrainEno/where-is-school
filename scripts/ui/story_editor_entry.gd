@@ -62,8 +62,20 @@ static func development_window_allows(
 	return not (ios or android or headless or ci or scripted)
 
 
-## This process's own reading of those facts.
+## This process's own reading of those facts. Every fact is printed as it is read,
+## so a window that refuses the editor is diagnosable from its log alone (the
+## authoring-ci boot check greps these StoryEditor: lines into its annotations).
 static func development_window() -> bool:
+	print(
+		"StoryEditor: window facts ios=%s android=%s display=%s ci=%s scripted=%s"
+		% [
+			OS.has_feature("ios"),
+			OS.has_feature("android"),
+			DisplayServer.get_name(),
+			OS.get_environment("GITHUB_ACTIONS") == "true",
+			"--script" in OS.get_cmdline_args(),
+		]
+	)
 	return development_window_allows(
 		OS.has_feature("ios"),
 		OS.has_feature("android"),

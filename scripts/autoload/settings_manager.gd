@@ -522,30 +522,6 @@ func load_settings() -> void:
 		for key: StringName in VOLUME_KEYS:
 			_volumes[key] = _read_volume(config, String(key))
 		_load_bindings(config)
-	if OS.is_debug_build():
-		# The one trace of who decided the boot default: a window that refuses the
-		# editor has to be diagnosable from its log alone (authoring-ci's boot check
-		# greps these StoryEditor: lines into its failure annotations).
-		print(
-			"StoryEditor: boot default override=%s run=%s window=%s"
-			% [
-				StoryEditorEntry.development_override(),
-				StoryEditorEntry.development_run(),
-				StoryEditorEntry.development_window(),
-			]
-		)
-		print(
-			"StoryEditor: boot sub-facts debug=%s scripts=%s ios=%s android=%s display=%s ci=%s scripted=%s"
-			% [
-				StoryEditorEntry.debug_run,
-				StoryEditorEntry.scripts_present(),
-				OS.has_feature("ios"),
-				OS.has_feature("android"),
-				DisplayServer.get_name(),
-				OS.get_environment("GITHUB_ACTIONS") == "true",
-				"--script" in OS.get_cmdline_args(),
-			]
-		)
 	if StoryEditorEntry.development_override() or StoryEditorEntry.development_default():
 		# An author's launch (#394), or a development run's boot default (#395), turns the
 		# switch on for this run whatever the file says - `development_default()` says who.
