@@ -150,6 +150,17 @@ jobs:
           # is checked against a real navigation server in `tests/navigation_test.gd`.
           python3 tests/nav_map_util_test.py
 
+      - name: Check scene connection continuity contract
+        shell: bash
+        run: |
+          # Audit TRANS-001/ENTRY-002/NAMING-001/002: every exit target spawn declares
+          # an arrival heading (or a non-identity rotation), non-milestone links are
+          # bidirectional, every registered location has place.* in both locales, and
+          # place-named exit prompts match the destination. Static parse of shipped
+          # scenes — no engine needed — so a new doorway cannot silently inherit the
+          # previous room's facing again.
+          python3 tests/scene_connection_contract_test.py
+
       - name: Check the model library check itself
         shell: bash
         run: |

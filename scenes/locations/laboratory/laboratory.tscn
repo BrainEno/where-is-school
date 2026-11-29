@@ -4694,6 +4694,7 @@ position = Vector3(-2.4, 0, 2.8)
 
 [node name="FromCorridor" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(-4.4, 0, 4.42)
+metadata/entry_facing = true
 
 [node name="FromAnnex" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(3.4, 0, -2.85)

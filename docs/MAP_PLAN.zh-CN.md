@@ -103,7 +103,7 @@ flowchart LR
 |---|---|---|
 | 未使用的出生点 `playground/FromSchool` | 没有出口指向它；与 `FromCorridor` 几乎重复 | 建议新增：删除，或留给将来从教学楼内部进入操场的门 |
 | `residential/FromStair` 在一个只能看的平台上 | 西侧楼梯目前不通往任何地方 | 建议新增：这段楼梯是“楼上住户”（第 6 节）的天然入口；在那之前保持不用 |
-| 提示不符：小巷 → 院子显示“回到街上” | 复用了 `prompt.back_to_street` | 建议新增：`prompt.back_to_courtyard`（两种语言） |
+| 提示不符：小巷 → 院子显示“回到街上” | 复用了 `prompt.back_to_street` | 已修复：`prompt.back_to_courtyard`（中英 locale + `alley.tscn`） |
 | 回到学校 | 前操场的玻璃门出口用 `prompt.back_inside`，回到 01 玻璃门内；街上的小门用 `prompt.back_to_school`，回到前操场。 | 已实现 |
 | 提示：院子 → 小巷显示“继续走”（`prompt.milestone`） | 键名来自小巷还是终点的时候 | 建议新增：改键名，文字可以不变 |
 | 目标文字是氛围性的（“没有什么要求你去任何地方”） | 有意为之，不承担引路功能 | 保留；是否有地点需要明确目标：尚待作者决定 |

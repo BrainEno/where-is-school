@@ -24,7 +24,7 @@
 | `residential` | 居民楼 | The flats | 几栋居民楼和楼间的居民院；不叫「小区」/ estate |
 | `alley` | 小巷 | Alley | 居民楼后面，尽头是通往操场的栅栏门 |
 | `playground` | 操场 | Playground | 旧文档写作 schoolyard；台词里英文多用 the yard |
-| `laboratory` | —（无 `place.` 文案） | — | 尚不可达的开发切片 |
+| `laboratory` | 实验室 | Laboratory | 开发切片；走廊 `LaboratoryDoor` 连接；`place.laboratory` 已补 |
 | `staff_office` | 办公室 | Staff office | 作者改稿用「办公室」（`place.staff_office`） |
 | `restroom` | 厕所 | Restroom | 一楼 |
 | `restroom_02` | 厕所（二楼） | Restroom (02) | |

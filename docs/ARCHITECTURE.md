@@ -831,10 +831,13 @@ without `metadata/entry_facing` is position-only: arrival keeps the heading the 
 already had, because `PlayerController.teleport()` reads an identity basis as "keep".
 A marker with `metadata/entry_facing = true` sets the arrival heading from its own -Z,
 even when its rotation is identity (`LocationHost` applies it after the teleport). The
-eight doorway markers of the teaching block, its yard and the north grove use it (see
-[CORRIDOR_ART.md(CORRIDOR_ART.md)). Restoring a save sets the saved heading explicitly.
-Unmarked doorway markers in other scenes still keep the previous heading; converting them
-is not done yet. The test pins the declared headings. Which marker an exit names is
+doorway markers of the teaching block, its yard and the north grove use it (see
+[CORRIDOR_ART.md(CORRIDOR_ART.md)); every other spawn an exit lands on also declares
+`entry_facing` or carries a non-identity rotation, so arrival never inherits the previous
+room's heading. Restoring a save sets the saved heading explicitly.
+`tests/scene_connection_contract_test.py` pins that contract for every shipped exit
+(target spawn exists, heading declared, reverse edge present, `place.*` locale keys,
+place-named prompts match the destination). Which marker an exit names is
 checked by the test above: the marker must exist, must be the one the player lands on,
 must be walkable ground, and for a return trip must sit by the exit that leads back.
 
