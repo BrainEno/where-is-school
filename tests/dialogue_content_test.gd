@@ -267,7 +267,6 @@ func _check_q_studying(library: DialogueLibrary, characters: CharacterDirectory)
 		{"flags": {StoryFlags.MET_Q: true, StoryFlags.TEXTBOOK_MISSING: true}, "want": &"q_after_bag"},
 		{"flags": {StoryFlags.MET_Q: true, StoryFlags.CLASS_DISMISSED: true}, "want": &"q_after_dismissal"},
 		{"flags": {StoryFlags.TEXTBOOK_MISSING: true, StoryFlags.CLASS_DISMISSED: true}, "want": &"q_after_dismissal"},
-		{"flags": {StoryFlags.BAG_WAIT_EXPIRED: true, StoryFlags.MET_Q: true}, "want": &"q_studying"},
 		# The waiting phase: Q's talk and the imagined lesson are behind the player and
 		# the bell has not rung, so the pre-bell chat wins; the bell or the dismissal
 		# sends the same flags back to the studying / dismissal responses.

@@ -25,11 +25,6 @@ const Q_FIRST_TALK_DONE: StringName = &"q_first_talk_done"
 const B_ON_STAGE: StringName = &"b_on_stage"
 ## bool: the schoolbag has been searched and the textbook is missing.
 const TEXTBOOK_MISSING: StringName = &"textbook_missing"
-## bool: the bag step's fallback ran out before the bag was searched. Closes the bag
-## step without claiming a search: `textbook_missing` stays false and nothing is
-## recorded. Absent (false) in saves written before #144; the director then reads the
-## later steps' flags instead (`OpeningSequence.is_step_done()`).
-const BAG_WAIT_EXPIRED: StringName = &"bag_wait_expired"
 ## bool: the player inspected the wooden set square.
 const SAW_SET_SQUARE: StringName = &"saw_set_square"
 ## bool: the subjective expectation beat has been presented.
@@ -37,7 +32,7 @@ const EXPECTATION_PLAYED: StringName = &"expectation_played"
 ## bool: the expectation beat was passed over because the player had not chosen to
 ## picture B (before round 7: because the bag had not been searched) when its turn came.
 ## Closes the step without claiming the scene was seen. Absent (false) in saves written
-## before #144, like `bag_wait_expired`.
+## before #144.
 const EXPECTATION_SKIPPED: StringName = &"expectation_skipped"
 ## bool: the imagined lesson ended before its recollection of the set square
 ## (`expected_b`, `rec_1`): the player stepped out of the fantasy at one of B's questions.
@@ -196,7 +191,6 @@ const ALL_FLAGS: Array[StringName] = [
 	Q_FIRST_TALK_DONE,
 	B_ON_STAGE,
 	TEXTBOOK_MISSING,
-	BAG_WAIT_EXPIRED,
 	SAW_SET_SQUARE,
 	EXPECTATION_PLAYED,
 	EXPECTATION_SKIPPED,

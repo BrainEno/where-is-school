@@ -274,11 +274,10 @@ func _rear_door(succeeds: bool) -> void:
 	var arrived := await Harness.wait_until(in_corridor, 10.0)
 	if not _checks.expect(arrived and _flag(StoryFlags.SKIPPED_CLASS), "The rear door did not lead to the corridor."):
 		return
-	# Give the prologue every chance to carry on: the bag clock, the bell and N must not.
+	# Give the prologue every chance to carry on: the bell and N must not.
 	await create_timer(2.0, true, false, true).timeout
 	_checks.expect(_sequence.next_step() == &"" and not _flag(StoryFlags.BELL_RUNG)
 		and not _flag(StoryFlags.N_ARRIVED) and not _flag(StoryFlags.CLASS_DISMISSED)
-		and not _flag(StoryFlags.BAG_WAIT_EXPIRED)
 		and not _played.has(&"bell_moment") and not _played.has(&"n_class"),
 		"Skipping class still ran the lesson: %s." % str(_played))
 	# The check and the exit are the protagonist's alone: Q stays at his desk (round 7).
