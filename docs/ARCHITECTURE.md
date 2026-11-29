@@ -827,14 +827,20 @@ claim — not from the exit's `destination_id` on its own. The exit and the scen
 longer disagree about which room the player is in.
 
 **Spawn markers carry position, and a heading only when they declare one.** A marker
-without `metadata/entry_facing` is position-only: arrival keeps the heading the player
-already had, because `PlayerController.teleport()` reads an identity basis as "keep".
-A marker with `metadata/entry_facing = true` sets the arrival heading from its own -Z,
-even when its rotation is identity (`LocationHost` applies it after the teleport). The
-eight doorway markers of the teaching block, its yard and the north grove use it (see
-[CORRIDOR_ART.md(CORRIDOR_ART.md)). Restoring a save sets the saved heading explicitly.
-Unmarked doorway markers in other scenes still keep the previous heading; converting them
-is not done yet. The test pins the declared headings. Which marker an exit names is
+with an identity basis and without `metadata/entry_facing` is position-only: arrival
+keeps the heading the player already had, because `PlayerController.teleport()` reads an
+identity basis as "keep". A marker with `metadata/entry_facing = true` sets the arrival
+heading from its own -Z, even when its rotation is identity (`LocationHost` applies it
+after the teleport); a non-identity `rotation_degrees` sets the same heading inside
+`teleport()` itself. Every spawn that an exit lands on now declares one or the other:
+the doorway markers of the teaching block, its yard and the north grove carry
+`entry_facing` (see [CORRIDOR_ART.md](CORRIDOR_ART.md)), and the ten arrivals that used
+to inherit the previous room's heading — alley, residential, street, laboratory,
+playground, container yard and port — carry it too, with a rotation derived from the
+doorway behind them (TRANS-001). `tests/entry_facing_test.gd` pins that for every
+connection the game ships, and `tests/connection_symmetry_test.py` pins that every
+connection has a way back. Restoring a save sets the saved heading explicitly. The test
+also pins the declared headings. Which marker an exit names is
 checked by the test above: the marker must exist, must be the one the player lands on,
 must be walkable ground, and for a return trip must sit by the exit that leads back.
 

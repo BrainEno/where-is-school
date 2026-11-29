@@ -112,7 +112,7 @@ is the same yard behind the corridor.
 |---|---|---|
 | Unused spawn `playground/FromSchool` | No exit targets it; a near-duplicate of `FromCorridor` | 建议新增: remove, or keep for a future school-interior door into the yard |
 | Spawn `residential/FromStair` on a look-only landing | The west stair goes nowhere yet | 建议新增: the stair is the natural hook for "upstairs flats" (§6); until then keep it unused |
-| Prompt mismatch: alley → courtyard says "Go back to the street" | `prompt.back_to_street` reused | 建议新增: a `prompt.back_to_courtyard` key (both locales) |
+| Prompt mismatch: alley → courtyard says "Go back to the street" | `prompt.back_to_street` reused | 已实现：新增 `prompt.back_to_courtyard`（两种语言），`alley_back_to_courtyard` 改用它 |
 | School return | The front yard's glass-door exit uses `prompt.back_inside` and lands inside the 01 glass doors; the street's side door uses `prompt.back_to_school` and lands in the front yard. | 已实现 |
 | Prompt: courtyard → alley says "Keep walking" (`prompt.milestone`) | The key name dates from when the alley was the end | 建议新增: rename the key; text can stay |
 | Objectives are ambient ("Nothing asks you to be anywhere") | Intended tone; no wayfinding role | Keep; 尚待作者决定 whether any location ever gets a directive objective |
