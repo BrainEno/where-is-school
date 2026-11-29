@@ -137,6 +137,7 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 |---|---|---|
 | `DestinationCue` | [`scripts/interaction/destination_cue.gd`](../scripts/interaction/destination_cue.gd) | Own the lifetime and gesture of the click destination/refusal mark; use WorldCue for its visual primitives. |
 | `HoverCue` | [`scripts/interaction/hover_cue.gd`](../scripts/interaction/hover_cue.gd) | Present the currently usable object through OutlineOverlay; do not draw a second ground highlight. |
+| `FlagBoundInspection` | [`scripts/interaction/flag_bound_inspection.gd`](../scripts/interaction/flag_bound_inspection.gd) | Swap one interactable's inspection (and therefore its prompt) while a story flag holds, the plain-inspection twin of an exit's `required_flag`. |
 | `TalkBubble` | [`scripts/interaction/talk_bubble.gd`](../scripts/interaction/talk_bubble.gd) | The screen-space talk bubble beside the pointer (or above the head), one shared node per tree, claimed by the talk target; not a second talk mark in the world. |
 | `Interactable` | [`scripts/interaction/interactable.gd`](../scripts/interaction/interactable.gd) | Authored activation contract and outline meshes; emits requests, never opens UI or loads rooms itself. |
 | `InteractionController` | [`scripts/interaction/interaction_controller.gd`](../scripts/interaction/interaction_controller.gd) | Sole owner of the highlighted target and E activation, reconciling pointer and facing selection. |
@@ -188,6 +189,7 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 | `LocationNavigation` | [`scripts/world/location_navigation.gd`](../scripts/world/location_navigation.gd) | Bake/query a location's own static-collider mesh and expose synchronization; never borrow a neighboring map. |
 | `LocationRoot` | [`scripts/world/location_root.gd`](../scripts/world/location_root.gd) | Location-owned spawn, waypoint, actor and interactable lookup contract. |
 | `NavMapUtil` | [`scripts/world/nav_map_util.gd`](../scripts/world/nav_map_util.gd) | The one answer to "does this map hold geometry?"; the player, the pointer and the companion call it instead of repeating the check. Region *counts* keep their own owners. |
+| `NEntryEvent` | [`scripts/world/n_entry_event.gd`](../scripts/world/n_entry_event.gd) | The substitute teacher's arrival as one state machine: precondition, story delay, walk-in, completion and cancellation, with the repeat guards. |
 | `NPresence` | [`scripts/world/n_presence.gd`](../scripts/world/n_presence.gd) | Restore substitute N at the room's authored lectern path endpoint from n_arrived. |
 | `OpeningInteractions` | [`scripts/world/opening_interactions.gd`](../scripts/world/opening_interactions.gd) | Route an activation to an exit, staged moment, conversation or text through the director's beat lock. |
 | `OpeningSave` | [`scripts/world/opening_save.gd`](../scripts/world/opening_save.gd) | The director's checkpoint, boot restore of the saved room and unreadable-save notice; Save owns the bytes. |

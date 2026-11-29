@@ -26,7 +26,7 @@ const SESSION_SCRIPT := "res://scripts/ui/game_session.gd"
 ## N's stand tolerance, same as the presence test uses.
 const AT_STAND_METRES := 0.05
 
-var _failures: Array[String] = []
+var _check := Harness.Checker.new()
 var _notes: Array[String] = []
 var _state: Node = null
 var _world: Node = null
@@ -68,7 +68,7 @@ func _run() -> void:
 	Harness.clear_session_state(self)
 	print("::notice title=N entry::%s" % " | ".join(_notes))
 	Harness.finish(
-		self, _failures,
+		self, _check.failures,
 		"N's arrival is gated on Q's conversation, waits its story delay without any "
 		+ "bag action, keeps the player in control, fires once, and never starts "
 		+ "inside an open dialogue."
@@ -86,45 +86,45 @@ func _check_gating() -> void:
 	if _world == null:
 		return
 	var event := _sequence.get_n_entry()
-	_expect(event != null, "Gating: the sequence exposes no NEntryEvent.")
+	_check.expect(event != null, "Gating: the sequence exposes no NEntryEvent.")
 	if event == null:
 		return
-	_expect(event.state_name() == "IDLE", "Gating: boot state is %s, not IDLE." % event.state_name())
+	_check.expect(event.state_name() == "IDLE", "Gating: boot state is %s, not IDLE." % event.state_name())
 
 	await _sequence.call("_beat_bell")
-	_expect(
+	_check.expect(
 		not bool(_state.get_flag(StoryFlags.BELL_RUNG, false)),
 		"Gating: the bell rang without Q's conversation behind the player."
 	)
-	_expect(event.state_name() == "IDLE", "Gating: state moved to %s on a refused ring." % event.state_name())
+	_check.expect(event.state_name() == "IDLE", "Gating: state moved to %s on a refused ring." % event.state_name())
 	await _sequence.call("_beat_substitute")
 	var n := _find_n()
-	_expect(n == null or not n.visible, "Gating: N was placed without the precondition.")
-	_expect(not bool(_state.get_flag(StoryFlags.N_ARRIVED, false)), "Gating: n_arrived without the precondition.")
+	_check.expect(n == null or not n.visible, "Gating: N was placed without the precondition.")
+	_check.expect(not bool(_state.get_flag(StoryFlags.N_ARRIVED, false)), "Gating: n_arrived without the precondition.")
 
 	# Q's conversation alone is not the whole precondition: the expectation beat
 	# behind it has to be finished too.
 	_state.set_flag(StoryFlags.MET_Q, true)
 	_state.set_flag(StoryFlags.Q_FIRST_TALK_DONE, true)
-	_expect(not event.precondition_met(), "Gating: the expectation beat was skipped by Q's talk alone.")
+	_check.expect(not event.precondition_met(), "Gating: the expectation beat was skipped by Q's talk alone.")
 	await _sequence.call("_beat_bell")
-	_expect(
+	_check.expect(
 		not bool(_state.get_flag(StoryFlags.BELL_RUNG, false)),
 		"Gating: the bell rang while the expectation beat was still pending."
 	)
 
 	_state.set_flag(StoryFlags.EXPECTATION_SKIPPED, true)
-	_expect(event.precondition_met(), "Gating: the finished expectation did not open the event.")
-	_expect(event.state_name() == "QUEUED", "Gating: state is %s, not QUEUED." % event.state_name())
+	_check.expect(event.precondition_met(), "Gating: the finished expectation did not open the event.")
+	_check.expect(event.state_name() == "QUEUED", "Gating: state is %s, not QUEUED." % event.state_name())
 
 	# Queued is not ringing: the substitute step cannot pull the entrance forward
 	# past the bell's delay.
 	await _sequence.call("_beat_substitute")
-	_expect(
+	_check.expect(
 		not bool(_state.get_flag(StoryFlags.N_ARRIVED, false)),
 		"Gating: the walk ran while the event was still queued."
 	)
-	_expect(event.state_name() == "QUEUED", "Gating: a refused walk changed the state to %s." % event.state_name())
+	_check.expect(event.state_name() == "QUEUED", "Gating: a refused walk changed the state to %s." % event.state_name())
 	_notes.append("gating: IDLE refuses ring+walk, precondition queues, queued refuses the walk")
 
 
@@ -143,17 +143,17 @@ func _check_delay_and_no_bag() -> void:
 
 	var bell: Variant = _sequence.call("_beat_bell")
 	await _frames(30)
-	_expect(
+	_check.expect(
 		event.state_name() == "WAITING",
 		"Delay: state is %s half a second in, not WAITING." % event.state_name()
 	)
-	_expect(
+	_check.expect(
 		not bool(_state.get_flag(StoryFlags.BELL_RUNG, false)),
 		"Delay: the bell rang before the delay elapsed."
 	)
 	var n := _find_n()
-	_expect(n == null or not n.visible, "Delay: N appeared during the wait.")
-	_expect(
+	_check.expect(n == null or not n.visible, "Delay: N appeared during the wait.")
+	_check.expect(
 		_player != null and _player.is_control_enabled(),
 		"Delay: the waiting player does not have control (the room must stay explorable)."
 	)
@@ -161,7 +161,7 @@ func _check_delay_and_no_bag() -> void:
 	# A pause freezes the wait: nothing may advance while the tree is paused.
 	paused = true
 	await _frames(60)
-	_expect(
+	_check.expect(
 		event.state_name() == "WAITING" and not bool(_state.get_flag(StoryFlags.BELL_RUNG, false)),
 		"Delay: the wait advanced through a pause (state %s, rung %s)."
 			% [event.state_name(), str(bool(_state.get_flag(StoryFlags.BELL_RUNG, false)))]
@@ -177,7 +177,7 @@ func _check_delay_and_no_bag() -> void:
 	while not bool(_state.get_flag(StoryFlags.BELL_RUNG, false)) and waited < 900:
 		await _frames(5)
 		waited += 5
-	_expect(
+	_check.expect(
 		bool(_state.get_flag(StoryFlags.BELL_RUNG, false)),
 		"Delay: the bell never rang after %d frames of delay." % waited
 	)
@@ -185,18 +185,18 @@ func _check_delay_and_no_bag() -> void:
 		func() -> bool: return _drive_done,
 		60.0, "the bell beat to finish"
 	)
-	_expect(
+	_check.expect(
 		event.state_name() == "ENTERING" or event.state_name() == "DONE",
 		"Delay: after the ring the state is %s." % event.state_name()
 	)
 
 	# The whole run so far has touched neither the bag nor what the bag step wrote:
 	# no textbook search, no expired bag wait - the arrival simply does not care.
-	_expect(
+	_check.expect(
 		not bool(_state.get_flag(StoryFlags.TEXTBOOK_MISSING, false)),
 		"NoBag: the arrival set textbook_missing; it must never depend on the bag."
 	)
-	_expect(
+	_check.expect(
 		_player != null and _player.is_control_enabled(),
 		"NoBag: control was taken away during the waiting phase."
 	)
@@ -207,17 +207,17 @@ func _check_delay_and_no_bag() -> void:
 		func() -> bool: return bool(_state.get_flag(StoryFlags.CLASS_DISMISSED, false)) and _drive_done,
 		180.0, "the lesson to run"
 	)
-	_expect(bool(_state.get_flag(StoryFlags.N_ARRIVED, false)), "NoBag: n_arrived was not written.")
-	_expect(bool(_state.get_flag(StoryFlags.CLASS_DISMISSED, false)), "NoBag: the class never ran.")
+	_check.expect(bool(_state.get_flag(StoryFlags.N_ARRIVED, false)), "NoBag: n_arrived was not written.")
+	_check.expect(bool(_state.get_flag(StoryFlags.CLASS_DISMISSED, false)), "NoBag: the class never ran.")
 	n = _find_n()
-	_expect(n != null and n.visible, "NoBag: N is not in the room after the beat.")
+	_check.expect(n != null and n.visible, "NoBag: N is not in the room after the beat.")
 	if n != null:
 		var stand := _stand()
 		if stand.is_empty():
-			_failures.append("NoBag: the classroom lost its NEntryPath.")
+			_check.fail("NoBag: the classroom lost its NEntryPath.")
 		else:
 			var at: Vector3 = stand["point"]
-			_expect(
+			_check.expect(
 				n.global_position.distance_to(at) <= AT_STAND_METRES,
 				"NoBag: N stopped %.2f m from the stand."
 					% n.global_position.distance_to(at)
@@ -243,7 +243,7 @@ func _check_once() -> void:
 		func() -> bool: return bool(_state.get_flag(StoryFlags.BELL_RUNG, false)) and _drive_done,
 		60.0, "the bell to ring"
 	)
-	_expect(bool(_state.get_flag(StoryFlags.BELL_RUNG, false)), "Once: the bell did not ring.")
+	_check.expect(bool(_state.get_flag(StoryFlags.BELL_RUNG, false)), "Once: the bell did not ring.")
 
 	var plays := [0]
 	var on_conversation := func(id: StringName) -> void:
@@ -262,12 +262,12 @@ func _check_once() -> void:
 		func() -> bool: return bool(_state.get_flag(StoryFlags.CLASS_DISMISSED, false)) and _drive_done,
 		180.0, "the single lesson to run"
 	)
-	_expect(plays[0] == 1, "Once: the lesson ran %d times for two concurrent callers." % plays[0])
-	_expect(_sequence.get_n_entry().state_name() == "DONE", "Once: state is %s after the class." % _sequence.get_n_entry().state_name())
+	_check.expect(plays[0] == 1, "Once: the lesson ran %d times for two concurrent callers." % plays[0])
+	_check.expect(_sequence.get_n_entry().state_name() == "DONE", "Once: state is %s after the class." % _sequence.get_n_entry().state_name())
 
 	# After the class: nothing to look for.
 	await _sequence.call("_beat_substitute")
-	_expect(plays[0] == 1, "Once: a call after the class ran the lesson again (%d)." % plays[0])
+	_check.expect(plays[0] == 1, "Once: a call after the class ran the lesson again (%d)." % plays[0])
 
 	# Leave and come back: the rebuilt room has N at the stand and the same refusal.
 	var flags: Array[StringName] = [
@@ -286,16 +286,16 @@ func _check_once() -> void:
 	if _world == null:
 		return
 	n = _find_n()
-	_expect(n != null and n.visible, "Once: the rebuilt room lost N.")
+	_check.expect(n != null and n.visible, "Once: the rebuilt room lost N.")
 	var rebuilt_plays := [0]
 	_dialogue.conversation_started.connect(func(id: StringName) -> void:
 		if id == &"n_class":
 			rebuilt_plays[0] += 1
 	)
 	await _sequence.call("_beat_substitute")
-	_expect(rebuilt_plays[0] == 0, "Once: the rebuilt room ran the lesson again.")
+	_check.expect(rebuilt_plays[0] == 0, "Once: the rebuilt room ran the lesson again.")
 	if n != null:
-		_expect(
+		_check.expect(
 			n.global_position.distance_to(where) < 0.001,
 			"Once: N moved %.2f m on a repeat in the rebuilt room."
 				% n.global_position.distance_to(where)
@@ -319,7 +319,7 @@ func _check_interruption_safety() -> void:
 		func() -> bool: return bool(_state.get_flag(StoryFlags.BELL_RUNG, false)) and _drive_done,
 		60.0, "the bell to ring"
 	)
-	_expect(bool(_state.get_flag(StoryFlags.BELL_RUNG, false)), "Interruption: the bell did not ring.")
+	_check.expect(bool(_state.get_flag(StoryFlags.BELL_RUNG, false)), "Interruption: the bell did not ring.")
 
 	var plays := [0]
 	_dialogue.conversation_started.connect(func(id: StringName) -> void:
@@ -328,20 +328,20 @@ func _check_interruption_safety() -> void:
 	)
 
 	# An open inspection: the same busy state a conversation or a check produces.
-	_expect(_dialogue.present_inspection(&"classroom_clock"), "Interruption: the clock inspection would not open.")
+	_check.expect(_dialogue.present_inspection(&"classroom_clock"), "Interruption: the clock inspection would not open.")
 	var entrance: Variant = _sequence.call("_beat_substitute")
 	await _frames(30)
-	_expect(_dialogue.is_busy(), "Interruption: the inspection closed by itself.")
+	_check.expect(_dialogue.is_busy(), "Interruption: the inspection closed by itself.")
 	var n := _find_n()
-	_expect(
+	_check.expect(
 		n == null or not n.visible,
 		"Interruption: N was placed while an inspection owned the room."
 	)
-	_expect(
+	_check.expect(
 		_sequence.get_n_entry().is_arrival_running(),
 		"Interruption: the entrance was not latched while it waited."
 	)
-	_expect(
+	_check.expect(
 		not bool(_state.get_flag(StoryFlags.N_ARRIVED, false)),
 		"Interruption: n_arrived was written during the open inspection."
 	)
@@ -352,7 +352,7 @@ func _check_interruption_safety() -> void:
 		_dialogue.advance_presentation()
 		await _frames(2)
 		guard += 1
-	_expect(not _dialogue.is_busy(), "Interruption: the inspection would not close.")
+	_check.expect(not _dialogue.is_busy(), "Interruption: the inspection would not close.")
 
 	_drive_done = false
 	_drive(entrance)
@@ -360,15 +360,15 @@ func _check_interruption_safety() -> void:
 		func() -> bool: return bool(_state.get_flag(StoryFlags.CLASS_DISMISSED, false)) and _drive_done,
 		180.0, "the resumed entrance to finish"
 	)
-	_expect(bool(_state.get_flag(StoryFlags.N_ARRIVED, false)), "Interruption: the entrance did not resume.")
-	_expect(plays[0] == 1, "Interruption: the lesson ran %d times." % plays[0])
+	_check.expect(bool(_state.get_flag(StoryFlags.N_ARRIVED, false)), "Interruption: the entrance did not resume.")
+	_check.expect(plays[0] == 1, "Interruption: the lesson ran %d times." % plays[0])
 	n = _find_n()
-	_expect(n != null and n.visible, "Interruption: N is not in the room after the resumed entrance.")
+	_check.expect(n != null and n.visible, "Interruption: N is not in the room after the resumed entrance.")
 	if n != null:
 		var stand := _stand()
 		if not stand.is_empty():
 			var at: Vector3 = stand["point"]
-			_expect(
+			_check.expect(
 				n.global_position.distance_to(at) <= AT_STAND_METRES,
 				"Interruption: N stopped %.2f m from the stand."
 					% n.global_position.distance_to(at)
@@ -467,14 +467,11 @@ func _pump_until(predicate: Callable, timeout_seconds: float, label: String) -> 
 				_dialogue.advance_presentation()
 		await process_frame
 		if Time.get_ticks_msec() - started > int(timeout_seconds * 1000.0):
-			_failures.append("Timed out waiting for %s." % label)
+			_check.fail("Timed out waiting for %s." % label)
 			return false
 	return true
 
 
-func _expect(condition: bool, message: String) -> void:
-	if not condition:
-		_failures.append(message)
 
 
 ## Real frames, so the count is wall-clock time whether or not time is scaled.

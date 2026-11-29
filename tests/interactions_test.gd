@@ -30,7 +30,7 @@ const CLASSROOM_INTERACTABLES: Array[StringName] = [
 	&"timetable", &"window",
 ]
 
-var _failures: Array[String] = []
+var _check := Harness.Checker.new()
 var _notes: Array[String] = []
 var _state: Node = null
 var _narrative: Node = null
@@ -79,7 +79,7 @@ func _run() -> void:
 	Harness.clear_session_state(self)
 	print("::notice title=Interactions::%s" % " | ".join(_notes))
 	Harness.finish(
-		self, _failures,
+		self, _check.failures,
 		"The new interaction points all deliver, prompts follow target, dialogue and "
 		+ "story state, and repeats stay short."
 	)
@@ -101,7 +101,7 @@ func _check_coverage() -> void:
 		&"empty_desk", &"classroom_empty_desk", &"saw_empty_desk", "coverage: empty desk"
 	)
 	if not _narrative.has_entry(&"recall_empty_desk"):
-		_failures.append("coverage: the empty desk's recall fragment was not recorded.")
+		_check.fail("coverage: the empty desk's recall fragment was not recorded.")
 	# 3. Classroom object / study environment: the stationery on the protagonist's desk.
 	await _expect_inspection(
 		&"stationery", &"classroom_stationery", &"saw_stationery", "coverage: stationery"
@@ -114,11 +114,11 @@ func _check_coverage() -> void:
 	_state.set_flag(StoryFlags.EXPECTATION_SKIPPED, true)
 	_started.clear()
 	var q := _find(&"q_talk")
-	_expect(q != null, "coverage: the classroom lost q_talk.")
+	_check.expect(q != null, "coverage: the classroom lost q_talk.")
 	if q != null:
 		_interaction.request_activation(q)
 		await _wait_closed()
-	_expect(
+	_check.expect(
 		_started.has(&"q_waiting"),
 		"coverage: q_talk did not route to q_waiting (got %s)." % str(_started)
 	)
@@ -126,21 +126,21 @@ func _check_coverage() -> void:
 	# 5. Later-plot state, not forced: the blackboard switches its reading after N
 	#    dismisses the class - same hotspot, new text, no second interactable.
 	var board := _find(&"blackboard")
-	_expect(board != null, "coverage: the classroom lost the blackboard.")
+	_check.expect(board != null, "coverage: the classroom lost the blackboard.")
 	if board != null:
-		_expect(
+		_check.expect(
 			board.inspection_id == &"classroom_blackboard",
 			"coverage: before dismissal the blackboard reads %s." % String(board.inspection_id)
 		)
 		_state.set_flag(StoryFlags.CLASS_DISMISSED, true)
 		await _frames(4)
-		_expect(
+		_check.expect(
 			board.inspection_id == &"classroom_blackboard_after",
 			"coverage: after dismissal the blackboard still reads %s."
 				% String(board.inspection_id)
 		)
 		await _present(&"blackboard")
-		_expect(
+		_check.expect(
 			_dialogue.get_current_line().get("text", "") != "",
 			"coverage: the dismissed blackboard's new line would not present."
 		)
@@ -150,9 +150,9 @@ func _check_coverage() -> void:
 	_state.set_flag(StoryFlags.N_ARRIVED, true)
 	await _frames(4)
 	var lectern := _find(&"front_desk")
-	_expect(lectern != null, "coverage: the classroom lost the lectern.")
+	_check.expect(lectern != null, "coverage: the classroom lost the lectern.")
 	if lectern != null:
-		_expect(
+		_check.expect(
 			lectern.inspection_id == &"classroom_lectern_after",
 			"coverage: with N arrived the lectern still reads %s."
 				% String(lectern.inspection_id)
@@ -161,11 +161,11 @@ func _check_coverage() -> void:
 	# 7. The classmate after dismissal: the router's CLASS_DISMISSED rule.
 	_started.clear()
 	var student := _find(&"student_talk")
-	_expect(student != null, "coverage: the classroom lost student_talk.")
+	_check.expect(student != null, "coverage: the classroom lost student_talk.")
 	if student != null:
 		_interaction.request_activation(student)
 		await _wait_closed()
-	_expect(
+	_check.expect(
 		_started.has(&"student_after_lesson"),
 		"coverage: student_talk did not route to student_after_lesson (got %s)."
 			% str(_started)
@@ -180,18 +180,18 @@ func _check_prompt_consistency() -> void:
 	for id: StringName in CLASSROOM_INTERACTABLES:
 		var node := _find(id)
 		if node == null:
-			_failures.append("Prompt: the classroom lost '%s'." % String(id))
+			_check.fail("Prompt: the classroom lost '%s'." % String(id))
 			continue
 		var shown := _dialogue.get_interact_prompt(node)
 		if shown.strip_edges().is_empty():
-			_failures.append("Prompt: '%s' resolves an empty prompt." % String(id))
+			_check.fail("Prompt: '%s' resolves an empty prompt." % String(id))
 
 	# Facing the clock shows exactly that inspection's prompt.
 	var clock := _find(&"clock")
 	if clock != null and await _face_until(clock):
 		_interaction.mouse_targeting = false
 		await _frames(6)
-		_expect(
+		_check.expect(
 			_interaction.get_current_target() == clock,
 			"Prompt: facing the clock selected %s."
 				% _name_of(_interaction.get_current_target())
@@ -200,7 +200,7 @@ func _check_prompt_consistency() -> void:
 		var entry := library.get_inspection(&"classroom_clock")
 		var expected := entry.prompt if entry != null else ""
 		var hud_text := _ui.hud.get_prompt_text() if _ui != null and _ui.hud != null else ""
-		_expect(
+		_check.expect(
 			not expected.is_empty() and hud_text.ends_with(expected),
 			"Prompt: facing the clock shows '%s', not its inspection prompt '%s'."
 				% [hud_text, expected]
@@ -210,14 +210,14 @@ func _check_prompt_consistency() -> void:
 		# A dialogue clears the cue; closing it restores the same target's cue.
 		_dialogue.present_inspection(&"classroom_stationery")
 		await _frames(4)
-		_expect(
+		_check.expect(
 			_ui.hud.get_prompt_text().is_empty(),
 			"Prompt: an open inspection left the cue '%s' on screen."
 				% _ui.hud.get_prompt_text()
 		)
 		await _close_presentations()
 		await _frames(6)
-		_expect(
+		_check.expect(
 			_interaction.get_current_target() == clock
 				and _ui.hud.get_prompt_text().ends_with(expected),
 			"Prompt: after closing, target %s cue '%s'."
@@ -227,11 +227,11 @@ func _check_prompt_consistency() -> void:
 		# Leaving reach clears it.
 		_player.teleport(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.25)))
 		await _frames(8)
-		_expect(
+		_check.expect(
 			_interaction.get_current_target() != clock,
 			"Prompt: walking away kept the clock as the target."
 		)
-		_expect(
+		_check.expect(
 			_ui.hud.get_prompt_text() != clock_cue,
 			"Prompt: walking away left the clock's cue '%s' on screen."
 				% _ui.hud.get_prompt_text()
@@ -246,13 +246,13 @@ func _check_prompt_consistency() -> void:
 		_state.set_flag(StoryFlags.CLASS_DISMISSED, false)
 		await _frames(8)
 		var before := _ui.hud.get_prompt_text()
-		_expect(not before.is_empty(), "Prompt: the closed door shows no prompt.")
+		_check.expect(not before.is_empty(), "Prompt: the closed door shows no prompt.")
 		_state.set_flag(StoryFlags.CLASS_DISMISSED, true)
 		# The exit updates itself and the director re-emits the target on the next
 		# frame, so the cue must follow without the player moving.
 		await _frames(8)
 		var after := _ui.hud.get_prompt_text()
-		_expect(
+		_check.expect(
 			not after.is_empty() and after != before,
 			"Prompt: the door's cue did not follow the class ending ('%s' -> '%s')."
 				% [before, after]
@@ -265,24 +265,24 @@ func _check_prompt_consistency() -> void:
 func _check_repeat_safety() -> void:
 	var clock := _find(&"clock")
 	if clock == null:
-		_failures.append("Repeat: the classroom lost the clock.")
+		_check.fail("Repeat: the classroom lost the clock.")
 		return
 
 	# First read: the full line, and the seen flag is written.
-	_expect(await _present(&"clock"), "Repeat: the clock would not present the first time.")
+	_check.expect(await _present(&"clock"), "Repeat: the clock would not present the first time.")
 	var first_text := String(_dialogue.get_current_line().get("text", ""))
-	_expect(not first_text.is_empty(), "Repeat: the first clock read is empty.")
+	_check.expect(not first_text.is_empty(), "Repeat: the first clock read is empty.")
 	await _close_presentations()
-	_expect(
+	_check.expect(
 		bool(_state.get_flag(StoryFlags.inspection_seen_flag(&"classroom_clock"), false)),
 		"Repeat: the clock's seen flag was not written."
 	)
 
 	# Second read: the short repeat variant, and the repeat line the library
 	# authored - not the full first-read text again.
-	_expect(await _present(&"clock"), "Repeat: the clock would not present the second time.")
+	_check.expect(await _present(&"clock"), "Repeat: the clock would not present the second time.")
 	var line := _dialogue.get_current_line()
-	_expect(
+	_check.expect(
 		String(line.get("variant", "")) == "repeat",
 		"Repeat: the second clock read is '%s', not the repeat variant."
 			% String(line.get("variant", ""))
@@ -290,7 +290,7 @@ func _check_repeat_safety() -> void:
 	var library: InspectionLibrary = _dialogue.get_inspection_library()
 	var entry := library.get_inspection(&"classroom_clock")
 	var second_text := String(line.get("text", ""))
-	_expect(
+	_check.expect(
 		entry != null and not String(entry.repeat_text).is_empty()
 			and second_text == String(entry.repeat_text)
 			and second_text != String(entry.text),
@@ -301,16 +301,16 @@ func _check_repeat_safety() -> void:
 	# The schoolbag, the task's original repeat offender, behaves the same way.
 	var bag := _find(&"schoolbag")
 	if bag != null:
-		_expect(await _present(&"schoolbag"), "Repeat: the schoolbag would not present.")
+		_check.expect(await _present(&"schoolbag"), "Repeat: the schoolbag would not present.")
 		await _close_presentations()
-		_expect(await _present(&"schoolbag"), "Repeat: the schoolbag would not re-present.")
-		_expect(
+		_check.expect(await _present(&"schoolbag"), "Repeat: the schoolbag would not re-present.")
+		_check.expect(
 			String(_dialogue.get_current_line().get("variant", "")) == "repeat",
 			"Repeat: the second bag read is not the repeat variant."
 		)
 		await _close_presentations()
 	else:
-		_failures.append("Repeat: the classroom lost the schoolbag.")
+		_check.fail("Repeat: the classroom lost the schoolbag.")
 
 	# Q's waiting talk is short and repeatable: twice, and control comes back both
 	# times - no stuck beat, no ever-growing dialogue.
@@ -322,20 +322,20 @@ func _check_repeat_safety() -> void:
 	_state.set_flag(StoryFlags.TEXTBOOK_MISSING, false)
 	var q := _find(&"q_talk")
 	if q == null:
-		_failures.append("Repeat: the classroom lost q_talk.")
+		_check.fail("Repeat: the classroom lost q_talk.")
 		return
 	for attempt in 2:
 		_started.clear()
 		_interaction.request_activation(q)
 		await _wait_closed()
 		if not _started.has(&"q_waiting"):
-			_failures.append(
+			_check.fail(
 				"Repeat: attempt %d did not play q_waiting (got %s)." % [attempt + 1, str(_started)]
 			)
 			break
 		await _frames(4)
 		if _player == null or not _player.is_control_enabled():
-			_failures.append("Repeat: attempt %d did not hand control back." % (attempt + 1))
+			_check.fail("Repeat: attempt %d did not hand control back." % (attempt + 1))
 			break
 	_notes.append("repeat: clock and bag show their short repeat; q_waiting ran twice with control back")
 
@@ -350,22 +350,22 @@ func _expect_inspection(
 ) -> void:
 	var node := _find(interact_id)
 	if node == null:
-		_failures.append("%s: the classroom lost '%s'." % [label, String(interact_id)])
+		_check.fail("%s: the classroom lost '%s'." % [label, String(interact_id)])
 		return
 	if node.inspection_id != inspection_id:
-		_failures.append(
+		_check.fail(
 			"%s: '%s' reads %s, not %s." % [label, String(interact_id), String(node.inspection_id), String(inspection_id)]
 		)
 		return
 	if not await _present(interact_id):
-		_failures.append("%s: the inspection would not present." % label)
+		_check.fail("%s: the inspection would not present." % label)
 		return
 	var text := String(_dialogue.get_current_line().get("text", ""))
 	if text.strip_edges().is_empty():
-		_failures.append("%s: presented an empty line." % label)
+		_check.fail("%s: presented an empty line." % label)
 	await _close_presentations()
 	if not _narrative.has_entry(record_id):
-		_failures.append("%s: the narrative never recorded '%s'." % [label, String(record_id)])
+		_check.fail("%s: the narrative never recorded '%s'." % [label, String(record_id)])
 
 
 func _present(interact_id: StringName) -> bool:
@@ -382,7 +382,7 @@ func _close_presentations() -> void:
 		await _frames(2)
 		guard += 1
 	if _dialogue.is_busy():
-		_failures.append("A presentation would not close.")
+		_check.fail("A presentation would not close.")
 
 
 ## Advances whatever activation started (a conversation runs line by line under the
@@ -397,7 +397,7 @@ func _wait_closed() -> void:
 		await _frames(3)
 		guard += 1
 	if _dialogue.is_busy():
-		_failures.append("A conversation would not finish.")
+		_check.fail("A conversation would not finish.")
 
 
 ## Stands somewhere the interaction sensor can actually reach `target`, facing it
@@ -484,9 +484,6 @@ func _free_world() -> void:
 	_ui = null
 
 
-func _expect(condition: bool, message: String) -> void:
-	if not condition:
-		_failures.append(message)
 
 
 ## Real frames, so the count is wall-clock time whether or not time is scaled.
