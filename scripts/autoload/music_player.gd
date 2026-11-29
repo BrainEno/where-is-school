@@ -132,6 +132,10 @@ func _notification(what: int) -> void:
 	# The player child still exists here; it is freed after this node's notification.
 	if what != NOTIFICATION_PREDELETE:
 		return
+	print(
+		"::notice title=music exit::PREDELETE: playing %s, track %s."
+			% [str(_player != null and _player.playing), get_track_path()]
+	)
 	_kill_tween()
 	if _player != null:
 		# A player that has only left the tree (as at quit) has *paused* its playback, and

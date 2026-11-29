@@ -265,6 +265,16 @@ func _run() -> void:
 	_checks.expect(_recorded >= 15.0 * FPS and _recorded <= 30.0 * FPS,
 		"The recording is %.1f s of frames, outside the 15-30 s window." % seconds)
 	print("FACE_CLOSEUP: %d frames at %.0f fps (%.1f s)" % [_recorded, FPS, seconds])
+	var music := root.get_node_or_null(^"Music")
+	print(
+		"::notice title=audio teardown::before finish: %d quiet after %d settle frames; "
+			% [quiet, settle]
+			+ "music node %s, playing %s."
+			% [
+				"present" if music != null else "missing",
+				str(music.call("is_playing")) if music != null else "-",
+			]
+	)
 	for note in _notes:
 		print("FACE_CLOSEUP: %s" % note)
 	Harness.finish(self, _checks.failures,
