@@ -261,6 +261,10 @@ static func _refusal_step(settings: Node) -> String:
 ## never be papered over by destroying the widget that still holds the text.
 static func reconcile(root: Window, enabled: bool) -> void:
 	var editor := installed(root)
+	print(
+		"StoryEditor: reconcile enabled=%s installed=%s available=%s scripts=%s"
+		% [enabled, editor != null, available(root), scripts_present()]
+	)
 	if not enabled or not available(root):
 		if editor != null and bool(editor.call("release_overlay")):
 			editor.queue_free()
