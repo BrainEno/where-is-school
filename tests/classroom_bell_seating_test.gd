@@ -68,7 +68,7 @@ func _run() -> void:
 func _boot(after_bell: bool) -> bool:
 	Harness.clear_session_state(self)
 	for flag: StringName in [StoryFlags.MET_Q, StoryFlags.Q_FIRST_TALK_DONE,
-			StoryFlags.BAG_WAIT_EXPIRED, StoryFlags.EXPECTATION_SKIPPED]:
+			StoryFlags.EXPECTATION_SKIPPED]:
 		_state.set_flag(flag, true)
 	if after_bell:
 		_state.set_flag(StoryFlags.BELL_RUNG, true)
