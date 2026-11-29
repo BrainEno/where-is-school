@@ -248,7 +248,8 @@ func set_story_editor_enabled(value: bool) -> bool:
 
 
 func _sync_story_editor() -> void:
-	StoryEditorEntry.reconcile_after_switch(self, get_tree().root, _story_editor)
+	if is_inside_tree() and get_tree().root.get_node_or_null(^"Settings") == self:
+		StoryEditorEntry.reconcile(get_tree().root, _story_editor)
 
 
 func get_sprint_mode() -> StringName:
