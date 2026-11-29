@@ -62,20 +62,8 @@ static func development_window_allows(
 	return not (ios or android or headless or ci or scripted)
 
 
-## This process's own reading of those facts. Every fact is printed as it is read,
-## so a window that refuses the editor is diagnosable from its log alone (the
-## authoring-ci boot check greps these StoryEditor: lines into its annotations).
+## This process's own reading of those facts.
 static func development_window() -> bool:
-	print(
-		"StoryEditor: window facts ios=%s android=%s display=%s ci=%s scripted=%s"
-		% [
-			OS.has_feature("ios"),
-			OS.has_feature("android"),
-			DisplayServer.get_name(),
-			OS.get_environment("GITHUB_ACTIONS") == "true",
-			"--script" in OS.get_cmdline_args(),
-		]
-	)
 	return development_window_allows(
 		OS.has_feature("ios"),
 		OS.has_feature("android"),
@@ -259,29 +247,8 @@ static func _refusal_step(settings: Node) -> String:
 ## bootstrap either. The editor keeps the author's input on screen and finishes the release
 ## itself once it really closes (`bootstrap.gd`'s pending release), so a refused save can
 ## never be papered over by destroying the widget that still holds the text.
-## The saved switch's deferred sync, inlined here so the boot log can show the
-## guard itself: settings_manager sits exactly on its 600-line quality cap and
-## cannot carry its own trace. The facts are said before the guard is answered.
-static func reconcile_after_switch(settings: Node, root: Window, enabled: bool) -> void:
-	print(
-		"StoryEditor: sync enabled=%s in_tree=%s self=%s found=%s"
-		% [
-			enabled,
-			settings.is_inside_tree(),
-			str(settings.name),
-			str(root.get_node_or_null(^"Settings")),
-		]
-	)
-	if settings.is_inside_tree() and root.get_node_or_null(^"Settings") == settings:
-		reconcile(root, enabled)
-
-
 static func reconcile(root: Window, enabled: bool) -> void:
 	var editor := installed(root)
-	print(
-		"StoryEditor: reconcile enabled=%s installed=%s available=%s scripts=%s"
-		% [enabled, editor != null, available(root), scripts_present()]
-	)
 	if not enabled or not available(root):
 		if editor != null and bool(editor.call("release_overlay")):
 			editor.queue_free()
@@ -290,7 +257,6 @@ static func reconcile(root: Window, enabled: bool) -> void:
 	if editor == null:
 		var bootstrap := load(BOOTSTRAP_PATH) as GDScript
 		if bootstrap == null:
-			push_warning("StoryEditor: the bootstrap script did not load; the editor stays off")
 			return
 		editor = bootstrap.new() as Node
 		editor.name = NODE_NAME
