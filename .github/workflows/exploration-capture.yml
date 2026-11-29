@@ -131,6 +131,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          trap 'echo "::error title=commit frames::failed at line $LINENO (branch=${{ github.head_ref || github.ref_name }})"' ERR
           evidence="${RUNNER_TEMP}/evidence/docs/screenshots"
           dest="docs/screenshots/exploration"
           mkdir -p "$dest"
