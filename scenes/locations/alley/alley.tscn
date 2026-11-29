@@ -615,6 +615,8 @@ destination_id = &"playground"
 
 [node name="FromCourtyard" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(0.0, 0, 10.5)
+rotation_degrees = Vector3(0, 0, 0)
+metadata/entry_facing = true
 
 [node name="FromPlayground" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(0.0, 0, -20.0)

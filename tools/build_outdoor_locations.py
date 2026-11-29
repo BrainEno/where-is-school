@@ -708,10 +708,12 @@ def build_street():
          "id_dest": "residential"},
     ]
     # `FromCorridor` is outside the side door now; it keeps the name the route used to give it,
-    # because saves taken in the street name it.
+    # because saves taken in the street name it. Out of the side door the player faces east
+    # along the pavement, away from the door they came through (`entry_facing`).
     # Back from the flats the player stands on the landing, on the very stair that is the way
     # up again, so the arrival walks them down the flight and 0.9 m past its foot (round 24).
-    s.spawns = [("FromCorridor", (-7.4, 0, 15.2)),
+    s.spawns = [("FromCorridor", (-7.4, 0, 15.2),
+                 {"rotation": (0, -90, 0), "entry_facing": True}),
                 ("FromResidential", (10.5, 1.6, -35.4),
                  {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 5.8})]
     # The painted distance keeps going, but neither the asphalt nor the pavements
@@ -1230,10 +1232,15 @@ def build_residential():
          "id_dest": "alley"},
     ]
     s.spawns = [
-        # Arrival from the street is at the head of the stairwell it comes up.
-        ("FromStreet", (-14.6, 0, 13.2)),
+        # Arrival from the street is at the head of the stairwell it comes up: the stair
+        # gate is west of the marker, so the body faces east into the courtyard.
+        ("FromStreet", (-14.6, 0, 13.2),
+         {"rotation": (0, -90, 0), "entry_facing": True}),
         ("FromStair", (-9.9, 1.8, -13.6)),
-        ("FromAlley", (6.0, 0, -31.0)),
+        # Out of the alley mouth (due south of the marker), facing down the courtyard
+        # the way the lane opens into it.
+        ("FromAlley", (6.0, 0, -31.0),
+         {"rotation": (0, 180, 0), "entry_facing": True}),
     ]
     return s
 
@@ -1314,7 +1321,7 @@ def build_alley():
     ]
     s.exits = [
         {"name": "BackToCourtyard", "pos": (0.0, 0.9, 12.5), "id": "alley_back_to_courtyard",
-         "prompt_key": "prompt.back_to_street", "radius": 1.4,
+         "prompt_key": "prompt.back_to_courtyard", "radius": 1.4,
          "support": ("../../MouthPierWest", "../../MouthPierEast", "../../MouthCourtyardLight"),
          "outline": ("MouthPierWest", "MouthPierEast", "MouthLintel", "MouthCourtyardLight"),
          "scene": "res://scenes/locations/residential/residential.tscn", "spawn": "FromAlley",
@@ -1327,7 +1334,11 @@ def build_alley():
          "id_dest": "playground"},
     ]
     s.spawns = [
-        ("FromCourtyard", (0.0, 0, 10.5)),
+        # Out of the courtyard mouth (due south of the marker): the body takes the lane's
+        # own -Z, down the alley towards the gate, instead of keeping whatever heading
+        # the click on the courtyard door left it with (TRANS-001).
+        ("FromCourtyard", (0.0, 0, 10.5),
+         {"rotation": (0, 0, 0), "entry_facing": True}),
         # Round 36: the yard gate is a doorway arrival: the body takes the lane's heading
         # (+Z, into the alley) and walks 2 m clear of the gate before control returns,
         # whatever heading the moment of pressing E left. The pair's other end (the court's
@@ -1638,10 +1649,15 @@ def build_playground(for_courtyard_view: bool = False):
          {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 1.6}),
         # Arrival from classroom window curtain fall: lands on top of the blue container.
         ("FromSchool", (12.0, 2.6, -15.5)),
-        # Out of the building site's gate, on the yard side of it.
-        ("FromSite", (-21.6, 0, 13.2)),
-        # Back from the container yard, behind the blue container.
-        ("FromContainerYard", (13.0, 0, -17.6)),
+        # Out of the building site's gate, on the yard side of it: the gate is west of
+        # the marker, so the body faces east into the yard (TRANS-001).
+        ("FromSite", (-21.6, 0, 13.2),
+         {"rotation": (0, -90, 0), "entry_facing": True}),
+        # Back from the container yard, behind the blue container: the fence gap is north
+        # of the marker, so the body takes the court's heading (south, yaw 180) like its
+        # neighbour FromGrove.
+        ("FromContainerYard", (13.0, 0, -17.6),
+         {"rotation": (0, 180, 0), "entry_facing": True}),
         # Round 26: back from the grove, in the strip east of the container, facing south
         # onto the court; the arrival walks 2.4 m out from under the exit.
         ("FromGrove", (18.6, 0, -17.9),
