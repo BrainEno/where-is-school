@@ -170,6 +170,12 @@ jobs:
             fi
             printf '%s\n' '--- Godot startup log (last 25 lines) ---'
             tail -n 25 "$log"
+            {
+              printf '%s\n' '## Ordinary window boot log (full)'
+              printf '%s\n' '```'
+              cat "$log"
+              printf '%s\n' '```'
+            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
             exit 1
           fi
       - name: Install the live editor in an ordinary desktop development window

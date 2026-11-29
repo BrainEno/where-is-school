@@ -259,6 +259,18 @@ static func _refusal_step(settings: Node) -> String:
 ## bootstrap either. The editor keeps the author's input on screen and finishes the release
 ## itself once it really closes (`bootstrap.gd`'s pending release), so a refused save can
 ## never be papered over by destroying the widget that still holds the text.
+## The saved switch's deferred sync, inlined here so the boot log can show the
+## guard itself: settings_manager sits exactly on its 600-line quality cap and
+## cannot carry its own trace. The facts are said before the guard is answered.
+static func reconcile_after_switch(settings: Node, root: Window, enabled: bool) -> void:
+	print(
+		"StoryEditor: sync enabled=%s in_tree=%s settings_is_self=%s"
+		% [enabled, settings.is_inside_tree(), root.get_node_or_null(^"Settings") == settings]
+	)
+	if settings.is_inside_tree() and root.get_node_or_null(^"Settings") == settings:
+		reconcile(root, enabled)
+
+
 static func reconcile(root: Window, enabled: bool) -> void:
 	var editor := installed(root)
 	print(
