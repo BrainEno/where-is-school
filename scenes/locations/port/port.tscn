@@ -621,6 +621,8 @@ omni_attenuation = 0.8
 
 [node name="FromContainerYard" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(19, 0, 15.2)
+rotation_degrees = Vector3(0, -90, 0)
+metadata/entry_facing = true
 
 [node name="Interactables" type="Node3D" parent="."]
 

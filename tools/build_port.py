@@ -932,7 +932,10 @@ def build() -> Scene:
                light_energy="1.4", omni_range="22.0", omni_attenuation="0.8")
 
     s.node("SpawnPoints", root, "Node3D")
-    s.node("FromContainerYard", "SpawnPoints", "Marker3D", groups=["spawn_point"], position=v3(SPAWN))
+    # The way back to the yard is the truck's open tail west of the marker, so the
+    # arrival faces east into the dock (`metadata/entry_facing`, TRANS-001).
+    s.node("FromContainerYard", "SpawnPoints", "Marker3D", groups=["spawn_point"], position=v3(SPAWN),
+           rotation_degrees="Vector3(0, -90, 0)", **{"metadata/entry_facing": "true"})
 
     s.node("Interactables", root, "Node3D")
     s.node("BackToContainerYard", "Interactables", instance=exit_scene,

@@ -516,7 +516,19 @@ func _check_route() -> void:
 		"E: the route names a place the run has not reached.")
 	flags.data[StoryFlags.CURRENT_LOCATION] = "laboratory"
 	rows = JournalRoute.compose(locations, flags)
-	_expect(not _route_ids(rows).has(&"laboratory"), "E: a place without a name is on the route.")
+	# NAMING-001 gave laboratory a name, so the current place is named on the route
+	# instead of being dropped as nameless.
+	_expect(_route_ids(rows).has(&"laboratory"),
+		"E: the named current place 'laboratory' is missing from the route.")
+	# The nameless filter itself, on a catalog that really has a nameless place:
+	# the route names places, it does not print identifiers.
+	var nameless := LocationCatalog.load_all(_write_nameless_fixture())
+	_expect(nameless.is_valid(),
+		"E: the nameless fixture does not load: %s" % nameless.describe_errors())
+	var nameless_flags := Flags.new()
+	nameless_flags.data[StoryFlags.CURRENT_LOCATION] = "nowhere_hall"
+	_expect(not _route_ids(JournalRoute.compose(nameless, nameless_flags)).has(&"nowhere_hall"),
+		"E: a place without a name is on the route.")
 	# A false flag is a place not reached.
 	var unset := Flags.new()
 	unset.data[StoryFlags.STREET_ARRIVED] = false
@@ -544,6 +556,34 @@ func _route_ids(rows: Array[Dictionary]) -> Array[StringName]:
 	for row: Dictionary in rows:
 		ids.append(StringName(row["location_id"]))
 	return ids
+
+
+## A two-location catalog whose second place has no `place.<id>` key, for the route's
+## nameless filter. The shipped catalog names every registered location (NAMING-001),
+## so the filter's own case has to be synthetic; the scenes are the classroom's, which
+## exists, and neither entry declares an arrival flag, so validation stays quiet.
+func _write_nameless_fixture() -> String:
+	var path := "user://journal_nameless_fixture/locations.json"
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		_failures.append("E: could not write the nameless fixture (error %d)."
+			% FileAccess.get_open_error())
+		return ""
+	file.store_string(JSON.stringify({
+		"format_version": 1,
+		"locations": {
+			"classroom": {
+				"scene": "res://scenes/locations/classroom/classroom.tscn",
+				"spawn": "FromCorridor",
+				"start": true,
+			},
+			"nowhere_hall": {
+				"scene": "res://scenes/locations/classroom/classroom.tscn",
+			},
+		},
+	}, "  "))
+	return path
 
 
 # --- D. The HUD ---------------------------------------------------------------------------

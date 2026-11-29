@@ -18,13 +18,14 @@
 | `classroom` | 教室 | Classroom | 生物课教室，序章所在 |
 | `corridor` | 走廊 | Corridor | 三层教学楼的走廊；旧文档写作 walkway |
 | `front_yard` | 前操场 | Front yard | 第 16 轮新增：教学楼玻璃门外、校门以内的土操场，两边都是操场，没有马路；场景由 `tools/build_outdoor_locations.py` 生成 |
-| 北面枯树小道 | north grove | 枯树小道、林子 | 第 26 轮新增：前操场与球场之间的可行走窄道，铁栏杆夹着枯树，贴东北角呈镜像 L 形；场景 `scenes/locations/north_grove/north_grove.tscn`，由 `tools/build_outdoor_locations.py` 生成 |
+| `north_grove` | 枯树小道 | North grove | 第 26 轮新增：前操场与球场之间的可行走窄道，铁栏杆夹着枯树，贴东北角呈镜像 L 形；场景 `scenes/locations/north_grove/north_grove.tscn`，由 `tools/build_outdoor_locations.py` 生成；地名文案 `place.north_grove` |
+| `gym` | 体育馆 | Gym | 前操场围墙东北角外的高房子，枯树小道东腿走到头就是它；场景由 `tools/build_outdoor_locations.py` 生成；地名文案 `place.gym` |
 | 校墙 | school wall | 围墙（北段）、院墙 | 校园东北角那两段围墙：东段从前操场北栏杆延伸到角落，北段沿 z -20.7 往西，到球场开口为止（墙上留的一个缺口）。节点 `SchoolWallNorthExt`/`SchoolWallNorth`（前操场）、`GroveWallEast`/`GroveWallNorth`（小道） |
 | `street` | 街上 | Street | 校门外的街；第 16 轮起只能从校门旁的小门出来，不再从教学楼直接到街上 |
 | `residential` | 居民楼 | The flats | 几栋居民楼和楼间的居民院；不叫「小区」/ estate |
 | `alley` | 小巷 | Alley | 居民楼后面，尽头是通往操场的栅栏门 |
 | `playground` | 操场 | Playground | 旧文档写作 schoolyard；台词里英文多用 the yard |
-| `laboratory` | —（无 `place.` 文案） | — | 尚不可达的开发切片 |
+| `laboratory` | 实验室 | Laboratory | 走廊尽端的实验室：`corridor.tscn` 的 `LaboratoryDoor` 通向它（无 required_flag，可直接进入），地名文案 `place.laboratory` |
 | `staff_office` | 办公室 | Staff office | 作者改稿用「办公室」（`place.staff_office`） |
 | `restroom` | 厕所 | Restroom | 一楼 |
 | `restroom_02` | 厕所（二楼） | Restroom (02) | |

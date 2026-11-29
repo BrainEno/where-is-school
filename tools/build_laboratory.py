@@ -935,7 +935,11 @@ def build_interactables(lab: Lab) -> None:
     ]
     lab.spawns = [
         {"name": "Entry", "pos": (-2.4, 0.0, 2.8)},
-        {"name": "FromCorridor", "pos": (-4.4, 0.0, 4.42)},
+        # Arrival from the corridor's laboratory door: the entrance is due south of the
+        # marker, so the body takes the room's own -Z (entry_facing) instead of keeping
+        # whichever way it happened to face in the corridor (TRANS-001).
+        {"name": "FromCorridor", "pos": (-4.4, 0.0, 4.42),
+         "rotation": (0.0, 0.0, 0.0), "entry_facing": True},
         {"name": "FromAnnex", "pos": (3.4, 0.0, -2.85)},
     ]
 
@@ -1195,6 +1199,12 @@ def build_scene(lab: Lab) -> str:
     for spawn in lab.spawns:
         lines.append('[node name="%s" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]' % spawn["name"])
         lines.append("position = %s" % v3(spawn["pos"]))
+        # A doorway arrival declares its heading (`metadata/entry_facing`, see
+        # docs/ARCHITECTURE.md §5h): rotation_degrees is written even when identity so
+        # the intent is visible in the file rather than implied by an absent line.
+        if spawn.get("entry_facing"):
+            lines.append("rotation_degrees = %s" % v3(spawn.get("rotation", (0.0, 0.0, 0.0))))
+            lines.append("metadata/entry_facing = true")
         lines.append("")
 
     return "\n".join(lines)

@@ -14,15 +14,24 @@ extends SceneTree
 ## 5. activating that target reports the same object — the cue cannot show one thing
 ##    and the key use another;
 ## 6. the pointer obeys the same reach limit as facing.
+## 7. (ENTRY-002) no highlight crosses a location transition: the old room's target and
+##    the outline overlay let go within the first frames of the new room;
+## 8. (ENTRY-002) a passage lights from both of its doors — the corridor's glass
+##    entrance and the front yard's back-inside door point at each other, each lights
+##    its own side, and each prompt is its key resolved in the current language.
 ##
 ## Most of the geometry is done with two probe interactables built in code and placed
 ## at known offsets from the player, because a room's real props are wherever the
 ## level designer put them and screen-space assertions against them are guesses. One
-## case uses real classroom props, so the rule is also checked against content.
+## case uses real classroom props, so the rule is also checked against content. The two
+## doorway cases stand the player on a raycast floor beside a real exit and let facing
+## (not the pointer) pick it, so they need no authored screen coordinates either.
 
 const Harness = preload("res://tests/test_harness.gd")
 
 const PROBE_SCENE := "res://scenes/interaction/interactable.tscn"
+const CORRIDOR_SCENE := "res://scenes/locations/corridor/corridor.tscn"
+const FRONT_YARD_SCENE := "res://scenes/locations/front_yard/front_yard.tscn"
 const TIMEOUT_SECONDS := 6.0
 
 var _failures: Array[String] = []
@@ -98,10 +107,14 @@ func _run() -> void:
 	_free_probes()
 	await _physics_frames(2)
 	await _check_real_prop()
+	await _check_highlight_does_not_cross_a_transition()
+	await _check_both_sides_of_a_doorway_highlight()
+	_interaction.mouse_targeting = true
 
 	Harness.finish(
 		self, _failures,
-		"the pointer, the facing fallback, the cue, and E all name the same object."
+		"the pointer, the facing fallback, the cue, and E all name the same object, no "
+		+ "highlight crosses a transition, and both sides of a doorway light up."
 	)
 
 
@@ -280,6 +293,199 @@ func _check_real_prop() -> void:
 	if _count_highlighted() != 1:
 		_failures.append("With a real prop under the pointer, %d objects are lit." % _count_highlighted())
 	_interaction.clear_mouse_override()
+
+
+# --- ENTRY-002: doorway highlights across the transition ----------------------
+
+
+## Nothing the old room lit may survive the move. The classroom door is targeted and
+## lit, the location changes under it, and a physics frame later the controller and the
+## outline overlay may only be holding things the new room owns — a dangling highlight
+## from the previous room is the residual this case refuses.
+func _check_highlight_does_not_cross_a_transition() -> void:
+	Harness.stage = "highlight across a transition"
+	_interaction.mouse_targeting = false
+	var door := _location.find_interactable(&"classroom_door")
+	if door == null:
+		_failures.append("The classroom door is gone; the residual case cannot start.")
+		return
+	await _face_exit_through(door, &"FromCorridor")
+	await Harness.wait_until(
+		func() -> bool: return _interaction.get_current_target() == door, 1.5
+	)
+	if _interaction.get_current_target() != door or not door.is_highlighted():
+		_failures.append(
+			"Facing the classroom door did not light it (target '%s')."
+			% _name_of(_interaction.get_current_target())
+		)
+		return
+	var overlay := OutlineOverlay.for_node(_player)
+	if overlay == null:
+		_failures.append("The lit door found no outline overlay to claim.")
+		return
+	# The outline fades in over a few frames; `is_active()` needs a non-zero opacity,
+	# so wait for the claim rather than sampling the frame the cue was revealed on.
+	if not await Harness.wait_until(func() -> bool: return overlay.is_active(), 1.5):
+		_failures.append("The lit door never claimed the outline overlay.")
+		return
+	if not _host.load_location(CORRIDOR_SCENE, &"FromClassroom", _player, &"corridor"):
+		_failures.append("Entering the corridor failed; the residual case cannot run.")
+		return
+	_location = _host.get_current()
+	# Wait for the controller to notice the room changed: the old room's target must be
+	# gone from both the controller and the overlay within a moment of the new room's
+	# first frames (interaction_controller drops dead references every physics step).
+	await Harness.wait_until(
+		func() -> bool:
+			var live := _interaction.get_highlighted()
+			return live == null or _location.is_ancestor_of(live),
+		1.5
+	)
+	var held := _interaction.get_highlighted()
+	if held != null and not _location.is_ancestor_of(held):
+		_failures.append(
+			"The corridor arrival still highlights '%s' from the classroom."
+			% _name_of(held)
+		)
+	var target := _interaction.get_current_target()
+	if target != null and not _location.is_ancestor_of(target):
+		_failures.append(
+			"The corridor arrival still targets the classroom's '%s'." % _name_of(target)
+		)
+	for mesh in overlay.get_meshes():
+		if not is_instance_valid(mesh) or not _location.is_ancestor_of(mesh):
+			_failures.append(
+				"The outline overlay still draws '%s' after the room changed."
+				% (String(mesh.name) if is_instance_valid(mesh) else "<freed mesh>")
+			)
+
+
+## ENTRY-002, bidirectional: one passage, two doors — the corridor's glass entrance and
+## the front yard's back-inside door point at each other, and each side lights its own
+## door from its own room, with the prompt the language on screen promises.
+func _check_both_sides_of_a_doorway_highlight() -> void:
+	Harness.stage = "bidirectional doorway highlights"
+	# Side one, in the corridor the last case just entered.
+	var out_door := _location.find_interactable(&"teaching_entrance_to_street")
+	if out_door == null:
+		_failures.append("The corridor's entrance to the street is gone.")
+		return
+	var out_destination: StringName = out_door.destination_id
+	var out_outline := out_door.outline_paths.size()
+	await _face_exit_through(out_door, &"FromClassroom")
+	await Harness.wait_until(
+		func() -> bool: return _interaction.get_current_target() == out_door, 1.5
+	)
+	if _interaction.get_current_target() != out_door or not out_door.is_highlighted():
+		_failures.append(
+			"The corridor side of the passage did not light (target '%s')."
+			% _name_of(_interaction.get_current_target())
+		)
+	elif _count_highlighted() != 1:
+		_failures.append(
+			"The corridor passage lit %d objects at once." % _count_highlighted()
+		)
+	else:
+		_prompt_matches_its_key(out_door)
+	# Cross the passage. The return door must light from this side just as well.
+	if not _host.load_location(FRONT_YARD_SCENE, &"FromCorridor", _player, &"front_yard"):
+		_failures.append("Crossing to the front yard failed; the pair case cannot finish.")
+		return
+	_location = _host.get_current()
+	await Harness.wait_until(
+		func() -> bool:
+			var live := _interaction.get_highlighted()
+			return live == null or _location.is_ancestor_of(live),
+		1.5
+	)
+	var back_door := _location.find_interactable(&"front_yard_back_inside")
+	if back_door == null:
+		_failures.append("The front yard's back-inside door is gone.")
+		return
+	await _face_exit_through(back_door, &"FromCorridor")
+	await Harness.wait_until(
+		func() -> bool: return _interaction.get_current_target() == back_door, 1.5
+	)
+	if _interaction.get_current_target() != back_door or not back_door.is_highlighted():
+		_failures.append(
+			"The yard side of the passage did not light (target '%s')."
+			% _name_of(_interaction.get_current_target())
+		)
+	elif _count_highlighted() != 1:
+		_failures.append(
+			"The yard passage lit %d objects at once." % _count_highlighted()
+		)
+	else:
+		_prompt_matches_its_key(back_door)
+	# The two doors really are one passage, and both draw an outline to hover.
+	if out_destination != &"front_yard" or back_door.destination_id != &"corridor":
+		_failures.append(
+			"The passage is not symmetric: corridor→%s, yard→%s."
+			% [String(out_destination), String(back_door.destination_id)]
+		)
+	if out_outline == 0 or back_door.outline_paths.is_empty():
+		_failures.append(
+			"A door of the passage has no outline_paths (%d on the corridor side)."
+			% out_outline
+		)
+
+
+## The prompt over a door is its prompt key resolved in the language on screen — the
+## cue, the HUD and the locale cannot drift apart.
+func _prompt_matches_its_key(exit: Interactable) -> bool:
+	var shown := _dialogue.get_interact_prompt(exit)
+	var expected := L10n.t(String(exit.prompt_key))
+	if shown.is_empty() or shown != expected:
+		_failures.append(
+			"%s shows prompt '%s', not its key '%s' ('%s')."
+			% [String(exit.interact_id), shown, String(exit.prompt_key), expected]
+		)
+		return false
+	return true
+
+
+## Stand on the room side of `exit` and face it, so facing (not the pointer) picks it.
+## The room side is the direction from the door towards the spawn arrivals use for this
+## room: a door you can arrive through opens towards the room it serves. The floor under
+## the standing spot is found by a downward ray, so a door on a lower landing (the
+## corridor's west glass entrance) still gets a walkable footing.
+func _face_exit_through(exit: Interactable, arrival_spawn: StringName) -> void:
+	var into := Vector3.RIGHT
+	var spawn := _location.get_spawn(arrival_spawn)
+	if spawn != null:
+		into = Vector3(
+			spawn.global_position.x - exit.global_position.x,
+			0.0,
+			spawn.global_position.z - exit.global_position.z
+		)
+		if into.length_squared() < 0.04:
+			into = Vector3.RIGHT
+		else:
+			into = into.normalized()
+	var near := Vector3(
+		exit.global_position.x + into.x * 1.6, exit.global_position.y,
+		exit.global_position.z + into.z * 1.6
+	)
+	var floor_y := _floor_below(near, exit.global_position.y)
+	var stand := Vector3(near.x, floor_y, near.z)
+	var to_door := exit.global_position - stand
+	var yaw := atan2(-to_door.x, -to_door.z)
+	_player.teleport(Transform3D(Basis(Vector3.UP, yaw), stand))
+
+
+## The walkable height at `point`'s column, raycast from `from_y` downwards; the
+## caller's estimate is the fallback when nothing is under the point.
+func _floor_below(point: Vector3, from_y: float) -> float:
+	var space := _player.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(
+		PhysicsRayQueryParameters3D.create(
+			Vector3(point.x, from_y + 1.0, point.z),
+			Vector3(point.x, from_y - 8.0, point.z)
+		)
+	)
+	if hit.is_empty():
+		return from_y - 1.35
+	return (hit["position"] as Vector3).y
 
 
 # --- helpers ----------------------------------------------------------------

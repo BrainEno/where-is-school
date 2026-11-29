@@ -304,6 +304,18 @@ jobs:
       # consuming the job budget. Results are echoed to stdout and to the check
       # run's annotations, which makes failures readable from the API as well as
       # from the web log view.
+      # The data half of the scene-transition contract, parsed from the scenes without
+      # an engine: every connection has a way back (and a live scene/spawn reference),
+      # every registered location is named in both languages, and every exit prompt
+      # names the place the exit actually goes to (NAMING-001/002).
+      - name: Check scene connections and place names
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/connection_symmetry_test.py
+          python3 tests/place_locale_test.py
+          python3 tests/prompt_target_sanity_test.py
+
       - name: Import and run headless checks
         shell: bash
         run: |
@@ -451,6 +463,10 @@ jobs:
           # Every room on disk is described by data/story/locations.json, every door
           # points at a described room, and every key exists in both languages.
           run_check location_catalog 180 godot --headless --path . --script res://tests/location_catalog_test.gd || status=1
+          # TRANS-001: every exit lands on a spawn that declares its arrival heading
+          # (metadata/entry_facing or a non-identity rotation); a failure names the
+          # source exit, the target spawn, its current config and the marker to fix.
+          run_check entry_facing 180 godot --headless --path . --script res://tests/entry_facing_test.gd || status=1
           run_check check_resolver 120 godot --headless --path . --script res://tests/check_resolver_test.gd || status=1
           run_check inner_abilities 120 godot --headless --path . --script res://tests/inner_abilities_test.gd || status=1
           run_check dialogue_check 180 godot --headless --path . --script res://tests/dialogue_check_test.gd || status=1
