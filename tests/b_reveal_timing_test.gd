@@ -376,7 +376,7 @@ func _check_impression_skip_and_resume() -> void:
 	_narrative.clear()
 	await _open_world(false)
 	if _world != null:
-		_expect(_flag(StoryFlags.EXPECTATION_PLAYED) and _sequence.next_step() == &"bag",
+		_expect(_flag(StoryFlags.EXPECTATION_PLAYED) and _sequence.next_step() == &"bell",
 			"Continue did not restore the completed expectation from disk.")
 		_expect_impression(false, "after continuing from disk")
 	await _release()
