@@ -592,7 +592,7 @@ outline_paths = PackedStringArray("../../WallWest/StageTrolleyGuide/Rail")
 [node name="BackToCourtyard" parent="Interactables" instance=ExtResource("12_location_exit")]
 position = Vector3(0.0, 0.9, 12.5)
 interact_id = &"alley_back_to_courtyard"
-prompt_key = "prompt.back_to_street"
+prompt_key = "prompt.back_to_courtyard"
 radius = 1.4
 support_paths = PackedStringArray("../../MouthPierWest", "../../MouthPierEast", "../../MouthCourtyardLight")
 outline_paths = PackedStringArray("../../MouthPierWest", "../../MouthPierEast", "../../MouthLintel", "../../MouthCourtyardLight")
@@ -615,6 +615,7 @@ destination_id = &"playground"
 
 [node name="FromCourtyard" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(0.0, 0, 10.5)
+metadata/entry_facing = true
 
 [node name="FromPlayground" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(0.0, 0, -20.0)

@@ -833,8 +833,10 @@ A marker with `metadata/entry_facing = true` sets the arrival heading from its o
 even when its rotation is identity (`LocationHost` applies it after the teleport). The
 eight doorway markers of the teaching block, its yard and the north grove use it (see
 [CORRIDOR_ART.md(CORRIDOR_ART.md)). Restoring a save sets the saved heading explicitly.
-Unmarked doorway markers in other scenes still keep the previous heading; converting them
-is not done yet. The test pins the declared headings. Which marker an exit names is
+Every in-use arrival marker now declares its heading this way, or by carrying a real
+rotation that `teleport()` reads; the conversion is complete, and
+`tests/location_entry_facing_test.gd` refuses an in-use marker that loses its
+declaration while `location_transition_test.gd` pins the runtime handoff. Which marker an exit names is
 checked by the test above: the marker must exist, must be the one the player lands on,
 must be walkable ground, and for a return trip must sit by the exit that leads back.
 

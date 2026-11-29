@@ -935,7 +935,7 @@ def build_interactables(lab: Lab) -> None:
     ]
     lab.spawns = [
         {"name": "Entry", "pos": (-2.4, 0.0, 2.8)},
-        {"name": "FromCorridor", "pos": (-4.4, 0.0, 4.42)},
+        {"name": "FromCorridor", "pos": (-4.4, 0.0, 4.42), "entry_facing": True},
         {"name": "FromAnnex", "pos": (3.4, 0.0, -2.85)},
     ]
 
@@ -1195,6 +1195,10 @@ def build_scene(lab: Lab) -> str:
     for spawn in lab.spawns:
         lines.append('[node name="%s" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]' % spawn["name"])
         lines.append("position = %s" % v3(spawn["pos"]))
+        if spawn.get("entry_facing"):
+            # The arrival heading is the marker's own -Z, never the previous room's
+            # (location_host.gd ENTRY_FACING_META).
+            lines.append("metadata/entry_facing = true")
         lines.append("")
 
     return "\n".join(lines)

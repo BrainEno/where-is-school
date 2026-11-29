@@ -555,6 +555,15 @@ jobs:
           run_check step_up 420 godot --headless --path . --script res://tests/step_up_test.gd || status=1
           run_check navigation 420 godot --headless --path . --script res://tests/navigation_test.gd || status=1
           run_check location_transition 420 godot --headless --path . --script res://tests/location_transition_test.gd || status=1
+          # The connection-continuity gate (audit TRANS-001/ENTRY-002/NAMING-001/002):
+          # every in-use spawn declares its arrival heading, every door has a way back,
+          # every place has its name in both locales, and every exit prompt names the
+          # room the door really opens onto. The static declarations here; the runtime
+          # facing handoff is asserted inside location_transition above.
+          run_check location_entry_facing 240 godot --headless --path . --script res://tests/location_entry_facing_test.gd || status=1
+          run_check location_connection_symmetry 240 godot --headless --path . --script res://tests/location_connection_symmetry_test.gd || status=1
+          run_check place_locale 120 godot --headless --path . --script res://tests/place_locale_test.gd || status=1
+          run_check exit_prompt_target 240 godot --headless --path . --script res://tests/exit_prompt_target_test.gd || status=1
           # Ten rounds of switching between all six locations, measuring the navigation
           # map after every single switch: the frames it took to synchronize, the map's
           # iteration id either side, the regions on the map, and the offset of the spawn

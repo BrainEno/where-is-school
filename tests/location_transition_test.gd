@@ -19,7 +19,10 @@ extends SceneTree
 ##    writes `arrival_flags`, and a successful transition never calls it (issue #148);
 ## 5. every exit the game ships really works: the scene, the `location_id`, the spawn
 ##    marker, the arrival point on the navigation mesh, and a return marker that sits
-##    by the exit it comes back through.
+##    by the exit it comes back through;
+## 6. every marker that declares an arrival heading really turns the body on arrival
+##    (TRANS-001's runtime half; the declarations themselves are pinned by
+##    `location_entry_facing_test.gd`).
 ##
 ## Broken scenes are packed at run time into `user://`, so the repository never carries
 ## content that a careless `load()` could pick up.
@@ -552,6 +555,24 @@ func _check_one_exit(source: String, source_scene: String, exit_data: Dictionary
 		return
 	# Read before any frame runs: this is the transform the host handed the body.
 	var landed := _player.global_position
+	# TRANS-001, the runtime half: a marker that declares its heading must actually turn
+	# the body, not only carry the metadata. The static facing test pins the declarations
+	# (`location_entry_facing_test.gd`); this pins the handoff, so a regression in
+	# `teleport()`/`face_toward()` or in the order the host applies them shows up as a
+	# real facing on a real arrival. The dot threshold is the audit's own figure.
+	var declares := bool(marker.get_meta("entry_facing", false)) \
+		or not marker.global_basis.is_equal_approx(Basis.IDENTITY)
+	if declares:
+		var expected := -marker.global_basis.z
+		expected.y = 0.0
+		if expected.length_squared() > 0.5:
+			var actual := _player.get_facing_direction()
+			var alignment := actual.normalized().dot(expected.normalized())
+			if alignment < 0.7:
+				_failures.append(
+					"%s: arrived facing %s, but the spawn marker's heading is %s (dot %.2f)."
+					% [label, str(actual), str(expected), alignment]
+				)
 	await _frames(2)
 	var entered := _host.get_current()
 	if entered == null or entered.location_id != location_id:
