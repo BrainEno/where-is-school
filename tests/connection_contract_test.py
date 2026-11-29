@@ -8,8 +8,9 @@ be checked on its own, so a mismatch between them could ship unnoticed:
 1. **ENTRY-FACING** - every valid exit's destination spawn sets an explicit heading. An
    identity-rotation marker with no ``metadata/entry_facing`` means "keep the previous
    scene's heading" (``PlayerController.teleport``), so the player arrives looking wherever
-   they were last looking. Where a heading is authored, the player must face *away* from
-   the exit they came through, not back into it.
+   they were last looking. Which way a doorway faces is a design decision, pinned by the
+   engine test ``tests/corridor_art_test.gd`` (``_check_entry_headings``); this file checks
+   that a heading is declared, not its direction.
 2. **CONNECTION-SYMMETRY** - a door into another room has a door back, and the two spawns
    are each other's. One-way exits (a fall, a fence gap, the milestone end) are listed
    explicitly in ``ONE_WAY_EXITS`` and ``STORY_LINKS`` below, so an omission is a decision,
@@ -34,7 +35,6 @@ Run it with ``python3 tests/connection_contract_test.py`` (CI does). No network 
 from __future__ import annotations
 
 import json
-import math
 import re
 import sys
 from collections import defaultdict
@@ -49,19 +49,14 @@ LOCALES = ("en", "zh-CN")
 BUILDER = ROOT / "tools" / "build_outdoor_locations.py"
 
 # --- Explicit allowances ------------------------------------------------------------
-# A link that has no way back, by design. Keyed by the exit's destination_id, value is
-# the reason. Anything not listed here must have a return door.
-# Keyed by (source location id, destination location id); value is the reason. Empty on
-# purpose: every shipped link has a door back today. Listing a link here is a decision
-# that the player should not be able to walk back through it - an omission is an error.
+# A link that has no way back, by design: keyed by (source location id, destination location
+# id), value is the reason. Anything not listed here must have a return door. Empty on
+# purpose: every shipped link has a door back today. Listing a link is a decision that the
+# player should not be able to walk back through it; an omission is an error.
 ONE_WAY_EXITS: dict[tuple[str, str], str] = {}
 # Story links that connect two rooms without a door pair the player walks back through (a
 # staged moment that ends by leaving). Also empty: none ship today.
 STORY_LINKS: dict[tuple[str, str], str] = {}
-
-# A spawn's authored heading is checked against the return exit's position, not against
-# an absolute yaw, because the layout decides which way the room faces.
-FACING_TOLERANCE_DOT = -0.2  # forward must point at least this far away from the exit
 
 # The prompt text each door may carry, by destination. A key whose doors lead to more
 # than one room lists every room it is allowed to lead to.
@@ -209,33 +204,6 @@ def _spawn_for(world: World, exit_: Exit) -> Spawn | None:
     return None
 
 
-def _dot_away_from(spawn: Spawn, back_exit: Exit) -> float | None:
-    """Dot product of the authored heading with the direction to the back door (negative
-    means the heading points away from it). None when there is no usable geometry."""
-    if spawn.position is None or back_exit.position is None or spawn.rotation is None:
-        return None
-    yaw = math.radians(spawn.rotation[1])
-    forward = (-math.sin(yaw), -math.cos(yaw))  # the marker's -Z after Y rotation
-    to_back = (back_exit.position[0] - spawn.position[0], back_exit.position[2] - spawn.position[2])
-    length = math.hypot(*to_back)
-    if length < 1e-6:
-        return None
-    return (forward[0] * to_back[0] + forward[1] * to_back[1]) / length
-
-
-def _back_exit(world: World, exit_: Exit, spawn: Spawn) -> Exit | None:
-    """The door in the destination that leads back to the source, nearest the spawn."""
-    candidates = [
-        other for other in world.exits
-        if other.scene_path == exit_.destination_scene.removeprefix("res://")
-        and other.destination_id == exit_.scene
-        and other.position is not None
-    ]
-    if not candidates or spawn.position is None:
-        return None
-    return min(candidates, key=lambda other: math.dist(other.position, spawn.position))
-
-
 def _where(exit_: Exit) -> str:
     return f"{exit_.scene_path}:{exit_.node} (exit '{exit_.interact_id}')"
 
@@ -268,31 +236,13 @@ def check_entry_facing(world: World, errors: list[str]) -> None:
         spawn = _spawn_for(world, exit_)
         if spawn is None:
             errors.append(
-                f"ENTRY-FACING: a door's destination spawn does not exist.\n"
-                + _explain(exit_, None)
+                "ENTRY-FACING: a door's destination spawn does not exist.\n" + _explain(exit_, None)
             )
             continue
         if spawn.rotation is None and not spawn.entry_facing:
             errors.append(
                 "ENTRY-FACING: the player would arrive facing whatever direction the previous "
                 "scene left them in; the spawn sets no explicit heading.\n" + _explain(exit_, spawn)
-            )
-            continue
-        back = _back_exit(world, exit_, spawn)
-        if back is None:
-            # One-way links have no return door, so there is nothing to face away from.
-            continue
-        if spawn.rotation is None:
-            # entry_facing with an identity rotation means "face the marker's -Z", which is
-            # the default; that is an explicit heading, but it cannot be checked for facing.
-            continue
-        dot = _dot_away_from(spawn, back)
-        if dot is not None and dot > FACING_TOLERANCE_DOT:
-            errors.append(
-                "ENTRY-FACING: the spawn faces toward the door the player just came through, "
-                f"so they arrive looking back at it (dot={dot:+.2f}, want < "
-                f"{FACING_TOLERANCE_DOT}; back door '{back.interact_id}' at {back.scene_path}).\n"
-                + _explain(exit_, spawn)
             )
 
 
@@ -355,6 +305,14 @@ def _locale_strings(locale: str) -> dict[str, str]:
 
 
 JOURNAL_CATALOG = ROOT / "scripts" / "narrative" / "journal_catalog.gd"
+# Registered locations that deliberately have no place.<id> name, keyed by location id; the
+# value is the reason. `laboratory` is an unfinished development slice (docs/GLOSSARY.md), and
+# tests/journal_test.gd pins that an unnamed place stays off the journal route. Naming it would
+# change that decision, not fill a gap, so the exception is listed here. An entry for a
+# location that now has a name, or that no longer exists, fails below.
+UNNAMED_PLACES: dict[str, str] = {
+    "laboratory": "unfinished development slice; journal_test pins it off the route",
+}
 ELSEWHERE_KEY = "journal.place.elsewhere"
 
 
@@ -403,13 +361,24 @@ def check_place_locale(errors: list[str]) -> None:
             )
         strings = _locale_strings(locale)
         place_keys = {k[len("place."):] for k in strings if k.startswith("place.")}
-        for location in sorted(registered):
+        for location in sorted(registered - set(UNNAMED_PLACES)):
             value = strings.get(f"place.{location}", "")
             if not value.strip():
                 errors.append(
                     f"PLACE-LOCALE: location '{location}' has no place.{location} name in {locale}.\n"
                     f"  registered in: data/story/locations.json\n"
                     f"  fix in:        data/locale/{locale}.json (add \"place.{location}\")"
+                )
+        for location in sorted(UNNAMED_PLACES):
+            if location not in registered:
+                errors.append(
+                    f"PLACE-LOCALE: UNNAMED_PLACES lists '{location}', which is not a registered "
+                    f"location; remove it from {Path(__file__).name}."
+                )
+            elif f"place.{location}" in strings:
+                errors.append(
+                    f"PLACE-LOCALE: '{location}' now has place.{location} in {locale}; remove it "
+                    f"from UNNAMED_PLACES in {Path(__file__).name} so the journal decision is explicit."
                 )
         for name in sorted(place_keys - registered):
             errors.append(

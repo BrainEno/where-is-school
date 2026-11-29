@@ -1494,7 +1494,7 @@ metadata/entry_walk = 1.6
 
 [node name="FromPlayground" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(-23.8, 0, -18.85)
-rotation_degrees = Vector3(0, 90, 0)
+rotation_degrees = Vector3(0, -90, 0)
 metadata/entry_facing = true
 metadata/entry_walk = 2.6
 

@@ -589,57 +589,34 @@ func _check_one_exit(source: String, source_scene: String, exit_data: Dictionary
 		)
 	await _check_walkable(label, entered, marker)
 	_check_return_marker(label, source_scene, entered, marker)
-	_check_arrival_heading(label, source_scene, entered, marker)
+	_check_arrival_heading(label, marker)
 
 
 ## ENTRY-FACING, in the engine: the heading the player actually has after the transition.
 ##
 ## A spawn with no explicit heading inherits the previous room's facing (PlayerController
-## .teleport keeps it for an identity basis), so the player could arrive looking at a wall
-## or straight back through the door they came in. This checks, for every shipped exit:
+## .teleport keeps it for an identity basis), so the player could arrive facing whatever the
+## last room left them looking at. This checks, for every shipped exit:
 ## 1. the spawn declares a heading (a rotation other than identity, or entry_facing);
-## 2. the player's heading equals the marker's -Z, so nothing from the old room leaked in;
-## 3. where the room has a door back to the source, the heading points away from it.
-## tests/connection_contract_test.py checks 1 and 3 on the files; this is the same rule on
-## the running game, so a scene edit that the file check misses still fails here.
-func _check_arrival_heading(
-	label: String, source_scene: String, location: LocationRoot, marker: Node3D
-) -> void:
-	var declared := marker.get_meta(LocationHost.ENTRY_FACING_META, false)
-	var rotated := not marker.global_transform.basis.is_equal_approx(Basis.IDENTITY)
+## 2. the player's heading equals the marker's -Z, so nothing from the old room leaked in.
+## Which way a doorway faces is a design choice pinned by tests/corridor_art_test.gd, so it is
+## not checked here. tests/connection_contract_test.py checks 1 on the files; this is the same
+## rule on the running game.
+func _check_arrival_heading(label: String, marker: Node3D) -> void:
+	var declared: bool = bool(marker.get_meta(LocationHost.ENTRY_FACING_META, false))
+	var rotated: bool = not marker.global_transform.basis.is_equal_approx(Basis.IDENTITY)
 	if not declared and not rotated:
 		_failures.append(
 			"%s: spawn '%s' sets no heading (no rotation, no entry_facing), so the player keeps the previous room's facing. Fix in the scene's SpawnPoints marker." % [label, marker.name]
 		)
 		return
-	var want := -marker.global_transform.basis.z
+	var want: Vector3 = -marker.global_transform.basis.z
 	want.y = 0.0
-	var facing := _player.get_facing_direction()
+	var facing: Vector3 = _player.get_facing_direction()
 	facing.y = 0.0
 	if want.length() > 0.001 and facing.normalized().distance_to(want.normalized()) > 0.01:
 		_failures.append(
 			"%s: the player arrived facing %s, not the spawn's heading %s." % [label, str(facing), str(want)]
-		)
-	var back: LocationExit = null
-	var best := INF
-	for interactable in location.get_interactables():
-		var exit := interactable as LocationExit
-		if exit == null or exit.destination_scene != source_scene:
-			continue
-		var distance := exit.global_position.distance_to(marker.global_position)
-		if distance < best:
-			best = distance
-			back = exit
-	if back == null:
-		return
-	var to_back := back.global_position - marker.global_position
-	to_back.y = 0.0
-	if to_back.length() < 0.001:
-		return
-	var away := want.normalized().dot(to_back.normalized())
-	if away > -0.2:
-		_failures.append(
-			"%s: the player arrives facing toward the door they came through ('%s', dot %+.2f). Set the spawn's rotation_degrees so its -Z points away from that door." % [label, back.interact_id, away]
 		)
 
 

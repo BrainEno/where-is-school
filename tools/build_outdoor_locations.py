@@ -1026,7 +1026,7 @@ def build_front_yard():
     # gate, and the arrival walks down the three steps onto the dirt (3 m, ending 0.45 m past
     # the foot of the ramp), so the doors (the way back in) are well behind.
     s.spawns = [("FromCorridor", (-9.8, FRONT_PORCH_TOP, 15.8),
-                 {"rotation": (0, 90, 0), "entry_facing": True, "entry_walk": 3.0}),
+                 {"rotation": (0, -90, 0), "entry_facing": True, "entry_walk": 3.0}),
                 # Round 30: in through the gate's side door, facing west onto the dirt and
                 # walking clear of the wall - the arrival stood still, facing north along it.
                 ("FromStreet", (12.0, 0, d_mid),
@@ -1777,7 +1777,7 @@ def build_north_grove():
         ("FromFrontYard", (-0.6, 0, -19.2),
          {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 1.6}),
         ("FromPlayground", (-23.8, 0, -18.85),
-         {"rotation": (0, 90, 0), "entry_facing": True, "entry_walk": 2.6}),
+         {"rotation": (0, -90, 0), "entry_facing": True, "entry_walk": 2.6}),
         # Round 28, corrected in round 30: back out of the gym's door, walking SOUTH down
         # the east leg toward the mouth - the arrival must leave the door it came through
         # behind it (the round-26 pattern; facing north walked it into the door again).
