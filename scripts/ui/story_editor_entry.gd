@@ -257,6 +257,7 @@ static func reconcile(root: Window, enabled: bool) -> void:
 	if editor == null:
 		var bootstrap := load(BOOTSTRAP_PATH) as GDScript
 		if bootstrap == null:
+			push_warning("StoryEditor: the bootstrap script did not load; the editor stays off")
 			return
 		editor = bootstrap.new() as Node
 		editor.name = NODE_NAME

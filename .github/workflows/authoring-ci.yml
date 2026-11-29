@@ -164,7 +164,7 @@ jobs:
             fi
             if ! grep -q 'StoryEditor: live line editor attached' "$log"; then
               printf '::error title=Ordinary desktop failure kind::the live line editor never attached\n'
-              grep -n -m 4 'StoryEditor:' "$log" | cut -c1-400 | while IFS= read -r line; do
+              grep -n -m 6 'StoryEditor:' "$log" | cut -c1-400 | while IFS= read -r line; do
                 printf '::error title=Ordinary desktop editor trace::%s\n' "$line"
               done
             fi
