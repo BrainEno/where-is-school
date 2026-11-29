@@ -109,6 +109,22 @@ func _check_outline(exit: LocationExit, where: String) -> void:
 	var meshes := exit.get_outline_meshes()
 	if meshes.is_empty():
 		_failures.append("%s: no visible mesh to outline (paths: %s). The prompt would show with no highlight. Fix outline_paths in the scene, or make the mesh visible." % [where, str(paths)])
+	_check_hover(exit, where)
+
+
+## Pointing at a door reveals its outline; looking away conceals it at once. The controller
+## drives exactly these two calls (`InteractionController._set_highlighted`), so this is the
+## same path a player's hover takes, one door at a time.
+func _check_hover(exit: LocationExit, where: String) -> void:
+	exit.set_highlighted(true)
+	var cue := exit.get_cue()
+	if exit.is_highlighted() == false or cue == null or not cue.is_revealed():
+		_failures.append("%s: hovering does not reveal its cue." % where)
+	elif not cue.is_outlining():
+		_failures.append("%s: hovering shows the fallback diamond, not an outline of the door; its meshes were not traced." % where)
+	exit.set_highlighted(false)
+	if exit.is_highlighted() or (cue != null and cue.is_revealed()):
+		_failures.append("%s: leaving the door does not conceal its cue, so the outline would stay after the player looks away." % where)
 
 
 ## The prompt key must be a key both locales define. (Non-empty text per locale is also
