@@ -276,9 +276,16 @@ func _pump_until(predicate: Callable, timeout_seconds: float, label: String) -> 
 
 ## Stands somewhere the interaction sensor can reach `target`, facing it, with the
 ## pointer out of the way (the same navigation snap the tests use).
+## Stand at the first nearby point on the navmesh from which the controller itself
+## picks `target`: facing scoring is the game's, so a pose that merely reaches is
+## not enough when a neighbour (the schoolbag on the same desk) would win instead.
+## The first merely-reachable pose is kept as a fallback so the caller's own
+## expectation can name whatever did win.
 func _stand_in_reach(target: Interactable) -> bool:
 	var map := _player.navigation_agent.get_navigation_map()
 	var origin := target.global_position
+	_interaction.mouse_targeting = false
+	var fallback: Dictionary = {}
 	for radius: float in [1.0, 1.4, 1.8]:
 		for index in 16:
 			var angle := TAU * float(index) / 16.0
@@ -292,11 +299,24 @@ func _stand_in_reach(target: Interactable) -> bool:
 			var yaw := atan2(-to_target.x, -to_target.z)
 			if is_zero_approx(yaw):
 				yaw = deg_to_rad(0.01)
+			if fallback.is_empty():
+				fallback = {"position": snapped, "yaw": yaw}
 			_player.teleport(
 				Transform3D(Basis(Vector3.UP, yaw), Vector3(snapped.x, snapped.y + 0.05, snapped.z))
 			)
 			await _frames(8)
-			return true
+			_interaction.refresh_target()
+			if _interaction.get_current_target() == target:
+				return true
+	if not fallback.is_empty():
+		var pos: Vector3 = fallback["position"]
+		var yaw: float = fallback["yaw"]
+		_player.teleport(
+			Transform3D(Basis(Vector3.UP, yaw), Vector3(pos.x, pos.y + 0.05, pos.z))
+		)
+		await _frames(8)
+		_interaction.refresh_target()
+		return true
 	return false
 
 
