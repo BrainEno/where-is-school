@@ -516,7 +516,12 @@ func _check_route() -> void:
 		"E: the route names a place the run has not reached.")
 	flags.data[StoryFlags.CURRENT_LOCATION] = "laboratory"
 	rows = JournalRoute.compose(locations, flags)
-	_expect(not _route_ids(rows).has(&"laboratory"), "E: a place without a name is on the route.")
+	# NAMING-001 is fixed: place.laboratory exists now, so a run standing in the
+	# laboratory must see it on the route. The old expectation pinned the missing
+	# name itself and was flipped when the name landed (place_locale_test now
+	# guarantees every location ships both names).
+	_expect(_route_ids(rows).has(&"laboratory"),
+		"E: the laboratory is still missing from the route.")
 	# A false flag is a place not reached.
 	var unset := Flags.new()
 	unset.data[StoryFlags.STREET_ARRIVED] = false

@@ -555,15 +555,19 @@ func _check_one_exit(source: String, source_scene: String, exit_data: Dictionary
 		return
 	# Read before any frame runs: this is the transform the host handed the body.
 	var landed := _player.global_position
+	var arrival_marker := _host.get_current().get_spawn(spawn_id)
+	if arrival_marker == null:
+		_failures.append("%s: '%s' has no spawn '%s'." % [label, scene, String(spawn_id)])
+		return
 	# TRANS-001, the runtime half: a marker that declares its heading must actually turn
 	# the body, not only carry the metadata. The static facing test pins the declarations
 	# (`location_entry_facing_test.gd`); this pins the handoff, so a regression in
 	# `teleport()`/`face_toward()` or in the order the host applies them shows up as a
 	# real facing on a real arrival. The dot threshold is the audit's own figure.
-	var declares := bool(marker.get_meta("entry_facing", false)) \
-		or not marker.global_basis.is_equal_approx(Basis.IDENTITY)
+	var declares: bool = bool(arrival_marker.get_meta("entry_facing", false)) \
+		or not arrival_marker.global_basis.is_equal_approx(Basis.IDENTITY)
 	if declares:
-		var expected := -marker.global_basis.z
+		var expected := -arrival_marker.global_basis.z
 		expected.y = 0.0
 		if expected.length_squared() > 0.5:
 			var actual := _player.get_facing_direction()
