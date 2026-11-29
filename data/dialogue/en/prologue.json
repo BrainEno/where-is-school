@@ -2152,6 +2152,48 @@
           ]
         }
       ]
+    },
+    "q_doodle": {
+      "start": "qd_1",
+      "nodes": [
+        {
+          "id": "qd_1",
+          "speaker": "protagonist",
+          "text": "The block you inked out on your desk. What was it?",
+          "next": "qd_2"
+        },
+        {
+          "id": "qd_2",
+          "speaker": "q",
+          "text": "You actually went over and looked? That was a monthly test. Forty-seven. Inking it out took me a whole lesson - more attention than I ever paid the board.",
+          "next": "qd_3"
+        },
+        {
+          "id": "qd_3",
+          "speaker": "q",
+          "text": "Don't copy me, though. You look like someone who wraps his textbooks in paper covers.",
+          "next": "qd_4"
+        },
+        {
+          "id": "qd_4",
+          "speaker": "protagonist",
+          "text": "I was just passing.",
+          "next": "qd_5"
+        },
+        {
+          "id": "qd_5",
+          "speaker": "q",
+          "text": "Sure you were. Passing people always stare at somebody else's desk for half a lesson.",
+          "next": null,
+          "effects": [
+            {
+              "type": "set_flag",
+              "flag": "q_doodle_told",
+              "value": true
+            }
+          ]
+        }
+      ]
     }
   }
 }

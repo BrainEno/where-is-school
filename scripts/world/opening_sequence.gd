@@ -2,10 +2,11 @@ class_name OpeningSequence
 extends Node
 ## Authored beat director for the biology-class prologue.
 ##
-## It owns *sequencing*: waking up, letting Q start talking, waiting for the
-## schoolbag discovery, presenting the expectation beat, ringing the bell,
-## bringing the substitute in - and then handing the player over to the places they
-## walk through.
+## It owns *sequencing*: waking up, letting Q start talking, presenting the
+## expectation beat, ringing the bell, bringing the substitute in - and then handing
+## the player over to the places they walk through. The schoolbag is not a step any
+## more: the search stays a free-roam interaction, the director replays Q's shared
+## reply when it happens, and nothing about the lesson waits on it.
 ##
 ## The position in that sequence is **not remembered anywhere**: each step names the
 ## story flag that proves it is done, and the director runs the first step whose flag
@@ -76,6 +77,28 @@ var _saves := OpeningSave.new()
 ## ask for is the only thing standing between them and losing the session (ADR 0005).
 var autosave_enabled: bool = true
 
+## The substitute-teacher event, as one explicit state machine over the story flags.
+##
+## The beats move it forward one state at a time; the flags remain the durable
+## memory, and this live view is re-derived from them at boot, so a resumed game
+## starts in the state its flags describe and never replays a transition. The five
+## states, in order:
+##
+## - `GATED` — the story precondition is unmet: Q's key conversation has not run to
+##   its end, so the lesson cannot assemble itself yet. The player explores freely.
+## - `QUEUED` — the talk is done; the event is queued behind whatever steps remain.
+## - `WAITING` — the bell beat has begun its lead-in (`PrologueBeats.BELL_LEAD_IN`);
+##   the room is settling and the player still holds the controls.
+## - `ENTERING` — N has been shown at the door and is walking `NEntryPath`; the
+##   player keeps the controls and may still leave through the rear door.
+## - `DONE` — `class_dismissed` (or `skipped_class`): the event ran once and closed.
+enum SubstitutePhase { GATED, QUEUED, WAITING, ENTERING, DONE }
+
+## Emitted once per actual change; the phases never repeat or go backwards.
+signal substitute_phase_changed(phase: SubstitutePhase)
+
+var _substitute_phase: SubstitutePhase = SubstitutePhase.GATED
+
 ## The prologue, in order. Each step is identified by the flag that proves it is
 ## done; see `next_step()` and `PrologueSteps`.
 const STEPS: Array[StringName] = PrologueSteps.STEPS
@@ -142,6 +165,7 @@ func _ready() -> void:
 	else:
 		_prepare_resume()
 	sync_player_locks()
+	sync_substitute_phase()
 
 	if not _load_start_location():
 		return
@@ -230,6 +254,7 @@ func _start_from_save(world: Dictionary) -> void:
 	if not _saves.load_world(world, _catalog, _locations, _player, _game_state()):
 		_load_start_location()
 	sync_player_locks()
+	sync_substitute_phase()
 	if autostart:
 		_fade_in_and_start()
 
@@ -321,6 +346,65 @@ func is_step_done(step: StringName) -> bool:
 	return PrologueSteps.is_done(step, _has_flag)
 
 
+# --- The substitute-teacher event state --------------------------------------
+
+
+## The live state of the classroom's substitute event (see `SubstitutePhase`).
+func substitute_phase() -> SubstitutePhase:
+	return _substitute_phase
+
+
+## Re-derives the phase from the story flags. Boot and resume both come through
+## here, so a restored save lands in the state its flags describe and no transition
+## is replayed on the way back in.
+func sync_substitute_phase() -> void:
+	if is_step_done(&"substitute"):
+		_set_substitute_phase(SubstitutePhase.DONE)
+	elif is_step_done(&"expectation"):
+		# The bell beat owns the clock from here on; a resumed run starts it again
+		# from its top, lead-in included.
+		_set_substitute_phase(SubstitutePhase.WAITING)
+	elif is_step_done(&"q_wake"):
+		_set_substitute_phase(SubstitutePhase.QUEUED)
+	else:
+		_set_substitute_phase(SubstitutePhase.GATED)
+
+
+func _set_substitute_phase(phase: SubstitutePhase) -> void:
+	if phase == _substitute_phase:
+		return
+	_substitute_phase = phase
+	substitute_phase_changed.emit(phase)
+
+
+## The bell beat calls this when its lead-in begins: the event is now explicitly
+## waiting, and the player still holds the controls.
+func note_classroom_waiting() -> void:
+	_set_substitute_phase(SubstitutePhase.WAITING)
+
+
+## The substitute beat calls this when N is shown at the door: the entrance
+## performance is running.
+func note_substitute_entering() -> void:
+	_set_substitute_phase(SubstitutePhase.ENTERING)
+
+
+## The schoolbag search no longer has a step of its own; this replays Q's shared
+## reply when the search happens, with exactly the old beat's guards: only before
+## the bell has rung, never twice, and never over a talk the player started first.
+func _play_book_talk() -> void:
+	if _has_flag(StoryFlags.Q_BOOK_TALK_DONE) or is_step_done(&"bell") \
+			or _has_flag(StoryFlags.SKIPPED_CLASS):
+		return
+	await begin_beat()
+	# The player may have asked Q through the room's own anchor while this waited
+	# for the lock; the shared reply must not start a second time.
+	if not _has_flag(StoryFlags.Q_BOOK_TALK_DONE) and _has_flag(StoryFlags.TEXTBOOK_MISSING) \
+			and not is_step_done(&"bell") and not _has_flag(StoryFlags.SKIPPED_CLASS):
+		await play_conversation(&"q_after_bag")
+	end_beat()
+
+
 ## Re-applies the one exit prompt the story rewrites. The work lives in
 ## `LocationFlow`, but the director is the node a test (and any future debug tool)
 ## already holds, so this stays as the entry point it always was.
@@ -341,8 +425,6 @@ func _run_step(step: StringName) -> void:
 			await _beat_wake()
 		&"q_wake":
 			await _beat_q_wake()
-		&"bag":
-			await _beat_bag()
 		&"expectation":
 			await _beat_expectation()
 		&"bell":
@@ -373,11 +455,6 @@ func _beat_wake() -> void:
 ## Beat B: Q walks over (`QIntroApproach`) and starts talking.
 func _beat_q_wake() -> void:
 	await _beats.q_wake()
-
-
-## Beats C/D: the bag, its reminder, and the fallback for a bag never searched.
-func _beat_bag() -> void:
-	await _beats.bag()
 
 
 ## Beat E: the imagined lesson, or its recorded skip.
@@ -475,13 +552,14 @@ func play_conversation(conversation_id: StringName) -> void:
 ##
 ## `SceneTree.create_timer()` keeps counting through a pause unless it is told not to,
 ## and every wait in the prologue used that default. The pause menu pauses the tree, so
-## the beats went on timing themselves behind it: a player who spent the bag step in
-## the menu or the settings for `PrologueBeats.BAG_WAIT_LIMIT` seconds came back to a bag step that
-## had already given up, and the expectation beat - which needs the bag to have been
-## searched - was gone for the rest of the run. Q's bag reminder could likewise start
-## its conversation while the menu was still open. The fades never had this problem:
-## they are node tweens, and those already stop with the tree. Every authored wait goes
-## through here so the two clocks agree.
+## the beats went on timing themselves behind it: a player who spent the removed bag
+## step's long fallback in the menu or the settings came back to a step that had already
+## given up, and the expectation beat - which needed the bag to have been searched - was
+## gone for the rest of the run. Q's bag reminder could likewise start its conversation
+## while the menu was still open. The fades never had this problem: they are node
+## tweens, and those already stop with the tree. Every authored wait goes through here
+## so the two clocks agree - the bell's lead-in, N's entrance delay and the pauses
+## inside conversations all hold story time.
 func wait_seconds(seconds: float) -> void:
 	await get_tree().create_timer(seconds, false).timeout
 
@@ -578,13 +656,22 @@ func _on_locale_changed(_locale: String) -> void:
 func _on_story_flag_changed(flag: StringName, _previous: Variant, value: Variant) -> void:
 	if flag == StoryFlags.OBJECTIVE_KEY:
 		_hud.set_objective(String(value))
-	elif flag == StoryFlags.CLASS_DISMISSED:
+	elif flag == StoryFlags.Q_FIRST_TALK_DONE and bool(value):
+		# Q's key conversation has run to its end: the substitute event is queued.
+		_set_substitute_phase(SubstitutePhase.QUEUED)
+	elif flag == StoryFlags.TEXTBOOK_MISSING and bool(value):
+		# The schoolbag was searched. The reply is a fire-and-forget beat: it waits
+		# for the inspection text and anything else the player had open, exactly as
+		# the removed bag step did.
+		_play_book_talk()
+	elif flag == StoryFlags.CLASS_DISMISSED or flag == StoryFlags.SKIPPED_CLASS:
 		if _flow != null:
 			_flow.update_exit_prompt()
+		_set_substitute_phase(SubstitutePhase.DONE)
 
 
-## Waits until `flag` is set or `limit_seconds` of story time have passed (the bag
-## step's fallback clock; `PrologueBeats.wait_for_flag`).
+## Waits until `flag` is set or `limit_seconds` of story time have passed (the beats'
+## shared pause-aware flag wait; `PrologueBeats.wait_for_flag`).
 func _wait_for_flag(flag: StringName, limit_seconds: float) -> void:
 	await _beats.wait_for_flag(flag, limit_seconds)
 

@@ -10,9 +10,12 @@ extends RefCounted
 ## The prologue, in order. Each step is identified by the flag that proves it is done.
 ## The imagined lesson (`expectation`) comes straight after Q's talk, because it is chosen
 ## inside that talk (round 7: 「去想象B」 after Q describes B) and normally plays in the Q
-## beat; the bag follows. Before, it waited for the bag search.
+## beat. There is no bag step: searching the schoolbag is a free-roam interaction now, and
+## the bell - then the substitute - follows the talk directly (the classroom-event
+## rework). The schoolbag keeps its search, its inspection, its flag and Q's shared
+## reply; none of them gates the lesson any more.
 const STEPS: Array[StringName] = [
-	&"wake", &"q_wake", &"expectation", &"bag", &"bell", &"substitute",
+	&"wake", &"q_wake", &"expectation", &"bell", &"substitute",
 ]
 
 
@@ -55,24 +58,22 @@ static func is_done(step: StringName, has_flag: Callable) -> bool:
 ## True when the flag that proves `step` itself happened is set.
 ##
 ## This table is the prologue's only memory. Two steps share `met_q` because the
-## wake has no flag of its own and cannot outlive Q's first line. The bag step closes
-## either way the player can close it - the bag searched, or the fallback run out - and
-## the expectation beat is either played or skipped because the player did not choose to
-## picture B; each of those has its own flag, so nothing the player did not do is ever
-## claimed. A searched bag (a later step) closes the expectation step too: a save made
-## before the reorder, with the bag searched and the scene not yet played, does not get it.
-## `substitute` ends at `class_dismissed` rather than at `n_arrived`, because N arriving
-## without the conversation that dismisses the class would leave the door locked forever.
-## It also ends at `skipped_class`: a player who left through the rear door before the
-## lesson (`ClassroomAnomalies`) skipped the bell and the substitute, and by the rule above
-## everything before them.
+## wake has no flag of its own and cannot outlive Q's first line. The expectation
+## beat is either played or skipped because the player did not choose to picture B;
+## each of those has its own flag, so nothing the player did not do is ever claimed.
+## A searched bag claims no step: the schoolbag is an interaction, not a rung of the
+## ladder, and `textbook_missing` proves nothing about where the player is. The old
+## `bag_wait_expired` (the removed step's fallback flag) is likewise no proof of
+## anything; a save that carries it simply resumes at whichever step is genuinely
+## pending. `substitute` ends at `class_dismissed` rather than at `n_arrived`,
+## because N arriving without the conversation that dismisses the class would leave
+## the door locked forever. It also ends at `skipped_class`: a player who left
+## through the rear door before the lesson (`ClassroomAnomalies`) skipped the bell
+## and the substitute, and by the rule above everything before them.
 static func is_proved(step: StringName, has_flag: Callable) -> bool:
 	match step:
 		&"wake", &"q_wake":
 			return bool(has_flag.call(StoryFlags.MET_Q))
-		&"bag":
-			return bool(has_flag.call(StoryFlags.TEXTBOOK_MISSING)) \
-				or bool(has_flag.call(StoryFlags.BAG_WAIT_EXPIRED))
 		&"expectation":
 			return bool(has_flag.call(StoryFlags.EXPECTATION_PLAYED)) \
 				or bool(has_flag.call(StoryFlags.EXPECTATION_SKIPPED))

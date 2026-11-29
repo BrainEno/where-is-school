@@ -85,6 +85,11 @@
     "recall": {
       "entry_id": "recall_desk_groove",
       "text": "You know the groove. Your arm has been in it for a long time. That is as much as you can say about it."
+    },
+    "record": {
+      "entry_id": "own_desk_scratched_name",
+      "source": "observed",
+      "text": "A name was cut into your desk with a compass point and then scratched back out. You cannot tell when it was left there, or whether you were the one who left it."
     }
   },
   "classroom_teacher_desk": {
@@ -128,5 +133,72 @@
     "source": "observed",
     "text": "This door never opens, unless special means are used.",
     "repeat_text": "This door never opens, unless special means are used."
+  },
+  "classroom_clock": {
+    "title": "The classroom clock",
+    "prompt": "Look at the clock",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "The hands sit exactly at nine o'clock, both squared up, as if the hour had been waiting for you. Outside, the light through the glass is late-afternoon orange, and the timetable calls this first period. The clock and the window cannot both be telling the truth. You do remember it reading nine when you woke up - though 'remember' has not been the most reliable word this morning.",
+    "repeat_text": "Still exactly nine o'clock. That much, at least, has not changed.",
+    "record": {
+      "entry_id": "clock_nine_against_the_light",
+      "source": "observed",
+      "text": "The classroom clock reads nine o'clock, but the light outside looks like late afternoon. At least one of them is wrong."
+    }
+  },
+  "classroom_q_desk": {
+    "title": "Q's desk",
+    "prompt": "Look at Q's desk",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "Ballpoint lines cover the whole desktop: a small figure someone has given a beard to, sums crossed out and rewritten until they run together into one grey patch, and one block inked over so thoroughly that whatever was underneath is never coming back. In the far corner, in very small handwriting, two characters. You lean in. You still cannot read them.",
+    "repeat_text": "The same lines. The inked-out patch looks bigger than a moment ago, which is not possible.",
+    "record": {
+      "entry_id": "q_desk_doodles",
+      "source": "observed",
+      "text": "Q's desktop is covered in ballpoint doodles: a bearded little figure, sums crossed out and rewritten, one patch inked over completely."
+    },
+    "effects": [
+      {
+        "type": "set_flag",
+        "flag": "q_desk_seen",
+        "value": true
+      }
+    ]
+  },
+  "classroom_stationery": {
+    "title": "Your own things",
+    "prompt": "Look at the things on your desk",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "A pen with no cap and tooth marks on the barrel. Half an eraser, cut clean, the other half gone who knows where. A soft plastic ruler bent past ever lying flat again. All of it apparently yours - you recognize the tooth marks - and still you go through the pieces one by one, like luggage somebody else packed.",
+    "repeat_text": "The capless pen, the half eraser, the bent ruler. Nothing has arrived and nothing has left."
+  },
+  "classroom_classmate_desk": {
+    "title": "The classmate's desk",
+    "prompt": "Look at the classmate's desk",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "A biology textbook lies open across the desk, one corner of the page folded in, the spine cracked from being held open at the same place. Beside it stands another copy of the same book, closed, in a brown-paper cover with titles pencilled down the spine. He has the book. He even has it out, as if he means to come back and continue exactly from the fold.",
+    "repeat_text": "The textbook is still open at the fold. He still has not come back for it.",
+    "record": {
+      "entry_id": "classmate_has_textbook",
+      "source": "observed",
+      "text": "The classmate next to you has a biology textbook, open on his desk, and no sign of him. Yours is the one that is missing."
+    }
+  },
+  "classroom_empty_desk": {
+    "title": "The empty desk",
+    "prompt": "Look at the empty desk",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "The chair is pushed all the way in, the desktop bare except for a film of dust no hand has broken. Whoever sits here did not come this morning - or left before you woke, or never belonged to this classroom at all. You have not seen a register anywhere, and you still catch yourself counting one name short.",
+    "repeat_text": "Still empty. The dust is undisturbed, and the chair is exactly where it was.",
+    "record": {
+      "entry_id": "empty_desk_absent",
+      "source": "observed",
+      "text": "One desk in the classroom sits empty: chair pushed in, dust on the desktop, nobody in it this morning."
+    }
   }
 }

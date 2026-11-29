@@ -23,13 +23,23 @@ const Q_FIRST_TALK_DONE: StringName = &"q_first_talk_done"
 ## hidden and disabled until this is set and Q's first conversation counts as finished
 ## (`BPresence.is_introduced()`) (#171).
 const B_ON_STAGE: StringName = &"b_on_stage"
-## bool: the schoolbag has been searched and the textbook is missing.
+## bool: the schoolbag has been searched and the textbook is missing. This is an
+## interaction result now, not a step: it gates nothing in the prologue (Q's shared
+## reply follows it through `OpeningSequence._play_book_talk()`), but the score, the
+## route table and Q's conversations still read it.
 const TEXTBOOK_MISSING: StringName = &"textbook_missing"
-## bool: the bag step's fallback ran out before the bag was searched. Closes the bag
-## step without claiming a search: `textbook_missing` stays false and nothing is
-## recorded. Absent (false) in saves written before #144; the director then reads the
-## later steps' flags instead (`OpeningSequence.is_step_done()`).
+## bool: legacy save-compat only. It was the removed bag step's fallback flag (the
+## search never happened and the wait ran out). No code reads it any more - the step
+## table proves steps by their own flags - but saves written before the classroom-event
+## rework carry it, so the constant stays for them.
 const BAG_WAIT_EXPIRED: StringName = &"bag_wait_expired"
+## bool: the player has looked closely at Q's desk (the desk inspection). One of the
+## two requirements for the doodle conversation (`q_doodle`); Q mentioning it once
+## (`Q_DOODLE_TOLD`) retires the reply for the rest of the run.
+const Q_DESK_SEEN: StringName = &"q_desk_seen"
+## bool: Q has answered the doodle question once (`q_doodle`). The route falls back to
+## his ordinary conversations after it.
+const Q_DOODLE_TOLD: StringName = &"q_doodle_told"
 ## bool: the player inspected the wooden set square.
 const SAW_SET_SQUARE: StringName = &"saw_set_square"
 ## bool: the subjective expectation beat has been presented.

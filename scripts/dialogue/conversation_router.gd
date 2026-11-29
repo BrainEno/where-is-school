@@ -21,6 +21,13 @@ const ROUTES: Dictionary = {
 			"conversation": &"q_after_bag",
 			"requires": {StoryFlags.TEXTBOOK_MISSING: true},
 		},
+		# The doodle question: one look at Q's desk unlocks it, and Q answers it
+		# exactly once (`q_doodle_told` retires it). The `false` requirement matches
+		# an absent flag: unset means "not told yet".
+		{
+			"conversation": &"q_doodle",
+			"requires": {StoryFlags.Q_DESK_SEEN: true, StoryFlags.Q_DOODLE_TOLD: false},
+		},
 		# MET_Q is set on the first line, but interaction stays locked until the
 		# conversation ends. Legal checkpoints are after that beat, never mid-line.
 		# Keep the older flag/save contract; bag and dismissal still win above it.
@@ -120,7 +127,9 @@ static func select(route_id: StringName, flags: Dictionary) -> StringName:
 
 static func matches(requires: Dictionary, flags: Dictionary) -> bool:
 	for flag: Variant in requires.keys():
-		if flags.get(flag, null) != requires[flag]:
+		# An absent flag counts as false, so a rule may ask for "not told yet"
+		# (`{flag: false}`) without the snapshot having to carry every flag.
+		if flags.get(flag, false) != requires[flag]:
 			return false
 	return true
 

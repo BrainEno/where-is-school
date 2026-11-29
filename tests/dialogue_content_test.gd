@@ -267,7 +267,15 @@ func _check_q_studying(library: DialogueLibrary, characters: CharacterDirectory)
 		{"flags": {StoryFlags.MET_Q: true, StoryFlags.TEXTBOOK_MISSING: true}, "want": &"q_after_bag"},
 		{"flags": {StoryFlags.MET_Q: true, StoryFlags.CLASS_DISMISSED: true}, "want": &"q_after_dismissal"},
 		{"flags": {StoryFlags.TEXTBOOK_MISSING: true, StoryFlags.CLASS_DISMISSED: true}, "want": &"q_after_dismissal"},
+		# The removed bag step's fallback flag claims nothing any more: Q falls back
+		# to his studying line by MET_Q alone.
 		{"flags": {StoryFlags.BAG_WAIT_EXPIRED: true, StoryFlags.MET_Q: true}, "want": &"q_studying"},
+		# The doodle reply: one look at Q's desk unlocks it (a rule that only needs
+		# the desk to have been seen - no met_q in it), telling it retires it, and
+		# Q falls back to the studying line once it is told.
+		{"flags": {StoryFlags.Q_DESK_SEEN: true}, "want": &"q_doodle"},
+		{"flags": {StoryFlags.Q_DESK_SEEN: true, StoryFlags.Q_DOODLE_TOLD: true,
+			StoryFlags.MET_Q: true}, "want": &"q_studying"},
 	]
 	for case: Dictionary in routes:
 		var got := ConversationRouter.select(&"q", case["flags"])

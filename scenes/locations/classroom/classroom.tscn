@@ -972,6 +972,46 @@ prompt_text = "Pull the screen down"
 prompt_key = "prompt.projector_screen_down"
 radius = 0.9
 
+[node name="ClockInspect" parent="Interactables" instance=ExtResource("17_interactable")]
+position = Vector3(1.45, 1.95, -4.42)
+interact_id = &"clock"
+outline_paths = PackedStringArray("../../ClockFace", "../../ClockHourPivot/ClockHandHour", "../../ClockMinutePivot/ClockHandMinute")
+prompt_text = "Look at the clock"
+inspection_id = &"classroom_clock"
+radius = 1.2
+
+[node name="QDeskInspect" parent="Interactables" instance=ExtResource("17_interactable")]
+position = Vector3(-2.35, 0.5, 0.95)
+interact_id = &"q_desk"
+outline_paths = PackedStringArray("../../Furniture/DeskQ/Desk")
+prompt_text = "Look at Q's desk"
+inspection_id = &"classroom_q_desk"
+radius = 0.5
+
+[node name="StationeryInspect" parent="Interactables" instance=ExtResource("17_interactable")]
+position = Vector3(-1.72, 0.85, 1.14)
+interact_id = &"stationery"
+outline_paths = PackedStringArray("../../Furniture/DeskB2/Stationery/Model")
+prompt_text = "Look at the things on your desk"
+inspection_id = &"classroom_stationery"
+radius = 0.3
+
+[node name="ClassmateDeskInspect" parent="Interactables" instance=ExtResource("17_interactable")]
+position = Vector3(-4.8, 0.5, -0.8)
+interact_id = &"classmate_desk"
+outline_paths = PackedStringArray("../../Furniture/DeskA1/Desk")
+prompt_text = "Look at the classmate's desk"
+inspection_id = &"classroom_classmate_desk"
+radius = 0.5
+
+[node name="EmptyDeskInspect" parent="Interactables" instance=ExtResource("17_interactable")]
+position = Vector3(-1.6, 0.5, 3.4)
+interact_id = &"empty_desk"
+outline_paths = PackedStringArray("../../Furniture/DeskC2/Desk")
+prompt_text = "Look at the empty desk"
+inspection_id = &"classroom_empty_desk"
+radius = 0.5
+
 [node name="SpawnPoints" type="Node3D" parent="."]
 
 [node name="PlayerStart" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]

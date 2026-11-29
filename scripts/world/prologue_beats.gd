@@ -1,7 +1,7 @@
 class_name PrologueBeats
 extends RefCounted
-## The authored beats of the biology-class prologue: waking up, Q coming over, the bag,
-## the imagined lesson, the bell and the substitute teacher.
+## The authored beats of the biology-class prologue: waking up, Q coming over, the
+## imagined lesson, the bell and the substitute teacher.
 ##
 ## Split out of `OpeningSequence` (issue #223). The director still decides *which* beat
 ## runs (`PrologueSteps`, from the story flags), holds the beat lock, plays conversations
@@ -12,6 +12,10 @@ extends RefCounted
 ##
 ## Each beat checks its own flag first and returns when the story says it already
 ## happened: a resumed game never sees a beat twice.
+##
+## There is no bag beat. Searching the schoolbag is a free-roam interaction now; the
+## director replays Q's shared reply when the search happens, and the bell - then the
+## substitute - follows the talk directly. Nothing about the lesson waits on the bag.
 
 const WAKE_FADE_SECONDS := 3.0
 const WAKE_SETTLE_SECONDS := 2.0
@@ -27,8 +31,6 @@ const BELL_LEAD_IN := 6.0
 ## this lands on the second phrase, which is when someone in the room would talk over it.
 ## `tests/bell_sound_test.py` pins the buffer length this assumes.
 const BELL_SPEAK_AFTER_SECONDS := 4.6
-## Hard fallback so a player who never opens the bag still reaches the lesson.
-const BAG_WAIT_LIMIT := 95.0
 ## How often a flag wait looks again, in story seconds.
 const FLAG_POLL_SECONDS := 0.25
 
@@ -118,28 +120,6 @@ func q_wake() -> void:
 	_director.end_beat()
 
 
-## Beats C/D: the player looks around; nobody prompts them about the bag.
-## If they check the bag, Q is just beside the desk. Let him ask before the imagined
-## lesson starts, rather than making the player catch him in its short lead-in.
-## If they never check, the fallback claims neither a search nor a conversation. A
-## player who left through the rear door meanwhile closed the step that way instead.
-func bag() -> void:
-	await wait_for_flag(StoryFlags.TEXTBOOK_MISSING, BAG_WAIT_LIMIT)
-	if _has_flag(StoryFlags.SKIPPED_CLASS):
-		return
-	if not _has_flag(StoryFlags.TEXTBOOK_MISSING):
-		_game_state.set_flag(StoryFlags.BAG_WAIT_EXPIRED, true)
-		return
-	if not _director.is_b_introduced() or _has_flag(StoryFlags.Q_BOOK_TALK_DONE):
-		return
-	# Wait for the bag text to close. If the player managed to ask Q in the
-	# meantime, the shared reply has already played and should not start again.
-	await _director.begin_beat()
-	if not _has_flag(StoryFlags.Q_BOOK_TALK_DONE):
-		await _director.play_conversation(&"q_after_bag")
-	_director.end_beat()
-
-
 ## Beat E: expectation, clearly framed as imagination. It plays only when the player
 ## chose to picture B after Q described her, and normally that already happened at the
 ## end of the Q beat. This step is the fallback for a run that stopped in between (a Q talk
@@ -182,8 +162,19 @@ func _imagine_b() -> void:
 		score.set_imagining(false)
 
 
+## Beat F: the bell. The waiting phase before it belongs to the player: the lead-in
+## runs on the story clock with no beat held, so conversations, inspections and
+## wandering all stay legal. The room only takes the controls back when the bell
+## itself rings, and `begin_beat()` yields to whatever the player had started - a
+## talk or a text that is still open is never interrupted by the bell.
 func bell() -> void:
 	if _has_flag(StoryFlags.BELL_RUNG):
+		return
+	# The class event is now explicitly waiting: the bell, then the substitute, are
+	# queued behind this lead-in and nothing else.
+	_director.note_classroom_waiting()
+	await _director.wait_seconds(BELL_LEAD_IN)
+	if _has_flag(StoryFlags.SKIPPED_CLASS):
 		return
 	await _director.begin_beat()
 	_game_state.set_flag(StoryFlags.BELL_RUNG, true)
@@ -221,6 +212,9 @@ func substitute() -> void:
 	# already put that N at the lectern, when the room was entered.
 	if not _has_flag(StoryFlags.N_ARRIVED):
 		await _director.begin_beat()
+		# The entrance performance starts here: N is shown at the door and walks the
+		# path while the player keeps the controls.
+		_director.note_substitute_entering()
 		actor.place_at(points[0], points[1])
 		_director.end_beat()
 

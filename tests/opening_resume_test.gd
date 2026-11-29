@@ -36,14 +36,15 @@ extends SceneTree
 ##
 ## And the prologue's progress survives a real save file (issue #144):
 ##
-## 8. **Both ways through the bag step finish the prologue** — picturing B in `q_wake` and
-##    searching the bag, and neither, so the imagined lesson is skipped and the 95 s fallback
-##    closes the bag step. After N dismisses the class nothing
+## 8. **Both ways through the waiting phase finish the prologue** — picturing B in `q_wake`
+##    and searching the schoolbag during the wait, and neither: the imagined lesson is
+##    skipped when B was not pictured, and the bell's lead-in closes the wait either way,
+##    search or no search. After N dismisses the class nothing
 ##    is pending, `Session.is_at_rest()` agrees, and Save and quit writes the file. Neither
 ##    path is given a discovery, a record or an imagined scene the player did not have.
 ## 9. **The file brings the world back without replaying it**, in the classroom and on the
 ##    walkway: the world is freed, memory is cleared, Continue loads the file, and the
-##    restored world runs long enough for a replayed bag wait, bell or substitute class to
+##    restored world runs long enough for a replayed bell, entrance or substitute class to
 ##    show — none may, and the director must not go looking for N outside the classroom.
 ## 10. **Older saves** (written before the fallback left a mark) resume past the steps their
 ##    later flags prove are over, instead of reopening them.
@@ -52,11 +53,11 @@ const Harness = preload("res://tests/test_harness.gd")
 const QIntroLifecycle = preload("res://tests/q_intro_lifecycle_support.gd")
 
 const TIME_SCALE := 6.0
-## Used while a run waits out the bag step's 95 s fallback, and while a restored world is
-## watched for beats it should not replay: story time, not CI time, is what has to pass.
+## Used while a run waits out the bell's lead-in, and while a restored world is watched
+## for beats it should not replay: story time, not CI time, is what has to pass.
 const FALLBACK_TIME_SCALE := 30.0
-## Story seconds a restored world is watched for. Longer than the bag step's fallback plus
-## the bell and N's lead-in, so a resume that reopened the bag step reaches N here.
+## Story seconds a restored world is watched for. Longer than the bell's lead-in plus
+## N's walk-in, so a resume that reopened the waiting phase reaches N here.
 const RESUME_WATCH_SECONDS := 130.0
 ## Real seconds any one part of a disk case may take.
 const DISK_CASE_REAL_SECONDS := 60.0
@@ -243,7 +244,7 @@ func _scenarios() -> Array:
 		},
 		{
 			# The talk stopped at its end with the imagined lesson chosen (`imagine_b`) and
-			# not played; the step after Q plays it, and the bag fallback follows.
+			# not played; the step after Q plays it, and the bell follows.
 			"label": "Q has spoken and the player chose to picture B",
 			"flags": [StoryFlags.MET_Q, StoryFlags.Q_FIRST_TALK_DONE, StoryFlags.IMAGINE_B_CHOSEN],
 			"expect_next": &"expectation",
@@ -287,9 +288,9 @@ func _scenarios() -> Array:
 			"expect_played": [],
 			"expect_not_played": [&"q_wake", &"expected_b", &"bell_moment", &"n_class"],
 		},
-		# The snapshots below are what saves written before #144 hold for a player who
-		# let the bag step's fallback run out: no flag says the bag step or the
-		# expectation beat is over, but the flags of the steps after them do.
+		# The snapshots below are what saves written before the classroom-event rework
+		# hold for a player who let the removed bag step's fallback run out: no flag
+		# says the expectation beat is over, but the flags of the steps after it do.
 		{
 			"label": "an older save: the bell rang without a bag search",
 			"flags": [StoryFlags.MET_Q, StoryFlags.BELL_RUNG],
@@ -375,7 +376,7 @@ func _run_scenario(scenario: Dictionary) -> void:
 
 	if _sequence.next_step() != scenario["expect_next"]:
 		# The pick is already wrong and recorded; running it would only wait out
-		# whichever step it reopened (up to the bag step's 95 s fallback).
+		# whichever step it reopened (up to the bell's lead-in).
 		await _free_scene()
 		return
 
@@ -488,8 +489,9 @@ func _has_flag(flag: StringName) -> bool:
 # --- Progress through a real save file (#144) -------------------------------------
 
 
-## Plays the prologue from Q's first line to N's dismissal - searching the bag, or never
-## touching it so the bag step's fallback has to close it - then takes the run through
+## Plays the prologue from Q's first line to N's dismissal - searching the schoolbag
+## during the wait, or never touching it; the bell closes the wait either way - then
+## takes the run through
 ## Save and quit, a freed world, cleared memory and Continue twice: once saved in the
 ## classroom, once on the walkway after leaving it.
 ##
@@ -510,7 +512,7 @@ func _check_disk_resume(searched: bool) -> void:
 	_probe = ErrorProbe.new()
 	OS.add_logger(_probe)
 
-	# Q has spoken; the imagined lesson's step is next, then the bag. `searched` is also
+	# Q has spoken; the imagined lesson's step is next, then the bell. `searched` is also
 	# the run that chose to picture B in `q_wake`. Flags first, because the director reads
 	# them in `_ready()`, then the world enters the way Continue enters it.
 	_game_state.set_flag(StoryFlags.MET_Q, true)
@@ -531,10 +533,11 @@ func _check_disk_resume(searched: bool) -> void:
 
 
 func _disk_resume_body(world: Node, searched: bool, session: Node, save: Node) -> void:
-	# A run that pictured B starts at the imagined lesson; one that did not passes that step
-	# over at once (`expectation_skipped`), so by now it waits at the bag.
+	# A run that pictured B starts at the imagined lesson; one that did not has that step
+	# skipped over at once (`expectation_skipped`) while the world boots, so by now both
+	# wait on the bell - either at the lesson's beat or at the bell's lead-in.
 	_expect(
-		_sequence.next_step() == (&"expectation" if searched else &"bag"),
+		_sequence.next_step() == (&"expectation" if searched else &"bell"),
 		"%s: the run starts at '%s'." % [_case_label, _sequence.next_step()]
 	)
 	_expect(
@@ -542,14 +545,16 @@ func _disk_resume_body(world: Node, searched: bool, session: Node, save: Node) -
 		"%s: the imagined lesson's step was not recorded as skipped." % _case_label
 	)
 	if searched:
-		# The chosen scene plays first; the bag can be searched once it is over.
+		# The chosen scene plays first; the bag can be searched once it is over, while
+		# the bell's lead-in is already running - the search delays the bell, it does
+		# not gate anything.
 		if not await _play_until(
 			func() -> bool: return _has_flag(StoryFlags.EXPECTATION_PLAYED) and _settled(), false
 		):
 			return
 		_expect(
-			_sequence.next_step() == &"bag",
-			"%s: after the imagined lesson the run is at '%s', not at the bag step."
+			_sequence.next_step() == &"bell",
+			"%s: after the imagined lesson the run is at '%s', not at the bell step."
 			% [_case_label, _sequence.next_step()]
 		)
 		var bag := _current_location(world).find_interactable(&"schoolbag")
@@ -740,8 +745,8 @@ func _continue_from_disk(session: Node) -> Node:
 
 
 ## Advances whatever is on screen until `done` holds. With `fast_until_bell`, story time
-## runs at `FALLBACK_TIME_SCALE` until the bell, which is what the bag step's fallback
-## needs, and at the usual scale afterwards so N's walk is not physics at 30x.
+## runs at `FALLBACK_TIME_SCALE` until the bell, which is what the lead-in's story-clock
+## wait needs, and at the usual scale afterwards so N's walk is not physics at 30x.
 func _play_until(done: Callable, fast_until_bell: bool) -> bool:
 	var started := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - started < int(DISK_CASE_REAL_SECONDS * 1000.0):

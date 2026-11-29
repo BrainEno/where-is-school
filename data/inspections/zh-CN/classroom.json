@@ -85,6 +85,11 @@
     "recall": {
       "entry_id": "recall_desk_groove",
       "text": "你认得那张桌子。你曾经趴在上面睡过觉，在课桌抽屉里藏过一些东西。你暂时只能想到这些，现在桌面的尺寸对你而言显得有点太小了。"
+    },
+    "record": {
+      "entry_id": "own_desk_scratched_name",
+      "source": "observed",
+      "text": "你的课桌上有一个用圆规刻出来、又被刮掉的名字。你看不出它是什么时候留下的，也看不出是不是你自己留下的。"
     }
   },
   "classroom_teacher_desk": {
@@ -128,5 +133,72 @@
     "source": "observed",
     "text": "这扇门从来不会打开，除非使用特殊的手段。",
     "repeat_text": "这扇门从来不会打开，除非使用特殊的手段。"
+  },
+  "classroom_clock": {
+    "title": "挂钟",
+    "prompt": "看看挂钟",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "指针端端正正指在九点整，像那个时刻一直在等你。窗外的光隔着玻璃是傍晚的橙色，课表上写的却是第一节。钟和窗子，总有一边在说谎。你记得醒来的时候它就是这个位置——不过「记得」这个词，今天早上已经不太可靠了。",
+    "repeat_text": "还是整整齐齐的九点整。至少这一样，今天没有变过。",
+    "record": {
+      "entry_id": "clock_nine_against_the_light",
+      "source": "observed",
+      "text": "教室挂钟指着九点整，窗外的光却像傍晚。至少有一边是错的。"
+    }
+  },
+  "classroom_q_desk": {
+    "title": "Q 的课桌",
+    "prompt": "看看 Q 的课桌",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "圆珠笔的线爬满了整个桌面：一个小人被添了胡子，几道算式划掉又写、写了又划，最后糊成一片灰；还有一块被涂得严严实实的痕迹，底下原来是什么，永远出不来了。最角落里有很小的两个字，你凑近去看，还是没认出来。",
+    "repeat_text": "还是那些线。涂黑的那一片好像比刚才更大了——这不可能。",
+    "record": {
+      "entry_id": "q_desk_doodles",
+      "source": "observed",
+      "text": "Q 的课桌面上全是圆珠笔涂鸦：长了胡子的小人、划掉重写的算式，还有一块涂得什么都看不见的黑。"
+    },
+    "effects": [
+      {
+        "type": "set_flag",
+        "flag": "q_desk_seen",
+        "value": true
+      }
+    ]
+  },
+  "classroom_stationery": {
+    "title": "你自己的东西",
+    "prompt": "看看桌上的文具",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "一支没有帽的笔，笔杆上留着牙印。半块橡皮，切口很齐，另外半块不知道去了哪里。一把软塑料尺，弯得再也躺不平了。看起来都是你的东西——牙印你认得——你还是把它们挨个点了一遍，像在清点别人收拾好的行李。",
+    "repeat_text": "没有帽的笔，半块橡皮，弯掉的尺。没有多出什么，也没有少掉什么。"
+  },
+  "classroom_classmate_desk": {
+    "title": "邻座的课桌",
+    "prompt": "看看邻座的课桌",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "一本生物课本摊在桌上，页脚折了一道，书脊在同一个地方裂开了口。旁边立着另一本一模一样的，合着，包着牛皮纸书皮，书脊上是铅笔写下的字。他有书。他甚至把书摊开了，像是随时会回来，接着折页那一行往下看。",
+    "repeat_text": "课本还摊在折页那里。他还是没有回来拿它。",
+    "record": {
+      "entry_id": "classmate_has_textbook",
+      "source": "observed",
+      "text": "邻座同学有一本生物课本，摊开在桌上，人却不在。你缺的那一本，正在他的桌上躺着。"
+    }
+  },
+  "classroom_empty_desk": {
+    "title": "空着的课桌",
+    "prompt": "看看空着的课桌",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "椅子推得很进去，桌面上一无所有，只有一层没有被人碰过的薄灰。坐这个位置的人今天早上没有来——或者说，在你醒来之前就走了，又或者，他从来不属于这间教室。你哪儿都没见到点名册，可数名字的时候，你就是觉得少了一个。",
+    "repeat_text": "还是空的。灰没有被动过，椅子也还在原来的地方。",
+    "record": {
+      "entry_id": "empty_desk_absent",
+      "source": "observed",
+      "text": "教室里有一张课桌空着：椅子推进去，桌面一层薄灰，今天早上没人坐在那里。"
+    }
   }
 }

@@ -2152,6 +2152,48 @@
           ]
         }
       ]
+    },
+    "q_doodle": {
+      "start": "qd_1",
+      "nodes": [
+        {
+          "id": "qd_1",
+          "speaker": "protagonist",
+          "text": "你桌上涂黑的那一块，原来是什么？",
+          "next": "qd_2"
+        },
+        {
+          "id": "qd_2",
+          "speaker": "q",
+          "text": "你还真凑过去看了？那是一次月考，四十七分。涂黑它花了我整整一节课——比我看黑板认真多了。",
+          "next": "qd_3"
+        },
+        {
+          "id": "qd_3",
+          "speaker": "q",
+          "text": "不过你可别学我。你这人，一看就是把课本包好书皮的那种。",
+          "next": "qd_4"
+        },
+        {
+          "id": "qd_4",
+          "speaker": "protagonist",
+          "text": "我只是路过。",
+          "next": "qd_5"
+        },
+        {
+          "id": "qd_5",
+          "speaker": "q",
+          "text": "对，路过的都会盯着别人的桌子看上半节课。",
+          "next": null,
+          "effects": [
+            {
+              "type": "set_flag",
+              "flag": "q_doodle_told",
+              "value": true
+            }
+          ]
+        }
+      ]
     }
   }
 }

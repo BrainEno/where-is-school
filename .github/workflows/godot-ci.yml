@@ -423,6 +423,16 @@ jobs:
           # Issue #166: N, once the story has walked her in, stays at the lectern through her
           # conversation, a pause, leaving and re-entering the room and a continued save.
           run_check n_presence 300 godot --headless --path . --script res://tests/n_presence_test.gd || status=1
+          # The classroom-event rework: N's entrance is its own five-state event on the
+          # director (GATED -> QUEUED -> WAITING -> ENTERING -> DONE), gated by Q's finished
+          # talk, delayed by the bell's lead-in, never waiting on the schoolbag, played
+          # exactly once, and safe to an inspection or a conversation still being read.
+          run_check prologue_substitute_entry 420 godot --headless --path . --script res://tests/prologue_substitute_entry_test.gd || status=1
+          # The prologue's interaction surface: every new classroom interaction reaches its
+          # inspection and its record exactly once, repeats read the repeat text and change
+          # nothing, the Q route answers the doodle question once, and the prompt always
+          # names the object it points at.
+          run_check prologue_interactions 420 godot --headless --path . --script res://tests/prologue_interactions_test.gd || status=1
           # Q, once the opening has walked him to QOpeningTalk, is still there (with q_talk on
           # him) when the classroom is built again: re-entry and a continued save.
           run_check q_presence 300 godot --headless --path . --script res://tests/q_presence_test.gd || status=1
