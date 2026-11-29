@@ -148,5 +148,5 @@ jobs:
           git commit -m "docs(screenshots): exploration frames from the CI capture"
           branch="${{ github.head_ref || github.ref_name }}"
           git fetch origin "$branch"
-          git rebase "origin/$branch"
+          git rebase FETCH_HEAD
           git push origin "HEAD:refs/heads/$branch"
