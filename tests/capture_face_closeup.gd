@@ -246,16 +246,20 @@ func _run() -> void:
 	var players: Array[Node] = []
 	for type: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
 		players.append_array(root.find_children("*", type, true, false))
-	var stop_usec := 0
+	var quiet := 0
 	var settle := 0
-	while settle < 40:
+	while settle < 24 and quiet < 4:
 		settle += 1
 		if AudioRelease.stop_all(players) > 0:
-			stop_usec = Time.get_ticks_usec()
+			quiet = 0
+		else:
+			quiet += 1
 		await _settle_frames(1)
-		if AudioRelease.stop_all(players) == 0 \
-				and (stop_usec == 0 or AudioRelease.mixed_since(stop_usec)):
-			break
+	if quiet < 4:
+		print(
+			"::warning title=audio teardown::the score restarted inside the settle window "
+			+ "(%d frames, %d quiet)." % [settle, quiet]
+		)
 
 	var seconds := float(_recorded) / FPS
 	_checks.expect(_recorded >= 15.0 * FPS and _recorded <= 30.0 * FPS,
