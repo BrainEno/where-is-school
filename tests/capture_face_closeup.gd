@@ -238,12 +238,24 @@ func _run() -> void:
 			"Q's %s did not settle to rest." % shape)
 
 	# Movie Maker mixes on rendered frames, not on the audio thread: stop the room
-	# and autoload players, then let the mix run before tearing the tree down.
+	# and autoload players, then let the mix run before tearing the tree down. One
+	# stop is not a finish line - a flag listener can start the score again between
+	# frames, and a playback the driver never mixed again is what the engine counts
+	# as leaked at exit (#67) - so stop, render, and repeat until a stop sticks and
+	# the frame after it has mixed.
 	var players: Array[Node] = []
 	for type: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
 		players.append_array(root.find_children("*", type, true, false))
-	if AudioRelease.stop_all(players) > 0:
-		await _frames(2)
+	var stop_usec := 0
+	var settle := 0
+	while settle < 40:
+		settle += 1
+		if AudioRelease.stop_all(players) > 0:
+			stop_usec = Time.get_ticks_usec()
+		await _settle_frames(1)
+		if AudioRelease.stop_all(players) == 0 \
+				and (stop_usec == 0 or AudioRelease.mixed_since(stop_usec)):
+			break
 
 	var seconds := float(_recorded) / FPS
 	_checks.expect(_recorded >= 15.0 * FPS and _recorded <= 30.0 * FPS,
@@ -320,3 +332,10 @@ func _frames(count: int) -> void:
 	for _index in count:
 		await process_frame
 		_recorded += 1
+
+
+## A frame pump for the shutdown wait above: real frames, so the movie writer mixes,
+## but not counted toward the recording's 15-30 s window.
+func _settle_frames(count: int) -> void:
+	for _index in count:
+		await process_frame
