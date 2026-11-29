@@ -246,6 +246,11 @@ func _run() -> void:
 	var players: Array[Node] = []
 	for type: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
 		players.append_array(root.find_children("*", type, true, false))
+	# ScoreDirector re-picks the track every frame from the player's feet, so the
+	# first stop is undone on the next one. The recording is over; let the stops stick.
+	var score := _sequence.get_node_or_null(^"ScoreDirector")
+	if score != null:
+		score.set_process(false)
 	var quiet := 0
 	var settle := 0
 	while settle < 24 and quiet < 4:
