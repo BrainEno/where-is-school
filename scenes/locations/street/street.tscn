@@ -3175,6 +3175,8 @@ destination_id = &"residential"
 
 [node name="FromCorridor" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(-7.4, 0, 15.2)
+rotation_degrees = Vector3(0, -79, 0)
+metadata/entry_facing = true
 
 [node name="FromResidential" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(10.5, 1.6, -35.4)

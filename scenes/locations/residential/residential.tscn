@@ -2028,12 +2028,16 @@ destination_id = &"alley"
 
 [node name="FromStreet" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(-14.6, 0, 13.2)
+rotation_degrees = Vector3(0, -95, 0)
+metadata/entry_facing = true
 
 [node name="FromStair" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(-9.9, 1.8, -13.6)
 
 [node name="FromAlley" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(6.0, 0, -31.0)
+rotation_degrees = Vector3(0, 180, 0)
+metadata/entry_facing = true
 
 [node name="Ambience" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("14_ambience")

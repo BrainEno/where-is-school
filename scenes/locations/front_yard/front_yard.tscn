@@ -1993,7 +1993,7 @@ destination_id = &"corridor"
 
 [node name="FromCorridor" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(-9.8, 0.6, 15.8)
-rotation_degrees = Vector3(0, -90, 0)
+rotation_degrees = Vector3(0, 90, 0)
 metadata/entry_facing = true
 metadata/entry_walk = 3.0
 

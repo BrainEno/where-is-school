@@ -711,7 +711,7 @@ def build_street():
     # because saves taken in the street name it.
     # Back from the flats the player stands on the landing, on the very stair that is the way
     # up again, so the arrival walks them down the flight and 0.9 m past its foot (round 24).
-    s.spawns = [("FromCorridor", (-7.4, 0, 15.2)),
+    s.spawns = [("FromCorridor", (-7.4, 0, 15.2), {"rotation": (0, -79, 0), "entry_facing": True}),
                 ("FromResidential", (10.5, 1.6, -35.4),
                  {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 5.8})]
     # The painted distance keeps going, but neither the asphalt nor the pavements
@@ -1026,7 +1026,7 @@ def build_front_yard():
     # gate, and the arrival walks down the three steps onto the dirt (3 m, ending 0.45 m past
     # the foot of the ramp), so the doors (the way back in) are well behind.
     s.spawns = [("FromCorridor", (-9.8, FRONT_PORCH_TOP, 15.8),
-                 {"rotation": (0, -90, 0), "entry_facing": True, "entry_walk": 3.0}),
+                 {"rotation": (0, 90, 0), "entry_facing": True, "entry_walk": 3.0}),
                 # Round 30: in through the gate's side door, facing west onto the dirt and
                 # walking clear of the wall - the arrival stood still, facing north along it.
                 ("FromStreet", (12.0, 0, d_mid),
@@ -1231,9 +1231,9 @@ def build_residential():
     ]
     s.spawns = [
         # Arrival from the street is at the head of the stairwell it comes up.
-        ("FromStreet", (-14.6, 0, 13.2)),
+        ("FromStreet", (-14.6, 0, 13.2), {"rotation": (0, -95, 0), "entry_facing": True}),
         ("FromStair", (-9.9, 1.8, -13.6)),
-        ("FromAlley", (6.0, 0, -31.0)),
+        ("FromAlley", (6.0, 0, -31.0), {"rotation": (0, 180, 0), "entry_facing": True}),
     ]
     return s
 
@@ -1314,7 +1314,7 @@ def build_alley():
     ]
     s.exits = [
         {"name": "BackToCourtyard", "pos": (0.0, 0.9, 12.5), "id": "alley_back_to_courtyard",
-         "prompt_key": "prompt.back_to_street", "radius": 1.4,
+         "prompt_key": "prompt.back_to_courtyard", "radius": 1.4,
          "support": ("../../MouthPierWest", "../../MouthPierEast", "../../MouthCourtyardLight"),
          "outline": ("MouthPierWest", "MouthPierEast", "MouthLintel", "MouthCourtyardLight"),
          "scene": "res://scenes/locations/residential/residential.tscn", "spawn": "FromAlley",
@@ -1327,7 +1327,7 @@ def build_alley():
          "id_dest": "playground"},
     ]
     s.spawns = [
-        ("FromCourtyard", (0.0, 0, 10.5)),
+        ("FromCourtyard", (0.0, 0, 10.5), {"rotation": (0, 0, 0), "entry_facing": True}),
         # Round 36: the yard gate is a doorway arrival: the body takes the lane's heading
         # (+Z, into the alley) and walks 2 m clear of the gate before control returns,
         # whatever heading the moment of pressing E left. The pair's other end (the court's
@@ -1639,9 +1639,9 @@ def build_playground(for_courtyard_view: bool = False):
         # Arrival from classroom window curtain fall: lands on top of the blue container.
         ("FromSchool", (12.0, 2.6, -15.5)),
         # Out of the building site's gate, on the yard side of it.
-        ("FromSite", (-21.6, 0, 13.2)),
+        ("FromSite", (-21.6, 0, 13.2), {"rotation": (0, -90, 0), "entry_facing": True}),
         # Back from the container yard, behind the blue container.
-        ("FromContainerYard", (13.0, 0, -17.6)),
+        ("FromContainerYard", (13.0, 0, -17.6), {"rotation": (0, 180, 0), "entry_facing": True}),
         # Round 26: back from the grove, in the strip east of the container, facing south
         # onto the court; the arrival walks 2.4 m out from under the exit.
         ("FromGrove", (18.6, 0, -17.9),
@@ -1777,7 +1777,7 @@ def build_north_grove():
         ("FromFrontYard", (-0.6, 0, -19.2),
          {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 1.6}),
         ("FromPlayground", (-23.8, 0, -18.85),
-         {"rotation": (0, -90, 0), "entry_facing": True, "entry_walk": 2.6}),
+         {"rotation": (0, 90, 0), "entry_facing": True, "entry_walk": 2.6}),
         # Round 28, corrected in round 30: back out of the gym's door, walking SOUTH down
         # the east leg toward the mouth - the arrival must leave the door it came through
         # behind it (the round-26 pattern; facing north walked it into the door again).

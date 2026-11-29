@@ -150,6 +150,19 @@ jobs:
           # is checked against a real navigation server in `tests/navigation_test.gd`.
           python3 tests/nav_map_util_test.py
 
+      - name: Check every door leads where its prompt says, and arrives facing away
+        shell: bash
+        run: |
+          # Scene-connection continuity (TRANS-001, NAMING-001, NAMING-002). Four rules over the
+          # scene files and the locale tables: every valid exit's destination spawn sets an explicit
+          # heading (an identity rotation with no entry_facing keeps the previous room's facing);
+          # a door into a room has a door back (one-way links are listed in the test with a reason);
+          # every registered location has a place.<id> name in each language, with no duplicate or
+          # orphan keys; and each door's prompt names the room it leads to. The engine-side check of
+          # the same heading rule is `_check_arrival_heading` in tests/location_transition_test.gd.
+          # Standard library only, so it runs on the system Python like the checks above.
+          python3 tests/connection_contract_test.py
+
       - name: Check the model library check itself
         shell: bash
         run: |

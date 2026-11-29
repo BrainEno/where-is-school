@@ -932,7 +932,8 @@ def build() -> Scene:
                light_energy="1.4", omni_range="22.0", omni_attenuation="0.8")
 
     s.node("SpawnPoints", root, "Node3D")
-    s.node("FromContainerYard", "SpawnPoints", "Marker3D", groups=["spawn_point"], position=v3(SPAWN))
+    s.node("FromContainerYard", "SpawnPoints", "Marker3D", groups=["spawn_point"], position=v3(SPAWN),
+           rotation_degrees=v3((0, -90, 0)), **{"metadata/entry_facing": "true"})
 
     s.node("Interactables", root, "Node3D")
     s.node("BackToContainerYard", "Interactables", instance=exit_scene,

@@ -920,9 +920,12 @@ def build() -> Scene:
                mesh=port_crane, material_override=crane_mat, cast_shadow="0")
 
     s.node("SpawnPoints", root, "Node3D")
-    s.node("FromPlayground", "SpawnPoints", "Marker3D", groups=["spawn_point"], position=v3(SPAWN))
+    # The arrival heading is declared, not inherited (LocationHost ENTRY_FACING_META).
+    s.node("FromPlayground", "SpawnPoints", "Marker3D", groups=["spawn_point"], position=v3(SPAWN),
+           rotation_degrees=v3((0, 0, 0)), **{"metadata/entry_facing": "true"})
     s.node("FromPort", "SpawnPoints", "Marker3D", groups=["spawn_point"],
-           position=v3((TRUCK_TAIL_X + 1.6, 0, TRUCK_Z)))
+           position=v3((TRUCK_TAIL_X + 1.6, 0, TRUCK_Z)),
+           rotation_degrees=v3((0, -90, 0)), **{"metadata/entry_facing": "true"})
 
     s.node("Interactables", root, "Node3D")
     s.node("BackToPlayground", "Interactables", instance=exit_scene, position=v3((GAP_X, 0.9, Z_MAX - 0.6)),
