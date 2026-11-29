@@ -568,6 +568,7 @@ jobs:
           run_check step_up 420 godot --headless --path . --script res://tests/step_up_test.gd || status=1
           run_check navigation 420 godot --headless --path . --script res://tests/navigation_test.gd || status=1
           run_check location_transition 420 godot --headless --path . --script res://tests/location_transition_test.gd || status=1
+          run_check entry_cue 420 godot --headless --path . --script res://tests/entry_cue_test.gd || status=1
           # Ten rounds of switching between all six locations, measuring the navigation
           # map after every single switch: the frames it took to synchronize, the map's
           # iteration id either side, the regions on the map, and the offset of the spawn
