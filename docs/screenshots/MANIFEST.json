@@ -19,6 +19,10 @@
       "owner": "tests/capture_dialogue_identity.gd"
     },
     {
+      "path": "exploration",
+      "owner": "docs/screenshots/exploration/README.md"
+    },
+    {
       "path": "map_art",
       "owner": "docs/screenshots/map_art/README.md"
     },
