@@ -2,10 +2,10 @@ class_name OpeningSequence
 extends Node
 ## Authored beat director for the biology-class prologue.
 ##
-## It owns *sequencing*: waking up, letting Q start talking, waiting for the
-## schoolbag discovery, presenting the expectation beat, ringing the bell,
-## bringing the substitute in - and then handing the player over to the places they
-## walk through.
+## It owns *sequencing*: waking up, letting Q start talking, presenting the
+## expectation beat, ringing the bell, bringing the substitute in - and then handing
+## the player over to the places they walk through. The schoolbag is optional room
+## content, not a step (`PrologueSteps.STEPS`, `NEntryEvent`).
 ##
 ## The position in that sequence is **not remembered anywhere**: each step names the
 ## story flag that proves it is done, and the director runs the first step whose flag
@@ -341,8 +341,6 @@ func _run_step(step: StringName) -> void:
 			await _beat_wake()
 		&"q_wake":
 			await _beat_q_wake()
-		&"bag":
-			await _beat_bag()
 		&"expectation":
 			await _beat_expectation()
 		&"bell":
@@ -375,11 +373,6 @@ func _beat_q_wake() -> void:
 	await _beats.q_wake()
 
 
-## Beats C/D: the bag, its reminder, and the fallback for a bag never searched.
-func _beat_bag() -> void:
-	await _beats.bag()
-
-
 ## Beat E: the imagined lesson, or its recorded skip.
 func _beat_expectation() -> void:
 	await _beats.expectation()
@@ -389,6 +382,9 @@ func _beat_bell() -> void:
 	if is_step_done(&"bell"):
 		return
 	await _beats.bell()
+	# A refused ring leaves nothing to settle: Q has no bell lines to finish.
+	if not _has_flag(StoryFlags.BELL_RUNG):
+		return
 	# Q finishes his bell lines before moving back to his desk. Settle the room
 	# before the director saves the bell checkpoint or starts N's entrance.
 	await begin_beat()
@@ -399,6 +395,11 @@ func _beat_bell() -> void:
 ## N walks in and dismisses the class.
 func _beat_substitute() -> void:
 	await _beats.substitute()
+
+
+## N's arrival event: one state machine (`NEntryEvent`).
+func get_n_entry() -> NEntryEvent:
+	return _beats.n_entry() if _beats != null else null
 
 
 ## True once Q's first conversation has run to its end: the gate for presenting B.
@@ -475,13 +476,10 @@ func play_conversation(conversation_id: StringName) -> void:
 ##
 ## `SceneTree.create_timer()` keeps counting through a pause unless it is told not to,
 ## and every wait in the prologue used that default. The pause menu pauses the tree, so
-## the beats went on timing themselves behind it: a player who spent the bag step in
-## the menu or the settings for `PrologueBeats.BAG_WAIT_LIMIT` seconds came back to a bag step that
-## had already given up, and the expectation beat - which needs the bag to have been
-## searched - was gone for the rest of the run. Q's bag reminder could likewise start
-## its conversation while the menu was still open. The fades never had this problem:
-## they are node tweens, and those already stop with the tree. Every authored wait goes
-## through here so the two clocks agree.
+## the beats went on timing themselves behind it: a player who sat in the menu through
+## the waiting phase came back to a bell that had already rung. The fades never had
+## this problem: they are node tweens, and those already stop with the tree. Every
+## authored wait goes through here so the two clocks agree.
 func wait_seconds(seconds: float) -> void:
 	await get_tree().create_timer(seconds, false).timeout
 
@@ -581,10 +579,15 @@ func _on_story_flag_changed(flag: StringName, _previous: Variant, value: Variant
 	elif flag == StoryFlags.CLASS_DISMISSED:
 		if _flow != null:
 			_flow.update_exit_prompt()
+	elif flag == StoryFlags.inspection_seen_flag(&"classroom_schoolbag"):
+		_beats.maybe_q_after_bag(is_b_introduced(), is_slice_finished())
+	# A flag can change the current target's prompt: re-emit it once every listener
+	# of this same flag change - the stage swaps first - has applied its swap.
+	if _interaction != null:
+		_interaction.call_deferred("refresh_target")
 
 
-## Waits until `flag` is set or `limit_seconds` of story time have passed (the bag
-## step's fallback clock; `PrologueBeats.wait_for_flag`).
+## Waits until `flag` is set or `limit_seconds` of story time have passed.
 func _wait_for_flag(flag: StringName, limit_seconds: float) -> void:
 	await _beats.wait_for_flag(flag, limit_seconds)
 
