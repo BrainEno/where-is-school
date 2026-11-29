@@ -256,6 +256,86 @@ def clock_reading(hour_degrees: float, minute_degrees: float) -> str:
     return f"{12 if hour == 0 else hour}:{minute:02d}"
 
 
+def inspection_prompt(root: Path, locale: str, inspection_id: str) -> tuple[str | None, str]:
+    """The prompt an inspection carries in ``data/inspections/<locale>/`` (None + why on error)."""
+    if not locale or not inspection_id:
+        return None, "no locale or inspection named"
+    path = root / "data" / "inspections" / locale / "classroom.json"
+    if not path.is_file():
+        return None, f"{path} does not exist"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return None, f"{path} cannot be read ({error})"
+    entry = data.get(inspection_id) if isinstance(data, dict) else None
+    if not isinstance(entry, dict):
+        return None, f"{path} has no inspection '{inspection_id}'"
+    prompt = entry.get("prompt")
+    if not isinstance(prompt, str) or not prompt.strip():
+        return None, f"{path}: inspection '{inspection_id}' has no prompt"
+    return prompt, ""
+
+
+def _check_entry(root: Path, label: str, shows: dict, result: Result, verdict: str) -> str:
+    """A classroom-event frame shows one wait-phase moment, and its facts must agree.
+
+    The waiting frame must show a room whose bell has not rung and where N is still
+    hidden; the clock frames must name the clock's inspection, and the prompt frame's
+    prompt must be the one that inspection carries in the frame's own language.
+    """
+    moment = str(shows.get("moment", ""))
+    if moment not in ("waiting", "clock_prompt", "clock_inspection"):
+        result.errors.append(
+            f"{label}: entry moment '{moment}' is not one the capture can take"
+        )
+        return "invalid"
+    if str(shows.get("scene", "")) != "classroom":
+        result.errors.append(f"{label}: entry scene '{shows.get('scene', '')}' is not the classroom")
+        verdict = "unbound"
+    if bool(shows.get("bell_rung", True)):
+        result.errors.append(f"{label}: an entry frame claims the bell had already rung")
+        verdict = "invalid"
+    if bool(shows.get("n_visible", True)):
+        result.errors.append(
+            f"{label}: an entry frame claims N was on stage before her entrance"
+        )
+        verdict = "invalid"
+    inspection = str(shows.get("inspection", ""))
+    if moment == "waiting":
+        if inspection or str(shows.get("prompt", "")):
+            result.errors.append(f"{label}: the waiting frame names an inspection or a prompt")
+            verdict = "invalid"
+        return verdict
+    if inspection != "classroom_clock":
+        result.errors.append(
+            f"{label}: the {moment} frame names inspection '{inspection}', not the classroom clock"
+        )
+        return "unbound"
+    locale = str(shows.get("locale", ""))
+    prompt = str(shows.get("prompt", ""))
+    if moment == "clock_prompt":
+        if not prompt:
+            result.errors.append(f"{label}: the prompt frame carries no prompt")
+            return "unbound"
+        wanted, problem = inspection_prompt(root, locale, inspection)
+        if wanted is None:
+            result.errors.append(f"{label}: {problem}")
+            return "unbound"
+        if wanted != prompt:
+            result.errors.append(
+                f"{label}: stale - the frame's prompt reads \"{prompt}\" but the "
+                f"{locale} inspection now says \"{wanted}\". Capture it again "
+                f"(Classroom visual evidence dispatched with relay_entry_evidence=true)."
+            )
+            return "stale"
+    else:
+        wanted, problem = inspection_prompt(root, locale, inspection)
+        if wanted is None:
+            result.errors.append(f"{label}: {problem}")
+            verdict = "unbound"
+    return verdict
+
+
 def scene_clock_reading(root: Path, scene: str) -> tuple[str | None, str]:
     """(time, error): what the clock in `scene` shows according to its hand nodes."""
     hands = CLOCK_SCENES.get(scene)
@@ -382,6 +462,8 @@ def _check_frame(root: Path, frame: dict, by_file: dict[str, dict], result: Resu
         excerpt = str(shows.get("text", ""))[:40]
     elif shows is not None and shows.get("kind") == "clock":
         excerpt = f"clock {shows.get('reads', '?')} ({shows.get('view', '?')})"
+    elif shows is not None and shows.get("kind") == "entry":
+        excerpt = f"entry {shows.get('moment', '?')} ({shows.get('locale', '?')})"
 
     if status == "current":
         if not commit:
@@ -431,6 +513,8 @@ def _check_frame(root: Path, frame: dict, by_file: dict[str, dict], result: Resu
                     verdict = "band changed"
         elif shows is not None and shows.get("kind") == "clock":
             verdict = _check_clock(root, label, shows, result, verdict)
+        elif shows is not None and shows.get("kind") == "entry":
+            verdict = _check_entry(root, label, shows, result, verdict)
         elif shows is not None:
             result.errors.append(f"{label}: shows.kind '{shows.get('kind')}' is not one this check can verify")
     elif status == "historical":
@@ -454,6 +538,16 @@ def _check_frame(root: Path, frame: dict, by_file: dict[str, dict], result: Resu
             reads, _problem = scene_clock_reading(root, str(shows.get("scene", "")))
             if reads is not None and reads != str(shows.get("reads", "")):
                 result.notes.append(f"{label}: historical, and the clock has since been set to {reads}")
+        elif shows is not None and shows.get("kind") == "entry":
+            prompt = str(shows.get("prompt", ""))
+            if prompt:
+                text, problem = inspection_prompt(
+                    root, str(shows.get("locale", "")), str(shows.get("inspection", ""))
+                )
+                if text is not None and text != prompt:
+                    result.notes.append(
+                        f"{label}: historical, and the inspection's prompt has since become \"{text}\""
+                    )
     else:
         result.errors.append(f"{label}: status must be one of {', '.join(STATUSES)}, not {status!r}")
         verdict = "invalid"

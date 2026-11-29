@@ -77,8 +77,22 @@ CLOCK_FRAMES = (
     "clock_gameplay_aisle",
 )
 TICKET_FRAMES = tuple(f"ticket_shot_detail_{view}" for view in ("entry", "clerk_0", "clerk_1", "clerk_2"))
+# The classroom-event rework's wait phase, photographed by tests/capture_n_presence.gd and
+# relayed by `Classroom visual evidence` dispatched with relay_entry_evidence=true: the room
+# after Q's talk with the bell pending, the wall clock offered with its prompt, and the
+# clock's inspection open.
+ENTRY_FRAMES = (
+    "entry_1_waiting",
+    "entry_2_clock_prompt",
+    "entry_3_clock_inspection",
+)
 # `pack --set <name>`: which frames a relay run has to carry.
-FRAME_SETS = {"dialogue": WANTED_FRAMES, "clock": CLOCK_FRAMES, "tickets": TICKET_FRAMES}
+FRAME_SETS = {
+    "dialogue": WANTED_FRAMES,
+    "clock": CLOCK_FRAMES,
+    "tickets": TICKET_FRAMES,
+    "entry": ENTRY_FRAMES,
+}
 PART_SIZE = 4000
 PER_JOB = 45
 INDEX_FILE = "frames.json"
@@ -280,6 +294,9 @@ def describe(record: dict) -> str:
     shows = record.get("shows", {}) if isinstance(record.get("shows"), dict) else {}
     if shows.get("kind") == "ticket_counter":
         return f"01 ticket visit - {shows.get('view')}"
+    if shows.get("kind") == "entry":
+        detail = shows.get("prompt") or shows.get("inspection") or ""
+        return f"entry {shows.get('moment')} - {detail}" if detail else f"entry {shows.get('moment')}"
     if shows.get("kind") == "clock":
         measured = shows.get("measured", {}) if isinstance(shows.get("measured"), dict) else {}
         return (

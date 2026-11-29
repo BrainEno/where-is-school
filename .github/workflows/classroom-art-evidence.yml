@@ -84,6 +84,10 @@ on:
         description: "Also photograph the classroom clock on Forward+ and publish the frames as annotations (#173)"
         type: boolean
         default: false
+      relay_entry_evidence:
+        description: "Also photograph the classroom-event wait phase on Forward+ and publish the frames as annotations"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -538,6 +542,149 @@ jobs:
           echo "shard ${SHARD}: lines ${first}-${last} of $(wc -l < "${queue}"), $(wc -l < "${RUNNER_TEMP}/shard.txt") here"
 
       # Ten notices per step, five steps: 45 parts and room for nothing else to be dropped.
+      - name: Publish 1/5
+        shell: bash
+        run: sed -n '1,9p' "${RUNNER_TEMP}/shard.txt" | while read -r file part data; do echo "::notice title=relay ${file} ${part}::${data}"; done
+      - name: Publish 2/5
+        shell: bash
+        run: sed -n '10,18p' "${RUNNER_TEMP}/shard.txt" | while read -r file part data; do echo "::notice title=relay ${file} ${part}::${data}"; done
+      - name: Publish 3/5
+        shell: bash
+        run: sed -n '19,27p' "${RUNNER_TEMP}/shard.txt" | while read -r file part data; do echo "::notice title=relay ${file} ${part}::${data}"; done
+      - name: Publish 4/5
+        shell: bash
+        run: sed -n '28,36p' "${RUNNER_TEMP}/shard.txt" | while read -r file part data; do echo "::notice title=relay ${file} ${part}::${data}"; done
+      - name: Publish 5/5
+        shell: bash
+        run: sed -n '37,45p' "${RUNNER_TEMP}/shard.txt" | while read -r file part data; do echo "::notice title=relay ${file} ${part}::${data}"; done
+
+  # The classroom-event rework's wait phase, relayed the same way the clock is:
+  # dispatched with `relay_entry_evidence=true`, `tests/capture_n_presence.gd` runs on
+  # Forward+ under Xvfb and takes three frames - the room after Q's talk with the bell's
+  # lead-in still pending (the explorable wait, N hidden, the clock reading nine), the
+  # wall clock offered as a target with its own localized prompt, and the clock's
+  # inspection open. Each frame prints an EVIDENCE record; `pack --set entry` checks
+  # every frame has a record and a JPEG of the recorded size and splits them into parts,
+  # which `relay-publish-entry` prints as `relay <file> <i>/<n>` notices. The capture
+  # also drives N's whole entrance for the #166 frames, so its PASS verdict is the
+  # entrance evidence too: a red run publishes the frames for inspection, and
+  # `fetch --apply` refuses nothing that the capture did not record.
+  relay-capture-entry:
+    name: Relay - photograph the classroom-event wait phase
+    if: github.event_name == 'workflow_dispatch' && inputs.relay_entry_evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      shards: ${{ steps.pack.outputs.shards }}
+      parts: ${{ steps.pack.outputs.parts }}
+    env:
+      RELAY_COMMIT: ${{ github.sha }}
+      ENTRY_DIR: build/entry-relay
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ env.RELAY_COMMIT }}
+
+      - name: Install Xvfb and Mesa (lavapipe Vulkan)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libvulkan1
+
+      - uses: ./.github/actions/setup-godot
+
+      - name: Import project resources
+        run: godot --headless --path . --import
+
+      - name: Photograph the wait phase
+        id: capture
+        shell: bash
+        env:
+          WIS_EVIDENCE_JPEG_QUALITY: "0.9"
+        run: |
+          set +e -uo pipefail
+          xvfb-run -a --server-args='-screen 0 1920x1080x24' \
+            godot --path . --audio-driver Dummy --resolution 1600x900 \
+              --rendering-method forward_plus --rendering-driver vulkan \
+              --script res://tests/capture_n_presence.gd \
+              > "${RUNNER_TEMP}/entry.log" 2>&1
+          code=$?
+          grep -E "^N_PRESENCE |^CROP: |^EVIDENCE |TEST FAILURE|SCRIPT ERROR|^PASS:|^FAIL:" \
+            "${RUNNER_TEMP}/entry.log" | head -n 60
+          grep -E "^EVIDENCE " "${RUNNER_TEMP}/entry.log" | cut -c1-900 \
+            | while IFS= read -r line; do echo "::notice title=entry evidence::${line#EVIDENCE }"; done
+          grep -E "TEST FAILURE|SCRIPT ERROR" "${RUNNER_TEMP}/entry.log" | head -n 8 | cut -c1-600 \
+            | while IFS= read -r line; do echo "::error title=entry capture::${line}"; done
+          if [ "${code}" -eq 0 ] && grep -q "^PASS:" "${RUNNER_TEMP}/entry.log"; then
+            echo "entry_ok=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "entry_ok=false" >> "${GITHUB_OUTPUT}"
+            echo "::error title=entry capture::exit ${code}; the capture did not pass its own checks"
+          fi
+
+      - name: Pack the frames into annotation parts
+        id: pack
+        shell: bash
+        run: |
+          set -uo pipefail
+          python3 tools/dialogue_evidence_relay.py pack --set entry \
+            --log "${RUNNER_TEMP}/entry.log" --frames "${ENTRY_DIR}" --out "${RUNNER_TEMP}/relay"
+          ls -l "${RUNNER_TEMP}/relay"
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: entry-evidence-relay-${{ github.run_attempt }}
+          path: |
+            ${{ env.ENTRY_DIR }}/
+            ${{ runner.temp }}/relay/
+            ${{ runner.temp }}/entry.log
+          if-no-files-found: warn
+
+      - name: Verdict - the capture passed its own checks
+        shell: bash
+        env:
+          ENTRY_OK: ${{ steps.capture.outputs.entry_ok }}
+        run: |
+          if [ "${ENTRY_OK}" != "true" ]; then
+            echo "::error title=entry capture::the frames were published for inspection, but the capture failed"
+            exit 1
+          fi
+          echo "the wait phase and the clock frames passed their checks"
+
+  relay-publish-entry:
+    name: Relay - publish entry parts (shard ${{ matrix.shard }})
+    needs: relay-capture-entry
+    # Also after a failed capture, as long as the frames were packed: see the verdict step.
+    if: always() && needs.relay-capture-entry.outputs.shards != '' && needs.relay-capture-entry.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.relay-capture-entry.outputs.shards) }}
+    env:
+      PER_JOB: 45
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: entry-evidence-relay-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/evidence
+
+      - name: Select this shard
+        shell: bash
+        run: |
+          set -euo pipefail
+          queue=$(find "${RUNNER_TEMP}/evidence" -name queue.txt | head -n 1)
+          first=$(( SHARD * PER_JOB + 1 ))
+          last=$(( first + PER_JOB - 1 ))
+          sed -n "${first},${last}p" "${queue}" > "${RUNNER_TEMP}/shard.txt"
+          echo "shard ${SHARD}: lines ${first}-${last} of $(wc -l < "${queue}"), $(wc -l < "${RUNNER_TEMP}/shard.txt") here"
+
       - name: Publish 1/5
         shell: bash
         run: sed -n '1,9p' "${RUNNER_TEMP}/shard.txt" | while read -r file part data; do echo "::notice title=relay ${file} ${part}::${data}"; done

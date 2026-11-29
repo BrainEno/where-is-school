@@ -737,6 +737,91 @@ def a_relayed_clock_frame_becomes_current(fx: Fixture) -> None:
     expect(fx.frame("now-en.png").get("ui_fingerprint") == "f00", "a dialogue frame lost its fingerprint")
 
 
+def write_inspection(root: Path, locale: str, prompt: str) -> None:
+    """The one inspection the entry frames name, in the locale the frame was taken in."""
+    path = root / "data" / "inspections" / locale / "classroom.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"classroom_clock": {"prompt": prompt}}), encoding="utf-8")
+
+
+def an_entry_frame_passes_and_a_stale_prompt_is_caught() -> None:
+    with tempfile.TemporaryDirectory() as folder:
+        fx = Fixture.__new__(Fixture)
+        fx._dir = tempfile.TemporaryDirectory()  # noqa: SLF001 - the fixture owns its folder
+        fx.root = Path(folder)
+        fx.shots = fx.root / evidence.SCREENSHOTS
+        fx.shots.mkdir(parents=True)
+        fx.manifest = {"format_version": 1, "collections": [], "frames": []}
+        write_inspection(fx.root, "en", "Look at the clock")
+        write_inspection(fx.root, "zh-CN", "看钟")
+
+        waiting = {"frame": "entry_1_waiting", "size": [8, 4], "godot": "4.7.2",
+                   "shows": {"kind": "entry", "moment": "waiting", "scene": "classroom",
+                             "locale": "en", "bell_rung": False, "n_visible": False,
+                             "inspection": "", "prompt": ""}}
+        (fx.shots / "entry_1_waiting.jpg").write_bytes(jpeg_bytes(8, 4))
+        digest = hashlib.sha256((fx.shots / "entry_1_waiting.jpg").read_bytes()).hexdigest()
+        evidence.apply_relay(fx.manifest, [waiting], run_id=77, commit="e" * 40,
+                             workflow="Classroom visual evidence",
+                             files={"entry_1_waiting.jpg": digest})
+        result = fx.check()
+        expect(result.ok(strict=True),
+               f"a waiting frame does not pass: {result.errors + result.warnings}")
+
+        prompt = {"frame": "entry_2_clock_prompt", "size": [8, 4], "godot": "4.7.2",
+                  "shows": {"kind": "entry", "moment": "clock_prompt", "scene": "classroom",
+                            "locale": "en", "bell_rung": False, "n_visible": False,
+                            "inspection": "classroom_clock", "prompt": "Look at the clock"}}
+        (fx.shots / "entry_2_clock_prompt.jpg").write_bytes(jpeg_bytes(8, 4))
+        digest = hashlib.sha256((fx.shots / "entry_2_clock_prompt.jpg").read_bytes()).hexdigest()
+        evidence.apply_relay(fx.manifest, [prompt], run_id=77, commit="e" * 40,
+                             workflow="Classroom visual evidence",
+                             files={"entry_2_clock_prompt.jpg": digest})
+        result = fx.check()
+        expect(result.ok(strict=True),
+               f"a prompt frame does not pass while the words agree: {result.errors + result.warnings}")
+
+        # The prompt is the inspection's own: edit the inspection and the frame goes stale.
+        write_inspection(fx.root, "en", "Read the clock")
+        result = fx.check()
+        expect(not result.ok(strict=False), "a stale prompt frame still passes")
+        expect(any("stale" in error for error in result.errors),
+               f"a stale prompt frame failed for the wrong reason: {result.errors}")
+
+
+def the_relay_carries_the_entry_set() -> None:
+    expect(relay.FRAME_SETS["entry"] == relay.ENTRY_FRAMES, "the entry set is not the entry frames")
+    capture = (REPO / "tests" / "capture_n_presence.gd").read_text(encoding="utf-8")
+    missing = [stem for stem in relay.ENTRY_FRAMES if f'"{stem}"' not in capture]
+    expect(not missing, f"the n-presence capture does not write {missing}")
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        frames = root / "frames"
+        frames.mkdir()
+        lines = []
+        moments = ("waiting", "clock_prompt", "clock_inspection")
+        for stem, moment in zip(relay.ENTRY_FRAMES, moments):
+            (frames / f"{stem}.jpg").write_bytes(jpeg_bytes(1600, 900, filler=stem.encode() * 30))
+            record = {"frame": stem, "size": [1600, 900], "godot": "4.7.2",
+                      "shows": {"kind": "entry", "moment": moment, "scene": "classroom",
+                                "locale": "en", "bell_rung": False, "n_visible": False,
+                                "inspection": "classroom_clock" if moment != "waiting" else "",
+                                "prompt": "Look at the clock" if moment == "clock_prompt" else ""}}
+            lines.append("EVIDENCE " + json.dumps(record))
+        (root / "entry.log").write_text("N_PRESENCE noise\n" + "\n".join(lines) + "\n", encoding="utf-8")
+        code = quietly(relay.main, ["pack", "--set", "entry", "--log", str(root / "entry.log"),
+                                    "--frames", str(frames), "--out", str(root / "out")])
+        expect(code == 0, "pack --set entry refused a complete entry capture")
+        queue = (root / "out" / "queue.txt").read_text(encoding="ascii").splitlines()
+        files, problems = relay.reassemble(as_annotations(queue))
+        index, more = relay.verify(files)
+        expect(not problems and not more and index is not None,
+               f"the entry relay did not verify: {problems + more}")
+        names = sorted(frame["file"] for frame in index["frames"])
+        expect(names == sorted(f"{stem}.jpg" for stem in relay.ENTRY_FRAMES),
+               f"the entry relay carried {names}")
+
+
 def quietly(function, argv: list[str]) -> int:
     """Runs a command-line entry point without letting its `::error` lines reach the CI log,
     where they would become annotations on a run that passed."""
@@ -838,6 +923,8 @@ TESTS = [
     a_historical_clock_frame_notes_the_new_time,
     a_relayed_clock_frame_becomes_current,
     the_relay_carries_the_clock_set,
+    an_entry_frame_passes_and_a_stale_prompt_is_caught,
+    the_relay_carries_the_entry_set,
     the_repository_passes,
 ]
 

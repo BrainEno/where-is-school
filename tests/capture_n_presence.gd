@@ -1,23 +1,31 @@
 extends SceneTree
 ## #166 evidence: the classroom from the game camera before substitute teacher N comes in,
-## once she has, and after the player has left the room and come back.
+## once she has, and after the player has left the room and come back. The classroom-event
+## rework adds the three frames the wait phase owes as evidence: the room after Q's talk
+## with the bell still pending (the explorable wait), the wall clock offered as a target
+## with its prompt, and the clock's inspection open.
 ##
 ## Needs a real display and renderer (the playthrough workflow runs it under Xvfb); a
 ## headless run is refused, because a frame from the dummy renderer proves nothing. The
-## frames go to `N_PRESENCE_EVIDENCE_DIR` (default `user://n_presence`), and a small JPEG of
-## each is printed as a `CROP: <name> <base64>` line for the run's annotations.
+## frames go to `N_PRESENCE_EVIDENCE_DIR` (default `user://n_presence`), a small JPEG of
+## each is printed as a `CROP: <name> <base64>` line for the run's annotations, and each
+## entry frame also prints an `EVIDENCE {json}` record for the relay (`pack --set entry`).
 ##
 ## The story is driven as `tests/n_presence_test.gd` drives it - the real main scene, the
 ## bell already rung, lines continued and doors used through the same calls the UI makes -
 ## and each frame is taken from the same spot in the room, looking at the lectern.
 
 const Harness = preload("res://tests/test_harness.gd")
+const EvidenceContract = preload("res://tests/evidence_contract.gd")
 const MAIN := "res://scenes/main/main.tscn"
 const SETTINGS_SCRIPT := "res://scripts/autoload/settings_manager.gd"
 const SESSION_SCRIPT := "res://scripts/ui/game_session.gd"
 const TIME_SCALE := 4.0
 ## Where the player stands for every frame: the aisle in front of the stage, facing it.
 const VIEW_FROM := Vector3(0.0, 0.0, 0.25)
+## Where the player stands for the clock frames: east of the lectern and the set square,
+## facing west, where the wall clock's score wins the target scan outright.
+const CLOCK_VIEW_FROM := Vector3(2.6, 0.0, -4.0)
 const CROP_SIZE := Vector2i(320, 180)
 
 var _failures: Array[String] = []
@@ -54,9 +62,11 @@ func _run() -> void:
 	Harness.ensure_autoload(self, "Session", SESSION_SCRIPT)
 	if settings != null:
 		settings.call("reset_to_defaults")
+	# The wait phase first: the talk is over, the imagined lesson was skipped, and the
+	# bell has not rung. The three entry frames are taken here; `bell_rung` is set
+	# afterwards, before the #166 frames, exactly as the older fixture did.
 	for flag: StringName in [
-		StoryFlags.MET_Q, StoryFlags.Q_FIRST_TALK_DONE, StoryFlags.TEXTBOOK_MISSING,
-		StoryFlags.EXPECTATION_PLAYED, StoryFlags.BELL_RUNG,
+		StoryFlags.MET_Q, StoryFlags.Q_FIRST_TALK_DONE, StoryFlags.EXPECTATION_SKIPPED,
 	]:
 		_state.set_flag(flag, true)
 	_state.set_flag(StoryFlags.OBJECTIVE_KEY, "objective.bell")
@@ -76,6 +86,24 @@ func _run() -> void:
 	_sequence.allow_player_control()
 	_sequence.sync_player_locks()
 	(_world.get_node(^"GameUI") as GameUI).fade.set_clear()
+
+	# 0a. The wait phase: Q's talk is over, the bell's lead-in is still pending, the
+	# room belongs to the player. N must stay hidden and the bell must stay silent.
+	await _view_the_lectern()
+	await _entry_frame("entry_1_waiting", "waiting", func() -> String:
+		if bool(_state.get_flag(StoryFlags.BELL_RUNG, false)):
+			return "the bell rang during the wait phase"
+		return _n_or_control_problem())
+
+	# 0b. The wall clock offered as a target, with its own localized prompt.
+	await _clock_target_frame()
+
+	# 0c. The clock's inspection open on screen.
+	await _clock_inspection_frame()
+
+	# The #166 frames start where they always have: the bell has rung, N has not
+	# come in.
+	_state.set_flag(StoryFlags.BELL_RUNG, true)
 
 	# 1. Before: the bell has rung, the substitute has not come in.
 	await _view_the_lectern()
@@ -113,6 +141,124 @@ func _run() -> void:
 func _view_the_lectern() -> void:
 	_player.teleport(Transform3D(Basis(Vector3.UP, 0.0001), VIEW_FROM))
 	await _frames(40)
+
+
+## Whether N is on stage right now.
+func _n_shown() -> bool:
+	var room := _host.get_current()
+	var n := room.find_actor(&"n") if room != null else null
+	return n != null and n.is_visible_in_tree()
+
+
+## What is wrong with a wait-phase frame, or "" when it shows the room it must: the
+## player in control, nobody talking, N still hidden.
+func _n_or_control_problem() -> String:
+	if _n_shown():
+		return "N is visible before her entrance"
+	if not _player.is_control_enabled():
+		return "the player lost control during the wait phase"
+	if _dialogue.is_busy():
+		return "a conversation is open during the wait phase"
+	return ""
+
+
+## One entry frame: view, check, shot, JPEG and its EVIDENCE record.
+func _entry_frame(stem: String, moment: String, problem_probe: Callable) -> void:
+	await _frames(20)
+	var problem := String(problem_probe.call())
+	if not problem.is_empty():
+		_failures.append("%s: %s." % [stem, problem])
+	await _shot(stem + ".png")
+	await _entry_record(stem, moment)
+
+
+## Stands where the clock wins the scan, waits for it to be offered, and photographs
+## the prompt that names it.
+func _clock_target_frame() -> void:
+	_player.teleport(Transform3D(Basis(Vector3.UP, PI / 2.0), CLOCK_VIEW_FROM))
+	var offered: Interactable = null
+	var waited := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < waited and offered == null:
+		await physics_frame
+		var target := _interaction.get_current_target()
+		if target != null and target.interact_id == &"clock":
+			offered = target
+	if offered == null:
+		_failures.append("entry_2_clock_prompt: the clock was never offered from the wall spot.")
+		await _shot("entry_2_clock_prompt.png")
+		await _entry_record("entry_2_clock_prompt", "clock_prompt")
+		return
+	var prompt := _dialogue.get_interact_prompt(offered)
+	var hud_prompt := _prompt_text()
+	if hud_prompt != prompt:
+		_failures.append("entry_2_clock_prompt: the HUD reads '%s', the clock's prompt is '%s'."
+			% [hud_prompt, prompt])
+	await _frames(20)
+	await _shot("entry_2_clock_prompt.png")
+	await _entry_record("entry_2_clock_prompt", "clock_prompt")
+
+
+## Activates the clock through the same path the E key takes and photographs the
+## inspection text, then closes it the way the player does.
+func _clock_inspection_frame() -> void:
+	var room := _host.get_current()
+	var clock := room.find_interactable(&"clock") if room != null else null
+	if clock == null:
+		_failures.append("entry_3_clock_inspection: the classroom has no clock interactable.")
+		return
+	_interaction.request_activation(clock)
+	var opened := await _pump_until(
+		func() -> bool:
+			return _dialogue.is_busy() \
+				and String(_dialogue.get_current_line().get("inspection_id", "")) == "classroom_clock",
+		15.0, "the clock's inspection to open"
+	)
+	if not opened:
+		await _shot("entry_3_clock_inspection.png")
+		await _entry_record("entry_3_clock_inspection", "clock_inspection")
+		return
+	await _frames(20)
+	await _shot("entry_3_clock_inspection.png")
+	await _entry_record("entry_3_clock_inspection", "clock_inspection")
+	var until := Time.get_ticks_msec() + 15000
+	while _dialogue.is_busy() and Time.get_ticks_msec() < until:
+		_dialogue.advance_presentation()
+		await process_frame
+
+
+## The HUD's prompt line, asked the way a player sees it (empty when none).
+func _prompt_text() -> String:
+	var hud := (_world.get_node(^"GameUI") as GameUI).hud
+	return hud.get_prompt_text() if hud != null else ""
+
+
+## Prints the EVIDENCE record one entry frame owes the relay.
+func _entry_record(stem: String, moment: String) -> void:
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	if image == null or image.is_empty():
+		_failures.append("%s: no frame was rendered for its record." % stem)
+		return
+	var record := {
+		"frame": stem,
+		"size": [image.get_width(), image.get_height()],
+		"godot": "%d.%d.%d" % [
+			int(Engine.get_version_info().get("major", 0)),
+			int(Engine.get_version_info().get("minor", 0)),
+			int(Engine.get_version_info().get("patch", 0)),
+		],
+		"shows": {
+			"kind": "entry",
+			"moment": moment,
+			"scene": "classroom",
+			"locale": L10n.current,
+			"bell_rung": bool(_state.get_flag(StoryFlags.BELL_RUNG, false)),
+			"n_visible": _n_shown(),
+			"inspection": "classroom_clock" if moment != "waiting" else "",
+			"prompt": _prompt_text() if moment == "clock_prompt" else "",
+		},
+	}
+	print(EvidenceContract.evidence_line(record))
 
 
 ## Prints where N is and whether she is shown, and holds the frame to what it must show.
@@ -171,6 +317,9 @@ func _shot(file_name: String) -> void:
 	if error != OK:
 		_failures.append("%s could not be written: %s" % [file_name, error_string(error)])
 		return
+	# When the relay asked for one, a full-size JPEG beside the PNG - this is the file
+	# `pack --set entry` carries into the annotations.
+	EvidenceContract.write_jpeg_copy(image, path)
 	var small := image.duplicate() as Image
 	small.resize(CROP_SIZE.x, CROP_SIZE.y, Image.INTERPOLATE_LANCZOS)
 	print("CROP: %s %s" % [

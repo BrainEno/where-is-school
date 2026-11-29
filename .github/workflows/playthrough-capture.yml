@@ -550,19 +550,24 @@ jobs:
           grep -v "^CROP: " "${log}.raw" > "${log}"
           grep -E "N_PRESENCE|PASS|FAIL|TEST FAILURE|SCRIPT ERROR" "${log}" | tail -n 30
           echo "--- exit ${code}"
-          budget=9
-          grep -E "^CROP: " "${log}.raw" | while read -r _ file data; do
-            parts=$(( (${#data} + 3999) / 4000 ))
-            if [ "${parts}" -gt "${budget}" ]; then
-              echo "skipping ${file}: ${parts} parts, ${budget} annotation(s) left"
-              continue
-            fi
-            for i in $(seq 1 "${parts}"); do
-              echo "::notice title=N presence crop ${file} part ${i}/${parts}::${data:$(( (i - 1) * 4000 )):4000}"
+          # The crops are published from two steps' worth of budget (a step carries about
+          # ten annotations): this step takes the three entry frames, and the step after
+          # takes the three #166 frames. The raw log stays on disk until then.
+          publish_crops () {
+            local pattern="$1" budget="$2"
+            grep -E "^CROP: " "${log}.raw" | grep -E "${pattern}" | while read -r _ file data; do
+              parts=$(( (${#data} + 3999) / 4000 ))
+              if [ "${parts}" -gt "${budget}" ]; then
+                echo "skipping ${file}: ${parts} parts, ${budget} annotation(s) left"
+                continue
+              fi
+              for i in $(seq 1 "${parts}"); do
+                echo "::notice title=N presence crop ${file} part ${i}/${parts}::${data:$(( (i - 1) * 4000 )):4000}"
+              done
+              budget=$(( budget - parts ))
             done
-            budget=$(( budget - parts ))
-          done
-          rm -f "${log}.raw"
+          }
+          publish_crops "^CROP: entry_" 9
           measured=$(grep -E "^N_PRESENCE " "${log}" | tr '\n' '|' | cut -c1-1500)
           echo "::notice title=N presence (exit ${code})::${measured:-no measurements}"
           why=$(grep -E "TEST FAILURE|TEST WATCHDOG|SCRIPT ERROR|Parse Error" "${log}" \
@@ -575,6 +580,31 @@ jobs:
             echo "::error title=N presence capture failed::no verdict (exit ${code})"
             exit 1
           fi
+
+      - name: Publish the entrance crops
+        if: always()
+        shell: bash
+        run: |
+          # The capture's second half of the crops: the three #166 frames. One step
+          # cannot carry all six frames' parts, so each half gets its own step (and
+          # its own ten-annotation budget).
+          log="${RUNNER_TEMP}/evidence/logs/n-presence.log"
+          publish_crops () {
+            local pattern="$1" budget="$2"
+            grep -E "^CROP: " "${log}.raw" | grep -E "${pattern}" | while read -r _ file data; do
+              parts=$(( (${#data} + 3999) / 4000 ))
+              if [ "${parts}" -gt "${budget}" ]; then
+                echo "skipping ${file}: ${parts} parts, ${budget} annotation(s) left"
+                continue
+              fi
+              for i in $(seq 1 "${parts}"); do
+                echo "::notice title=N presence crop ${file} part ${i}/${parts}::${data:$(( (i - 1) * 4000 )):4000}"
+              done
+              budget=$(( budget - parts ))
+            done
+          }
+          publish_crops "^CROP: n166_" 9
+          rm -f "${log}.raw"
 
       - name: Stage the frame list
         if: always()
