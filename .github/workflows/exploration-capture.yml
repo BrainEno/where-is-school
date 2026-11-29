@@ -148,6 +148,6 @@ jobs:
           fi
           git commit -m "docs(screenshots): exploration frames from the CI capture"
           branch="${{ github.head_ref || github.ref_name }}"
-          git fetch origin "$branch"
-          git rebase FETCH_HEAD
+          # The checkout is shallow, so there is no history to rebase onto: push the
+          # commit as it stands. A rejected push means the branch moved mid-run.
           git push origin "HEAD:refs/heads/$branch"
