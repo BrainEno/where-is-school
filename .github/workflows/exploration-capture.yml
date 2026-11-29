@@ -4,11 +4,12 @@ name: Exploration evidence capture
 # from the real game under Xvfb - the classroom with the player in control, a new
 # interaction with its prompt, the waiting phase after Q, and N entered the room.
 #
-# The frames are an **artifact**, not a commit: the run stages them under
-# `${{ runner.temp }}/evidence`, checks that the capture printed its verdict and wrote
-# all four PNGs, and uploads that folder. The chosen frames are committed to
-# `docs/screenshots/exploration/` afterwards, with the collection declared in
-# `docs/screenshots/MANIFEST.json` (tests/screenshot_evidence_test.py checks the rule).
+# The run stages the frames under `${{ runner.temp }}/evidence`, checks that the
+# capture printed its verdict and wrote all four PNGs, uploads that folder as an
+# artifact, and commits the PNGs to `docs/screenshots/exploration/` on the PR branch
+# (the artifact host is not reachable from every environment, so the commit is the
+# delivery). The owner README and the `MANIFEST.json` `collections` entry land with
+# them; `tests/screenshot_evidence_test.py` checks the rule.
 
 on:
   pull_request:
@@ -23,7 +24,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   capture:
@@ -31,9 +32,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # The PR head, not the merge commit: the frame commit has to land on the
+          # branch itself. On workflow_dispatch github.sha is the branch tip.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-godot
 
@@ -119,3 +124,29 @@ jobs:
           name: exploration-evidence
           path: ${{ runner.temp }}/evidence
           if-no-files-found: error
+
+      - name: Commit the frames to the PR branch
+        id: commit_frames
+        if: steps.capture.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="${RUNNER_TEMP}/evidence/docs/screenshots"
+          dest="docs/screenshots/exploration"
+          mkdir -p "$dest"
+          cp "$evidence"/*.png "$dest/"
+          for frame in "$dest"/*.png; do
+            echo "::notice title=exploration sha::$(sha256sum "$frame")"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$dest"
+          if git diff --cached --quiet; then
+            echo "The frames are already on the branch."
+            exit 0
+          fi
+          git commit -m "docs(screenshots): exploration frames from the CI capture"
+          branch="${{ github.head_ref || github.ref_name }}"
+          git fetch origin "$branch"
+          git rebase "origin/$branch"
+          git push origin "HEAD:refs/heads/$branch"
