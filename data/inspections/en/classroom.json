@@ -113,6 +113,65 @@
       "text": "The classroom timetable lists biology first period on Thursday with the teacher's name lined out in biro."
     }
   },
+  "classroom_clock": {
+    "title": "Wall clock",
+    "prompt": "Look up at the clock",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "A round clock on the front wall. The second hand is moving; the hour hand points at nine. Which lesson nine belongs to, you couldn't say — you can't say how long you slept either. Nobody looks up, so it keeps its own time.",
+    "repeat_text": "Still ticking. Still nine.",
+    "record": {
+      "entry_id": "saw_clock_nine",
+      "source": "observed",
+      "text": "The classroom clock points at nine, second hand moving."
+    }
+  },
+  "classroom_empty_desk": {
+    "title": "Empty desk",
+    "prompt": "Look at the empty desk",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "The spot against the wall in the last row is empty. The top is cleaner than the rest, the two bright marks from a chair back are still there, and a surname is carved into the corner — the last stroke drags off like somebody stopped mid-letter. Nobody sits here, but this doesn't look like a place nobody has sat.",
+    "repeat_text": "Still empty. Nobody came back.",
+    "recall": {
+      "entry_id": "recall_empty_desk",
+      "text": "You remember someone sitting here. The name won't come — or maybe there never was one."
+    },
+    "record": {
+      "entry_id": "saw_empty_desk",
+      "source": "observed",
+      "text": "An empty desk against the wall in the last row, an unfinished surname carved into its corner."
+    }
+  },
+  "classroom_stationery": {
+    "title": "Desk stationery",
+    "prompt": "Look at the stationery",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "A pencil case, two pens with the caps off, a comb with teeth missing, a small roll of tape crossed like a figure eight. All yours, none of it quite yours: a hair is caught in the case's zip, a different colour from your own. You push them back into place — that counts as tidying.",
+    "repeat_text": "The stationery is back where it was, as if nobody had touched it.",
+    "record": {
+      "entry_id": "saw_stationery",
+      "source": "observed",
+      "text": "Your desk holds a pencil case, a broken comb and several uncapped pens."
+    }
+  },
+  "classroom_blackboard_after": {
+    "title": "Blackboard",
+    "prompt": "Look at the blackboard",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "The board hasn't been wiped. The half-legible revision points are still there, and beside them a new line of chalk: \"Self-study: workbook from page one.\" The writing is light, as if its author meant to erase it any moment. Half a stick of chalk is missing from the tray.",
+    "repeat_text": "The self-study line is still on the board, light enough to miss."
+  },
+  "classroom_lectern_after": {
+    "title": "Lectern",
+    "prompt": "Look at the lectern",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "The lectern stands much higher than the students' desks; the chalk box is open. The set square has been pushed aside to make room for an open workbook. The substitute teacher stands right behind that board — and when you look at the lectern, she is looking back.",
+    "repeat_text": "She is still behind the lectern. The workbook lies open; nobody is hurrying anybody."
+  },
   "classroom_door_blocked": {
     "title": "Classroom door",
     "prompt": "Try the door",

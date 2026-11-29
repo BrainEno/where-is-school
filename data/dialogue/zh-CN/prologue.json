@@ -403,6 +403,39 @@
         }
       ]
     },
+    "q_waiting": {
+      "default_source": "reported",
+      "subjective": false,
+      "start": "qw_call",
+      "nodes": [
+        {
+          "id": "qw_call",
+          "speaker": "protagonist",
+          "text": "Q把课本立起来挡着脸，自己却扭头看你。",
+          "source": "observed",
+          "next": "qw_1"
+        },
+        {
+          "id": "qw_1",
+          "speaker": "q",
+          "text": "第二遍铃都快把走廊震塌了，老师还没影儿。你说，今天会不会又改成自习？",
+          "next": "qw_2"
+        },
+        {
+          "id": "qw_2",
+          "speaker": "protagonist",
+          "text": "你没应声。反正应不应，他都说得下去。",
+          "source": "observed",
+          "next": "qw_3"
+        },
+        {
+          "id": "qw_3",
+          "speaker": "q",
+          "text": "睡神就是睡神。行，等铃响你自己看——哎，我说话呢，你到底听见没？",
+          "next": null
+        }
+      ]
+    },
     "q_after_bag": {
       "default_source": "reported",
       "subjective": false,
@@ -2150,6 +2183,45 @@
               "value": true
             }
           ]
+        }
+      ]
+    },
+    "student_after_lesson": {
+      "default_source": "reported",
+      "subjective": false,
+      "start": "sta_1",
+      "nodes": [
+        {
+          "id": "sta_1",
+          "speaker": "student",
+          "text": "你也没走啊。",
+          "next": "sta_2"
+        },
+        {
+          "id": "sta_2",
+          "speaker": "protagonist",
+          "text": "他往旁边挪了半格，腾出半张凳子。不知道是邀请，还是习惯。",
+          "source": "observed",
+          "next": "sta_3"
+        },
+        {
+          "id": "sta_3",
+          "speaker": "student",
+          "text": "刚才老师点名……你应了吗？我听见有人应，又好像没有。",
+          "next": "sta_4"
+        },
+        {
+          "id": "sta_4",
+          "speaker": "protagonist",
+          "text": "你不记得自己应过。也许应了，也许没有。",
+          "source": "observed",
+          "next": "sta_5"
+        },
+        {
+          "id": "sta_5",
+          "speaker": "student",
+          "text": "我也没应。我怕应错名字。",
+          "next": null
         }
       ]
     }
