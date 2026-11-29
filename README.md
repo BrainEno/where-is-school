@@ -146,10 +146,11 @@ different for three of them, and a search for the wrong one finds nothing:
 | residential courtyard | `residential` | `scenes/locations/residential/residential.tscn` |
 | alley | `alley` | `scenes/locations/alley/alley.tscn` |
 | schoolyard | `playground` | `scenes/locations/playground/playground.tscn` |
-| — (not reachable yet) | `laboratory` | `scenes/locations/laboratory/laboratory.tscn` |
+| laboratory | `laboratory` | `scenes/locations/laboratory/laboratory.tscn` |
 
-`laboratory` is registered in the catalog and has its own scene, but no door in the
-slice leads to it; `docs/IMPLEMENTATION_NOTES_LABORATORY.md` says what it is for. It
+`laboratory` is registered in the catalog and has its own scene; the corridor's
+`LaboratoryDoor` leads into it (no `required_flag`, so it opens like any other door),
+and `docs/IMPLEMENTATION_NOTES_LABORATORY.md` says what the room is for. It
 is not part of the six playable locations, and it has no `objective`, no arrival
 conversation and no arrival flag, so adding it to the route is a content decision, not
 a wiring one.
