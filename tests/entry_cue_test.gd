@@ -128,15 +128,16 @@ func _exits_in(node: Node) -> Array[Node]:
 	return found
 
 
+## Each location is one folder whose root scene shares its name (`classroom/classroom.tscn`).
+## Other scenes in the folder are parts of a location (a terminal's screen, say), not rooms.
 func _location_scenes() -> Array[String]:
 	var scenes: Array[String] = []
 	var dirs := DirAccess.get_directories_at(LOCATIONS_DIR)
 	dirs.sort()
 	for dir_name in dirs:
-		var dir_path := "%s/%s" % [LOCATIONS_DIR, dir_name]
-		for file_name in DirAccess.get_files_at(dir_path):
-			if file_name.ends_with(".tscn"):
-				scenes.append("%s/%s" % [dir_path, file_name])
+		var scene_path := "%s/%s/%s.tscn" % [LOCATIONS_DIR, dir_name, dir_name]
+		if FileAccess.file_exists(scene_path):
+			scenes.append(scene_path)
 	return scenes
 
 
