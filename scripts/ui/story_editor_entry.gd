@@ -264,8 +264,13 @@ static func _refusal_step(settings: Node) -> String:
 ## cannot carry its own trace. The facts are said before the guard is answered.
 static func reconcile_after_switch(settings: Node, root: Window, enabled: bool) -> void:
 	print(
-		"StoryEditor: sync enabled=%s in_tree=%s settings_is_self=%s"
-		% [enabled, settings.is_inside_tree(), root.get_node_or_null(^"Settings") == settings]
+		"StoryEditor: sync enabled=%s in_tree=%s self=%s found=%s"
+		% [
+			enabled,
+			settings.is_inside_tree(),
+			str(settings.name),
+			str(root.get_node_or_null(^"Settings")),
+		]
 	)
 	if settings.is_inside_tree() and root.get_node_or_null(^"Settings") == settings:
 		reconcile(root, enabled)
