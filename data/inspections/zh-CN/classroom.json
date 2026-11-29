@@ -113,6 +113,65 @@
       "text": "教室的课表上写着周四第3节是生物，后面的任课老师栏空着。"
     }
   },
+  "classroom_clock": {
+    "title": "挂钟",
+    "prompt": "抬头看挂钟",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "前墙挂着一只圆钟。秒针在走，时针指着九点整。九点是第几节课，你说不准——你连自己睡了多久都说不准。没人抬头看它，它就走自己的。",
+    "repeat_text": "钟还在走。九点还是九点。",
+    "record": {
+      "entry_id": "saw_clock_nine",
+      "source": "observed",
+      "text": "教室前墙的挂钟指着九点，秒针在走。"
+    }
+  },
+  "classroom_empty_desk": {
+    "title": "空桌子",
+    "prompt": "看看这张空桌",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "最后一排靠墙的位置空着。桌面比别处干净，椅背磨出的两道亮痕还在，桌角刻着一个姓氏，最后一笔拖得很长，像写到一半被人打断。没人坐在这里，可这里不像没人坐过。",
+    "repeat_text": "空位还是空的。没人回来。",
+    "recall": {
+      "entry_id": "recall_empty_desk",
+      "text": "你记得这个位置有人坐过。名字你想不起来——也可能从来就没有名字。"
+    },
+    "record": {
+      "entry_id": "saw_empty_desk",
+      "source": "observed",
+      "text": "教室最后一排靠墙有一张空桌，桌角刻着没写完的姓氏。"
+    }
+  },
+  "classroom_stationery": {
+    "title": "桌上的文具",
+    "prompt": "看看桌上的文具",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "笔袋、两支没盖的笔、一把断了齿的尺，还有一小卷缠成八字的胶带。都是你的，又不太像你的：笔袋拉链上缠着一根头发，颜色和你自己的不一样。你把它们推回原位，像这样就算收拾过了。",
+    "repeat_text": "文具还在原处，像没人碰过。",
+    "record": {
+      "entry_id": "saw_stationery",
+      "source": "observed",
+      "text": "你的桌上摆着笔袋、断尺和几支没盖的笔。"
+    }
+  },
+  "classroom_blackboard_after": {
+    "title": "黑板",
+    "prompt": "看黑板",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "黑板没擦。原来那些没擦干净的复习重点还在，边上多了一行新粉笔字：『自习：练习册从第一页开始』。字迹很轻，像写的人随时准备擦掉。粉笔槽里少了半截白粉笔。",
+    "repeat_text": "那行自习还留在黑板上，轻得快看不清。"
+  },
+  "classroom_lectern_after": {
+    "title": "讲台",
+    "prompt": "看讲台",
+    "speaker": "protagonist",
+    "source": "observed",
+    "text": "讲台比学生的桌子高出很多，粉笔盒开着。三角尺被推到一边，腾出一块干净的地方摊着练习册。代课老师就站在这块板子后面——你看讲台的时候，她也在看你。",
+    "repeat_text": "她还站在讲台后面。练习册摊开着，谁也没催谁。"
+  },
   "classroom_door_blocked": {
     "title": "教室门",
     "prompt": "试着推门出去",
