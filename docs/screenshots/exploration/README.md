@@ -17,13 +17,14 @@
 - 真实窗口与渲染：`xvfb-run`（Xvfb 1600×900×24）+ 默认渲染驱动，`--resolution 1600x900`；dummy renderer 的 headless 帧被脚本本身拒绝，不作为证据。
 - 驱动方式与 `tests/n_entry_test.gd` 相同：真实主场景、`_beat_bell` / `_beat_substitute`、直接写入本应游玩获得的旗帜；每张帧在拍摄前都由脚本断言（状态、可见性、控制权、提示文本）。
 - 这四帧不是完整 playthrough，也没有所有者人工验收；playthrough 证据见 `docs/screenshots/PLAYTHROUGH.md` 所指的工作流。
+- 帧字节以最近一次 `Exploration evidence capture` 提交的版本为准（工作流每次通过都会打印 SHA-256）；目录里已有帧时，后续运行只上传 artifact，不覆盖已提交的字节。
 - 重跑方式：触发 `Exploration evidence capture`（PR 上改 `tests/`、`scenes/`、`scripts/`、`data/` 等路径即会运行，或手动 `workflow_dispatch`）。通过后工作流把帧提交到本目录并打印 SHA-256；重新生成会替换字节，属于新一次运行的证据，不是手工修补。
 
 ## 3. SHA-256（本次提交）
 
 ```
-3dfe66f07182c1e4f92a348a235eae165b85ee633f27c597bbd1685f2b436d18  01_explorable.png
-83cb6b89c1779c5358015a86caee2717411172aee709ca9e1f9c481904f7a62b  02_new_interaction.png
-91608525bc7a0d4baa815799f01ec9f5b389d5bfbf9224968f018c628f017a57  03_post_q_wait.png
-6026be4001f3fe89f12183d2b3dbb24282bd2ca489a2f8663ad54a4cdf448632  04_n_entered.png
+e9f5ad1650545e904539cb0ba82e76e975be98f67015d5e60a26a2198b6ac0f2  01_explorable.png
+6a6e1d5323dfff5b9e05b4837cf989fc87bb7bbc659e6741af4d826537d31845  02_new_interaction.png
+b9b36dde87e09096c2b4a4224d8ce9183c400842347ae97d0c52bc193cd6f0ae  03_post_q_wait.png
+0ce67ba27041ee85807d8d6ef52c0e1b59131f89e77d2c28ab5b173eb37a15c4  04_n_entered.png
 ```
