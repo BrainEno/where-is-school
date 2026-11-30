@@ -655,6 +655,18 @@ jobs:
 
           run_check_summary
 
+      - name: Publish the companion avoidance metrics
+        if: always()
+        shell: bash
+        run: |
+          # companion_avoidance writes its measured counters here. The notice is
+          # published from its own step: annotations are capped per step, and the
+          # run's other checks would drown the numbers out of theirs.
+          if [ -f companion_avoidance_metrics.json ]; then
+            echo "::notice title=companion-avoidance-metrics::$(cat companion_avoidance_metrics.json)"
+            rm -f companion_avoidance_metrics.json
+          fi
+
       - name: Report the engine noise the checks left behind
         if: always()
         shell: bash
