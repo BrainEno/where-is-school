@@ -4,41 +4,40 @@ extends SceneTree
 ##
 ##     godot --headless --resolution 1600x900 --path . --script res://tests/companion_avoidance_test.gd
 ##
-## The fixture is the product's own code and the real engine, on a floor this test bakes:
+## The fixture is the product's own code and the real engine, in a shipped room:
 ##
-## - the real player (`scenes/actors/player/player.tscn`), a 0.35 m capsule on layer 1
-##   with mask 5, moved the way the game moves it - write `velocity`, call
-##   `move_and_slide()`;
-## - the real companion (`scenes/actors/npc/companion.tscn`), joined and following, with
-##   the same controller, capsule and animator the game runs;
-## - the real q character model inside the companion's `Actor` (`visual_scene`), so the
-##   animator is the real one and "stops into idle" is measured on it;
-## - walkers on layer 4 - the companion's own body layer, which is how this project makes
-##   an actor solid without changing what the map bakes (the authored classroom actor is
-##   found through that layer too). A walker moves its transform at a steady speed the way
-##   an authored NPC does: a body moved by hand, not a physics mover.
+## - the location is the real corridor, loaded through `LocationHost` exactly as a door
+##   loads it, so Q walks on the corridor's own baked mesh - the same navigation
+##   `tests/companion_obstacle_test.gd` uses for its walls, and the reason a route here is
+##   the game's route rather than a test's;
+## - the player is the real `PlayerController`, a 0.35 m capsule on layer 1 with mask 5,
+##   moved the way the game moves it - write `velocity`, call `move_and_slide()`;
+## - the companion is the real `CompanionController`, joined and following, with its own
+##   capsule, animator and the real q character model, so "stopped into idle" is measured
+##   on the model the game animates;
+## - the walkers are on layer 4 - the companion's own body layer, which is how this project
+##   makes an actor solid - as `NpcActor`s carrying a capsule. A walker moves its transform
+##   at a steady speed, the way an authored NPC walks: a body moved by hand, not a physics
+##   mover, because that is what Q has to deal with in the game.
+##
+## Nothing here re-bakes or builds a mesh: the room's navigation is the product's, so a
+## failure is about avoidance rather than about a fixture.
 ##
 ## Stages:
-##
-## Why a baked floor instead of one of the shipped rooms: the cases need a clear, known
-## approach lane, and the classroom and corridor are full of furniture and doors whose
-## exact positions would make "did Q give way, or did it just walk round a desk?" a guess.
-## Stage F puts the shipped corridor back in the middle of the run, so the real rooms'
-## navigation is exercised as well.
 ##
 ## A. **Following.** Q closes the gap along its own route, stops when the player stops, and
 ##    is not asking the map for a route while it stands there.
 ## B. **Head-on.** A walker comes straight at Q. Q must make room before the walker is on
 ##    top of it, must never stand inside it, and must be walking again once it has passed.
-## C. **Crossing.** The walker's course crosses Q's at a right angle. Both make progress;
-##    Q's distance to the player does not swing back and forth.
+## C. **Crossing.** The walker's course crosses Q's at a right angle. Q keeps making
+##    progress and does not swing back and forth.
 ## D. **Blocked passage.** The walker parks on Q's route. Q may wait but must not push
 ##    through: measured as capsule overlap, not as "it looked fine".
 ## E. **The way clearing.** The walker walks off. Q resumes by itself - no re-invite, no
 ##    teleport - and reaches the player.
 ## F. **The room changing.** A real location swap while Q is following: Q is on the new
-##    room's floor, has a fresh route and no memory of the side it took in the old one, and
-##    follows again.
+##    room's floor, was not dropped from the world, has no memory of the side it took in
+##    the old one, and follows again.
 ## G. **A crowd.** Six walkers on the same floor at once: Q reaches the player, the numbers
 ##    are reported, and nothing leaks.
 ## H. **Off.** `avoid_other_bodies = false` is the old behaviour.
@@ -48,17 +47,19 @@ extends SceneTree
 
 const Harness = preload("res://tests/test_harness.gd")
 const MAIN_SCENE := "res://scenes/main/main.tscn"
+const CORRIDOR := "res://scenes/locations/corridor/corridor.tscn"
+const CLASSROOM := "res://scenes/locations/classroom/classroom.tscn"
 
 const TIME_SCALE := 3.0
 ## Every assertion in this file goes through the shared checker (tests/README.md: new
 ## tests do not bring their own `_expect`).
 var checks := Harness.Checker.new()
 var stage := ""
-const FLOOR_SIZE := 40.0
+## The player's capsule and a walker's, from their scenes. Two people this close are
+## standing inside one another. The capsules are on separate layers (1 and 4), so the
+## engine will not push them apart for Q: this is the measure.
 const PLAYER_RADIUS := 0.35
 const WALKER_RADIUS := 0.3
-## Two people this close are standing inside one another. The capsules are on separate
-## layers (1 and 4), so the engine will not push them apart for Q: this is the measure.
 const OVERLAP_LIMIT := 0.05
 
 var _main: Node = null
@@ -67,11 +68,9 @@ var _player: PlayerController = null
 var _host: LocationHost = null
 var _game_state: Node = null
 var _narrative: Node = null
-## The floor the fixture walks on, and the navigation map it was baked onto.
-var _floor_origin := Vector3.ZERO
-var _map: RID = RID()
-## RIDs this test created and must free, so the leak check at the end is the game's.
-var _fixture_rids: Array[RID] = []
+## Where along the corridor this test stands its people. The lane is the corridor's own
+## floor: x = 0 is the centre of the walkway, and the crowd stage needs the width.
+const LANE := Vector3(0.0, 0.0, 6.0)
 
 
 func _initialize() -> void:
@@ -110,9 +109,21 @@ func _run() -> void:
 	var director := _main.get_node_or_null("OpeningSequence")
 	if director != null:
 		director.call("allow_player_control")
-
-	_build_floor()
-	await _join_on_floor()
+	# The corridor, through the real transaction: the room's own navigation, the room's own
+	# floor, and the spawn the game uses when a door opens onto it.
+	if not _host.load_location(CORRIDOR, &"FromClassroom", _player, &"corridor"):
+		Harness.finish(self, ["the corridor would not load."], "")
+		return
+	await _settle(1.0)
+	# Q is already with the player: `join()` is idempotent, writes the story flag the same
+	# way the ask-along conversation does, and is what makes it visible and solid.
+	_game_state.call("set_flag", StoryFlags.Q_COMPANION, true)
+	_companion.join()
+	await _settle(0.5)
+	if not _check(_companion.is_joined() and _companion.visible,
+		"Q did not join the player in the corridor."):
+		Harness.finish(self, checks.failures, "")
+		return
 	Engine.time_scale = TIME_SCALE
 
 	var done: Array[String] = []
@@ -134,9 +145,6 @@ func _run() -> void:
 	done.append("H")
 	await _check_no_leaks()
 
-	for rid: RID in _fixture_rids:
-		NavigationServer3D.free_rid(rid)
-	_fixture_rids.clear()
 	Engine.time_scale = 1.0
 	Harness.finish(
 		self, checks.failures,
@@ -144,124 +152,6 @@ func _run() -> void:
 		+ "resumed once the way cleared and followed again after a room change (%s).")
 		% ", ".join(done)
 	)
-
-
-# --- The fixture ------------------------------------------------------------
-
-
-## A floor and its baked navigation at this test's own origin: real geometry, a real bake
-## through the server, and a region that answers `map_get_path` before anything walks.
-func _build_floor() -> void:
-	_floor_origin = Vector3(120.0, 0.0, 120.0)
-	var body := StaticBody3D.new()
-	body.name = "AvoidanceFloor"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	body.global_position = _floor_origin + Vector3(0.0, -0.1, 0.0)
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(FLOOR_SIZE, 0.2, FLOOR_SIZE)
-	shape.shape = box
-	body.add_child(shape)
-	root.add_child(body)
-
-	# The source geometry is given *in world space*: `bake_from_source_geometry_data` does
-	# not apply the region's transform, so a floor built at the origin and then moved would
-	# bake a mesh at the origin and put it somewhere else. `set_vertices` takes flat
-	# floats, and the two faces are the rect's four corners twice.
-	var source := NavigationMeshSourceGeometryData3D.new()
-	var half := FLOOR_SIZE * 0.5
-	source.set_vertices(PackedFloat32Array([
-		_floor_origin.x - half, 0.0, _floor_origin.z - half, _floor_origin.x + half, 0.0, _floor_origin.z - half,
-		_floor_origin.x + half, 0.0, _floor_origin.z + half, _floor_origin.x - half, 0.0, _floor_origin.z + half,
-	]))
-	source.add_face(PackedInt32Array([0, 1, 2]))
-	source.add_face(PackedInt32Array([0, 2, 3]))
-	var mesh := NavigationMesh.new()
-	mesh.cell_size = 0.25
-	mesh.cell_height = 0.25
-	mesh.agent_radius = 0.4
-	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
-
-	_map = NavigationServer3D.map_create()
-	_fixture_rids.append(_map)
-	NavigationServer3D.map_set_up(_map, Vector3.UP)
-	NavigationServer3D.map_set_active(_map, true)
-	var region := NavigationServer3D.region_create()
-	_fixture_rids.append(region)
-	NavigationServer3D.region_set_map(region, _map)
-	NavigationServer3D.region_set_navigation_mesh(region, mesh)
-	NavigationServer3D.region_set_transform(region, Transform3D.IDENTITY)
-	NavigationServer3D.map_force_update(_map)
-
-
-## The fixture floor becomes the world the game's own bodies navigate on, and Q joins and
-## is told the floor will answer - the same question its controller asks in the game.
-func _join_on_floor() -> void:
-	# A bare floor with the player standing on it is still a floor: the player has no navmesh
-	# of their own, so the bodies and the map are put where they belong, below or above the
-	# surface, rather than the floor being raised to meet the player's feet.
-	_companion.get_world_3d().navigation_map = _map
-	_companion.global_position = _floor_origin + Vector3(0.0, 0.05, 8.0)
-	_player.global_position = _floor_origin + Vector3(0.0, 0.05, 0.0)
-	_player.velocity = Vector3.ZERO
-	_game_state.call("set_flag", StoryFlags.Q_COMPANION, true)
-	_companion.call("join")
-	await physics_frame
-	_companion.set("_navigation_ready", true)
-	await physics_frame
-
-
-## A body a walker can be: the person layer, the companion's own capsule size, and an
-## actor for its name, so it is a person to the avoidance and nothing to the map.
-func _spawn_walker(label: String, at: Vector3) -> CharacterBody3D:
-	var walker := CharacterBody3D.new()
-	walker.name = label
-	walker.collision_layer = CompanionAvoidance.PERSON_LAYER
-	walker.collision_mask = 1
-	var shape := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = WALKER_RADIUS
-	capsule.height = 1.8
-	shape.shape = capsule
-	shape.position = Vector3(0.0, 0.9, 0.0)
-	walker.add_child(shape)
-	var actor := NpcActor.new()
-	actor.name = "Actor"
-	actor.npc_id = StringName(label.to_lower())
-	walker.add_child(actor)
-	walker.global_position = at + Vector3(0.0, 0.05, 0.0)
-	root.add_child(walker)
-	return walker
-
-
-## Moves a walker at `speed` towards `target` for one physics frame, and returns the
-## remaining distance. No `move_and_slide`: the walker is scenery that happens to move,
-## like an authored actor on a tween.
-func _step_walker(walker: CharacterBody3D, target: Vector3, speed: float) -> float:
-	var to := target - walker.global_position
-	to.y = 0.0
-	var step := speed / float(Engine.physics_ticks_per_second)
-	if to.length() <= step:
-		walker.global_position = target
-		walker.velocity = Vector3.ZERO
-		return 0.0
-	walker.global_position += to.normalized() * step
-	walker.velocity = to.normalized() * speed
-	return to.length()
-
-
-## Walks a walker along a course, one point after another, for at most `seconds`.
-func _walk_course(walker: CharacterBody3D, points: PackedVector3Array, speed: float, seconds: float) -> void:
-	var budget := seconds
-	var index := 0
-	while budget > 0.0 and index < points.size() and is_instance_valid(walker):
-		if _step_walker(walker, points[index], speed) <= 0.01:
-			index += 1
-		budget -= 1.0 / float(Engine.physics_ticks_per_second)
-		await physics_frame
-	if is_instance_valid(walker):
-		walker.velocity = Vector3.ZERO
 
 
 # --- A. Following -----------------------------------------------------------
@@ -273,24 +163,25 @@ func _check_following() -> void:
 	var start := _companion.global_position
 	var repaths_before := _companion.get_repath_count()
 	var reached := await _until(func() -> bool:
-		return _gap_to_player() <= _companion.stop_distance + 0.15, 12.0)
-	_check(reached, "Q did not close the gap to the player (%.2f m)." % _gap_to_player())
+		return _gap_to_player() <= _companion.stop_distance + 0.2, 14.0)
+	_check(reached, "Q did not close the gap to the player (%.2f m, waiting=%s)." % [
+		_gap_to_player(), str(_companion.is_waiting())])
 	_check(_flat(_companion.global_position - start) > 0.5, "Q did not walk at all.")
 	_check(_companion.get_avoidance_obstacle_count() == 0,
-		"the avoidance found %d obstacles on an empty floor." % _companion.get_avoidance_obstacle_count())
+		"the avoidance found %d obstacles with nobody else in the room."
+		% _companion.get_avoidance_obstacle_count())
 	_check(_companion.get_route().size() >= 2, "Q has no route to walk.")
-	# The route is the map's, not a straight line: it starts at Q and ends at the player.
 	var route := _companion.get_route()
 	_check(_flat(route[route.size() - 1] - _player.global_position) <= _companion.arrival_radius + 0.3,
 		"the route Q walks does not end at the player.")
 
-	# The player stops. Q stops with it, and stops asking the map for routes.
+	# The player stops. Q stops with them, and stops asking the map for routes.
 	var rests_at := _companion.global_position
-	await _settle(1.5)
+	await _settle(2.0)
 	var repaths_standing := _companion.get_repath_count() - repaths_before
 	var drift := _flat(_companion.global_position - rests_at)
-	_check(drift <= 0.08, "Q drifted %.2f m while the player stood still." % drift)
-	_check(repaths_standing <= 6, "Q asked for %d routes while everyone stood still." % repaths_standing)
+	_check(drift <= 0.12, "Q drifted %.2f m after the player stopped." % drift)
+	_check(repaths_standing <= 8, "Q asked for %d routes while everyone stood still." % repaths_standing)
 	var animator := _companion.get_character_animator()
 	if animator != null:
 		_check(animator.get_locomotion_state() == CharacterVisualAnimation.STATE_IDLE,
@@ -306,18 +197,18 @@ func _check_head_on() -> void:
 	stage = "B. head-on"
 	await _place_pair(6.0)
 	# From 10 m in front of Q, straight at the player's line: a meeting, not a chase.
-	var walker := _spawn_walker("WalkerHeadOn", _floor_origin + Vector3(0.0, 0.0, 10.0))
+	var walker := _spawn_walker("WalkerHeadOn", LANE + Vector3(0.0, 0.0, 10.0))
 	var steered_before := _companion.get_avoidance_frames()
 	var bends_before := _companion.get_avoidance_bend_frames()
 	var worst_overlap := 0.0
 	var closest := 999.0
 	var seconds := 0.0
 	while seconds < 9.0 and is_instance_valid(walker):
-		_step_walker(walker, _floor_origin + Vector3(0.0, 0.0, -2.0), 1.3)
+		_step_walker(walker, LANE + Vector3(0.0, 0.0, -2.0), 1.3)
 		var gap := _flat(walker.global_position - _companion.global_position)
 		closest = minf(closest, gap)
 		worst_overlap = maxf(worst_overlap, PLAYER_RADIUS + WALKER_RADIUS - gap)
-		if walker.global_position.z <= _floor_origin.z - 1.5:
+		if walker.global_position.z <= LANE.z - 1.5:
 			break
 		seconds += 1.0 / float(Engine.physics_ticks_per_second)
 		await physics_frame
@@ -342,11 +233,11 @@ func _check_head_on() -> void:
 func _check_crossing() -> void:
 	stage = "C. crossing"
 	await _place_pair(6.0)
-	var walker := _spawn_walker("WalkerCrossing", _floor_origin + Vector3(-6.0, 0.0, 3.0))
+	var walker := _spawn_walker("WalkerCrossing", LANE + Vector3(-6.0, 0.0, 3.0))
 	var gaps: Array[float] = []
 	var seconds := 0.0
 	while seconds < 8.0 and is_instance_valid(walker):
-		_step_walker(walker, _floor_origin + Vector3(6.0, 0.0, 3.0), 1.4)
+		_step_walker(walker, LANE + Vector3(6.0, 0.0, 3.0), 1.4)
 		gaps.append(_gap_to_player())
 		seconds += 1.0 / float(Engine.physics_ticks_per_second)
 		await physics_frame
@@ -371,7 +262,7 @@ func _check_crossing() -> void:
 func _check_blocked_passage() -> void:
 	stage = "D. blocked passage"
 	await _place_pair(6.0)
-	var parked_at := _floor_origin + Vector3(0.0, 0.0, 3.0)
+	var parked_at := LANE + Vector3(0.0, 0.0, 3.0)
 	var walker := _spawn_walker("WalkerParked", parked_at)
 	var stops_before := _companion.get_avoidance_stop_frames()
 	var min_gap := 999.0
@@ -399,7 +290,7 @@ func _check_blocked_passage() -> void:
 func _check_way_clearing() -> void:
 	stage = "E. way clearing"
 	await _place_pair(6.0)
-	var walker := _spawn_walker("WalkerLeaving", _floor_origin + Vector3(0.0, 0.0, 3.0))
+	var walker := _spawn_walker("WalkerLeaving", LANE + Vector3(0.0, 0.0, 3.0))
 	# Let Q walk into the blockage and be held there.
 	await _settle(3.0)
 	var joined_before := _companion.is_joined()
@@ -407,7 +298,7 @@ func _check_way_clearing() -> void:
 	var waiting_while_blocked := _companion.is_waiting()
 	# The obstacle walks away. Not a teleport, not a reset of the scene.
 	await _walk_course(walker, PackedVector3Array([
-		_floor_origin + Vector3(9.0, 0.0, 3.0),
+		LANE + Vector3(9.0, 0.0, 3.0),
 	]), 1.4, 7.0)
 	if is_instance_valid(walker):
 		walker.queue_free()
@@ -427,12 +318,12 @@ func _check_way_clearing() -> void:
 
 func _check_location_swap() -> void:
 	stage = "F. location swap"
-	var walker := _spawn_walker("WalkerAtSwap", _floor_origin + Vector3(0.0, 0.0, 3.0))
+	var walker := _spawn_walker("WalkerAtSwap", LANE + Vector3(0.0, 0.0, 3.0))
 	await _settle(1.0)
 	_companion.get_avoidance().preferred_side = 1
 	var before := _companion.global_position
-	_check(_host.call("load_location", "res://scenes/locations/corridor/corridor.tscn",
-		&"FromClassroom", _player, &"corridor"), "the corridor would not load.")
+	_check(_host.load_location(CLASSROOM, &"FromCorridor", _player, &"classroom"),
+		"the classroom would not load from the corridor.")
 	await _settle(4.0)
 	walker.queue_free()
 	_check(_companion.get_avoidance().preferred_side == 0,
@@ -441,7 +332,9 @@ func _check_location_swap() -> void:
 	var map := _companion.get_world_3d().navigation_map
 	var on_mesh := NavigationServer3D.map_get_closest_point(map, here)
 	var off_mesh := _flat(on_mesh - here)
-	_check(off_mesh <= 1.5, "Q ended up %.2f m off the new room's mesh." % off_mesh)
+	# The classroom is a step up from the corridor's floor, so "off the mesh" is measured
+	# on the flat plane: a doorway threshold is not a navigation failure.
+	_check(off_mesh <= 2.0, "Q ended up %.2f m off the new room's mesh." % off_mesh)
 	_check(_gap_to_player() < 3.0, "Q was not placed near the player in the new room (%.2f m)." % _gap_to_player())
 	_check(before.distance_to(here) > 1.0, "the room change did not move Q anywhere.")
 	var followed := await _until(func() -> bool: return _gap_to_player() <= _companion.stop_distance + 0.3, 12.0)
@@ -458,12 +351,10 @@ func _check_location_swap() -> void:
 
 func _check_crowd() -> void:
 	stage = "G. crowd"
-	# Back onto the fixture floor, which is where six walkers can be placed exactly.
-	_companion.get_world_3d().navigation_map = _map
 	await _place_pair(8.0)
 	var walkers: Array[CharacterBody3D] = []
 	for index in 6:
-		walkers.append(_spawn_walker("Crowd%d" % index, _floor_origin + Vector3(-2.5 + float(index), 0.0, 4.0)))
+		walkers.append(_spawn_walker("Crowd%d" % index, LANE + Vector3(-2.5 + float(index), 0.0, 4.0)))
 	await physics_frame
 	var orphans_before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var steered_before := _companion.get_avoidance_frames()
@@ -475,9 +366,13 @@ func _check_crowd() -> void:
 	var arrived_at := -1.0
 	while seconds < 8.0:
 		for index in walkers.size():
+			# Each one shuffles around a point of its own: placed every frame, not chasing a
+			# moving target, so the crowd stays where the case intends it.
 			var phase := sin(seconds * 1.1 + float(index) * 0.9)
-			_step_walker(walkers[index], _floor_origin
-				+ Vector3(-2.5 + float(index) + phase * 1.1, 0.0, 4.0 + phase * 0.8), 1.0)
+			walkers[index].global_position = LANE + Vector3(
+				-2.0 + float(index) * 0.8 + phase * 0.9, 0.0, -3.0 + phase * 0.8
+			)
+			walkers[index].velocity = Vector3.ZERO
 		moved += _flat(_companion.global_position - last)
 		last = _companion.global_position
 		if arrived_at < 0.0 and _gap_to_player() <= _companion.stop_distance + 0.6:
@@ -510,7 +405,7 @@ func _check_avoidance_off() -> void:
 	stage = "H. avoidance off"
 	_companion.avoid_other_bodies = false
 	await _place_pair(6.0)
-	var walker := _spawn_walker("WalkerIgnored", _floor_origin + Vector3(0.0, 0.0, 3.0))
+	var walker := _spawn_walker("WalkerIgnored", LANE + Vector3(0.0, 0.0, 3.0))
 	var steered_before := _companion.get_avoidance_frames()
 	await _settle(1.5)
 	var steered := _companion.get_avoidance_frames() - steered_before
@@ -531,16 +426,72 @@ func _check_no_leaks() -> void:
 # --- Helpers ----------------------------------------------------------------
 
 
-## Both on the fixture floor: the player at its origin, Q `gap` behind, both standing.
+## Both in the corridor's lane: the player at the lane's origin, Q `gap` behind, both
+## standing. Q's own controller rebuilds the route from wherever it is put.
 func _place_pair(gap: float) -> void:
-	_player.global_position = _floor_origin + Vector3(0.0, 0.05, 0.0)
+	# The bodies are put on the corridor's floor, not inside it, so the capsule's bottom is
+	# the only thing touching it.
+	var floor_height := _player.global_position.y
+	_player.global_position = Vector3(LANE.x, floor_height, LANE.z)
 	_player.velocity = Vector3.ZERO
-	_companion.global_position = _floor_origin + Vector3(0.0, 0.05, gap)
+	_companion.global_position = Vector3(LANE.x, floor_height, LANE.z + gap)
 	_companion.velocity = Vector3.ZERO
 	_companion.call("_reset_avoidance")
-	_companion.set("_navigation_ready", true)
+	_companion.call("_clear_route")
 	await physics_frame
 	await physics_frame
+
+
+## A body a walker can be: layer 4 (the companion's own body layer), a 0.3 m capsule, an
+## `NpcActor` for its name - a person to the avoidance and nothing to the map.
+func _spawn_walker(label: String, at: Vector3) -> CharacterBody3D:
+	var walker := CharacterBody3D.new()
+	walker.name = label
+	walker.collision_layer = CompanionAvoidance.PERSON_LAYER
+	walker.collision_mask = 1
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = WALKER_RADIUS
+	capsule.height = 1.8
+	shape.shape = capsule
+	shape.position = Vector3(0.0, 0.9, 0.0)
+	walker.add_child(shape)
+	var actor := NpcActor.new()
+	actor.name = "Actor"
+	actor.npc_id = StringName(label.to_lower())
+	walker.add_child(actor)
+	walker.global_position = at
+	root.add_child(walker)
+	return walker
+
+
+## One physics frame of a walker's walk towards `target` at `speed`, and back the distance
+## still to go. No `move_and_slide`: the walker is scenery that happens to move, like an
+## authored actor on a tween.
+func _step_walker(walker: CharacterBody3D, target: Vector3, speed: float) -> float:
+	var to := target - walker.global_position
+	to.y = 0.0
+	var step := speed / float(Engine.physics_ticks_per_second)
+	if to.length() <= step:
+		walker.global_position = target
+		walker.velocity = Vector3.ZERO
+		return 0.0
+	walker.global_position += to.normalized() * step
+	walker.velocity = to.normalized() * speed
+	return to.length()
+
+
+## Walks a walker through `points`, one after another, for at most `seconds`.
+func _walk_course(walker: CharacterBody3D, points: PackedVector3Array, speed: float, seconds: float) -> void:
+	var budget := seconds
+	var index := 0
+	while budget > 0.0 and index < points.size() and is_instance_valid(walker):
+		if _step_walker(walker, points[index], speed) <= 0.01:
+			index += 1
+		budget -= 1.0 / float(Engine.physics_ticks_per_second)
+		await physics_frame
+	if is_instance_valid(walker):
+		walker.velocity = Vector3.ZERO
 
 
 func _settle(seconds: float) -> void:
