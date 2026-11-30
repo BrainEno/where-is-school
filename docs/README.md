@@ -27,7 +27,7 @@
 | [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md) | 资产来源与权利证据台账 | 现行 | 仓库所有者 | 2026-11-18 | 发行审计见 [ASSET_LICENSE_AUDIT.md](ASSET_LICENSE_AUDIT.md)；含 #308 现用肖像出处，以及教室帆布书包、操场集装箱铺盖与球场道具的第一方来源；记录不等于权利放行或美术批准 |
 | [BIOLOGY_CLASSROOM_EXPERIMENT.md](BIOLOGY_CLASSROOM_EXPERIMENT.md) | 生物教室开发实验说明 | 实验 | 工程 Agent | 2026-11-17 | 开发专用且不导出；同类实验见 [VISUAL_EXPERIMENTS.md](VISUAL_EXPERIMENTS.md) |
 | [CHARACTER_ANIMATION.md](CHARACTER_ANIMATION.md) | 角色动画资产、重定向与集成说明 | 现行 | 工程/美术 Agent | 2026-11-18 | 含教室座位接触、起坐、翻包与主角步行摆幅；角色集成参见 [CHARACTER_INTEGRATION.md](CHARACTER_INTEGRATION.md) |
-| [CHARACTER_ART.md](CHARACTER_ART.md) | 角色外观与肖像方向 | 现行 | 仓库所有者 | 2026-11-23 | 动画说明见 [CHARACTER_ANIMATION.md](CHARACTER_ANIMATION.md)；§9 为主角 V2 头部合同（issue #383），中文阅读副本为 [CHARACTER_ART.zh-CN.md](CHARACTER_ART.zh-CN.md) |
+| [CHARACTER_ART.md](CHARACTER_ART.md) | 角色外观、主角原始尖刺炸毛发型不可覆盖合同与肖像方案 | 现行 | 仓库所有者 | 2026-12-01 | 含 V2 头部合同和 Owner 锁定的 96 束尖刺发型；动画说明见 [CHARACTER_ANIMATION.md](CHARACTER_ANIMATION.md)，中文阅读副本见 [CHARACTER_ART.zh-CN.md](CHARACTER_ART.zh-CN.md) |
 | [CHARACTER_ART.zh-CN.md](CHARACTER_ART.zh-CN.md) | 角色外观中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-23 | 与 [CHARACTER_ART.md](CHARACTER_ART.md) 全文同步（含 §9 V2 头部合同），不独立声称获批 |
 | [CHARACTER_MODEL_STANDARD.md](CHARACTER_MODEL_STANDARD.md) | 人物 3D 模型的行业标准与执行方案：业余感的五个来源、可测量的头部比例、N 的改造记录 | 现行 | 仓库所有者 | 2026-11-23 | 评审工具在 `tools/character_review/` |
 | [IMPLEMENTATION_NOTES_PROTAGONIST_REBUILD.zh-CN.md](IMPLEMENTATION_NOTES_PROTAGONIST_REBUILD.zh-CN.md) | 主角 V4 整体重建实施记录：面部/头发/服装/材质的完成与验证分账、验收渲染索引、未解决问题清单 | 证据/记录 | 实现 PR 作者 | 2026-11-28 | 头部合同见 [CHARACTER_ART.md](CHARACTER_ART.md) §9；渲染证据在 `art/protagonist_reconstruction_review/` |
