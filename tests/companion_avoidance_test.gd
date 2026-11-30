@@ -372,6 +372,10 @@ func _check_location_swap() -> void:
 
 func _check_crowd() -> void:
 	stage = "G. crowd"
+	if _host.get_current() == null or _host.get_current().location_id != &"corridor":
+		_check(_host.load_location(CORRIDOR, &"FromClassroom", _player, &"corridor"),
+			"the corridor would not load again for the crowd case.")
+		await _settle(3.0)
 	await _place_pair(8.0)
 	var walkers: Array[CharacterBody3D] = []
 	for index in 6:

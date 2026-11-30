@@ -47,7 +47,13 @@ extends RefCounted
 ## skips by node.
 const PERSON_LAYER := 4
 ## A collider this short is floor or a step on that layer, not someone standing on it.
+## A box has to stand this tall to be treated as a person at all. The people in this
+## project are capsules (the player, authored Q, the test walkers); the boxes that share
+## this layer with them are the corridor's glazing panes, 1.29 m tall.
+const PERSON_HEIGHT := 1.6
 const MINIMUM_BODY_HEIGHT := 0.4
+## The floor a box can stand on and still be met inside the sample.
+const SAMPLE_FLOOR := 0.05
 ## Half the length of the sample box, forward from Q, and half its width. The width
 ## covers an adult's personal space either side (about 2.5 m with the body's own radius),
 ## so a body beside Q is seen and judged rather than silently dropped out of the sample.
@@ -249,12 +255,15 @@ func scan(
 		return obstacles
 	forward = forward.normalized()
 	# The box is axis-aligned, so it is turned to face the way Q is walking: half of it in
-	# front, and its square section across that line.
+	# front, and its square section across that line. It starts just above the floor the two
+	# bodies share, so a body standing on it is met at its own height.
 	_shape.size = Vector3(look_ahead * 2.0, SAMPLE_HEIGHT, LOOK_HALF_WIDTH * 2.0 + _body_radius)
 	var facing := Basis(Vector3.UP, atan2(forward.x, forward.z))
 	_params.shape = _shape
 	_params.transform = Transform3D(
-		facing, here + forward * look_ahead + Vector3.UP * (SAMPLE_BOTTOM + SAMPLE_HEIGHT * 0.5)
+		facing,
+		Vector3(here.x + forward.x * look_ahead, SAMPLE_FLOOR + SAMPLE_HEIGHT * 0.5,
+			here.z + forward.z * look_ahead)
 	)
 	_params.collision_mask = PERSON_LAYER
 	_params.collide_with_bodies = true
@@ -267,6 +276,11 @@ func scan(
 		if collider == null or collider == self_node or not (collider is Node):
 			continue
 		var body := collider as Node
+		if body is StaticBody3D:
+			# Scenery that happens to share the layer (see `PERSON_HEIGHT`). A static body
+			# does not move, so nothing about it is traffic: Q's capsule meets it the way
+			# it always has.
+			continue
 		if seen.has(body):
 			continue
 		seen[body] = true
@@ -294,7 +308,9 @@ func _describe(body: Node) -> Dictionary:
 		if capsule > 0.0:
 			radius = capsule
 	var height := _body_height(body)
-	if height > 0.0 and height < MINIMUM_BODY_HEIGHT:
+	if height > 0.0 and (height < MINIMUM_BODY_HEIGHT or height < PERSON_HEIGHT):
+		# A box shorter than a person - a pane of glass, a sill, a rail - is not someone
+		# to step around. The capsule moving Q is still stopped by it in the usual way.
 		return {}
 	return {
 		"node": body,
@@ -361,6 +377,11 @@ static func capsule_radius_of(body: Node) -> float:
 
 ## The tallest box the body carries, or 0 when it carries none (a character body whose
 ## shape is not a box is a person, whatever it is).
+##
+## Boxes are read because the layer alone is not a person test: the corridor's glazing adds
+## a thin `GlassSafety` static body on this layer for every bay (1.29 m tall, 8 cm deep), and
+## a body like that is scenery Q must let its own capsule collide with, not traffic to walk
+## around. A person is taller than the sample and stands on the floor.
 func _body_height(body: Node) -> float:
 	var tallest := 0.0
 	for child: Node in body.get_children():
