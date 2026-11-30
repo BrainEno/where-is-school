@@ -19,14 +19,11 @@ What changes, and what deliberately does not:
     chin, brow ridge, neck — then given a local UV atlas, a back-seam split and a tangent
     basis, and its nine sparse morph targets are resampled through the explicit subdivision
     map;
-  * the hair keeps the same 96 roots and lock topology, and each lock is refined in
-    place: every ring gains the midpoint of each of its five edges (5 -> 10 columns,
-    45 -> 90 triangles), the new columns are thinned to 0.82 of their radius about the
-    strand's own axis, and each strand takes one gentle outward bend of at most 2 mm;
-  * the V3 hair pass (`reshape_locks`) keeps the owner's restored spiked silhouette: 96
-    locks retain their authored tips and outer envelope while roots are buried into the
-    cap, strand widths and falls vary, and a restrained bend/twist separates the locks;
-    the cap's interior keeps the crown whorl (`whorl_cap`, boundary pinned);
+  * the owner-approved V1 hairstyle is protected: all 96 pointed, irregular locks keep
+    their authored root, shaft and tip positions; midpoint subdivision adds UV topology
+    only, and the continuous scalp cap retains its pinned boundary and shallow crown whorl;
+  * no hair shaft/root reshape, taper, bow, twist, crease, burial or silhouette clamp is
+    applied. Scalp coverage must be refined on the separate cap, never by altering spikes;
   * the eyes are levelled (V1's right eye sits 2.5 mm above the left), their flat iris and
     pupil discs are domed and the iris is given a limbal ring through its own vertex colour;
   * the eyebrows are re-hung on the brow ridge as tapered tubes, and the ears are given a
@@ -868,9 +865,9 @@ def build_face_parts(document: dict, binary: bytes, skin: np.ndarray,
 
 
 def refine_locks(positions: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Subdivide every lock's rings in place and give each strand a natural weight.
+    """Subdivide every lock's rings without changing the owner's hairstyle.
 
-    The hairstyle is the owner's: 96 locks plus the scalp cap, and every root, tip and
+    The hairstyle is owner-locked: 96 locks plus the scalp cap, and every root, tip and
     silhouette vertex stays where V1 put it. A lock is a tube whose open root ring is
     the component's boundary (five vertices, all of degree 4); breadth-first distance
     from that ring gives six levels — five rings of five and a single tip vertex — and
@@ -879,13 +876,11 @@ def refine_locks(positions: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarr
     Refinement splits those ring edges. Each ring goes 5 -> 10 vertices (the five
     original columns plus one at every edge midpoint, appended after the originals)
     and each triangle splits in two along its own ring edge, 45 -> 90 faces. A
-    midpoint is pulled to 0.82 of its radius about the lock's own axis — an 18 %
-    local thinning that keeps the wedge section of the V1 plate instead of whittling
-    it into a needle — and every vertex of rings 1..4, old and new, rides one gentle
-    bend per lock: min(2 mm, 3 % of length) * sin(pi * t) pointing away from the
-    scalp anchor and perpendicular to the lock axis, where t is the ring centre's
-    axial parameter. The root ring (t = 0) and the tip take no bend, so the approved
-    silhouette does not move. The cap component is left alone.
+    midpoint vertices stay on the original ring edges (no radial flattening), and
+    every authored lock vertex keeps its original position. This is a topology-only
+    refinement: it adds enough vertices for a clean UV atlas without changing the
+    approved spiked silhouette. The original scalp cap remains a separate, continuous component; coverage edits
+    must not alter the authored spike geometry.
     """
     _, labels = np.unique(components(positions, triangles), return_inverse=True)
     sizes = np.bincount(labels)
@@ -893,7 +888,6 @@ def refine_locks(positions: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarr
     if len(sizes) != 97 or len(locks) != 96:
         raise SystemExit(f'hair is no longer 96 locks and a cap: {len(sizes)} components, '
                          f'{len(locks)} of 26 vertices')
-    scalp = np.array([0.0, 1.565, 0.040])
     refined = positions.copy()
     extra: list[np.ndarray] = []
     faces_out: list[tuple[int, int, int]] = []
@@ -930,38 +924,12 @@ def refine_locks(positions: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarr
         rows = [[int(v) for v in verts if level[int(v)] == r] for r in range(6)]
         if [len(row) for row in rows] != [5, 5, 5, 5, 5, 1]:
             raise SystemExit(f'lock {label}: ring sizes {[len(row) for row in rows]}')
-        root = positions[rows[0]].mean(axis=0)
-        axis = positions[rows[5]][0] - root
-        length = float(np.linalg.norm(axis))
-        if length < 1e-9:
-            raise SystemExit(f'lock {label}: zero length')
-        axis = axis / length
-        away = root - scalp
-        outward = away - axis * float(away @ axis)
-        if np.linalg.norm(outward) < 1e-9:
-            outward = np.cross(axis, np.array([0.0, 1.0, 0.0]))
-            if np.linalg.norm(outward) < 1e-9:
-                outward = np.cross(axis, np.array([1.0, 0.0, 0.0]))
-        outward = outward / np.linalg.norm(outward)
-        bend_cap = min(0.002, 0.03 * length)
-        bends = []
-        for r in range(6):
-            if r == 5:
-                bends.append(np.zeros(3))
-                continue
-            centre = positions[rows[r]].mean(axis=0)
-            t = float(np.clip((centre - root) @ axis / length, 0.0, 1.0))
-            bends.append(outward * (bend_cap * math.sin(math.pi * t)))
-        for r in range(6):
-            refined[rows[r]] += bends[r]
         mid: dict[tuple[int, int], int] = {}
         for a, b in edges:
             a, b = int(a), int(b)
             if level[a] != level[b] or level[a] >= 5:
                 continue
             m = (positions[a] + positions[b]) * 0.5
-            on_axis = root + axis * float((m - root) @ axis)
-            m = on_axis + (m - on_axis) * 0.82 + bends[level[a]]
             mid[(a, b)] = len(positions) + len(extra)
             extra.append(m)
         if len(mid) != 25:
@@ -982,25 +950,14 @@ def refine_locks(positions: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarr
 
 
 # --------------------------------------------------------------------------------------
-# V3 hair (issue #386): roots into the mass, strand rhythm, the fall, the crown whorl
+# Owner-locked V1 spikes: UV refinement, scalp cap, and the crown whorl
 # --------------------------------------------------------------------------------------
 
-# The V2 hair envelope, pinned. Every V3 displacement is clamped inside it, so the
-# approved silhouette - the tips, the cap edge, the model height the tests measure -
-# cannot drift even where the reshaping bends a shaft.
-# The restored V3 spiked envelope, measured on the built lock mesh and pinned so a
-# rebuild cannot silently shorten or inflate the hairstyle.
+# Recorded envelope of the owner-approved spiked hairstyle. This is a sanity bound,
+# not the visual acceptance test: tests also pin every original lock vertex and cap edge.
 HAIR_BBOX_MIN = np.array([-0.1085, 1.5175, -0.1198])
 HAIR_BBOX_MAX = np.array([0.1575, 1.7669, 0.1817])
 SCALP = np.array([0.0, 1.565, 0.040])
-# Root burial: how far a root ring dives back along its own lock axis (the skull clamp
-# keeps every vertex 1.2 mm off the skin, so the burial never pierces the head).
-BURIAL = 0.008
-SKIN_MARGIN = 0.0012
-# The taper envelope, normalised to the root ring. V2 measured (1.0, 1.14, 1.04, 0.88,
-# 0.55) - a mid-shaft bulge that reads as a cone with a pinched tip. V3 falls cleanly
-# from the buried root to the untouched tip.
-TAPER = (1.0, 0.94, 0.82, 0.66, 0.55)
 # The hair atlas: 11 x 12 cells. The cap owns the 3 x 3 block at columns 0..2; the 96
 # locks fill columns 3..10 of all 12 rows, exactly 96 cells. A lock's root sits at the
 # cell's low-V edge and its tip at the high-V edge.
@@ -1139,119 +1096,22 @@ def _lock_frame(root: np.ndarray, axis: np.ndarray) -> tuple[np.ndarray, np.ndar
 
 
 def reshape_locks(positions: np.ndarray, triangles: np.ndarray, skin: np.ndarray) -> np.ndarray:
-    """The issue #386 pass over the refined locks: roots, rhythm, fall, twist, creases.
+    """Preserve the original spiked hairstyle; never reshape its authored locks.
 
-    Tips are pinned and everything is clamped to the pinned envelope, so the approved
-    silhouette does not move; everything between root and tip is re-shaped:
+    The 96 V1 locks and their scalp cap are the approved design. Refinement only
+    adds edge-midpoint vertices so the runtime can carry a UV atlas; all original
+    lock vertices (roots, shafts and tips) remain exactly where the artist placed
+    them. The cap remains continuous beneath the roots, preventing bald scalp gaps.
 
-    1. **Roots enter the mass.** The root ring dives back along its own axis (8 mm, then
-       the skull clamp) and widens - 1.28-1.56x along the fall of the hairline - until
-       neighbouring roots touch; ring 1 follows at 45 % of both, so the shaft emerges
-       from the cap's volume instead of being planted on its edge.
-    2. **No more cone clones.** The measured profile (1.0, 1.14, 1.04, 0.88, 0.55) is
-       remapped onto a clean fall; each lock takes its own width (0.86-1.12x), a
-       wide-thin rhythm along the shaft, a gravity-consistent bow (5-11 mm, yawed per
-       lock, zero at tip and root) with a gentle S wobble, and a cross-section twist of
-       at most 0.15 rad.
-    3. **A few creases, not grooves everywhere.** Locks wider than 22 mm (the plates)
-       take one inward crease down rings 2-3, splitting the plate into strands.
-
-    Pure function of the mesh plus the sculpted skin; vertex count and topology do not
-    change, so the skin weights stay valid and the V2 contract's counts hold.
+    No taper remap, root widening, burial, gravity bow, S-wobble, twist, plate
+    crease or silhouette clamp is allowed here. A future scalp-coverage change
+    must add or adjust cap coverage independently without modifying the spikes.
     """
     locks, _cap, _cap_boundary, _labels = _hair_components(positions, triangles)
-    field = _skull_field(skin)
-    out = positions.copy()
-    gravity = np.array([0.0, -1.0, 0.0])
-    taper_t = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
-    for entry in locks:
-        label = entry['label']
-        levels = entry['levels']
-        verts = np.concatenate(levels + [np.array([entry['tip']])])
-        rows = np.arange(len(verts))
-        level_of = np.minimum(rows // 10, 5)
-        root = positions[levels[0]].mean(axis=0)
-        tip = positions[entry['tip']]
-        axis = tip - root
-        length = float(np.linalg.norm(axis))
-        if length < 1e-9:
-            raise SystemExit(f'lock {label}: zero length')
-        axis = axis / length
-        rel = positions[verts] - root
-        along = rel @ axis
-        t = np.clip(along / length, 0.0, 1.0)
-        radial = rel - np.outer(along, axis)
-        radius = np.linalg.norm(radial, axis=1)
-        ring_r = np.array([float(np.median(radius[rows[(rows // 10) == k]]))
-                           for k in range(5)])
-        ring_r = ring_r / max(ring_r[0], 1e-9)
-        rmax = float(radius.max())
-
-        u = _hash_units(label, 0, 8)
-        width = 0.86 + 0.26 * u[0]
-        widen = 1.28 + 0.28 * u[1]
-        bend_amp = (0.005 + 0.006 * u[2]) * min(1.0, length / 0.10)
-        yaw = (u[3] - 0.5) * 1.2
-        twist = (u[4] - 0.5) * 0.30
-        phase = u[5] * math.tau
-        s_amp = (u[6] - 0.5) * 0.0044
-        crease_at = u[7] * math.tau
-        e1, e2 = _lock_frame(root, axis)
-        g_perp = gravity - axis * float(gravity @ axis)
-        if np.linalg.norm(g_perp) < 0.25:
-            g_perp = e1
-        g_perp = g_perp / np.linalg.norm(g_perp)
-        side = np.cross(axis, g_perp)
-        bend_dir = g_perp * math.cos(yaw) + side * math.sin(yaw)
-
-        moved = positions[verts].copy()
-        for i in rows:
-            ring = int(level_of[i])
-            if ring == 5:
-                continue  # the tip is pinned: the silhouette's extremes do not move
-            ti = float(t[i])
-            rad = radial[i]
-            r = float(radius[i])
-            phi = math.atan2(float(rad @ e2), float(rad @ e1)) if r > 1e-9 else 0.0
-            if ring == 0:
-                # widen the root ring in its own plane, then dive back along the axis
-                r *= widen
-            else:
-                ratio = float(np.interp(ti, taper_t, [1.0] + [TAPER[k] / max(ring_r[k], 1e-6)
-                                                              for k in (1, 2, 3, 4)] + [1.0]))
-                rhythm = 1.0 + 0.16 * math.sin(math.tau * (ti * 0.85 + phase))
-                r *= ratio * width * rhythm
-                if ring == 1:
-                    r *= 1.0 + (widen - 1.0) * 0.45
-                if rmax > 0.022 and ring in (2, 3) and r > 0.5 * rmax:
-                    delta = abs((phi - crease_at + math.pi) % math.tau - math.pi)
-                    if delta < 0.42:
-                        r *= 0.72  # one crease: the plate reads as two strands
-                if r > 1e-9:
-                    phi += twist * math.sin(math.pi * ti)
-                moved[i] = root + axis * float(along[i]) \
-                    + (math.cos(phi) * e1 + math.sin(phi) * e2) * r
-                moved[i] += bend_dir * (bend_amp * math.sin(math.pi * ti)) \
-                    + side * (s_amp * math.sin(math.tau * ti))
-                if ring == 1:
-                    moved[i] -= axis * (BURIAL * 0.35)
-                continue
-            moved[i] = root + axis * float(along[i]) \
-                + (math.cos(phi) * e1 + math.sin(phi) * e2) * r
-            moved[i] -= axis * BURIAL
-        for i in rows:
-            if level_of[i] == 5:
-                continue
-            p = moved[i]
-            r_head = math.hypot(float(p[0]), float(p[2] - SCALP[2]))
-            r_min = _skull_radius(field, float(p[0]), float(p[1]), float(p[2])) + SKIN_MARGIN
-            if r_head < r_min and r_head > 1e-9:
-                scale = r_min / r_head
-                p = np.array([p[0] * scale, p[1], SCALP[2] + (p[2] - SCALP[2]) * scale])
-            moved[i] = np.clip(p, HAIR_BBOX_MIN, HAIR_BBOX_MAX)
-        out[verts] = moved
-    return out
-
+    if len(locks) != 96:
+        raise SystemExit(f"hair is {len(locks)} locks, not the approved 96")
+    del triangles, skin
+    return positions.copy()
 
 
 
@@ -1736,8 +1596,8 @@ def build() -> dict:
     hair_positions = hair_arrays['POSITION']
     hair_triangles = hair_arrays['indices'].reshape(-1, 3).astype(np.int64)
     hair_positions, hair_triangles = refine_locks(hair_positions, hair_triangles)
-    # 6b. V3 art pass: keep the authored spiked silhouette while reshaping roots,
-    #     strand rhythm and fall inside the pinned envelope; then build the hair atlas.
+    # 6b. Enforce the original lock geometry and preserve the continuous scalp cap;
+    #     never taper, bend, bury or merge the owner's authored spikes.
     hair_positions = reshape_locks(hair_positions, hair_triangles, positions)
     hair_positions = whorl_cap(hair_positions, hair_triangles)
     hair_uv_atlas = hair_uv(hair_positions, hair_triangles)

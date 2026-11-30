@@ -92,6 +92,53 @@ def dense_weights(doc, data, prim):
     return dense
 
 
+def hair_lock_levels(doc, data):
+    """Return the six authored rings for each of the 96 connected hair locks."""
+    mesh = next(m for m in doc["meshes"] if m.get("name") == "Protagonist_Hair")
+    prim = mesh["primitives"][0]
+    positions = read(doc, data, prim["attributes"]["POSITION"]).astype(np.float64)
+    triangles = read(doc, data, prim["indices"]).astype(np.int64).reshape(-1, 3)
+    labels = head_v2.components(positions, triangles)
+    unique, sizes = np.unique(labels, return_counts=True)
+    result = []
+    for label, size in zip(unique, sizes):
+        if size not in (26, 51):
+            continue
+        vertices = np.flatnonzero(labels == label)
+        faces = triangles[labels[triangles[:, 0]] == label]
+        edges = np.sort(np.vstack((faces[:, [0, 1]], faces[:, [1, 2]],
+                                   faces[:, [2, 0]])), axis=1)
+        unique_edges, counts = np.unique(edges, axis=0, return_counts=True)
+        boundary = np.unique(unique_edges[counts == 1])
+        adjacency = {int(v): [] for v in vertices}
+        for a, b in unique_edges:
+            adjacency[int(a)].append(int(b))
+            adjacency[int(b)].append(int(a))
+        level = {int(v): -1 for v in vertices}
+        frontier = [int(v) for v in boundary]
+        for v in frontier:
+            level[v] = 0
+        depth = 0
+        while frontier:
+            following = []
+            for v in frontier:
+                for neighbor in adjacency[v]:
+                    if level[neighbor] < 0:
+                        level[neighbor] = depth + 1
+                        following.append(neighbor)
+            frontier = following
+            depth += 1
+        rings = [np.array([v for v in vertices if level[int(v)] == ring], dtype=np.int64)
+                 for ring in range(6)]
+        expected = 5 if size == 26 else 10
+        if [len(r) for r in rings] != [expected] * 5 + [1]:
+            raise AssertionError(f"hair lock {label} has malformed rings")
+        result.append(rings)
+    if len(result) != 96:
+        raise AssertionError(f"expected 96 hair locks, found {len(result)}")
+    return positions, result
+
+
 class V2Export(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -103,13 +150,24 @@ class V2Export(unittest.TestCase):
     def test_protagonist_ink_hull_stays_jaw_safe(self):
         look = (ROOT / "assets/characters/protagonist/protagonist_look.tres").read_text(encoding="utf-8")
         self.assertIn(
-            "shader_parameter/width = 0.006", look,
-            "6 mm ink hull prevents the jaw from becoming a second black jaw",
+            "shader_parameter/width = 0.004", look,
+            "4 mm ink hull prevents the jaw from becoming a second black jaw",
         )
         self.assertIn(
-            "shader_parameter/wobble = 0.22", look,
+            "shader_parameter/wobble = 0.12", look,
             "keep the outline wobble beside the approved N profile",
         )
+        self.assertRegex(
+            look, "shader_parameter/patch_strength = 0\\n",
+            "the lower-face paint patch was centered on the chin and read as a black mass",
+        )
+        self.assertRegex(
+            look, "shader_parameter/patch2_strength = 0\\n",
+            "the second lower-face patch must not darken the chin/neck junction",
+        )
+        self.assertIn('"BrowCompress": 0.32', look, "keep the tired brow, not a permanent scowl")
+        self.assertIn('"LipTension": 0.22', look, "keep the mouth relaxed at rest")
+        self.assertIn('"Frown": 0.06', look, "the resting face should not read as an exaggerated frown")
 
     def test_v1_source_is_the_recorded_export(self):
         digest = hashlib.sha256(self.v1).hexdigest()
@@ -128,6 +186,56 @@ class V2Export(unittest.TestCase):
         self.assertEqual(report["lid_shells"], 4)
         self.assertEqual(report["hair_locks"], 96)
         self.assertEqual(report["eye_targets"], 0)
+
+    def test_original_spike_shafts_roots_and_all_96_tips_are_preserved(self):
+        # The V1 source is the owner-approved 2026-11-20 spiked hairstyle.
+        # Refinement may add edge midpoints for UVs, but no original lock vertex
+        # may move: roots, irregular shafts and all 96 tips are the design.
+        source, source_locks = hair_lock_levels(self.v1_doc, self.v1_bin)
+        runtime, runtime_locks = hair_lock_levels(self.rt_doc, self.rt_bin)
+        source_lock_vertices = []
+        source_tips = []
+        runtime_tips = []
+        for source_rings, runtime_rings in zip(source_locks, runtime_locks):
+            source_lock_vertices.extend(np.concatenate(source_rings).tolist())
+            source_tips.append(source[source_rings[5][0]])
+            runtime_tips.append(runtime[runtime_rings[5][0]])
+
+        indices = np.asarray(source_lock_vertices, dtype=np.int64)
+        np.testing.assert_allclose(
+            runtime[indices], source[indices], rtol=0, atol=1e-6,
+            err_msg="original spike roots/shafts were reshaped, shortened or flattened",
+        )
+        np.testing.assert_allclose(
+            np.asarray(runtime_tips), np.asarray(source_tips),
+            rtol=0, atol=1e-6,
+            err_msg="one or more original spike tips moved",
+        )
+
+        # The original continuous scalp cap must remain under the locks. Its
+        # hairline boundary is pinned even though the cap interior receives a
+        # very shallow whorl relief.
+        def cap_boundary(doc, data):
+            mesh = next(m for m in doc["meshes"] if m.get("name") == "Protagonist_Hair")
+            prim = mesh["primitives"][0]
+            pos = read(doc, data, prim["attributes"]["POSITION"]).astype(np.float64)
+            tri = read(doc, data, prim["indices"]).astype(np.int64).reshape(-1, 3)
+            labels = head_v2.components(pos, tri)
+            unique, sizes = np.unique(labels, return_counts=True)
+            caps = [int(label) for label, size in zip(unique, sizes) if size == 303]
+            self.assertEqual(len(caps), 1, "one continuous 303-vertex scalp cap")
+            faces = tri[labels[tri[:, 0]] == caps[0]]
+            edges = np.sort(np.vstack((faces[:, [0, 1]], faces[:, [1, 2]],
+                                       faces[:, [2, 0]])), axis=1)
+            unique_edges, counts = np.unique(edges, axis=0, return_counts=True)
+            return pos, np.unique(unique_edges[counts == 1])
+
+        source_cap, source_boundary = cap_boundary(self.v1_doc, self.v1_bin)
+        runtime_cap, runtime_boundary = cap_boundary(self.rt_doc, self.rt_bin)
+        np.testing.assert_allclose(
+            runtime_cap[runtime_boundary], source_cap[source_boundary],
+            rtol=0, atol=1e-6, err_msg="the original scalp/hairline boundary moved",
+        )
 
     def test_skeleton_clips_and_untouched_prims_keep_their_v1_values(self):
         # Reason for the pin change: glb_edit re-packs accessors, so skins are
