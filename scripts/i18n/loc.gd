@@ -16,6 +16,12 @@ const SETTINGS_KEY := SettingsStore.KEY_LOCALE
 
 var _last_error_count: int = 0
 
+## The last refused save of the language preference, in `Settings.get_last_store_failure`'s
+## shape - `{}` when the choice reached the file, else `{"step": String, "error": Error}` -
+## so the screens can tell "switched for this run" from "saved" (#441). A save that goes
+## through clears it.
+var _store_failure := {}
+
 
 func _ready() -> void:
 	var errors := L10n.load_tables()
@@ -53,7 +59,9 @@ func available_locales() -> Array[String]:
 	return L10n.available_locales()
 
 
-## Returns true when the language actually changed.
+## Returns true when the language actually changed: for this run, saved or not. Saving is a
+## separate fact that never blocks the switch - `get_last_store_failure()` says whether the
+## choice reached the file, and the screens that must warn about it read that (#441).
 func set_locale(locale: String) -> bool:
 	if not L10n.set_locale(locale):
 		return false
@@ -61,6 +69,12 @@ func set_locale(locale: String) -> bool:
 	_save_locale(L10n.current)
 	locale_changed.emit(L10n.current)
 	return true
+
+
+## The step `SettingsStore` refused the last save over, in `Settings.get_last_store_failure`'s
+## shape: `{}` when the preference is on the file, else `{"step": String, "error": Error}`.
+func get_last_store_failure() -> Dictionary:
+	return _store_failure.duplicate(true)
 
 
 func toggle() -> bool:
@@ -80,9 +94,12 @@ func _load_saved_locale() -> String:
 
 func _save_locale(locale: String) -> void:
 	# Load first, then set one key: this file is shared with `Settings`, and saving a
-	# fresh `ConfigFile` would drop everything it wrote.
+	# fresh `ConfigFile` would drop everything it wrote. The report is kept the way
+	# `Settings._write` keeps it, refused step and all (#441).
 	var config := SettingsStore.open()
 	config.set_value(SETTINGS_SECTION, SETTINGS_KEY, locale)
-	var error := SettingsStore.write(config)
+	var report := {}
+	var error := SettingsStore.write(config, report)
+	_store_failure = report
 	if error != OK:
 		push_error("Loc: could not write %s (error %d)." % [SettingsStore.PATH, error])

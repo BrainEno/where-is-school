@@ -251,6 +251,19 @@ func _refresh_texts() -> void:
 		var copy := String(_save_report.get("quarantined_to", ""))
 		if not copy.is_empty():
 			lines.append(L10n.t("save.error.quarantined", {"path": copy}))
+	# A language `Loc` switched to but could not store (#441): the run is in the new
+	# language already - this line re-renders in it on the next locale change - and the
+	# notice says the next launch goes back to the language the file holds. Read through a
+	# lookup so a stand-in `Loc` in a test keeps the screen working.
+	var loc := get_node_or_null(^"/root/Loc")
+	if loc != null and loc.has_method("get_last_store_failure"):
+		var failure: Variant = loc.call("get_last_store_failure")
+		if failure is Dictionary and not (failure as Dictionary).is_empty():
+			var step := String((failure as Dictionary).get("step", ""))
+			lines.append(L10n.t(
+				"settings.locale_save_failed" if step.is_empty() else "settings.locale_save_failed_step",
+				{"step": step}
+			))
 	_notice.text = "\n".join(lines)
 	_notice.visible = not lines.is_empty()
 	_refresh_hint()
