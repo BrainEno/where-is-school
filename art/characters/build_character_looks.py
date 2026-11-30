@@ -99,6 +99,7 @@ PROTAGONIST_SKIN = {
 PROTAGONIST = {
     "label": "protagonist: painted (option C)",
     "outline_width": 0.006,
+    "outline": {"wobble": 0.22},
     "parts": {
         "protagonist_mat_skin": dict(
             PROTAGONIST_SKIN,
@@ -110,12 +111,12 @@ PROTAGONIST = {
             patch_center=(0.034, 1.565, 0.104),
             patch_radius=(0.03, 0.02, 0.034),
             patch_color="#74657E",
-            patch_strength=0.0,
+            patch_strength=0.34,
             # The hollow under the cheekbone, greened.
             patch2_center=(0.052, 1.528, 0.088),
             patch2_radius=(0.022, 0.03, 0.04),
             patch2_color="#98997F",
-            patch2_strength=0.0,
+            patch2_strength=0.26,
             outline=True,
         ),
         "protagonist_mat_skinbody": dict(PROTAGONIST_SKIN, albedo="#A99A83", outline=True),
@@ -260,9 +261,9 @@ PROTAGONIST = {
     # reaches (BrowCompress 0.8, LipTension 0.7), held well below it; the lids a little
     # heavy and not even.
     "expression": {
-        "BrowCompress": 0.32,
-        "LipTension": 0.22,
-        "Frown": 0.06,
+        "BrowCompress": 0.45,
+        "LipTension": 0.35,
+        "Frown": 0.15,
         "Blink_L": 0.1,
         "Blink_R": 0.15,
     },
