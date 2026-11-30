@@ -402,6 +402,24 @@ func _follow_direction(delta: float) -> Vector3:
 		return Vector3.ZERO
 
 	if distance <= stop_distance and not _waiting:
+		if distance < _avoidance.contact_band:
+			# The player is pressed against Q and still walking. Standing one's
+			# ground here is how a two-metre passage jams — the pass belongs to
+			# the player, and the follow band re-forms on the far side. A still
+			# player at conversational distance keeps the band exactly as it
+			# always was.
+			var player_body := _player as CharacterBody3D
+			var player_speed := 0.0
+			if player_body != null:
+				player_speed = Vector2(player_body.velocity.x, player_body.velocity.z).length()
+			var escape := _player.global_position - global_position
+			escape.y = 0.0
+			if player_speed > 0.35 and escape.length_squared() > 0.0001:
+				_moving = false
+				_catching_up = false
+				_no_route_elapsed = 0.0
+				_clear_route()
+				return _avoidance.update(_avoidance_space(), self, delta, escape.normalized(), 0.0, _player)
 		# Close enough to stand beside without walking into their back.
 		_moving = false
 		_catching_up = false

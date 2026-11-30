@@ -62,11 +62,15 @@ extends RefCounted
 ## walking into the companion is met with a sidestep, not a shove through.
 @export var contact_band: float = 1.1
 ## Ahead rays reach this far: the distance the body starts slowing over.
-@export var brake_distance: float = 2.0
-## Below this ray distance the body stops completely instead of creeping. Sized above
-## the body's own coasting distance (catch_up_speed^2 / 2*acceleration is about 0.7 m)
+@export var brake_distance: float = 1.5
+## Below this ray distance static scenery gets the slowest creep. Static things
+## cannot leave, so this is courtesy only; the caller's stall watchdog owns what
+## happens when the body presses against one.
+@export var yield_gap: float = 0.6
+## Below this ray distance a moving blocker gets a full stop. Sized above the
+## body's own coasting distance (catch_up_speed^2 / 2*acceleration is about 0.7 m)
 ## so "stop" is decided early enough to actually stop before contact.
-@export var yield_gap: float = 0.9
+@export var stop_gap: float = 0.9
 ## A chosen sidestep is held this long so the body cannot zigzag.
 @export var side_lock_seconds: float = 2.5
 ## A yield that lasts longer than this asks the caller to park in waiting. Deliberately
@@ -201,19 +205,15 @@ func update(
 
 	var clearance := _ahead_clearance(space, self_body, here, steer, false, follow_target)
 	if clearance >= 0.0 and clearance < brake_distance:
-		var scale := clampf((clearance - yield_gap) / (brake_distance - yield_gap), 0.0, 1.0)
 		if _ahead_is_mover:
 			# A moving blocker can move: stopping is a decision with a way out.
-			speed_scale = scale
-			if clearance < yield_gap:
+			speed_scale = clampf((clearance - stop_gap) / (brake_distance - stop_gap), 0.0, 1.0)
+			if clearance < stop_gap:
 				_begin_yield(delta, true)
 			else:
 				_end_yield()
 		else:
-			# Static geometry cannot leave. Slowing is courtesy; stopping here
-			# would freeze Q in every doorway the route bends through, and the
-			# caller's stall watchdog already owns "pressed against a wall".
-			speed_scale = maxf(scale, 0.45)
+			speed_scale = clampf((clearance - yield_gap) / (brake_distance - yield_gap), 0.0, 1.0)
 			_end_yield()
 	else:
 		_end_yield()

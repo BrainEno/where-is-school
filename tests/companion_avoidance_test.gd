@@ -247,11 +247,16 @@ func _check_crossing_walker() -> void:
 
 
 func _check_narrow_gap_and_release() -> void:
-	await _stage_pair(1.0, 5.5)
+	# Player at 6.5: past the wall line, and far enough that the follow band
+	# measured through the wall can never short-circuit the walk around the gap.
+	await _stage_pair(1.0, 6.5)
 	_make_gap_walls()
 	_min_q_mover = INF
 	_max_q_lateral = 0.0
 	var stander := _make_mover(Vector3(0.0, 0.0, 4.2), Vector3(0.0, 0.0, 4.2), 0.0)
+	if not await _rebake():
+		_failures.append("D: the gap fixture did not bake.")
+		return
 
 	# D: the stander holds the only way through. Q must not walk through them or
 	# push them out of the gap; it stops and parks.
@@ -310,9 +315,12 @@ func _check_narrow_gap_and_release() -> void:
 
 
 func _check_transition_parked_and_back() -> void:
-	await _stage_pair(1.0, 5.5)
+	await _stage_pair(1.0, 6.5)
 	_make_gap_walls()
 	var stander := _make_mover(Vector3(0.0, 0.0, 4.2), Vector3(0.0, 0.0, 4.2), 0.0)
+	if not await _rebake():
+		_failures.append("F: the gap fixture did not bake.")
+		return
 	var parked := await _wait_until(
 		func() -> bool: return _companion.is_waiting() or _companion.is_avoidance_yielding(),
 		12.0
@@ -477,21 +485,23 @@ func _remove_movers() -> void:
 	_movers.clear()
 
 
-## The gap is 1.15 m wide — less than two capsules side by side — and deliberately
-## unknown to the navigation mesh, so Q's route still runs straight through it and
-## only the stander decides whether the way is passable. The wall segments run 9 m
-## to each side, well past any walkable floor in the scene, so there is no walking
-## around their ends.
+## The gap is 1.6 m wide — one person at a time (the companion_obstacle fixture
+## width): a body standing in its middle leaves no lane wide enough to pass. The
+## walls ARE baked into the navigation mesh (a route that lies about a wall makes
+## every distance-based decision wrong), and the segments run 9 m to each side,
+## well past any walkable floor, so there is no walking around their ends. The
+## stander is a mover, so the mesh sees an open gap and only the stander decides
+## whether the way is passable.
 func _make_gap_walls() -> void:
 	_clean_up_walls()
-	for side: float in [-4.7875, 4.7875]:
+	for side: float in [-4.9, 4.9]:
 		var wall := StaticBody3D.new()
 		wall.name = "AvoidanceTestGapWall"
 		wall.collision_layer = 1
 		wall.collision_mask = 0
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(8.425, 3.0, 0.2)
+		box.size = Vector3(8.2, 3.0, 0.2)
 		shape.shape = box
 		wall.add_child(shape)
 		_location.add_child(wall)
