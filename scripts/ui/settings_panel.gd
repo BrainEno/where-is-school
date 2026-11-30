@@ -715,6 +715,7 @@ func _apply_choice(id: StringName, value: String) -> void:
 			var loc := get_node_or_null(^"/root/Loc")
 			if loc != null:
 				loc.call("set_locale", value)
+				_report_locale_store(loc)
 			else:
 				L10n.set_locale(value)
 				_queue_rebuild(&"language")
@@ -905,6 +906,7 @@ func _refresh_status_hint() -> void:
 		return
 	_status.add_theme_color_override(&"font_color",
 		MenuStyle.WARN if _story_feedback.begins_with("settings.save_failed") \
+			or _story_feedback.begins_with("settings.locale_save_failed") \
 			or _story_feedback == "settings.session_only_note" else MenuStyle.MUTED)
 	if not _story_feedback.is_empty():
 		_status.text = L10n.t(_story_feedback, _story_feedback_args)
@@ -1123,3 +1125,22 @@ static func _store_failure_step(settings: Node) -> String:
 		return ""
 	var failure: Variant = settings.call("get_last_store_failure")
 	return "" if not (failure is Dictionary) else String((failure as Dictionary).get("step", ""))
+
+
+## The language row just switched the language and asked `Loc` to store it (#441). The
+## switch always holds for this run - the row keeps the choice and the screen is already
+## re-worded - so a refused save only adds a note naming the step, and a stored one leaves
+## the default hint. Read through a lookup so a stand-in `Loc` in a test keeps the row
+## working, the same way `_store_failure_step` treats a stand-in settings node.
+func _report_locale_store(loc: Node) -> void:
+	if loc != null and loc.has_method("get_last_store_failure"):
+		var failure: Variant = loc.call("get_last_store_failure")
+		if failure is Dictionary and not (failure as Dictionary).is_empty():
+			var step := String((failure as Dictionary).get("step", ""))
+			_story_feedback_args = {"step": step}
+			_story_feedback = (
+				"settings.locale_save_failed"
+				if step.is_empty()
+				else "settings.locale_save_failed_step"
+			)
+	_refresh_status_hint()
