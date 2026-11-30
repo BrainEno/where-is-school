@@ -14,6 +14,10 @@ extends SceneTree
 ##    menus, Esc given to an action, two actions on one input, a device left without a
 ##    binding) fall back to the defaults and are named by `get_load_problems()`.
 ##    The file's path and the language keys are named once, in `SettingsStore` (#215).
+##    A save the machine refuses (#441) never takes the in-memory switch with it: `Loc`
+##    reports the refusal in `Settings.get_last_store_failure`'s shape, the language row
+##    and the title screen say which step was refused, and the save that goes through
+##    clears it again.
 ## B. **Serialisation and the rebinding rules.** Keys, pad buttons and both directions of
 ##    every stick axis survive encode -> decode; everything else is refused; Esc never
 ##    becomes an ordinary binding and the Esc actions keep it; a conflict changes nothing;
@@ -127,6 +131,7 @@ func _run() -> void:
 	await _make_menu()
 	await _check_capture()
 	await _check_layout()
+	await _check_locale_store_failure()
 
 	_start_clean()
 	_menu.queue_free()
@@ -273,6 +278,124 @@ func _check_settings_store() -> void:
 		stray.is_empty(),
 		"#215: `Settings` and `Loc` left a second preferences file behind: %s" % str(stray)
 	)
+
+
+## A language the machine refuses to store (#441). `Loc.set_locale` switches the language
+## first and saves it second, so the refusal must be reported in
+## `Settings.get_last_store_failure`'s shape and worded on the settings row and the title
+## screen - not swallowed by a `push_error` the player never sees. The fixture is a
+## non-empty directory standing where `user://settings.cfg` belongs: `SettingsStore`'s swap
+## cannot rename a staged file onto a directory, which refuses exactly at the
+## "publish staged preferences" step the screens already word for `Settings` (#394's
+## wedged-backup fixture is the sibling case for the fallback names).
+func _check_locale_store_failure() -> void:
+	Harness.stage = "A. a language the machine refuses to store (#441)"
+	_start_clean()
+	var base := L10n.current
+	var other := L10n.other_locale()
+	var aside := SETTINGS_PATH + ".locale-aside"
+	var held := SETTINGS_PATH.path_join("keep.txt")
+	# The real file steps aside byte for byte; a non-empty directory takes its place, so no
+	# later cleanup mistakes the fixture for an empty folder it may quietly remove.
+	var fixture_ok := true
+	var had_file := FileAccess.file_exists(SETTINGS_PATH)
+	if had_file:
+		fixture_ok = DirAccess.rename_absolute(SETTINGS_PATH, aside) == OK
+		_expect(fixture_ok, "A2: could not move the preferences file aside for the fixture.")
+	if fixture_ok:
+		fixture_ok = DirAccess.make_dir_absolute(SETTINGS_PATH) == OK
+		_expect(fixture_ok, "A2: could not put the fixture where the preferences file belongs.")
+	var keeper: FileAccess = null
+	if fixture_ok:
+		keeper = FileAccess.open(held, FileAccess.WRITE)
+		fixture_ok = keeper != null
+		_expect(fixture_ok, "A2: could not fill the fixture directory.")
+	if not fixture_ok:
+		_drop_locale_fixture(aside, had_file)
+		return
+	keeper.store_string("left here by whoever made this folder\n")
+	keeper.close()
+
+	# The switch holds for the run; the save names the refused step for the screens.
+	_expect(bool(_loc.call("set_locale", other)), "A2: a refused save blocked the in-memory switch.")
+	_expect(L10n.current == other, "A2: the language did not switch to %s." % other)
+	var failure: Dictionary = _loc.call("get_last_store_failure")
+	_expect(failure.has("step") and failure.has("error"),
+		"A2: the refusal %s is not in Settings.get_last_store_failure's shape." % str(failure))
+	var step := String(failure.get("step", ""))
+	_expect(step == "publish staged preferences",
+		"A2: the refusal names '%s' instead of the publish step." % step)
+	_expect(int(failure.get("error", OK)) != OK, "A2: a refusal reported no error.")
+	_expect(not bool(_loc.call("set_locale", other)),
+		"A2: set_locale claims a change when the language is already the one on screen.")
+	var refused := L10n.t("settings.locale_save_failed_step", {"step": step})
+
+	# The language row says what was refused, on the status line it already owns.
+	var panel := await _open_settings()
+	if panel != null and panel.is_open():
+		panel.cycle(&"language", 1)
+		refused = L10n.t("settings.locale_save_failed_step", {"step": step})
+		_expect(panel.get_status_text() == refused,
+			"A2: the language row kept quiet about a refused save: '%s'." % panel.get_status_text())
+		panel.close()
+	else:
+		_failures.append("A2: the settings screen did not open.")
+	_menu.close()
+	await _frames(1)
+
+	# The title screen, where the L key toggles the language with no menu in between.
+	var packed: PackedScene = load("res://scenes/ui/title_screen.tscn")
+	var title: TitleScreen = packed.instantiate() as TitleScreen if packed != null else null
+	if title == null:
+		_failures.append("A2: title_screen.tscn could not load and instantiate.")
+	else:
+		root.add_child(title)
+		await _frames(2)
+		# The row's cycle moved the language again, so re-word the expectation in place.
+		refused = L10n.t("settings.locale_save_failed_step", {"step": step})
+		_expect(title.get_notice_text() == refused,
+			"A2: the title kept quiet about a refused save: '%s'." % title.get_notice_text())
+		# The issue's repro: a toggle with no menu open, still refused, re-worded on the spot.
+		var toggled := bool(_loc.call("toggle"))
+		_expect(toggled, "A2: the language toggle refused to switch.")
+		refused = L10n.t("settings.locale_save_failed_step", {"step": step})
+		_expect(title.get_notice_text() == refused,
+			"A2: the title did not re-render the refusal after a toggle: '%s'." % title.get_notice_text())
+
+	# A save that goes through clears the refusal and stores the language again.
+	_drop_locale_fixture(aside, had_file)
+	var recovered := bool(_loc.call("toggle"))
+	_expect(recovered, "A2: the language toggle refused to switch back.")
+	_expect((_loc.call("get_last_store_failure") as Dictionary).is_empty(),
+		"A2: a save that went through left the refusal standing.")
+	if title != null:
+		_expect(title.get_notice_text() != refused,
+			"A2: the title kept warning after the save went through: '%s'." % title.get_notice_text())
+		title.queue_free()
+	panel = await _open_settings()
+	if panel != null and panel.is_open():
+		panel.cycle(&"language", 1)
+		_expect(panel.get_status_text() != refused,
+			"A2: the language row kept warning after the save went through: '%s'." % panel.get_status_text())
+		panel.close()
+	else:
+		_failures.append("A2: the settings screen did not reopen.")
+	_menu.close()
+	await _frames(1)
+	_loc.call("set_locale", base)
+	_expect(L10n.current == base and String(_loc.call("_load_saved_locale")) == base,
+		"A2: the stored language is not the %s the run settled on." % base)
+	_expect((_loc.call("get_last_store_failure") as Dictionary).is_empty(),
+		"A2: restoring the language left a refusal behind.")
+
+
+## Takes the fixture down: the directory and its keeper go, and the real preferences file
+## comes back byte for byte when the fixture moved one aside.
+func _drop_locale_fixture(aside: String, had_file: bool) -> void:
+	DirAccess.remove_absolute(SETTINGS_PATH.path_join("keep.txt"))
+	DirAccess.remove_absolute(SETTINGS_PATH)
+	if had_file and FileAccess.file_exists(aside):
+		DirAccess.rename_absolute(aside, SETTINGS_PATH)
 
 
 func _check_damaged_file() -> void:
