@@ -405,30 +405,34 @@ func _follow_direction(delta: float) -> Vector3:
 		if distance < _avoidance.contact_band:
 			# The player is pressed against Q and still walking. Standing one's
 			# ground here is how a two-metre passage jams — the pass belongs to
-			# the player, and the follow band re-forms on the far side. A still
-			# player at conversational distance keeps the band exactly as it
-			# always was.
+			# the player, and the follow band re-forms on the far side. Q steps
+			# sideways out of the player's walking line (keep-right, as when
+			# passing anyone), never back into it. A still player at
+			# conversational distance keeps the band exactly as it always was.
 			var player_body := _player as CharacterBody3D
-			var player_speed := 0.0
+			var crossing := Vector3.ZERO
 			if player_body != null:
-				player_speed = Vector2(player_body.velocity.x, player_body.velocity.z).length()
-			var escape := _player.global_position - global_position
-			escape.y = 0.0
-			if player_speed > 0.35 and escape.length_squared() > 0.0001:
-				_moving = false
-				_catching_up = false
-				_no_route_elapsed = 0.0
-				_clear_route()
-				_avoidance.update(_avoidance_space(), self, escape.normalized(), _player, delta)
-				if _avoidance.wait_requested:
-					_enter_waiting("a moving obstacle holds the way at %s" % str(global_position))
-					return Vector3.ZERO
-				if _avoidance.yielding:
-					return Vector3.ZERO
-				var escape_dir := _avoidance.steer_direction
-				if escape_dir.length_squared() > 0.0001 and _actor != null:
-					_actor.turn_towards(global_position + escape_dir, delta, walk_turn_speed)
-				return escape_dir * _avoidance.speed_scale
+				crossing = Vector3(player_body.velocity.x, 0.0, player_body.velocity.z)
+			if crossing.length() > 0.35:
+				var escape := crossing.normalized().cross(Vector3.UP)
+				escape.y = 0.0
+				if escape.length_squared() < 0.0001:
+					escape = (_player.global_position - global_position).cross(Vector3.UP)
+				if escape.length_squared() > 0.0001:
+					_moving = false
+					_catching_up = false
+					_no_route_elapsed = 0.0
+					_clear_route()
+					_avoidance.update(_avoidance_space(), self, escape.normalized(), _player, delta)
+					if _avoidance.wait_requested:
+						_enter_waiting("a moving obstacle holds the way at %s" % str(global_position))
+						return Vector3.ZERO
+					if _avoidance.yielding:
+						return Vector3.ZERO
+					var escape_dir := _avoidance.steer_direction
+					if escape_dir.length_squared() > 0.0001 and _actor != null:
+						_actor.turn_towards(global_position + escape_dir, delta, walk_turn_speed)
+					return escape_dir * _avoidance.speed_scale
 		# Close enough to stand beside without walking into their back.
 		_moving = false
 		_catching_up = false

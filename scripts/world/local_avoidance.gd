@@ -29,10 +29,14 @@ extends RefCounted
 ##    being followed would fight `stop_distance`.
 ## 3. **Sidestep.** A neighbour in the front sector that is coming towards the body
 ##    (or standing still in the way) biases the steering to one side. Which side is
-##    a **locked preference** — keep right by default — held for
-##    `side_lock_seconds` or until the neighbour clears. Two people who both dodge
-##    twice end up dancing; two people who hold their side pass cleanly. The side
-##    flips only when the preferred side is actually blocked and the other is free.
+##    a **held preference** — keep right by default — kept for as long as that lane
+##    stays open (`side_lock_seconds` records how long the hold has lasted). Two
+##    people who both dodge twice end up dancing; two people who hold their side
+##    pass cleanly. The side changes only when the held lane is actually closed:
+##    when both lanes are closed the body yields instead of dancing on the spot.
+##    Lane openness is a footprint probe against static geometry only — a body in
+##    the lane moves and is exactly what the sidestep exists for, while a wall
+##    decides whether the lane exists at all.
 ## 4. **Speed and yield.** A ray along the steering direction scales the speed down
 ##    as the way closes. Static scenery gets the slowest creep below `yield_gap`;
 ##    a *moving* blocker gets a full stop below `stop_gap` ("yield") rather than
@@ -72,7 +76,8 @@ extends RefCounted
 ## body's own coasting distance (catch_up_speed^2 / 2*acceleration is about 0.7 m)
 ## so "stop" is decided early enough to actually stop before contact.
 @export var stop_gap: float = 0.9
-## A chosen sidestep is held this long so the body cannot zigzag.
+## How long the current sidestep preference has been held (diagnostics). The
+## anti-zigzag rule is "keep the side while its lane is open", not a timer.
 @export var side_lock_seconds: float = 2.5
 ## A yield that lasts longer than this asks the caller to park in waiting. Deliberately
 ## shorter than the companion's `stall_timeout` (2.0 s): the "a mover holds the way"
@@ -98,6 +103,7 @@ var yielding: bool = false
 var wait_requested: bool = false
 
 var _sphere := SphereShape3D.new()
+var _lane_sphere := SphereShape3D.new()
 var _side := 1
 var _side_lock_left := 0.0
 var _yield_seconds := 0.0
@@ -341,9 +347,11 @@ func _collect_neighbours(
 	return found
 
 
-## Keeps the sidestep preference honest: hold the current side while its lock runs
-## out, otherwise pick a free side (right first), and flip only when the preferred
-## side is blocked and the other is not.
+## Keeps the sidestep preference honest: hold the current side for as long as that
+## lane stays open (the anti-zigzag rule), pick a free side when there is none (right
+## first), and drop to no sidestep at all when both lanes are closed — a gap too
+## narrow to pass is a yield, not a dance. The side_lock timer only names how long
+## the preference has been held; it never overrides a lane that closed.
 func _refresh_side(
 	space: PhysicsDirectSpaceState3D,
 	self_body: CharacterBody3D,
@@ -352,8 +360,6 @@ func _refresh_side(
 	tangent: Vector3,
 	follow_target: Node3D = null
 ) -> void:
-	if _side_lock_left > 0.0:
-		return
 	var right_free := _side_clear(space, self_body, here, route, tangent, 1, follow_target)
 	var left_free := _side_clear(space, self_body, here, route, tangent, -1, follow_target)
 	var chosen := 0
@@ -372,7 +378,11 @@ func _refresh_side(
 	_side_lock_left = side_lock_seconds
 
 
-## True when the diagonal lane to one side of the route is open for the body's width.
+## True when the diagonal lane to one side of the route can hold the body's width.
+## A thin ray can see through gaps a body cannot fit (it aimed Q at the corner of
+## the very gap it was crossing), so the lane is probed with the body's own
+## footprint. Only static geometry counts: a body standing in the lane moves — it is
+## what sidestepping is *for* — while a wall decides whether the lane exists at all.
 func _side_clear(
 	space: PhysicsDirectSpaceState3D,
 	self_body: CharacterBody3D,
@@ -382,8 +392,23 @@ func _side_clear(
 	side: int,
 	follow_target: Node3D = null
 ) -> bool:
-	var lane := (route + tangent * float(side) * 0.9).normalized()
-	return _ray_distance(space, self_body, here, lane, radius * 0.85, false, follow_target) < 0.0
+	var probe_at := here + Vector3.UP * probe_height + route * 0.8 + tangent * float(side) * 0.55
+	_lane_sphere.radius = 0.48
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _lane_sphere
+	query.transform = Transform3D(Basis.IDENTITY, probe_at)
+	query.collision_mask = avoidance_mask | 1
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	query.exclude = [self_body.get_rid()]
+	if follow_target is CollisionObject3D:
+		query.exclude.append((follow_target as CollisionObject3D).get_rid())
+	for hit: Dictionary in space.intersect_shape(query, 8):
+		var collider: Object = hit.get("collider")
+		if collider is CharacterBody3D:
+			continue
+		return false
+	return true
 
 
 ## Distance to the first thing along `direction`, or -1 when the lane is open.
