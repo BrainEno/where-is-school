@@ -419,7 +419,16 @@ func _follow_direction(delta: float) -> Vector3:
 				_catching_up = false
 				_no_route_elapsed = 0.0
 				_clear_route()
-				return _avoidance.update(_avoidance_space(), self, delta, escape.normalized(), 0.0, _player)
+				_avoidance.update(_avoidance_space(), self, escape.normalized(), _player, delta)
+				if _avoidance.wait_requested:
+					_enter_waiting("a moving obstacle holds the way at %s" % str(global_position))
+					return Vector3.ZERO
+				if _avoidance.yielding:
+					return Vector3.ZERO
+				var escape_dir := _avoidance.steer_direction
+				if escape_dir.length_squared() > 0.0001 and _actor != null:
+					_actor.turn_towards(global_position + escape_dir, delta, walk_turn_speed)
+				return escape_dir * _avoidance.speed_scale
 		# Close enough to stand beside without walking into their back.
 		_moving = false
 		_catching_up = false

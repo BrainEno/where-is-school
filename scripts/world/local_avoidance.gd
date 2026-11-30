@@ -34,8 +34,9 @@ extends RefCounted
 ##    twice end up dancing; two people who hold their side pass cleanly. The side
 ##    flips only when the preferred side is actually blocked and the other is free.
 ## 4. **Speed and yield.** A ray along the steering direction scales the speed down
-##    as the way closes; below `yield_gap` the body comes to a stop ("yield") rather
-##    than pressing. A yield resumes by itself the moment the ray is clear again.
+##    as the way closes. Static scenery gets the slowest creep below `yield_gap`;
+##    a *moving* blocker gets a full stop below `stop_gap` ("yield") rather than
+##    pressing, and the yield resumes by itself the moment the ray is clear again.
 ## 5. **Degradation.** If a *moving* neighbour still holds the way after
 ##    `yield_patience_seconds`, `wait_requested` turns true and the caller parks the
 ##    body in its normal waiting state. `blocker_cleared()` is then the honest
