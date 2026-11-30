@@ -2200,7 +2200,7 @@
         {
           "id": "sta_2",
           "speaker": "protagonist",
-          "text": "他往旁边挪了半格，腾出半张凳子。不知道是邀请，还是习惯。",
+          "text": "他往旁边挪了半格，腾出半张凳子。",
           "source": "observed",
           "next": "sta_3"
         },
@@ -2213,7 +2213,7 @@
         {
           "id": "sta_4",
           "speaker": "protagonist",
-          "text": "你不记得自己应过。也许应了，也许没有。",
+          "text": "你不记得自己应过。【待修改】",
           "source": "observed",
           "next": "sta_5"
         },

@@ -131,11 +131,11 @@
     "prompt": "Look at the empty desk",
     "speaker": "protagonist",
     "source": "observed",
-    "text": "The last-row spot by the wall is empty. The top is cleaner than the rest, two chair-back marks still bright, and a surname carved into the corner, its last stroke dragged off mid-letter. Nobody sits here, but it doesn't look like a place nobody has sat.",
+    "text": "The last-row spot by the wall is empty. The top is cleaner than the rest, two chair-back marks still bright, and a surname carved into the corner, its last stroke dragged off mid-letter.",
     "repeat_text": "Still empty. Nobody came back.",
     "recall": {
       "entry_id": "recall_empty_desk",
-      "text": "You remember someone sitting here. The name won't come — or maybe there never was one."
+      "text": "You remember someone sitting here. The name won't come."
     },
     "record": {
       "entry_id": "saw_empty_desk",
@@ -148,12 +148,12 @@
     "prompt": "Look at the stationery",
     "speaker": "protagonist",
     "source": "observed",
-    "text": "A pencil case, two pens with the caps off, a comb with teeth missing, a small roll of tape crossed like a figure eight. All yours, none of it quite yours: a hair in the zip, not your colour. You push them back into place — that counts as tidying.",
+    "text": "A pencil case, two pens with the caps off, a ruler with teeth missing, a small roll of tape crossed like a figure eight. All yours. A hair is caught in the zip, not your colour. You push them back into place — that counts as tidying.",
     "repeat_text": "The stationery is back where it was, as if nobody had touched it.",
     "record": {
       "entry_id": "saw_stationery",
       "source": "observed",
-      "text": "Your desk holds a pencil case, a broken comb and several uncapped pens."
+      "text": "Your desk holds a pencil case, a ruler with broken teeth and several uncapped pens."
     }
   },
   "classroom_blackboard_after": {
@@ -169,7 +169,7 @@
     "prompt": "Look at the lectern",
     "speaker": "protagonist",
     "source": "observed",
-    "text": "The lectern stands much higher than the students' desks; the chalk box is open. The set square has been pushed aside to make room for an open workbook. The substitute teacher stands right behind that board — and when you look at the lectern, she is looking back.",
+    "text": "The lectern stands much higher than the students' desks; the chalk box is open. The set square has been pushed aside to make room for an open workbook. The substitute teacher stands right behind the lectern — and when you look at the lectern, she is looking back.【待修改】",
     "repeat_text": "She is still behind the lectern. The workbook lies open; nobody is hurrying anybody."
   },
   "classroom_door_blocked": {
