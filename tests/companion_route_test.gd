@@ -10,6 +10,9 @@ extends SceneTree
 ##   transition ever produces two of them;
 ## - Q follows, stops when the player stops, waits instead of teleporting when left
 ##   far behind, and can be asked along again through one ordinary interaction;
+## - outside the classroom the player can talk to Q: the first walk exchange writes
+##   its flag and later talks route to the shorter loop, while the waiting band keeps
+##   the talk off and the ask-along on;
 ## - the walkway has optional things to do that are not needed to leave it, one of
 ##   which makes a noise, and Q comments on some of them only while it is with you;
 ## - the yard is reached through the walkway's end door, from the school side.
@@ -103,6 +106,7 @@ func _run() -> void:
 
 	await _leave_classroom()
 	await _check_companion_present()
+	await _check_talking_to_q()
 	await _check_corridor_activities()
 	await _check_following()
 	await _check_waiting_and_resuming()
@@ -150,6 +154,46 @@ func _check_companion_present() -> void:
 	var distance := _companion.global_position.distance_to(_player.global_position)
 	if distance > _companion.follow_distance + 1.0:
 		_failures.append("Q appeared %.1f m from the player instead of beside them." % distance)
+
+
+## Out of the classroom the player can talk to Q: the talk hotspot exists only while
+## Q is accompanying the player, the first talk plays the longer exchange and writes
+## `q_walk_talk_done`, and the next talk is routed to the shorter, familiar loop.
+func _check_talking_to_q() -> void:
+	var talk := _main.get_node_or_null(^"Companion/TalkQ") as Interactable
+	if talk == null:
+		_failures.append("Q has no talk interaction in the companion scene.")
+		return
+	if not _companion.can_talk():
+		_failures.append("Q cannot be talked to while accompanying the player. %s" % _q_state())
+		return
+	if not talk.can_interact():
+		_failures.append("The talk hotspot is off while Q accompanies the player.")
+		return
+	_seen_nodes.clear()
+	await _activate(&"q_talk", "talking to Q on the walk")
+	if not await _settle(30.0, "the first walk talk"):
+		return
+	var played_first := false
+	for node_id: StringName in _seen_nodes:
+		if String(node_id).begins_with("qt_"):
+			played_first = true
+	if not played_first:
+		_failures.append("Talking to Q did not play the first walk exchange (seen: %s)." % str(_seen_nodes))
+	if not _flag(StoryFlags.Q_WALK_TALK_DONE):
+		_failures.append("The first walk talk did not write its flag.")
+	_seen_nodes.clear()
+	await _activate(&"q_talk", "talking to Q a second time")
+	if not await _settle(30.0, "the repeat walk talk"):
+		return
+	var played_repeat := false
+	for node_id: StringName in _seen_nodes:
+		if String(node_id).begins_with("qta_"):
+			played_repeat = true
+	if not played_repeat:
+		_failures.append("The second talk did not play the repeat exchange (seen: %s)." % str(_seen_nodes))
+	if not _companion.can_talk():
+		_failures.append("Q cannot be talked to after the conversation ended.")
 
 
 func _check_corridor_activities() -> void:
@@ -244,6 +288,12 @@ func _check_waiting_and_resuming() -> void:
 		return
 	if ask.can_interact():
 		_failures.append("Q can be asked along while already walking with the player.")
+	var talk := _main.get_node_or_null(^"Companion/TalkQ") as Interactable
+	if talk == null:
+		_failures.append("The companion has no talk interaction.")
+		return
+	if not talk.can_interact():
+		_failures.append("Q cannot be talked to while walking with the player.")
 	# Leave Q far behind: Q must stop and wait instead of sliding along the floor.
 	# The walkway is only ~16 m long, so the give-up threshold is lowered for this
 	# check rather than teleporting the player out of the level (which drops them
@@ -270,6 +320,8 @@ func _check_waiting_and_resuming() -> void:
 		_failures.append("Q cannot be asked along while waiting.")
 		_companion.give_up_distance = normal_give_up
 		return
+	if talk.can_interact():
+		_failures.append("Q offers a conversation while waiting for the player to catch up.")
 	await _activate(&"q_ask_along", "asking Q along")
 	await _settle(30.0, "the 'ask along' conversation")
 	if _companion.is_waiting():
@@ -281,6 +333,8 @@ func _check_waiting_and_resuming() -> void:
 		_failures.append("Q did not close the gap after being asked along (%.1f m; Q at %s, player at %s)." % [
 			distance, _companion.global_position, _player.global_position
 		])
+	if not talk.can_interact():
+		_failures.append("The talk interaction did not come back after Q resumed following.")
 
 
 ## Everything that would explain a follower failure, in one line: where Q and the player
@@ -380,7 +434,15 @@ func _activate(interact_id: StringName, label: String) -> void:
 	if location != null:
 		interactable = location.find_interactable(interact_id)
 	if interactable == null:
-		interactable = _main.get_node_or_null(NodePath("Companion/AskAlong")) as Interactable
+		# The companion carries both hotspots (AskAlong, TalkQ): match by id so a
+		# route test can activate either without naming the node.
+		var companion := _main.get_node_or_null(NodePath("Companion"))
+		if companion != null:
+			for child: Node in companion.get_children():
+				var candidate := child as Interactable
+				if candidate != null and String(candidate.interact_id) == String(interact_id):
+					interactable = candidate
+					break
 	if interactable == null or String(interactable.interact_id) != String(interact_id):
 		_failures.append("Could not find '%s' (%s)." % [String(interact_id), label])
 		return

@@ -291,9 +291,11 @@ transition, so a companion authored there would vanish at the first door. The
 controller instead listens to `LocationHost.location_entered`, places Q behind the
 player after a swap, and hides itself in any location that already has an authored
 actor with the same `npc_id` — which is how two Qs are made impossible rather than
-merely unlikely. It owns no dialogue: the "ask along" interaction is an ordinary
-`Interactable` with a `conversation_route`, so the same director that plays every
-other conversation plays that one.
+merely unlikely. It owns no dialogue: the "ask along" and "talk to Q" interactions
+are ordinary `Interactable`s with a `conversation_route`, so the same director that
+plays every other conversation plays those — the talk hotspot is enabled only while
+Q is accompanying the player outside the classroom, and its route picks the first
+walk exchange or the shorter repeat from the story flags.
 
 **Local avoidance.** Moving people are `CompanionAvoidance`'s (a `Refcounted`
 beside the controller) problem, not the map's: one shape query plus the `npc_actor`
