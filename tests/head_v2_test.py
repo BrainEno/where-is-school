@@ -17,9 +17,9 @@ Pin history (deliberate updates, each with its reason):
   reshapes three garment primitives (jacket, trousers, jacket details). Those
   are now in scope: their joints/weights/attribute sets are asserted by value
   and by set, never by byte. The other five body primitives remain byte pins.
-- 2026-11 the hair redesign retires V1's 1.767 m spike silhouette for the
-  designed 1.708 m crown; the silhouette test pins the ground line exactly and
-  the crown to the designed band. The runtime is no longer byte-comparable to
+- 2026-11 the owner rejects the V4 flattened-tube haircut and restores the V1/V3
+  1.767 m spiked silhouette. The test pins the ground line and restored crown band.
+  The runtime is no longer byte-comparable to
   V1 anywhere in scope, so "skins" compares joints and inverse-bind values
   rather than accessor indices (the packer re-indexes accessors).
 """
@@ -100,6 +100,17 @@ class V2Export(unittest.TestCase):
         cls.v1_doc, cls.v1_bin = decode(cls.v1)
         cls.rt_doc, cls.rt_bin = decode(cls.rt)
 
+    def test_protagonist_ink_hull_stays_jaw_safe(self):
+        look = (ROOT / "assets/characters/protagonist/protagonist_look.tres").read_text(encoding="utf-8")
+        self.assertIn(
+            "shader_parameter/width = 0.006", look,
+            "6 mm ink hull prevents the jaw from becoming a second black jaw",
+        )
+        self.assertIn(
+            "shader_parameter/wobble = 0.22", look,
+            "keep the outline wobble beside the approved N profile",
+        )
+
     def test_v1_source_is_the_recorded_export(self):
         digest = hashlib.sha256(self.v1).hexdigest()
         self.assertEqual(digest, head_v2.V1_SHA)
@@ -109,7 +120,7 @@ class V2Export(unittest.TestCase):
         # runtime is byte-for-byte that build's output, then measures the V2
         # contract: UV atlas inside [0, 1] with no seam-wrapping triangle, four
         # eyelid shells with an 8-10 mm aperture, nine morph targets, the 96
-        # hair locks of the approved style, the pinned hair envelope, and the
+        # hair locks of the restored spiked style, the pinned hair envelope, and the
         # model size budget.
         report = head_v2.check()
         self.assertTrue(report["head_has_uv"])
@@ -200,13 +211,13 @@ class V2Export(unittest.TestCase):
             return ys.min(), ys.max()
 
         # Reason for the pin change: the ground line is a hard pin (nothing may
-        # float or sink), but the crown band replaces V1's exact 1.7669 m spike
-        # silhouette - the hair redesign retires it for the designed 1.708 m cut.
+        # float or sink), and the owner explicitly restored the V1/V3 1.7669 m
+        # spiked silhouette rather than the V4 1.708 m flattened-tube cut.
         v1_min, v1_max = bounds(self.v1_doc, self.v1_bin)
         rt_min, rt_max = bounds(self.rt_doc, self.rt_bin)
         self.assertAlmostEqual(rt_min, v1_min, delta=1e-3, msg="ground line")
-        self.assertGreaterEqual(rt_max, 1.704, "designed crown (low)")
-        self.assertLessEqual(rt_max, 1.712, "designed crown (high)")
+        self.assertGreaterEqual(rt_max, 1.764, "restored spiked crown (low)")
+        self.assertLessEqual(rt_max, 1.770, "restored spiked crown (high)")
         head_v1 = next(p for _, n, _, p in primitives(self.v1_doc) if n == "Protagonist_Head")
         head_rt = next(p for _, n, _, p in primitives(self.rt_doc) if n == "Protagonist_Head")
         self.assertIn("TEXCOORD_0", head_rt["attributes"])
