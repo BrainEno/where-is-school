@@ -294,10 +294,13 @@ func _check_narrow_gap_and_release() -> void:
 			"E: Q stayed parked after the stander left: %s (mover=%s)."
 			% [_state(), str(stander.global_position)]
 		)
+	# The completion is "walked through the gap and closed to the band" — the flat
+	# distance alone is small through the wall long before Q has crossed it.
 	var passed := await _wait_until(
 		func() -> bool:
-			return _flat_distance(_companion.global_position, _player.global_position) \
-				<= _companion.follow_distance + FOLLOW_TOLERANCE,
+			return _companion.global_position.z >= 4.2 \
+				and _flat_distance(_companion.global_position, _player.global_position) \
+					<= _companion.follow_distance + FOLLOW_TOLERANCE,
 		25.0
 	)
 	if not passed:
