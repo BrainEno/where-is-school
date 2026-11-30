@@ -572,6 +572,10 @@ jobs:
           run_check subjective_isolation 180 godot --headless --path . --script res://tests/subjective_isolation_test.gd || status=1
           run_check companion_route 300 godot --headless --path . --script res://tests/companion_route_test.gd || status=1
           run_check companion_obstacle 300 godot --headless --path . --script res://tests/companion_obstacle_test.gd || status=1
+          # The other half of the same question: the walls above are static and baked, and
+          # the people Q meets are neither. Real player, real companion and the real model,
+          # on a floor the test bakes itself, with walkers that move like authored NPCs do.
+          run_check companion_avoidance 360 godot --headless --resolution 1600x900 --path . --script res://tests/companion_avoidance_test.gd || status=1
           run_check interaction_hover 240 godot --headless --path . --script res://tests/interaction_hover_test.gd || status=1
           # The kerb: what the bake does to the step numbers it is given, whether the
           # street's pavement is a walkable surface or an island, and whether the body

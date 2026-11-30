@@ -295,6 +295,29 @@ merely unlikely. It owns no dialogue: the "ask along" interaction is an ordinary
 `Interactable` with a `conversation_route`, so the same director that plays every
 other conversation plays that one.
 
+**Local avoidance (`scripts/world/companion_avoidance.gd`).** The route decides *where*
+Q walks; this decides *how* it steps, and nothing else. The map's own
+`NavigationAgent3D` avoidance was not used, and the reason is a property of this project
+rather than a preference: that feature steers a body around the other bodies registered
+as avoidance agents, and Q's obstacles are not agents. An authored `NpcActor` carries
+meshes and no collider at all, the player is a `CharacterBody3D` on layer 1 with mask 5,
+and a person who walks is simply a body whose transform moves. Registering the companion
+alone would have it avoid nobody. So the bodies are read directly from the physics space
+on the companion's own layer (4, where the classroom's authored Q is made solid too):
+one shape query per walking frame over a box in front of Q, turned to face the route's
+next leg. A body on the way bends the requested step aside by at most
+`MAX_TURN_DEGREES` (60°, just past the 45° a wall corner is walked at) and at most
+`MAX_SIDESTEP` (1.2 m) — a step around a person, not a detour around a desk. Inside the
+personal space, or wider than the widest step, it holds the step for that frame, and the
+existing stall watchdog (`stall_timeout`) turns a lasting hold into the normal waiting
+state; the existing resume rules free it again, so no new state was added. The side Q
+took is kept while the two ways round score alike, which is what stops a walker drifting
+across Q's nose from flipping it every frame. Turning follows the *adjusted* direction,
+so the model faces the way the body walks. Every reset point the controller already had
+(a location change, a wait beginning or ending, being asked along, being hidden, being
+placed) also resets this: a side taken round someone in the last room says nothing about
+the next one.
+
 ## 5e. Targeting: pointer, facing, and the cue
 
 `InteractionController` resolves one target per physics frame from two inputs:

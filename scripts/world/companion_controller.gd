@@ -33,6 +33,8 @@ extends CharacterBody3D
 ##   picking and line-of-sight probes do not mistake Q for a wall or for floor;
 ## - **navigation and movement** — map path queries plus `move_and_slide()`, both here,
 ##   both written once;
+## - **local avoidance** — `CompanionAvoidance`, asked only while Q is walking: other
+##   bodies on the route bend the step aside or stop it for a frame, and never replan it;
 ## - **waiting and resuming** — the `_waiting` band and the `AskAlong` interactable;
 ## - **the location seam** — `_on_location_entered()` / `_settle_after_transition()`,
 ##   which place Q behind the player and check that the new scene's navigation is
@@ -55,6 +57,17 @@ signal waiting_changed(waiting: bool)
 @export var npc_id: StringName = &"q"
 ## Story flag written on the first join, so later visits know Q came along.
 @export var joined_flag: StringName = StoryFlags.Q_COMPANION
+
+@export_category("Avoidance")
+## Whether Q walks around other bodies at all. Off is the old behaviour: walk the route
+## and let the capsule stop against anything physical.
+@export var avoid_other_bodies: bool = true
+## How far in front of Q a body starts to matter. Set from the avoidance helper's own
+## look-ahead by default so the two cannot disagree.
+@export var avoid_look_ahead: float = 2.4
+## The sideways step aside grows to this much at most (a step around a person, not a
+## detour around a desk).
+@export var avoid_max_sidestep: float = 1.2
 
 @export_category("Following")
 ## Past this separation Q starts walking; closer than `stop_distance` Q stops again.
@@ -147,6 +160,15 @@ var _last_chase_note := ""
 var _place_count := 0
 var _last_place_from: Vector3 = Vector3.ZERO
 var _last_place_to: Vector3 = Vector3.ZERO
+## Local avoidance: bodies on the route, resolved per frame. Talks to the physics space
+## directly (see the class note there for why the navigation server's own avoidance cannot
+## see these people).
+var _avoidance := CompanionAvoidance.new()
+## What the avoid calls have done since the controller was built, for the diagnostics below
+## and the tests: steered frames, held frames, and frames that bent the step aside.
+var _avoid_stops := 0
+var _avoid_frames := 0
+var _avoid_bends := 0
 
 
 func _ready() -> void:
@@ -166,6 +188,10 @@ func _ready() -> void:
 		# Q's walk and idle come from this body's velocity, exactly as the player's do.
 		_actor.get_character_animator().bind_body(self)
 	_last_body_position = global_position
+	# Measured from the scene's own shape, not exported: avoidance and collision must agree
+	# on how wide Q is (one reader, in CompanionAvoidance).
+	_avoidance.set_body_radius(CompanionAvoidance.capsule_radius_of(self))
+	_avoidance.refresh_tuning(avoid_look_ahead, avoid_max_sidestep)
 	_refresh_visibility(null)
 	_restore_from_story()
 
@@ -200,6 +226,7 @@ func leave() -> void:
 	_moving = false
 	_stuck = false
 	_clear_route()
+	_reset_avoidance()
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
 	if _ask != null:
@@ -293,6 +320,43 @@ func get_last_chase_note() -> String:
 	return _last_chase_note
 
 
+## Local avoidance, as the tests and a log can read it: how many frames steered, how many
+## of those held Q because a body was too close to pass, and what the last frame saw.
+func get_avoidance_report() -> String:
+	return "steered=%d stopped=%d bending=%d obstacles=%d side=%d" % [
+		_avoid_frames, _avoid_stops, _avoid_bends, _avoidance.last_obstacle_count,
+		_avoidance.preferred_side,
+	]
+
+
+## Frames the avoidance held Q in place since the last reset, and the ones it steered.
+func get_avoidance_stop_frames() -> int:
+	return _avoid_stops
+
+
+func get_avoidance_frames() -> int:
+	return _avoid_frames
+
+
+## Frames whose step was bent aside for a body, and how many bodies the last look found.
+func get_avoidance_bend_frames() -> int:
+	return _avoid_bends
+
+
+func get_avoidance_obstacle_count() -> int:
+	return _avoidance.last_obstacle_count
+
+
+## The actor that last stopped Q, or null.
+func get_last_avoidance_blocker() -> Node:
+	return _avoidance.last_blocker
+
+
+## The avoidance helper itself. Read-only use: the controller owns it.
+func get_avoidance() -> CompanionAvoidance:
+	return _avoidance
+
+
 ## One line about the last time Q was put somewhere by hand.
 func get_placement_report() -> String:
 	return "%d: %s -> %s" % [_place_count, str(_last_place_from), str(_last_place_to)]
@@ -321,6 +385,7 @@ func resume_following() -> void:
 	_catching_up = true
 	_stuck = false
 	_clear_route()
+	_reset_avoidance()
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
 	_set_waiting(false)
@@ -426,7 +491,7 @@ func _follow_direction(delta: float) -> Vector3:
 		return Vector3.ZERO
 
 	_moving = true
-	var direction := _route_direction()
+	var direction := _avoid_walk(_route_direction())
 	if direction.length_squared() > 0.0001:
 		_actor.turn_towards(global_position + direction, delta, walk_turn_speed)
 		_look_timer = 0.0
@@ -467,6 +532,7 @@ func _release_waiting() -> void:
 	_stuck = false
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
+	_reset_avoidance()
 	_set_waiting(false)
 
 
@@ -482,6 +548,7 @@ func _enter_waiting(note: String, stuck: bool = true) -> void:
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
 	_clear_route()
+	_reset_avoidance()
 	_stuck = stuck
 	if _player != null:
 		_stuck_player_position = _player.global_position
@@ -498,6 +565,34 @@ func _apply_movement(direction: Vector3, delta: float) -> void:
 		velocity.y = 0.0
 	move_and_slide()
 	_watch_progress(delta)
+
+
+## The route's direction, with the bodies on it taken into account.
+##
+## This is the whole integration: the route still decides where Q is going, and this only
+## bends the step around whoever is standing there - or holds it for a frame when there is
+## no room to pass. A stop here is not a waiting state: the route is still live, and the
+## stall watchdog is what notices when a stop lasts (see `_watch_progress`). Turning is left
+## to the caller, so the model faces the direction the body will actually walk.
+func _avoid_walk(direction: Vector3) -> Vector3:
+	if direction.length_squared() <= 0.0001:
+		return direction
+	if not avoid_other_bodies or not is_inside_tree():
+		return direction
+	var adjusted := _avoidance.adjust(direction, global_position, get_world_3d(), self)
+	_avoid_frames += 1
+	if _avoidance.last_stop:
+		_avoid_stops += 1
+	if _avoidance.nudge_frames > 0:
+		_avoid_bends += 1
+	return adjusted
+
+
+## Called wherever a chase ends, a room changes or a wait begins: the side Q took round
+## the last body says nothing about the next one, and the counters belong to the episode
+## that just ended.
+func _reset_avoidance() -> void:
+	_avoidance.reset()
 
 
 ## The stall watchdog counts what the *body* did, not what the route wanted: a route
@@ -700,6 +795,7 @@ func _place_behind_player() -> void:
 	velocity = Vector3.ZERO
 	_last_body_position = spot
 	_clear_route()
+	_reset_avoidance()
 	_face_player()
 
 
@@ -762,6 +858,7 @@ func _on_location_entered(location: LocationRoot, _spawn_id: StringName) -> void
 func _settle_after_transition() -> void:
 	_navigation_ready = false
 	_clear_route()
+	_reset_avoidance()
 	_moving = false
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
@@ -812,6 +909,7 @@ func _refresh_visibility(location: LocationRoot) -> void:
 	_moving = false
 	_stuck = false
 	_clear_route()
+	_reset_avoidance()
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
 	_set_waiting(false)
