@@ -230,6 +230,8 @@
     "settings.save_failed": "Settings were not saved. The switch has not changed. Try again.",
     "settings.save_failed_step": "Settings were not saved ({step}). The switch has not changed. Try again.",
     "settings.session_only_note": "Settings were not saved ({step}): this development run moved the switch for this run only, and restarts from the file.",
+    "settings.locale_save_failed": "The language was not saved: this run switched to it, and the next launch returns to the language in the file.",
+    "settings.locale_save_failed_step": "The language was not saved ({step}): this run switched to it, and the next launch returns to the language in the file.",
     "settings.hint_touch": "Swipe to see more · Tap to change; changes are saved as you go",
     "settings.hint_pad": "D-pad ↑/↓ move    ←/→ change    [{confirm}] select    [{cancel}] back",
     "settings.action.move_forward": "Walk forward",
