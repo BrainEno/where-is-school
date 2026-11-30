@@ -19,7 +19,7 @@ The primary experience is exploration, environmental observation, and literary d
 - First vertical-slice acceptance: docs/PROTOTYPE_BRIEF.md
 - Agent comparison protocol: docs/AGENT_EVALUATION.md
 - Asset rights and import contracts: [ASSET_PROVENANCE](docs/ASSET_PROVENANCE.md), [ASSET_PIPELINE](docs/ASSET_PIPELINE.md), [MODEL_LIBRARY](docs/MODEL_LIBRARY.md).
-- Character appearance, integration and motion: [CHARACTER_ART](docs/CHARACTER_ART.md), [CHARACTER_INTEGRATION](docs/CHARACTER_INTEGRATION.md), [CHARACTER_ANIMATION](docs/CHARACTER_ANIMATION.md).
+- Character appearance, integration and motion: [CHARACTER_ART](docs/CHARACTER_ART.md), [CHARACTER_INTEGRATION](docs/CHARACTER_INTEGRATION.md), [CHARACTER_ANIMATION](docs/CHARACTER_ANIMATION.md). Preserve the owner-approved V1 face and 96-lock spiked hair; the only currently approved face edit is neutral-pose brow alignment. No other face/hair redesign without explicit owner request.
 
 If documents conflict, report the conflict instead of silently inventing a new direction.
 

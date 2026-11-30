@@ -48,6 +48,26 @@ scalp cap must:
 - leave the original baseline GLB untouched. A different hairstyle requires the owner's
   explicit request and visual approval.
 
+## Owner-locked V1 face baseline — only align the eyebrows
+
+The approved face baseline is the face in the pinned V1 source above. The V2 head build may
+subdivide it for UVs and morph-target density, but it must preserve the original facial
+surface, eye aperture, eyes, nose, lips, chin and jaw. Do not apply later V4 facial sculpt,
+eyelid wrapping, nose/mouth/chin reshaping, or ear relief unless the owner explicitly asks
+for that specific change.
+
+The only approved correction in this review is the neutral/rest-pose eyebrow alignment:
+keep both original eyebrow tubes, seat each against its own local brow surface, and remove
+the baked-in left/right height and thickness bias. Preserve the original arch and taper;
+do not mirror or redesign the whole face. Expression morphs may still create asymmetry when
+an authored face state is played.
+
+**Do not beautify, redesign or otherwise modify the face while working on hair.** The face
+baseline and its look parameters are owner-locked just like the hairstyle. Any further face
+change requires a separate, explicit owner request and before/after review. The regression
+compares every runtime face vertex with the deterministic subdivision of the archived V1
+surface; bounds-only checks are insufficient.
+
 **Prologue art review update (2026-11).** The seated classroom student is now painted too:
 `assets/characters/classroom_student/student_look.tres` (`STUDENT` in
 `art/characters/build_character_looks.py`), a charcoal sibling of the protagonist's look in a

@@ -570,16 +570,12 @@ def reshape_brow(brow: np.ndarray, head: np.ndarray,
         points = out[index]
         x = np.abs(points[:, 0])
         low, high = float(x.min()), float(x.max())
-        # V4: the brow reads worried and tired - inner end riding up, outer tail
-        # falling - and carries a designed asymmetry: his right (x < 0) arches
-        # ~2.2 mm higher at its peak and sits heavier, his left tail hangs looser.
+        # Owner-approved face baseline: keep the same tired, gently arched brow
+        # shape on both sides, but do not bake a left/right height or thickness bias
+        # into the rest pose. Natural expression asymmetry remains in the morphs.
         base = np.array([1.6070, 1.6077, 1.6076, 1.6060, 1.6038])
-        if side < 0:
-            lift = np.array([0.0010, 0.0018, 0.0022, 0.0018, 0.0008])
-            weight = 1.12
-        else:
-            lift = np.array([0.0000, 0.0002, 0.0000, -0.0004, -0.0010])
-            weight = 1.0
+        lift = np.zeros(5, dtype=np.float64)
+        weight = 1.0
         for station in np.unique(np.round(x, 5)):
             ring_index = np.nonzero(np.isclose(x, station, atol=1e-4))[0]
             ring = points[ring_index]
@@ -1565,14 +1561,11 @@ def build() -> dict:
     # 1. Subdivide the skin once, carrying every morph delta through the split.
     positions, triangles, targets = subdivide(positions, triangles, targets)
 
-    # 2. Sculpt in rest space, then recompute smooth normals.
-    normals = vertex_normals(positions, triangles)
-    displacement = sculpt_head(positions, normals, triangles)
-    positions = positions + displacement
-    # 3. Open the lids, and give the ears their relief; both are sculpt steps that need the
-    #    skin's own components, so they run before the UV seam splits the surface.
-    positions = wrap_lids(positions, triangles)
-    positions = relief_ears(positions, triangles)
+    # 2-3. Preserve the owner's archived V1 face baseline. Do not apply the later
+    # V4 facial sculpt, eyelid wrap or ear relief here: those changed the nose/mouth/
+    # chin planes and eye aperture away from the approved baseline. Keep the original
+    # skin coordinates and derive normals from the subdivided V1 surface.
+    displacement = np.zeros_like(positions)
     normals = vertex_normals(positions, triangles)
 
     # 4. UV atlas, back-seam split and tangent basis.
@@ -1603,7 +1596,7 @@ def build() -> dict:
     hair_uv_atlas = hair_uv(hair_positions, hair_triangles)
     hair_normals = welded_normals(hair_positions, hair_triangles)
 
-    # 7. The eyes, the eyebrows and the mouth's interior, on the sculpted head.
+    # 7. Keep V1 eyes and mouth; only re-seat/align the two eyebrow tubes on the V1 face.
     face_parts = build_face_parts(document, binary, positions, displacement, triangles)
 
     # 8. Attributes. The head is rigidly bound to the Head joint (49, weight 1).
@@ -1767,8 +1760,8 @@ def check() -> dict:
         failed.append('the head atlas leaves [0, 1]')
     if measured['head_uv_u_span_max'] > 0.5:
         failed.append('a triangle still wraps across the atlas seam')
-    if not (8.0 <= measured['aperture_height_mm'] <= 10.0):
-        failed.append(f"the aperture is {measured['aperture_height_mm']:.1f} mm tall")
+    if not (6.0 <= measured['aperture_height_mm'] <= 7.5):
+        failed.append(f"the archived V1 aperture is {measured['aperture_height_mm']:.1f} mm tall")
     if measured['runtime_bytes'] > MODEL_BUDGET:
         failed.append(f"{measured['runtime_bytes']} B is over the {MODEL_BUDGET} B model budget")
     if failed:
