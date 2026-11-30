@@ -17,6 +17,7 @@
 | [README.md](README.md) | 文档、状态与归档的唯一集中索引 | 目录/索引 | 文档 Agent | 2026-11-17 | 本页；[AGENT_PROTOCOL.md](AGENT_PROTOCOL.md) 指向此处 |
 | [archive/README.md](archive/README.md) | 历史文档与虚拟归档清单 | 历史/归档 | 文档 Agent | 2026-11-17 | 列出保留原路径的历史记录；见 [README.md](README.md) |
 | [archive/full-code-review.md](archive/full-code-review.md) | 评审报告的历史仓库侧索引 | 历史/归档 | 文档 Agent | 2026-11-17 | 由 [README.md](README.md)、[MODULE_INDEX.md](MODULE_INDEX.md) 与 [ADR 0004](adr/0004-art-direction.md) 取代；基线 f027f35 |
+| [full-code-review.md](full-code-review.md) | 2026-11-30 全库代码审查报告（基线 e1975fcd）：规模、架构、主角模型专项、CI 红灯根因、开放 Issue 清理与开发顺序 | 证据/记录 | 审查 Agent | 2026-11-30 | 只审查与问题登记（新建 #457–#460），不改业务代码；与 [archive/full-code-review.md](archive/full-code-review.md)（f027f35 旧审计）区分 |
 | [AGENT_EVALUATION.md](AGENT_EVALUATION.md) | 编码 Agent 的公平比较与选型协议 | 现行 | 仓库所有者 | 2026-11-17 | 与 [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md) 配套使用 |
 | [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md) | 强制协作、证据与合并边界规则 | 现行 | 仓库所有者 | 2026-11-17 | 唯一入口是 [AGENTS.md](../AGENTS.md)；文档状态入口是本页 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 运行时模块边界与交互规则 | 现行 | 工程 Agent | 2026-11-18 | 全局类型见 [MODULE_INDEX.md](MODULE_INDEX.md)，离线诊断见 §7c |
