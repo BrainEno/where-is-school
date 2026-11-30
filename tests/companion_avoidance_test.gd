@@ -387,6 +387,7 @@ func _check_multi_mover_stability() -> void:
 	var q_started := _companion.global_position
 	# 12 real seconds of walking, measured at physics-frame boundaries.
 	while Time.get_ticks_msec() - started < 12000:
+		_sample_pairs()
 		var phase := fmod(float(Time.get_ticks_msec() - started) / 3000.0, 2.0)
 		var target_z := 4.0 + 2.0 * (phase if phase < 1.0 else 2.0 - phase)
 		_player.teleport(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, target_z)))
@@ -417,7 +418,7 @@ func _check_multi_mover_stability() -> void:
 		"waits": waits,
 		"q_travelled_m": snappedf(travelled, 0.1),
 		"q_avg_speed_mps": snappedf(travelled / maxf(elapsed_seconds, 0.1), 0.01),
-		"closest_q_mover_m": snappedf(_min_q_mover, 0.01),
+		"closest_q_mover_m": snappedf(_min_q_mover, 0.01) if is_finite(_min_q_mover) else -1.0,
 	}
 	print("::notice::companion-avoidance-metrics %s" % JSON.stringify(metrics))
 	if OS.get_environment("GITHUB_ACTIONS") == "true":
@@ -434,6 +435,8 @@ func _check_multi_mover_stability() -> void:
 		_failures.append("G: %d path queries in %.1f s: the throttle is not holding." % [repaths, elapsed_seconds])
 	if waits > 8:
 		_failures.append("G: %d waits in %.1f s of mild crowding: the state machine is thrashing." % [waits, elapsed_seconds])
+	if not is_finite(_min_q_mover):
+		_failures.append("G: no mover separation was sampled at all.")
 	if _min_q_mover < SEPARATION_FLOOR - 0.1:
 		_failures.append("G: a mover overlapped Q during the run (closest %.2f m)." % _min_q_mover)
 	if absf(_companion.global_position.x) > 2.2 or _companion.global_position.y < -0.5:
