@@ -735,7 +735,10 @@ neither the log nor the flags.
   this run has reached from flags the story already keeps — the start location, a
   location's `arrival_flags`/`arrival_flag` from `data/story/locations.json`, the
   `current_location`, or a place something was learned in — in the catalog's file order,
-  never a place not reached, plus the objective on screen.
+  never a place not reached, plus the objective on screen. `JournalRoute.dependencies()`
+  names exactly the flags those lines read, and the open panel rebuilds its page only when
+  one of them changes (issue #440): the notebook is not recomposed for the arrival,
+  dialogue and countdown flags it never displays.
 - **"New" is presentation only.** Entries in the log when the notebook is created (a
   Continue) or restored later are not news; entries recorded after are, until the
   notebook is closed with them in it. The pause-menu entry counts them; the HUD shows a
