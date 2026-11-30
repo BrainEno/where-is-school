@@ -17,6 +17,9 @@ extends CharacterBody3D
 ## - is a `CharacterBody3D`, so even a route that is wrong cannot push Q through
 ##   solid geometry — the body stops against the wall and the stall watchdog notices;
 ## - stops when the player stops, and looks around rather than staring;
+## - steps aside for people in the way — the player walking back into Q, a walker
+##   crossing the path — and stands rather than pushing when there is no room; the
+##   steering is local and never rewrites the route;
 ## - waits instead of teleporting when left far behind, when there is no route at all,
 ##   or when the route stops making progress, and can be asked along again through one
 ##   ordinary interaction;
@@ -33,6 +36,9 @@ extends CharacterBody3D
 ##   picking and line-of-sight probes do not mistake Q for a wall or for floor;
 ## - **navigation and movement** — map path queries plus `move_and_slide()`, both here,
 ##   both written once;
+## - **avoidance** — `CompanionAvoidance`, the local steering around moving people: it
+##   bends the walk direction for as long as someone is in the way and cannot touch the
+##   route, the waiting band or the location seam;
 ## - **waiting and resuming** — the `_waiting` band and the `AskAlong` interactable;
 ## - **the location seam** — `_on_location_entered()` / `_settle_after_transition()`,
 ##   which place Q behind the player and check that the new scene's navigation is
@@ -45,6 +51,10 @@ extends CharacterBody3D
 
 signal joined()
 signal waiting_changed(waiting: bool)
+
+## How fast the player must still be walking towards Q before Q steps aside for
+## them in the stop band. Slow drifts are not an approach.
+const YIELD_CLOSING_SPEED := 0.3
 
 @export_category("Wiring")
 @export var player_path: NodePath = ^"../Player"
@@ -82,6 +92,15 @@ signal waiting_changed(waiting: bool)
 ## its route bent round a desk would be seen stepping sideways — and turns back to the player
 ## when it stops.
 @export_range(1.0, 30.0, 0.5) var walk_turn_speed: float = 10.0
+
+@export_category("Avoidance")
+## Local steering around moving people. Off means Q follows the route exactly as
+## before — no side-steps, no holding at a blocked spot.
+@export var avoidance_enabled: bool = true
+## Closer than this, with the player still walking towards Q, Q steps aside instead
+## of backing up: two characters meeting head-on must not end in a staring contest
+## with each other's collision doing the pushing.
+@export_range(0.5, 3.0, 0.1) var yield_distance: float = 1.4
 
 @export_category("Navigation")
 ## The route to the player is rebuilt at most this often. Walking does not need a new
@@ -147,6 +166,9 @@ var _last_chase_note := ""
 var _place_count := 0
 var _last_place_from: Vector3 = Vector3.ZERO
 var _last_place_to: Vector3 = Vector3.ZERO
+## Local steering around moving people, kept apart from the route decisions above:
+## a detour around someone bends this frame's direction and cannot rewrite the path.
+var _avoidance := CompanionAvoidance.new()
 
 
 func _ready() -> void:
@@ -177,6 +199,7 @@ func join() -> void:
 		return
 	_joined = true
 	_look_timer = 0.0
+	_avoidance.reset()
 	_set_waiting(false)
 	var game_state := get_node_or_null(^"/root/GameState")
 	if game_state != null and not String(joined_flag).is_empty():
@@ -190,6 +213,7 @@ func join() -> void:
 func leave() -> void:
 	_joined = false
 	_look_timer = 0.0
+	_avoidance.reset()
 	_set_waiting(false)
 	var game_state := get_node_or_null(^"/root/GameState")
 	if game_state != null and not String(joined_flag).is_empty():
@@ -298,6 +322,26 @@ func get_placement_report() -> String:
 	return "%d: %s -> %s" % [_place_count, str(_last_place_from), str(_last_place_to)]
 
 
+## Diagnostics for tests: whether Q is currently stepping around someone, and
+## whether it is holding because the way ahead has no room.
+func is_avoiding() -> bool:
+	return _avoidance.is_steering()
+
+
+func is_avoidance_holding() -> bool:
+	return _avoidance.is_blocked()
+
+
+## Counters and per-frame timings from the local steering, cumulative since boot
+## (or since `reset_avoidance_stats()`).
+func get_avoidance_stats() -> Dictionary:
+	return _avoidance.get_stats()
+
+
+func reset_avoidance_stats() -> void:
+	_avoidance.reset_stats()
+
+
 ## Whether Q is allowed to walk yet. False only between a location change and the new
 ## scene's navigation answering.
 func is_navigation_ready() -> bool:
@@ -320,6 +364,7 @@ func resume_following() -> void:
 		return
 	_catching_up = true
 	_stuck = false
+	_avoidance.reset()
 	_clear_route()
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
@@ -382,6 +427,12 @@ func _follow_direction(delta: float) -> Vector3:
 		_moving = false
 		_catching_up = false
 		_no_route_elapsed = 0.0
+		var stepped := _yield_to_approacher(delta)
+		if stepped.length_squared() > 0.0001:
+			return stepped
+		# Standing by choice now: any hold or blend from the walk just ended is
+		# history, and diagnostics must not report it as a live avoidance state.
+		_avoidance.reset()
 		_face_player()
 		_idle_look(delta)
 		return Vector3.ZERO
@@ -389,11 +440,13 @@ func _follow_direction(delta: float) -> Vector3:
 	if not _navigation_ready:
 		# The new location's mesh is not answering yet. Standing still is the only
 		# honest thing to do on a map that cannot say where a wall is.
+		_avoidance.reset()
 		return Vector3.ZERO
 
 	if _repath_due(delta):
 		if not _rebuild_route():
 			_face_player()
+			_avoidance.reset()
 			_no_route_elapsed += delta
 			if _no_route_elapsed >= stall_timeout:
 				_enter_waiting("no route to the player from %s" % str(global_position))
@@ -414,6 +467,7 @@ func _follow_direction(delta: float) -> Vector3:
 	if not _moving and not detour and distance <= follow_distance:
 		# Inside the band, on a route that is the straight line: stay put. Moving here is
 		# what produces the shuffle.
+		_avoidance.reset()
 		_face_player()
 		_idle_look(delta)
 		return Vector3.ZERO
@@ -421,6 +475,7 @@ func _follow_direction(delta: float) -> Vector3:
 	if remaining <= stop_distance:
 		_moving = false
 		_catching_up = false
+		_avoidance.reset()
 		_face_player()
 		_idle_look(delta)
 		return Vector3.ZERO
@@ -428,10 +483,58 @@ func _follow_direction(delta: float) -> Vector3:
 	_moving = true
 	var direction := _route_direction()
 	if direction.length_squared() > 0.0001:
+		var wanted := direction
+		direction = _steer_around_characters(direction, delta)
+		if direction.length_squared() <= 0.0001:
+			# The way ahead is a person and there is no room to step into: stand
+			# facing the route and hold it. Not waiting — the map is fine — and
+			# not a repath, because the map cannot see people anyway. The hold
+			# lifts the frame the way is clear, on the same route.
+			_moving = false
+			_actor.turn_towards(global_position + wanted, delta, walk_turn_speed)
+			return Vector3.ZERO
 		_actor.turn_towards(global_position + direction, delta, walk_turn_speed)
 		_look_timer = 0.0
 		_look_aside = false
 	return direction
+
+
+## The local layer: bends the walk direction around people without ever replacing
+## it. Returns the direction to actually walk, or ZERO when the way ahead is
+## blocked and there is no room to step into.
+func _steer_around_characters(direction: Vector3, delta: float) -> Vector3:
+	if not avoidance_enabled or not is_inside_tree() or not visible:
+		return direction
+	return _avoidance.steer(self, direction, delta)
+
+
+## Two characters meeting head-on: the one who stands still is the one who gets
+## walked into, so Q steps aside while the player is close and still approaching.
+## The step is the same local steering as everywhere else — bounded, rate-limited,
+## and gone the moment the player has passed. Player velocity is read from the
+## body, not assumed: a teleport or a scripted slide is not an approach.
+func _yield_to_approacher(delta: float) -> Vector3:
+	if not avoidance_enabled or _player == null:
+		return Vector3.ZERO
+	var player_body := _player as CharacterBody3D
+	if player_body == null:
+		return Vector3.ZERO
+	var away := global_position - player_body.global_position
+	away.y = 0.0
+	var separation := away.length()
+	if separation <= 0.001 or separation > yield_distance:
+		return Vector3.ZERO
+	var towards := away / separation
+	if player_body.velocity.dot(towards) < YIELD_CLOSING_SPEED:
+		return Vector3.ZERO
+	var step := _steer_around_characters(towards, delta)
+	if step.length_squared() <= 0.0001:
+		return Vector3.ZERO
+	_moving = true
+	_actor.turn_towards(global_position + step, delta, walk_turn_speed)
+	_look_timer = 0.0
+	_look_aside = false
+	return step
 
 
 ## Path queries are throttled on two clocks: the interval, and how far the player has
@@ -467,6 +570,7 @@ func _release_waiting() -> void:
 	_stuck = false
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
+	_avoidance.reset()
 	_set_waiting(false)
 
 
@@ -481,6 +585,7 @@ func _enter_waiting(note: String, stuck: bool = true) -> void:
 	_catching_up = false
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
+	_avoidance.reset()
 	_clear_route()
 	_stuck = stuck
 	if _player != null:
@@ -761,6 +866,7 @@ func _on_location_entered(location: LocationRoot, _spawn_id: StringName) -> void
 ## again would be a teleport the player can see.
 func _settle_after_transition() -> void:
 	_navigation_ready = false
+	_avoidance.reset()
 	_clear_route()
 	_moving = false
 	_stall_elapsed = 0.0
@@ -811,6 +917,7 @@ func _refresh_visibility(location: LocationRoot) -> void:
 	_catching_up = false
 	_moving = false
 	_stuck = false
+	_avoidance.reset()
 	_clear_route()
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0

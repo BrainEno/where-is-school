@@ -295,6 +295,16 @@ merely unlikely. It owns no dialogue: the "ask along" interaction is an ordinary
 `Interactable` with a `conversation_route`, so the same director that plays every
 other conversation plays that one.
 
+**Local avoidance.** Moving people are `CompanionAvoidance`'s (a `Refcounted`
+beside the controller) problem, not the map's: one shape query plus the `npc_actor`
+group per physics frame feed a keep-right side choice with hysteresis and a
+rate-limited blend, and a true stop when the way ahead is occupied and neither side
+has room. The controller only ever receives a bent direction — the route, the
+waiting band and the location seam are untouched by it — and the player closing in
+during the stop band gets the same steering as a step-aside yield. Proven by
+`tests/companion_avoidance_test.gd` (head-on, crossing, doorway, blocker-leaves,
+scene switch, long run) against real bodies in the real corridor.
+
 ## 5e. Targeting: pointer, facing, and the cue
 
 `InteractionController` resolves one target per physics frame from two inputs:
