@@ -98,23 +98,24 @@ PROTAGONIST_SKIN = {
 }
 PROTAGONIST = {
     "label": "protagonist: painted (option C)",
-    "outline_width": 0.01,
+    "outline_width": 0.006,
     "parts": {
         "protagonist_mat_skin": dict(
             PROTAGONIST_SKIN,
-            # Under the eyes: a violet-grey bruise of tiredness (the portrait's).
-            # The owner read the unfeathered 0.75 stamp as a black hole on the
-            # shadow side; it stays hard-edged but a third as strong and two
-            # steps lighter, so it reads as shading, not a hole.
+            # Disabled on the protagonist: these lower-face coordinates land
+            # across the chin/neck on the rebuilt V2 head and read as a black
+            # block in the painted in-game capture. Do not re-enable without a
+            # new real-engine face review; future bruising must be placed under
+            # the eyes, not on the jaw or throat.
             patch_center=(0.034, 1.565, 0.104),
             patch_radius=(0.03, 0.02, 0.034),
             patch_color="#74657E",
-            patch_strength=0.30,
+            patch_strength=0.0,
             # The hollow under the cheekbone, greened.
             patch2_center=(0.052, 1.528, 0.088),
             patch2_radius=(0.022, 0.03, 0.04),
             patch2_color="#98997F",
-            patch2_strength=0.22,
+            patch2_strength=0.0,
             outline=True,
         ),
         "protagonist_mat_skinbody": dict(PROTAGONIST_SKIN, albedo="#A99A83", outline=True),
@@ -259,9 +260,9 @@ PROTAGONIST = {
     # reaches (BrowCompress 0.8, LipTension 0.7), held well below it; the lids a little
     # heavy and not even.
     "expression": {
-        "BrowCompress": 0.45,
-        "LipTension": 0.35,
-        "Frown": 0.15,
+        "BrowCompress": 0.32,
+        "LipTension": 0.22,
+        "Frown": 0.06,
         "Blink_L": 0.1,
         "Blink_R": 0.15,
     },
