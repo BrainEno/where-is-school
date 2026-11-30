@@ -13,6 +13,41 @@ protagonist dejected, cold, tired and uneasy, between youth and adult, not a han
 not anime; Q an ordinary, talkative, overweight, over-familiar classmate, not a guide.
 Substitute teacher N and the seated classroom student are out of scope and unchanged.
 
+## Owner-locked protagonist hairstyle — do not overwrite
+
+**The original irregular spiked hairstyle is an owner-approved, protected character design.**
+It is not a placeholder, a temporary V1, or an invitation to reinterpret the hair during
+face, eye, brow, material, rig, UV or texture work.
+
+The byte-pinned source is
+art/character_models/sculpt/lead_v1_head.glb (SHA-256
+2b24d063bee3044dac8b9eb11945ead8cf001b6decd045c48e1e0b2ee7c40e6e), which matches the
+2026-11-20 spiked-hair restoration export. Its hairstyle consists of 96 separate,
+irregularly directed locks plus the continuous scalp cap. Preserve the unmistakable
+silhouette: long and short pointed spikes, uneven lengths, outward projection and
+nervous, non-uniform spacing from the front, sides and back.
+
+**Never** replace it with a smooth cap, mop/bowl shape, tidy short hair, flattened mass,
+combed strands, uniform fringe, rounded tips, or a reduced/merged set of locks. Do not
+shorten, flatten, taper-remap, bow, twist, bury or reposition the authored roots, shafts
+or tips to make a different hairstyle. Face and eyebrow edits must not rebuild or overwrite
+the hair mesh. UV subdivision may add vertices, but every original hair vertex must retain
+its source position.
+
+The scalp cap is a separate coverage surface. It must remain continuous beneath the
+spikes so skin does not show through gaps. **Fix scalp exposure by adjusting or extending
+the cap independently; never solve it by blunting, thickening or merging the spikes.**
+
+Any PR that touches protagonist hair geometry, hair materials, hair mesh references or the
+scalp cap must:
+- state explicitly that it preserves the owner-approved spiked hairstyle;
+- compare front, quarter, side, back and top views against the pinned V1 source and include
+  an actual Godot in-game capture, not only a model-viewer render;
+- pass the geometry regression that pins all 96 roots, shafts and tips plus the scalp-cap
+  boundary; a bounding-box height or lock-count check alone is insufficient;
+- leave the original baseline GLB untouched. A different hairstyle requires the owner's
+  explicit request and visual approval.
+
 **Prologue art review update (2026-11).** The seated classroom student is now painted too:
 `assets/characters/classroom_student/student_look.tres` (`STUDENT` in
 `art/characters/build_character_looks.py`), a charcoal sibling of the protagonist's look in a

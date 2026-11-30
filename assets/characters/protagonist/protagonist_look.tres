@@ -13,8 +13,8 @@
 resource_name = "character_ink_outline"
 shader = ExtResource("3_outline")
 shader_parameter/ink = Color(0.1608, 0.1412, 0.2000, 1)
-shader_parameter/width = 0.006
-shader_parameter/wobble = 0.22
+shader_parameter/width = 0.004
+shader_parameter/wobble = 0.12
 shader_parameter/wobble_scale = 11
 
 [sub_resource type="ShaderMaterial" id="m_protagonist_mat_skin"]
@@ -31,11 +31,11 @@ shader_parameter/light_tint = Color(0.9686, 0.9059, 0.8157, 1)
 shader_parameter/patch2_center = Vector3(0.052, 1.528, 0.088)
 shader_parameter/patch2_color = Color(0.5961, 0.6000, 0.4980, 1)
 shader_parameter/patch2_radius = Vector3(0.022, 0.03, 0.04)
-shader_parameter/patch2_strength = 0.26
+shader_parameter/patch2_strength = 0
 shader_parameter/patch_center = Vector3(0.03, 1.567, 0.102)
 shader_parameter/patch_color = Color(0.4549, 0.3961, 0.4941, 1)
 shader_parameter/patch_radius = Vector3(0.03, 0.02, 0.034)
-shader_parameter/patch_strength = 0.34
+shader_parameter/patch_strength = 0
 shader_parameter/pigment_a = Color(0.5961, 0.6275, 0.5333, 1)
 shader_parameter/pigment_b = Color(0.7608, 0.6510, 0.5569, 1)
 shader_parameter/pigment_mix = 0.44
@@ -358,9 +358,9 @@ detail_maps = {
 "protagonist_mat_hair": SubResource("maps_hair")
 }
 expression = {
-"BrowCompress": 0.45,
-"LipTension": 0.35,
-"Frown": 0.15,
+"BrowCompress": 0.32,
+"LipTension": 0.22,
+"Frown": 0.06,
 "Blink_L": 0.1,
 "Blink_R": 0.15
 }

@@ -61,8 +61,8 @@ def with_marks(part: dict, **marks: object) -> dict:
 def protagonist_charcoal(base: dict) -> dict:
     look = copy.deepcopy(base)
     look["label"] = "protagonist: charcoal (experiment)"
-    look["outline_width"] = 0.012
-    look["outline"] = {"wobble": 0.55, "wobble_scale": 11.0}
+    look["outline_width"] = 0.004
+    look["outline"] = {"wobble": 0.12, "wobble_scale": 11.0}
     parts = look["parts"]
     erased = {
         "strength": 0.55,
@@ -188,6 +188,7 @@ def q_oil(base: dict) -> dict:
         "shade_tint": "#C0BBA0",
         "light_tint": "#FFEBD0",
         "shadow_fill": 0.52,
+        "shadow_fill_lift": 0.45,
         "half_tone": 0.6,
         "light_edge": 0.35,
         "edge_softness": 0.15,
@@ -666,8 +667,8 @@ REBUILD_TUNE = {
         "half_tone": 0.52,
         "light_strength": 0.74,
 		"patch_center": (0.030, 1.567, 0.102),
-		"patch_strength": 0.34,
-        "patch2_strength": 0.26,
+		"patch_strength": 0.0,
+        "patch2_strength": 0.0,
         "pigment_mix": 0.44,
         "pigment_steps": 8.0,
         "pigment_value": 0.12,
