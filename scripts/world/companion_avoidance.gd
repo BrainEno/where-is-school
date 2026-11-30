@@ -151,6 +151,11 @@ func adjust(
 		return direction
 	var obstacles := scan(world, here, forward, self_node, towards)
 	last_obstacle_count = obstacles.size()
+	if OS.has_environment("WIS_AVOIDANCE_DEBUG"):
+		var names: Array[String] = []
+		for o: Dictionary in obstacles:
+			names.append("%s@%s ignored=%s" % [o["node"].name, str(o["position"]), str(o["ignored"])])
+		print("AVOID here=%s dir=%s obstacles=%s" % [str(here), str(forward), str(names)])
 	if obstacles.is_empty():
 		return direction
 	var heading := forward.normalized()

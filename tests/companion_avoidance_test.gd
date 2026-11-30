@@ -305,7 +305,14 @@ func _check_way_clearing() -> void:
 	await _place_pair(6.0)
 	var walker := _spawn_walker("WalkerLeaving", _lane + Vector3(0.0, 0.0, 3.0))
 	# Let Q walk into the blockage and be held there.
+	# TEMPORARY: report what the avoidance sees while Q is held, for this run's diagnosis.
+	OS.set_environment("WIS_AVOIDANCE_DEBUG", "1")
 	await _settle(3.0)
+	OS.set_environment("WIS_AVOIDANCE_DEBUG", "0")
+	print("E-diag: player=%s q=%s waiting=%s note='%s' report=%s" % [
+		str(_player.global_position), str(_companion.global_position),
+		str(_companion.is_waiting()), _companion.get_last_chase_note(),
+		_companion.get_avoidance_report()])
 	var joined_before := _companion.is_joined()
 	var repaths_before := _companion.get_repath_count()
 	var waiting_while_blocked := _companion.is_waiting()

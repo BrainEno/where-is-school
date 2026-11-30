@@ -581,6 +581,9 @@ func _avoid_walk(direction: Vector3) -> Vector3:
 		return direction
 	# The player is passed as the body Q is walking towards: no hold for them, and a step
 	# aside is how the player gets past on a narrow gallery (see `adjust`).
+	if OS.has_environment("WIS_AVOIDANCE_DEBUG") and OS.get_environment("WIS_AVOIDANCE_DEBUG") == "1":
+		print("CTRL dir=%s route=%d idx=%d waiting=%s moving=%s nav=%s" % [
+			str(direction), _route.size(), _route_index, str(_waiting), str(_moving), str(_navigation_ready)])
 	var adjusted := _avoidance.adjust(direction, global_position, get_world_3d(), self, _player)
 	_avoid_frames += 1
 	if _avoidance.last_stop:
