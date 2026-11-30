@@ -23,12 +23,9 @@ What changes, and what deliberately does not:
     place: every ring gains the midpoint of each of its five edges (5 -> 10 columns,
     45 -> 90 triangles), the new columns are thinned to 0.82 of their radius about the
     strand's own axis, and each strand takes one gentle outward bend of at most 2 mm;
-  * V4 then redesigns the hairstyle between root and tip (`style_locks`): region flow
-    (a fringe swept across the brow towards his right, sides falling over the temples,
-    a back mass into the nape, the crown blended over all three), flattened tube
-    sections that overlap as hair masses instead of spikes, free tips inside a
-    redesigned envelope (the V1 spike silhouette the earlier passes pinned was the
-    very thing that read as black shards), and the whole pass clamped off the scalp;
+  * the V3 hair pass (`reshape_locks`) keeps the owner's restored spiked silhouette: 96
+    locks retain their authored tips and outer envelope while roots are buried into the
+    cap, strand widths and falls vary, and a restrained bend/twist separates the locks;
     the cap's interior keeps the crown whorl (`whorl_cap`, boundary pinned);
   * the eyes are levelled (V1's right eye sits 2.5 mm above the left), their flat iris and
     pupil discs are domed and the iris is given a limbal ring through its own vertex colour;
@@ -991,10 +988,10 @@ def refine_locks(positions: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarr
 # The V2 hair envelope, pinned. Every V3 displacement is clamped inside it, so the
 # approved silhouette - the tips, the cap edge, the model height the tests measure -
 # cannot drift even where the reshaping bends a shaft.
-# The redesigned V4 envelope (measured on the built lock mesh, pinned so a rebuild
-# cannot silently inflate the hairstyle).
-HAIR_BBOX_MIN = np.array([-0.08540000021457672, 1.5056164264678955, -0.07209999859333038])
-HAIR_BBOX_MAX = np.array([0.08210666477680206, 1.708299994468689, 0.13680000603199005])
+# The restored V3 spiked envelope, measured on the built lock mesh and pinned so a
+# rebuild cannot silently shorten or inflate the hairstyle.
+HAIR_BBOX_MIN = np.array([-0.1085, 1.5175, -0.1198])
+HAIR_BBOX_MAX = np.array([0.1575, 1.7669, 0.1817])
 SCALP = np.array([0.0, 1.565, 0.040])
 # Root burial: how far a root ring dives back along its own lock axis (the skull clamp
 # keeps every vertex 1.2 mm off the skin, so the burial never pierces the head).
@@ -1141,169 +1138,107 @@ def _lock_frame(root: np.ndarray, axis: np.ndarray) -> tuple[np.ndarray, np.ndar
     return e1, np.cross(axis, e1)
 
 
-def style_locks(positions: np.ndarray, triangles: np.ndarray, skin: np.ndarray) -> np.ndarray:
-    """V4: the hairstyle is redesigned lock by lock - a designed, slightly messy short cut.
+def reshape_locks(positions: np.ndarray, triangles: np.ndarray, skin: np.ndarray) -> np.ndarray:
+    """The issue #386 pass over the refined locks: roots, rhythm, fall, twist, creases.
 
-    V1-V3 kept the sculpt study's spike envelope: 96 plates radiating every which way,
-    each tip pinned to an "approved silhouette" that was itself the problem - the hair
-    read as black shards, not hair. The art brief asks for designed messiness with clear
-    mass groupings, so the envelope is redrawn here and the tips are free:
+    Tips are pinned and everything is clamped to the pinned envelope, so the approved
+    silhouette does not move; everything between root and tip is re-shaped:
 
-    1. **Region flow.** Each lock's root (azimuth, height) selects its region. Azimuth
-       runs atan2(x, -(z - SCALP_z)): +/-180 deg is the face, 0 deg the back of the
-       head. The fringe (|az| >= 115) sweeps across the forehead towards his right
-       (x < 0) and falls to just above the brow; the sides (65-115 deg) fall along the
-       temples to above the ear; the back (|az| < 65) falls to the nape; the crown
-       (y >= 1.672) blends its top flow into those three. Lengths and how far a mass
-       may stand off the scalp are per-region, with a deterministic hash rhythm per
-       lock so layers interleave instead of stacking evenly.
-    2. **Flat-tube mass.** Each shaft is a quadratic bezier along its flow; its
-       cross-section is a flattened tube lying on the scalp (wide along the surface,
-       thin across it), the root ring widened until the roots read as one mass, the
-       shaft tapering to a pointed tip. Locks overlap as hair masses, not spikes.
-    3. **Scalp discipline.** Every vertex stays at least 1.2 mm off the skin (the
-       skull clamp) and inside the redesigned envelope; the cap's authored hairline
-       is untouched.
+    1. **Roots enter the mass.** The root ring dives back along its own axis (8 mm, then
+       the skull clamp) and widens - 1.28-1.56x along the fall of the hairline - until
+       neighbouring roots touch; ring 1 follows at 45 % of both, so the shaft emerges
+       from the cap's volume instead of being planted on its edge.
+    2. **No more cone clones.** The measured profile (1.0, 1.14, 1.04, 0.88, 0.55) is
+       remapped onto a clean fall; each lock takes its own width (0.86-1.12x), a
+       wide-thin rhythm along the shaft, a gravity-consistent bow (5-11 mm, yawed per
+       lock, zero at tip and root) with a gentle S wobble, and a cross-section twist of
+       at most 0.15 rad.
+    3. **A few creases, not grooves everywhere.** Locks wider than 22 mm (the plates)
+       take one inward crease down rings 2-3, splitting the plate into strands.
 
-    Pure function of the mesh plus the sculpted skin; vertex count and topology do
-    not change, so the skin weights stay valid and the 96-lock contract holds.
+    Pure function of the mesh plus the sculpted skin; vertex count and topology do not
+    change, so the skin weights stay valid and the V2 contract's counts hold.
     """
     locks, _cap, _cap_boundary, _labels = _hair_components(positions, triangles)
     field = _skull_field(skin)
     out = positions.copy()
     gravity = np.array([0.0, -1.0, 0.0])
-    # Ring cross-section scale (ring 0 is the buried root; the tip is its own vertex).
-    section = (1.30, 1.14, 0.98, 0.78, 0.46)
-    ring_t = (0.0, 0.22, 0.44, 0.66, 0.88)
-
-    def region_of(root: np.ndarray, az: float) -> str:
-        if root[1] >= 1.672:
-            return 'crown'
-        if abs(az) >= 115.0:
-            return 'fringe'
-        if abs(az) >= 65.0:
-            return 'sides'
-        return 'back'
-
-    def flow_of(region: str, az: float, y: float, u1: float, u2: float) -> np.ndarray:
-        if region == 'fringe':
-            # The sweep: mostly towards his right and down, a touch forward. His
-            # left-front locks (az > 0 near +180) start the sweep higher and rounder.
-            t = min(abs(az) - 115.0, 65.0) / 65.0
-            base = np.array([-0.66 - 0.14 * t, -0.62 + 0.10 * t, 0.28 - 0.10 * t])
-        elif region == 'sides':
-            base = np.array([math.copysign(0.12, az), -0.88, -0.14])
-        elif region == 'back':
-            base = np.array([math.copysign(0.10, az) if abs(az) > 18.0 else 0.0, -0.82, -0.46])
-        else:  # crown: front-crown joins the sweep, back-crown falls back
-            t = min(abs(az) - 115.0, 65.0) / 65.0 if abs(az) >= 115.0 else 0.0
-            if abs(az) >= 115.0:
-                base = np.array([-0.58 - 0.12 * t, -0.42 - 0.16 * t, -0.20 + 0.16 * t])
-            elif abs(az) < 65.0:
-                base = np.array([math.copysign(0.08, az) if abs(az) > 18.0 else 0.0, -0.58, -0.62])
-            else:
-                base = np.array([math.copysign(0.16, az), -0.72, -0.36])
-        # Deterministic wobble: up to ~12 degrees off the design flow.
-        wobble = (u1 - 0.5) * 0.42
-        cos_w, sin_w = math.cos(wobble), math.sin(wobble)
-        x, yv, z = base
-        base = np.array([x * cos_w - z * sin_w, yv, x * sin_w + z * cos_w])
-        base = base + np.array([(u2 - 0.5) * 0.10, (u2 - 0.5) * -0.08, 0.0])
-        return base / np.linalg.norm(base)
-
+    taper_t = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
     for entry in locks:
         label = entry['label']
         levels = entry['levels']
         verts = np.concatenate(levels + [np.array([entry['tip']])])
         rows = np.arange(len(verts))
         level_of = np.minimum(rows // 10, 5)
-        root_ring = positions[levels[0]]
-        root = root_ring.mean(axis=0)
-        d = root - SCALP
-        radial = float(np.hypot(d[0], d[2]))
-        root_out = d / max(radial, 1e-9)
-        az = math.degrees(math.atan2(float(d[0]), -float(d[2])))
-        region = region_of(root, az)
-        u = _hash_units(label, 1, 8)
-        flow = flow_of(region, az, float(root[1]), u[0], u[1])
+        root = positions[levels[0]].mean(axis=0)
+        tip = positions[entry['tip']]
+        axis = tip - root
+        length = float(np.linalg.norm(axis))
+        if length < 1e-9:
+            raise SystemExit(f'lock {label}: zero length')
+        axis = axis / length
+        rel = positions[verts] - root
+        along = rel @ axis
+        t = np.clip(along / length, 0.0, 1.0)
+        radial = rel - np.outer(along, axis)
+        radius = np.linalg.norm(radial, axis=1)
+        ring_r = np.array([float(np.median(radius[rows[(rows // 10) == k]]))
+                           for k in range(5)])
+        ring_r = ring_r / max(ring_r[0], 1e-9)
+        rmax = float(radius.max())
 
-        # Lengths and envelope per region (metres).
-        if region == 'fringe':
-            length = 0.042 * (0.86 + 0.30 * u[2])
-            max_out, y_floor, y_cap = 0.032, 1.606, 1.742
-        elif region == 'crown':
-            length = 0.036 * (0.84 + 0.34 * u[2])
-            max_out, y_floor, y_cap = 0.031, 1.560, 1.742
-        elif region == 'sides':
-            length = 0.030 * (0.78 + 0.42 * u[2])
-            max_out, y_floor, y_cap = 0.013, 1.542, 1.742
-        else:
-            length = 0.038 * (0.80 + 0.38 * u[2])
-            max_out, y_floor, y_cap = 0.018, 1.502, 1.742
-
-        # Seat the root just under the cap surface and build the shaft's bezier. The
-        # crown and fringe roots also lift off the scalp - the volume a real cut has -
-        # before the flow falls away.
-        volume = 0.006 if region == 'crown' else (0.004 if region == 'fringe' else 0.0)
-        scalp_pt = root + root_out * (volume - 0.0035)
-        start_dir = flow * 0.62 + root_out * 0.38
-        start_dir = start_dir / np.linalg.norm(start_dir)
-        ctrl = scalp_pt + start_dir * (0.52 * length) + gravity * (0.07 * length)
-        tip = scalp_pt + flow * length + gravity * (0.22 * length)
-        # The tip stays in the region's envelope: not past its stand-off, not below
-        # its floor (brow line, ear line, collar), not above the crown cap.
-        t_out = tip - SCALP
-        t_rad = float(np.hypot(t_out[0], t_out[2]))
-        t_max = _skull_radius(field, float(tip[0]), float(tip[1]), float(tip[2])) + max_out
-        if t_rad > t_max > 1e-9 and t_rad > 1e-9:
-            s = t_max / t_rad
-            tip = np.array([tip[0] * s, tip[1], SCALP[2] + (tip[2] - SCALP[2]) * s])
-        tip[1] = min(max(float(tip[1]), y_floor), y_cap)
-
-        def bezier(t: float) -> np.ndarray:
-            return ((1.0 - t) ** 2) * scalp_pt + 2.0 * (1.0 - t) * t * ctrl + (t ** 2) * tip
-
-        base_r = float(np.median(np.linalg.norm(root_ring - root, axis=1)))
-        base_r = max(base_r, 0.0035)
-        width = 1.06 + 0.36 * u[3]
-        phase = u[4] * math.tau
-        phase2 = u[5] * math.tau
+        u = _hash_units(label, 0, 8)
+        width = 0.86 + 0.26 * u[0]
+        widen = 1.28 + 0.28 * u[1]
+        bend_amp = (0.005 + 0.006 * u[2]) * min(1.0, length / 0.10)
+        yaw = (u[3] - 0.5) * 1.2
+        twist = (u[4] - 0.5) * 0.30
+        phase = u[5] * math.tau
+        s_amp = (u[6] - 0.5) * 0.0044
+        crease_at = u[7] * math.tau
+        e1, e2 = _lock_frame(root, axis)
+        g_perp = gravity - axis * float(gravity @ axis)
+        if np.linalg.norm(g_perp) < 0.25:
+            g_perp = e1
+        g_perp = g_perp / np.linalg.norm(g_perp)
+        side = np.cross(axis, g_perp)
+        bend_dir = g_perp * math.cos(yaw) + side * math.sin(yaw)
 
         moved = positions[verts].copy()
         for i in rows:
             ring = int(level_of[i])
             if ring == 5:
-                moved[i] = tip
-                continue
-            t = ring_t[ring]
-            centre = bezier(t)
-            # Tangent of the bezier at t.
-            tangent = 2.0 * (1.0 - t) * (ctrl - scalp_pt) + 2.0 * t * (tip - ctrl)
-            norm = float(np.linalg.norm(tangent))
-            tangent = tangent / norm if norm > 1e-9 else flow
-            # The section lies on the scalp: thin along the surface normal, wide
-            # along the surface. Flattened tubes overlap as hair masses.
-            thin = root_out - tangent * float(root_out @ tangent)
-            if np.linalg.norm(thin) < 1e-6:
-                thin = np.cross(tangent, np.array([0.0, 1.0, 0.0]))
-            thin = thin / np.linalg.norm(thin)
-            wide = np.cross(tangent, thin)
-            # The vertex's own angle in the original ring, kept so no two locks
-            # share one silhouette; a gentle scallop keeps the section organic.
-            angle = math.tau * ((i % 10) + 0.5) / 10.0 + phase
-            scallop = 1.0 + 0.10 * math.sin(3.0 * angle + phase2)
-            a = base_r * width * section[ring] * scallop
-            b = base_r * width * 0.60 * section[ring]
-            jitter = 1.0 + (u[6] - 0.5) * 0.10
-            point = (centre + wide * (math.cos(angle) * a * jitter)
-                     + thin * (math.sin(angle) * b * jitter))
-            # The root ring dives into the cap's mass; ring 1 follows halfway.
+                continue  # the tip is pinned: the silhouette's extremes do not move
+            ti = float(t[i])
+            rad = radial[i]
+            r = float(radius[i])
+            phi = math.atan2(float(rad @ e2), float(rad @ e1)) if r > 1e-9 else 0.0
             if ring == 0:
-                point = point - tangent * 0.006
-            elif ring == 1:
-                point = point - tangent * 0.0025
-            moved[i] = point
-
+                # widen the root ring in its own plane, then dive back along the axis
+                r *= widen
+            else:
+                ratio = float(np.interp(ti, taper_t, [1.0] + [TAPER[k] / max(ring_r[k], 1e-6)
+                                                              for k in (1, 2, 3, 4)] + [1.0]))
+                rhythm = 1.0 + 0.16 * math.sin(math.tau * (ti * 0.85 + phase))
+                r *= ratio * width * rhythm
+                if ring == 1:
+                    r *= 1.0 + (widen - 1.0) * 0.45
+                if rmax > 0.022 and ring in (2, 3) and r > 0.5 * rmax:
+                    delta = abs((phi - crease_at + math.pi) % math.tau - math.pi)
+                    if delta < 0.42:
+                        r *= 0.72  # one crease: the plate reads as two strands
+                if r > 1e-9:
+                    phi += twist * math.sin(math.pi * ti)
+                moved[i] = root + axis * float(along[i]) \
+                    + (math.cos(phi) * e1 + math.sin(phi) * e2) * r
+                moved[i] += bend_dir * (bend_amp * math.sin(math.pi * ti)) \
+                    + side * (s_amp * math.sin(math.tau * ti))
+                if ring == 1:
+                    moved[i] -= axis * (BURIAL * 0.35)
+                continue
+            moved[i] = root + axis * float(along[i]) \
+                + (math.cos(phi) * e1 + math.sin(phi) * e2) * r
+            moved[i] -= axis * BURIAL
         for i in rows:
             if level_of[i] == 5:
                 continue
@@ -1311,11 +1246,15 @@ def style_locks(positions: np.ndarray, triangles: np.ndarray, skin: np.ndarray) 
             r_head = math.hypot(float(p[0]), float(p[2] - SCALP[2]))
             r_min = _skull_radius(field, float(p[0]), float(p[1]), float(p[2])) + SKIN_MARGIN
             if r_head < r_min and r_head > 1e-9:
-                s = r_min / r_head
-                p = np.array([p[0] * s, p[1], SCALP[2] + (p[2] - SCALP[2]) * s])
+                scale = r_min / r_head
+                p = np.array([p[0] * scale, p[1], SCALP[2] + (p[2] - SCALP[2]) * scale])
             moved[i] = np.clip(p, HAIR_BBOX_MIN, HAIR_BBOX_MAX)
         out[verts] = moved
     return out
+
+
+
+
 def whorl_relief(point: np.ndarray, crown: np.ndarray) -> float:
     """The crown whorl and the back flow, as a signed relief in metres.
 
@@ -1797,10 +1736,9 @@ def build() -> dict:
     hair_positions = hair_arrays['POSITION']
     hair_triangles = hair_arrays['indices'].reshape(-1, 3).astype(np.int64)
     hair_positions, hair_triangles = refine_locks(hair_positions, hair_triangles)
-    # 6b. V4 art pass: the hairstyle is redesigned between root and tip - region flow,
-    #     flattened tube mass, free tips inside the redesigned envelope - then the
-    #     hair's own atlas, for the maps the look draws on it.
-    hair_positions = style_locks(hair_positions, hair_triangles, positions)
+    # 6b. V3 art pass: keep the authored spiked silhouette while reshaping roots,
+    #     strand rhythm and fall inside the pinned envelope; then build the hair atlas.
+    hair_positions = reshape_locks(hair_positions, hair_triangles, positions)
     hair_positions = whorl_cap(hair_positions, hair_triangles)
     hair_uv_atlas = hair_uv(hair_positions, hair_triangles)
     hair_normals = welded_normals(hair_positions, hair_triangles)
