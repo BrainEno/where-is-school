@@ -44,6 +44,7 @@
 [ext_resource type="PackedScene" path="res://scenes/locations/classroom/imagined_lesson.tscn" id="c_imagined_lesson"]
 [ext_resource type="Script" path="res://scenes/locations/classroom/classroom_anomalies.gd" id="c_anomalies"]
 [ext_resource type="Script" path="res://scripts/interaction/staged_interactable.gd" id="c_staged"]
+[ext_resource type="Script" path="res://scripts/interaction/flag_bound_inspection.gd" id="c_flag_bound"]
 [ext_resource type="Script" path="res://scripts/interaction/seated_chair_interactable.gd" id="c_seat_sit"]
 [ext_resource type="Script" path="res://scenes/locations/classroom/classroom_chair_control.gd" id="c_chair_control"]
 [ext_resource type="PackedScene" path="res://scenes/environment/props/classroom_art/window_curtain.tscn" id="c_curtain"]
@@ -971,6 +972,41 @@ support_paths = PackedStringArray("../../WallNorth")
 prompt_text = "Pull the screen down"
 prompt_key = "prompt.projector_screen_down"
 radius = 0.9
+
+[node name="ClockInspect" parent="Interactables" instance=ExtResource("17_interactable")]
+position = Vector3(1.45, 1.6, -4.3)
+interact_id = &"clock"
+outline_paths = PackedStringArray("../../ClockFace")
+support_paths = PackedStringArray("../../WallNorth")
+prompt_text = "Look up at the clock"
+inspection_id = &"classroom_clock"
+radius = 1.3
+
+[node name="EmptyDeskInspect" parent="Interactables" instance=ExtResource("17_interactable")]
+position = Vector3(4.8, 0.6, 3.4)
+interact_id = &"empty_desk"
+outline_paths = PackedStringArray("../../Furniture/DeskC4/Desk")
+prompt_text = "Look at the empty desk"
+inspection_id = &"classroom_empty_desk"
+radius = 0.8
+
+[node name="StationeryInspect" parent="Interactables" instance=ExtResource("17_interactable")]
+position = Vector3(-1.5, 0.85, 1.14)
+interact_id = &"stationery"
+outline_paths = PackedStringArray("../../Furniture/DeskB2/Stationery")
+prompt_text = "Look at the stationery"
+inspection_id = &"classroom_stationery"
+radius = 0.4
+
+[node name="BlackboardLesson" type="Node" parent="Interactables/BlackboardInspect"]
+script = ExtResource("c_flag_bound")
+flag = &"class_dismissed"
+active_inspection = &"classroom_blackboard_after"
+
+[node name="LecternNPresence" type="Node" parent="Interactables/LecternInspect"]
+script = ExtResource("c_flag_bound")
+flag = &"n_arrived"
+active_inspection = &"classroom_lectern_after"
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 

@@ -1,7 +1,8 @@
 class_name PrologueBeats
 extends RefCounted
-## The authored beats of the biology-class prologue: waking up, Q coming over, the bag,
-## the imagined lesson, the bell and the substitute teacher.
+## The authored beats of the biology-class prologue: waking up, Q coming over, the
+## imagined lesson, the waiting phase before the second bell, the bell and the
+## substitute teacher.
 ##
 ## Split out of `OpeningSequence` (issue #223). The director still decides *which* beat
 ## runs (`PrologueSteps`, from the story flags), holds the beat lock, plays conversations
@@ -12,6 +13,10 @@ extends RefCounted
 ##
 ## Each beat checks its own flag first and returns when the story says it already
 ## happened: a resumed game never sees a beat twice.
+##
+## N's arrival is one event with explicit states; the rules live in `NEntryEvent`
+## (`n_entry()`), and the `bell` / `substitute` beats below are its two halves: the
+## waiting phase ends by ringing, the entrance finishes by walking N in.
 
 const WAKE_FADE_SECONDS := 3.0
 const WAKE_SETTLE_SECONDS := 2.0
@@ -27,8 +32,13 @@ const BELL_LEAD_IN := 6.0
 ## this lands on the second phrase, which is when someone in the room would talk over it.
 ## `tests/bell_sound_test.py` pins the buffer length this assumes.
 const BELL_SPEAK_AFTER_SECONDS := 4.6
-## Hard fallback so a player who never opens the bag still reaches the lesson.
-const BAG_WAIT_LIMIT := 95.0
+## The waiting phase: story seconds between Q's conversation ending and the second
+## bell ringing, during which the room is the player's to explore. This is the event's
+## delay (`NEntryEvent.WAITING`), not a gate on any content - the schoolbag, the
+## inspections, Q himself all stay available the whole time, and nothing the player
+## does or fails to do shortens or lengthens it. `OpeningSequence` exposes it as a
+## pacing knob for tests and capture runs.
+const N_ENTRY_DELAY_SECONDS := 30.0
 ## How often a flag wait looks again, in story seconds.
 const FLAG_POLL_SECONDS := 0.25
 
@@ -44,6 +54,11 @@ var _game_state: Node = null
 ## Held for the life of the beats: the walk awaits, and a temporary RefCounted could be
 ## freed while its coroutine is suspended.
 var _q_approach := QIntroApproach.new()
+## The arrival event's state machine (created once the story state is known below).
+var _n_entry: NEntryEvent = null
+## Story seconds of the waiting phase. A var, not the const, so a headless test or a
+## capture run can compress the pacing without touching the authored default.
+var n_entry_delay_seconds: float = N_ENTRY_DELAY_SECONDS
 
 
 func _init(director: Node, ui: GameUI, player: PlayerController, locations: LocationHost,
@@ -57,6 +72,12 @@ func _init(director: Node, ui: GameUI, player: PlayerController, locations: Loca
 	_wake_audio = wake_audio
 	_flow = flow
 	_game_state = game_state
+	_n_entry = NEntryEvent.new(game_state)
+
+
+## The arrival event's state machine, for the director (and its tests) to query.
+func n_entry() -> NEntryEvent:
+	return _n_entry
 
 
 func _hud() -> GameHud:
@@ -76,6 +97,33 @@ func wait_for_flag(flag: StringName, limit_seconds: float) -> void:
 			return
 		await _director.wait_seconds(FLAG_POLL_SECONDS)
 		elapsed += FLAG_POLL_SECONDS
+
+
+## Q's one reminder after the player searches the schoolbag (`q_after_bag`), fired from
+## the director's flag handler when the bag's *seen* flag lands - a real read, not a
+## fixture setting `textbook_missing` by hand - the way the old bag step used to play it.
+## The guards are
+## the old step's: Q's first talk finished, the shared reply not already said, no skip,
+## no lesson in progress, and the slice still running. `b_introduced` / `slice_finished`
+## come from the director because Q's presence and the end card live there. A restored
+## session never lands here: a flag already set at boot emits no change.
+func maybe_q_after_bag(b_introduced: bool, slice_finished: bool) -> void:
+	if not b_introduced or _has_flag(StoryFlags.Q_BOOK_TALK_DONE):
+		return
+	if _has_flag(StoryFlags.SKIPPED_CLASS) or _has_flag(StoryFlags.CLASS_DISMISSED) \
+			or _has_flag(StoryFlags.N_ARRIVED) or slice_finished:
+		return
+	# Awaitable body, fired without awaiting: the beat waits for whatever dialogue is
+	# on screen first.
+	await _director.begin_beat()
+	# Re-check under the lock: the talk may have happened while we waited for it,
+	# and the lesson may have started.
+	if _has_flag(StoryFlags.Q_BOOK_TALK_DONE) or _has_flag(StoryFlags.SKIPPED_CLASS) \
+			or _has_flag(StoryFlags.CLASS_DISMISSED) or _has_flag(StoryFlags.N_ARRIVED):
+		_director.end_beat()
+		return
+	await _director.play_conversation(&"q_after_bag")
+	_director.end_beat()
 
 
 ## Beat A: wake up. Fade in and settle into an upright seated pose; the first deliberate
@@ -118,26 +166,11 @@ func q_wake() -> void:
 	_director.end_beat()
 
 
-## Beats C/D: the player looks around; nobody prompts them about the bag.
-## If they check the bag, Q is just beside the desk. Let him ask before the imagined
-## lesson starts, rather than making the player catch him in its short lead-in.
-## If they never check, the fallback claims neither a search nor a conversation. A
-## player who left through the rear door meanwhile closed the step that way instead.
-func bag() -> void:
-	await wait_for_flag(StoryFlags.TEXTBOOK_MISSING, BAG_WAIT_LIMIT)
-	if _has_flag(StoryFlags.SKIPPED_CLASS):
-		return
-	if not _has_flag(StoryFlags.TEXTBOOK_MISSING):
-		_game_state.set_flag(StoryFlags.BAG_WAIT_EXPIRED, true)
-		return
-	if not _director.is_b_introduced() or _has_flag(StoryFlags.Q_BOOK_TALK_DONE):
-		return
-	# Wait for the bag text to close. If the player managed to ask Q in the
-	# meantime, the shared reply has already played and should not start again.
-	await _director.begin_beat()
-	if not _has_flag(StoryFlags.Q_BOOK_TALK_DONE):
-		await _director.play_conversation(&"q_after_bag")
-	_director.end_beat()
+## The schoolbag beat is gone from the step list: the bag is optional room content
+## and never gates the lesson (see `PrologueSteps.STEPS`). Q's one reminder after a
+## search (`q_after_bag`) now plays from the director's `textbook_missing` watcher,
+## the moment the player actually finds the bag empty - in the same beat, with the
+## same guards this beat used to hold.
 
 
 ## Beat E: expectation, clearly framed as imagination. It plays only when the player
@@ -182,10 +215,37 @@ func _imagine_b() -> void:
 		score.set_imagining(false)
 
 
+## The waiting phase, then the ring - the first half of N's arrival event. The delay
+## is the event's `WAITING` state: the player keeps control, the room stays
+## explorable, and neither the schoolbag nor any other side activity can end it
+## early. A skip cancels the event outright.
 func bell() -> void:
+	if _has_flag(StoryFlags.BELL_RUNG) or _has_flag(StoryFlags.SKIPPED_CLASS):
+		return
+	# QUEUED -> WAITING. Refused when Q's conversation is not behind the player, so
+	# a direct call cannot ring the bell - and so cannot bring N in - out of order;
+	# also refused while another caller already owns the delay.
+	if not _n_entry.begin_waiting():
+		return
+	# Story time, pause-safe (`wait_for_flag` polls the story clock and stops on a
+	# skip). `BELL_RUNG` is only ever written by the ring below, so the wait lasts
+	# the whole delay; the flag argument keeps it on the one shared helper.
+	await wait_for_flag(StoryFlags.BELL_RUNG, n_entry_delay_seconds)
+	if _has_flag(StoryFlags.SKIPPED_CLASS):
+		_n_entry.cancel()
+		return
 	if _has_flag(StoryFlags.BELL_RUNG):
+		# Another caller rang while the delay ran; the ring is done, phase or not.
+		return
+	# WAITING -> ENTERING: the entrance performance starts with the bell.
+	if not _n_entry.begin_entering():
 		return
 	await _director.begin_beat()
+	# The rear door may have been taken while this call waited for the lock.
+	if _has_flag(StoryFlags.SKIPPED_CLASS):
+		_n_entry.cancel()
+		_director.end_beat()
+		return
 	_game_state.set_flag(StoryFlags.BELL_RUNG, true)
 	_bell_audio.play()
 	_hud().set_objective("objective.bell")
@@ -203,17 +263,25 @@ func substitute() -> void:
 	# in the room N is in any more. Nothing to look for. The same once they skipped it.
 	if _has_flag(StoryFlags.CLASS_DISMISSED) or _has_flag(StoryFlags.SKIPPED_CLASS):
 		return
+	# One event, one entrance (`NEntryEvent`): the latch refuses a second caller while
+	# this one runs, an entrance pulled forward before the bell rang, a run without Q's
+	# conversation behind it, and a repeat after the story finished or cancelled it.
+	if not _n_entry.try_begin_arrival():
+		return
 	var location := _locations.get_current()
 	if location == null:
 		push_error("OpeningSequence: no location loaded for the substitute beat.")
+		_n_entry.end_arrival()
 		return
 	var actor := location.find_actor(NPresence.ACTOR_ID)
 	if actor == null:
 		push_error("OpeningSequence: the classroom has no actor with npc_id 'n'.")
+		_n_entry.end_arrival()
 		return
 	var points := location.get_waypoint_path(NPresence.ENTRY_PATH)
 	if points.size() < 2:
 		push_error("OpeningSequence: 'NEntryPath' needs at least two markers.")
+		_n_entry.end_arrival()
 		return
 
 	# A resumed game may already have walked N in; the flag says so, and walking the
@@ -221,6 +289,12 @@ func substitute() -> void:
 	# already put that N at the lectern, when the room was entered.
 	if not _has_flag(StoryFlags.N_ARRIVED):
 		await _director.begin_beat()
+		# The rear door may have been taken while this call waited for the lock.
+		if _has_flag(StoryFlags.SKIPPED_CLASS):
+			_n_entry.cancel()
+			_director.end_beat()
+			_n_entry.end_arrival()
+			return
 		actor.place_at(points[0], points[1])
 		_director.end_beat()
 
@@ -228,12 +302,20 @@ func substitute() -> void:
 		# N walks in while the player still has the controls; the rear door may have been
 		# taken meanwhile, and N's class must not start in the corridor.
 		if _has_flag(StoryFlags.SKIPPED_CLASS):
+			_n_entry.cancel()
+			_n_entry.end_arrival()
 			return
 
 	await _director.begin_beat()
+	if _has_flag(StoryFlags.SKIPPED_CLASS):
+		_n_entry.cancel()
+		_director.end_beat()
+		_n_entry.end_arrival()
+		return
 	_game_state.set_flag(StoryFlags.N_ARRIVED, true)
 	await _director.wait_seconds(0.4)
 	await _director.play_conversation(&"n_class")
 	_director.end_beat()
 	_flow.update_exit_prompt()
+	_n_entry.end_arrival()
 

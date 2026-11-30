@@ -5,15 +5,16 @@ extends SceneTree
 ## `SceneTree.create_timer(seconds)`, whose `process_always` argument defaults to
 ## **true**: the timer keeps counting through a pause. The fades never noticed (they are
 ## node tweens, which stop with the tree), but the beats did. A player who sat in the
-## pause menu or the settings during the bag step came back to a step that had timed out
-## behind the menu; the expectation beat then needed the bag to have been searched, so it was
-## skipped for the rest of the run. A beat whose lead-in ran out under the menu took the
-## player lock and opened its conversation while the menu was still up.
+## pause menu or the settings through a story wait came back to a wait that had timed out
+## behind the menu - the expectation beat skipped for the rest of the run, or the waiting
+## phase's delay spent with the menu still open. A beat whose lead-in ran out under the
+## menu took the player lock and opened its conversation while the menu was still up.
 ##
 ## What this checks, in the real `main.tscn` with the real director and dialogue:
 ## 1. `OpeningSequence.wait_seconds()` - the one story-time wait - does not finish while
 ##    the tree is paused, and does finish once it is not.
-## 2. `_wait_for_flag()`, the bag step's fallback clock, does not run out under a pause.
+## 2. `_wait_for_flag()`, the waiting phase's clock (the delay before the second bell),
+##    does not run out under a pause.
 ## 3. The expectation beat, started and then paused through its lead-in, neither takes
 ##    the beat lock nor opens its conversation until the pause ends - and then it does.
 ## 4. No story script - `res://scripts/world/`, and the room scripts under
@@ -89,7 +90,7 @@ func _run() -> void:
 
 	Harness.stage = "the story-time wait under a pause"
 	await _check_wait_helper()
-	Harness.stage = "the bag step's fallback clock under a pause"
+	Harness.stage = "the waiting phase's clock under a pause"
 	await _check_flag_wait()
 	Harness.stage = "the expectation beat paused through its lead-in"
 	await _check_expectation_beat()
@@ -134,7 +135,7 @@ func _check_wait_helper() -> void:
 	)
 
 
-# --- 2. The bag step's fallback -------------------------------------------------
+# --- 2. The waiting phase's clock ------------------------------------------------
 
 
 func _check_flag_wait() -> void:
@@ -148,14 +149,14 @@ func _check_flag_wait() -> void:
 	await _real_seconds(PAUSE_SECONDS)
 	_expect(
 		not bool(done[0]),
-		"The bag step's %.1f s fallback ran out during a %.1f s pause: a player in the "
+		"The waiting phase's %.1f s clock ran out during a %.1f s pause: a player in the "
 		% [SHORT_WAIT, PAUSE_SECONDS]
-		+ "pause menu loses the bag step and the expectation beat with it."
+		+ "pause menu would come back to a bell that had already rung."
 	)
 	paused = false
 	_expect(
 		await _until(func() -> bool: return bool(done[0]), RESUME_LIMIT_SECONDS),
-		"The bag step's fallback did not run out after the pause ended."
+		"The waiting phase's clock did not run out after the pause ended."
 	)
 
 

@@ -76,6 +76,8 @@ jobs:
             > "${RUNNER_TEMP}/record.log" 2>&1
           code=$?
           grep -E "FACE_CLOSEUP:|PASS|FAIL|SCRIPT ERROR|Movie" "${RUNNER_TEMP}/record.log" | head -n 40
+          # The script's own annotation lines are in the log, not on the step's stdout.
+          grep -E "^::(notice|warning|error)" "${RUNNER_TEMP}/record.log" | head -n 8 || true
           frames=$(find build/face_closeup -name '*.png' | wc -l)
           echo "recording: exit ${code}, ${frames} frames"
           if [ "${code}" -ne 0 ] || [ "${frames}" -lt 360 ] || [ "${frames}" -gt 720 ] || \

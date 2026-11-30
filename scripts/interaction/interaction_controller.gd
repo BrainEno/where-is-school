@@ -23,6 +23,15 @@ extends Node
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 
 signal target_changed(interactable: Interactable)
+
+## Re-emits `target_changed` with whatever the pointer or facing resolves now. The
+## opening's flag handler defers to this after a story flag changes, so a stage swap
+## (a `FlagBoundInspection`, an exit that opens) has already applied before the
+## prompt is re-read - one shared refresh path instead of a second copy of it.
+func refresh_target() -> void:
+	target_changed.emit(_current)
+
+
 signal activation_requested(interactable: Interactable)
 
 ## How many see-through bodies (a wall the camera has faded, a collider with nothing drawn)

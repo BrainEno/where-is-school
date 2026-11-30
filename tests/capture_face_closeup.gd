@@ -238,17 +238,48 @@ func _run() -> void:
 			"Q's %s did not settle to rest." % shape)
 
 	# Movie Maker mixes on rendered frames, not on the audio thread: stop the room
-	# and autoload players, then let the mix run before tearing the tree down.
+	# and autoload players, then let the mix run before tearing the tree down. One
+	# stop is not a finish line - a flag listener can start the score again between
+	# frames, and a playback the driver never mixed again is what the engine counts
+	# as leaked at exit (#67) - so stop, render, and repeat until a stop sticks and
+	# the frame after it has mixed.
 	var players: Array[Node] = []
 	for type: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
 		players.append_array(root.find_children("*", type, true, false))
-	if AudioRelease.stop_all(players) > 0:
-		await _frames(2)
+	# ScoreDirector re-picks the track every frame from the player's feet, so the
+	# first stop is undone on the next one. The recording is over; let the stops stick.
+	var score := _sequence.get_node_or_null(^"ScoreDirector")
+	if score != null:
+		score.set_process(false)
+	var quiet := 0
+	var settle := 0
+	while settle < 24 and quiet < 4:
+		settle += 1
+		if AudioRelease.stop_all(players) > 0:
+			quiet = 0
+		else:
+			quiet += 1
+		await _settle_frames(1)
+	if quiet < 4:
+		print(
+			"::warning title=audio teardown::the score restarted inside the settle window "
+			+ "(%d frames, %d quiet)." % [settle, quiet]
+		)
 
 	var seconds := float(_recorded) / FPS
 	_checks.expect(_recorded >= 15.0 * FPS and _recorded <= 30.0 * FPS,
 		"The recording is %.1f s of frames, outside the 15-30 s window." % seconds)
 	print("FACE_CLOSEUP: %d frames at %.0f fps (%.1f s)" % [_recorded, FPS, seconds])
+	var music := root.get_node_or_null(^"Music")
+	print(
+		"::notice title=audio teardown::before finish: %d quiet after %d settle frames; "
+			% [quiet, settle]
+			+ "music node %s, playing %s."
+			% [
+				"present" if music != null else "missing",
+				str(music.call("is_playing")) if music != null else "-",
+			]
+	)
 	for note in _notes:
 		print("FACE_CLOSEUP: %s" % note)
 	Harness.finish(self, _checks.failures,
@@ -320,3 +351,10 @@ func _frames(count: int) -> void:
 	for _index in count:
 		await process_frame
 		_recorded += 1
+
+
+## A frame pump for the shutdown wait above: real frames, so the movie writer mixes,
+## but not counted toward the recording's 15-30 s window.
+func _settle_frames(count: int) -> void:
+	for _index in count:
+		await process_frame

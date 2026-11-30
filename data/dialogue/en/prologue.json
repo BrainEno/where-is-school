@@ -403,6 +403,39 @@
         }
       ]
     },
+    "q_waiting": {
+      "default_source": "reported",
+      "subjective": false,
+      "start": "qw_call",
+      "nodes": [
+        {
+          "id": "qw_call",
+          "speaker": "protagonist",
+          "text": "Q props his textbook up like a wall, then twists around to you.",
+          "source": "observed",
+          "next": "qw_1"
+        },
+        {
+          "id": "qw_1",
+          "speaker": "q",
+          "text": "Second bell's about to bring the ceiling down and still no teacher. Self-study again, you think?",
+          "next": "qw_2"
+        },
+        {
+          "id": "qw_2",
+          "speaker": "protagonist",
+          "text": "You don't answer. He never needed you to.",
+          "source": "observed",
+          "next": "qw_3"
+        },
+        {
+          "id": "qw_3",
+          "speaker": "q",
+          "text": "Nap champion, honestly. Fine — wait for the bell and see. …Hey. I'm talking to you.",
+          "next": null
+        }
+      ]
+    },
     "q_after_bag": {
       "default_source": "reported",
       "subjective": false,
@@ -2150,6 +2183,45 @@
               "value": true
             }
           ]
+        }
+      ]
+    },
+    "student_after_lesson": {
+      "default_source": "reported",
+      "subjective": false,
+      "start": "sta_1",
+      "nodes": [
+        {
+          "id": "sta_1",
+          "speaker": "student",
+          "text": "You didn't leave either.",
+          "next": "sta_2"
+        },
+        {
+          "id": "sta_2",
+          "speaker": "protagonist",
+          "text": "He shifts half a seat over, making room for half a bench. Whether it's an invitation or a habit, you can't tell.",
+          "source": "observed",
+          "next": "sta_3"
+        },
+        {
+          "id": "sta_3",
+          "speaker": "student",
+          "text": "When she called the roll just now… did you answer? I heard someone answer. Or I think I did.",
+          "next": "sta_4"
+        },
+        {
+          "id": "sta_4",
+          "speaker": "protagonist",
+          "text": "You don't remember answering.【待修改】",
+          "source": "observed",
+          "next": "sta_5"
+        },
+        {
+          "id": "sta_5",
+          "speaker": "student",
+          "text": "I didn't answer either. I was afraid of answering to the wrong name.",
+          "next": null
         }
       ]
     }

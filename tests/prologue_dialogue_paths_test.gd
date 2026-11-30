@@ -193,14 +193,19 @@ func _bag_then_square(locale: String) -> void:
 
 
 func _no_search(locale: String) -> void:
-	Harness.stage = locale + ": wait out the bag step and stay silent in front of N"
+	Harness.stage = locale + ": wait out the waiting phase and stay silent in front of N"
 	await _boot(locale)
 	if not await _menu(&"n_class", &"n_8") or not _pick(&"wait") or not await _lesson_ends():
 		return
-	_checks.expect(_flag(StoryFlags.BAG_WAIT_EXPIRED) and _flag(StoryFlags.EXPECTATION_SKIPPED)
+	# The waiting phase ran its delay without a bag search: nothing may be invented.
+	# (`bag_wait_expired` belonged to the bag step's fallback clock and is no longer
+	# written; the lesson reaching N at all is what proves the delay completed.)
+	_checks.expect(_flag(StoryFlags.EXPECTATION_SKIPPED)
 		and not _flag(StoryFlags.TEXTBOOK_MISSING) and not _flag(StoryFlags.EXPECTATION_PLAYED)
 		and not _played.has(&"q_after_bag") and not _played.has(&"expected_b")
-		and not _narrative.has_entry(&"bag_missing_textbook"), "Timeout invented a search or memory.")
+		and not _narrative.has_entry(&"bag_missing_textbook")
+		and _flag(StoryFlags.BELL_RUNG) and _flag(StoryFlags.N_ARRIVED),
+		"Timeout invented a search or memory, or never reached the lesson.")
 	_checks.expect(_lines.has(&"p_wait") and _lines.has(&"n_wait_1"), "Silence in front of N took the wrong lines.")
 	await _inspect(&"set_square")
 	_activate(&"q_talk")
@@ -269,11 +274,10 @@ func _rear_door(succeeds: bool) -> void:
 	var arrived := await Harness.wait_until(in_corridor, 10.0)
 	if not _checks.expect(arrived and _flag(StoryFlags.SKIPPED_CLASS), "The rear door did not lead to the corridor."):
 		return
-	# Give the prologue every chance to carry on: the bag clock, the bell and N must not.
+	# Give the prologue every chance to carry on: the bell and N must not.
 	await create_timer(2.0, true, false, true).timeout
 	_checks.expect(_sequence.next_step() == &"" and not _flag(StoryFlags.BELL_RUNG)
 		and not _flag(StoryFlags.N_ARRIVED) and not _flag(StoryFlags.CLASS_DISMISSED)
-		and not _flag(StoryFlags.BAG_WAIT_EXPIRED)
 		and not _played.has(&"bell_moment") and not _played.has(&"n_class"),
 		"Skipping class still ran the lesson: %s." % str(_played))
 	# The check and the exit are the protagonist's alone: Q stays at his desk (round 7).
