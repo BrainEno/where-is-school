@@ -533,6 +533,7 @@ func _check_states_and_resume() -> void:
 		entry.state_name() == "CANCELLED",
 		"States: cancel() without the escape flag reads %s." % entry.state_name()
 	)
+	_check.expect(not entry.begin_waiting(), "States: a cancelled wait re-queued itself.")
 	_check.expect(not entry.begin_entering(), "States: a cancelled wait began entering.")
 	_check.expect(not entry.try_begin_arrival(), "States: a cancelled wait began the walk.")
 
