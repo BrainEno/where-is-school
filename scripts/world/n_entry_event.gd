@@ -24,16 +24,20 @@ extends RefCounted
 ## - `DONE`      `class_dismissed`: N came in, taught, and let the class go - the
 ##               substitute step's own completion, so a resumed "arrived, not
 ##               dismissed" room still runs its lesson exactly once.
-## - `CANCELLED` the class was skipped through the rear door (`skipped_class`); the
-##               event never fires again on this run.
+## - `CANCELLED` the class was skipped through the rear door (`skipped_class`), or
+##               this session's phase was cancelled; the event never fires again
+##               on this run.
 ##
 ## The rules, in one place:
 ##
 ## - *time*      the delay is story time through the director's `wait_seconds()`, so
 ##               the pause menu stops it; it never counts through a pause.
 ## - *cancel*    a skip aborts the delay and every later transition refuses to run.
-## - *complete*  `n_arrived` (with the lesson that follows) is the only completion;
-##               it is written once, by the entrance itself.
+## - *complete*  `class_dismissed` is the only completion - the lesson's own end,
+##               written by the conversation that dismisses the class. `n_arrived`
+##               ends the entrance, not the event: with the lesson still to run the
+##               state stays `ENTERING`. The arrival flag itself is written once,
+##               by the entrance.
 ## - *repeat*    every transition is guarded by the flags above and by an in-flight
 ##               latch, so a second call while the entrance runs - or a re-entered
 ##               room, or a resumed save - never produces a second entrance.
@@ -79,13 +83,20 @@ func precondition_met() -> bool:
 
 ## The state the story is in right now (see the enum docs above).
 func state() -> State:
-	if _flag(StoryFlags.SKIPPED_CLASS):
+	# One wall, two directions: the story's escape flag and this session's
+	# cancelled phase. `cancel()` can be called before any flag exists, and a
+	# restored room carries the flag without the phase - either one refuses
+	# every transition below.
+	if _flag(StoryFlags.SKIPPED_CLASS) or _phase == State.CANCELLED:
 		return State.CANCELLED
+	# Done is the lesson's own end: the dismissal the conversation writes.
+	# `n_arrived` only ends the entrance - N at the lectern with the lesson
+	# still to run is ENTERING, from a live run and from a save alike, so
+	# that lesson can finish (exactly once) instead of reading finished.
 	if _flag(StoryFlags.CLASS_DISMISSED):
 		return State.DONE
-	if _phase == State.ENTERING or _phase == State.DONE:
-		return _phase
-	if _flag(StoryFlags.BELL_RUNG) or _flag(StoryFlags.N_ARRIVED):
+	if _phase == State.ENTERING or _flag(StoryFlags.BELL_RUNG) \
+		or _flag(StoryFlags.N_ARRIVED):
 		# The ring ends the waiting phase even if some other caller rang while the
 		# delay was running; a resumed room with N already at the lectern is the
 		# same performance partway through - the lesson still has to run.
@@ -119,13 +130,11 @@ func begin_entering() -> bool:
 	return true
 
 
-## The live run reaches its final phase (`n_arrived` written; the lesson that
-## follows completes the flag-level `DONE` when it dismisses the class).
-func mark_done() -> void:
-	_phase = State.DONE
-
-
-## The class was skipped while the event was queued or waiting.
+## The class was skipped while the event was queued or waiting: one wall from
+## two directions - this session's phase here, the story's escape flag wherever
+## the skip is recorded. `state()` reads both, so a cancel that only has the
+## phase and a restored room that only has the flag land in the same place.
+## Refused once the lesson is over: there is nothing left to cancel.
 func cancel() -> void:
 	if state() == State.DONE:
 		return

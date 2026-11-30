@@ -1,7 +1,7 @@
 extends SceneTree
 ## The substitute teacher's arrival as an event, checked through its own rules:
-## N-ENTRY-GATING, N-ENTRY-DELAY, N-ENTRY-NO-BAG-DEPENDENCY, N-ENTRY-ONCE and
-## N-ENTRY-INTERRUPTION-SAFETY.
+## N-ENTRY-GATING, N-ENTRY-DELAY, N-ENTRY-NO-BAG-DEPENDENCY, N-ENTRY-ONCE,
+## N-ENTRY-INTERRUPTION-SAFETY and N-ENTRY-STATES.
 ##
 ## The real main scene, driven through the same calls the opening's step dispatch
 ## makes (`_beat_bell`, `_beat_substitute`), so every assertion runs against the
@@ -18,6 +18,10 @@ extends SceneTree
 ## 4. **Interruption safety.** An inspection owns the room when the entrance wants to
 ##    start: the entrance waits, N stays unplaced, and it resumes exactly once when
 ##    the inspection closes.
+## 5. **States and resume.** The mid-lesson window reads `ENTERING` until the
+##    lesson's own dismissal, a cancelled wait blocks every begin without the
+##    escape flag, and a save taken after the walk but before the dismissal
+##    resumes into exactly one lesson with the entrance never replaying.
 
 const Harness = preload("res://tests/test_harness.gd")
 const MAIN := "res://scenes/main/main.tscn"
@@ -122,6 +126,7 @@ func _run() -> void:
 	await _check_delay_and_no_bag()
 	await _check_once()
 	await _check_interruption_safety()
+	await _check_states_and_resume()
 
 	Engine.time_scale = 1.0
 	paused = false
@@ -134,7 +139,8 @@ func _run() -> void:
 		(
 			"N's arrival is gated on Q's conversation, waits its story delay without any "
 			+ "bag action, keeps the player in control, fires once, and never starts "
-			+ "inside an open dialogue."
+			+ "inside an open dialogue; the mid-lesson state, the cancel wall and a "
+			+ "mid-lesson save all hold."
 		)
 	)
 
@@ -500,6 +506,143 @@ func _check_interruption_safety() -> void:
 
 
 # --- Helpers ----------------------------------------------------------------
+
+
+## N-ENTRY-STATES: the mid-lesson window reads ENTERING - not DONE - until the
+## lesson's own dismissal, a cancelled wait blocks every begin from either
+## direction of the wall, and a save taken after the walk but before the
+## dismissal resumes into exactly one lesson with the entrance never replaying.
+func _check_states_and_resume() -> void:
+	# --- cancel() without the escape flag: the phase alone has to be a wall.
+	Harness.clear_session_state(self)
+	await _boot()
+	if _world == null:
+		return
+	_precondition_without_bag()
+	var entry := _sequence.get_n_entry()
+	_check.expect(entry != null, "States: the sequence exposes no NEntryEvent.")
+	if entry == null:
+		return
+	_check.expect(entry.begin_waiting(), "States: the wait could not queue.")
+	_check.expect(
+		entry.state_name() == "WAITING",
+		"States: the queued wait reads %s." % entry.state_name()
+	)
+	entry.cancel()
+	_check.expect(
+		entry.state_name() == "CANCELLED",
+		"States: cancel() without the escape flag reads %s." % entry.state_name()
+	)
+	_check.expect(not entry.begin_entering(), "States: a cancelled wait began entering.")
+	_check.expect(not entry.try_begin_arrival(), "States: a cancelled wait began the walk.")
+
+	# --- The real mid-lesson window: state read synchronously at the lesson's
+	# first line, before the dismissal effect many nodes later. The old phase
+	# DONE write (mark_done at n_arrived) made exactly this read DONE.
+	Harness.clear_session_state(self)
+	await _boot()
+	if _world == null:
+		return
+	_precondition_without_bag()
+	_sequence._beats.n_entry_delay_seconds = 0.05
+	Engine.time_scale = 8.0
+	_drive_done = false
+	_drive(_sequence.call("_beat_bell"))
+	await _pump_until(
+		func() -> bool: return bool(_state.get_flag(StoryFlags.BELL_RUNG, false)) and _drive_done,
+		60.0,
+		"the bell to ring"
+	)
+	_check.expect(
+		bool(_state.get_flag(StoryFlags.BELL_RUNG, false)), "States: the bell did not ring."
+	)
+	var mid_state := [""]
+	var lesson := [0]
+	_dialogue.conversation_started.connect(
+		func(id: StringName) -> void:
+			if id == &"n_class":
+				lesson[0] += 1
+				mid_state[0] = _sequence.get_n_entry().state_name()
+	)
+	_drive_done = false
+	_drive(_sequence.call("_beat_substitute"))
+	await _pump_until(
+		func() -> bool:
+			return bool(_state.get_flag(StoryFlags.CLASS_DISMISSED, false)) and _drive_done,
+		180.0,
+		"the lesson to run"
+	)
+	_check.expect(lesson[0] == 1, "States: the lesson started %d times." % lesson[0])
+	_check.expect(
+		mid_state[0] == "ENTERING",
+		"States: mid-lesson reads %s, not ENTERING." % mid_state[0]
+	)
+	_check.expect(
+		_sequence.get_n_entry().state_name() == "DONE",
+		"States: after the dismissal reads %s, not DONE."
+		% _sequence.get_n_entry().state_name()
+	)
+
+	# --- A save made after the walk (N arrived, lesson not finished) resumes
+	# into that same lesson exactly once: no entrance replay, no second walk.
+	Harness.clear_session_state(self)
+	for flag: StringName in [
+		StoryFlags.MET_Q,
+		StoryFlags.Q_FIRST_TALK_DONE,
+		StoryFlags.EXPECTATION_SKIPPED,
+		StoryFlags.BELL_RUNG,
+		StoryFlags.N_ARRIVED,
+	]:
+		_state.set_flag(flag, true)
+	await _boot()
+	if _world == null:
+		return
+	var n := _find_n()
+	var where := Vector3.ZERO
+	if n != null:
+		where = n.global_position
+	_check.expect(
+		_sequence.get_n_entry().state_name() == "ENTERING",
+		"States: the restored room reads %s, not ENTERING."
+		% _sequence.get_n_entry().state_name()
+	)
+	var resumed := [0]
+	var walks := [0]
+	_dialogue.conversation_started.connect(
+		func(id: StringName) -> void:
+			if id == &"n_class":
+				resumed[0] += 1
+			elif id == &"n_walks_in":
+				walks[0] += 1
+	)
+	_drive_done = false
+	_drive(_sequence.call("_beat_substitute"))
+	await _pump_until(
+		func() -> bool:
+			return bool(_state.get_flag(StoryFlags.CLASS_DISMISSED, false)),
+		180.0,
+		"the resumed lesson to end"
+	)
+	_check.expect(resumed[0] == 1, "States: the restored room ran the lesson %d times." % resumed[0])
+	_check.expect(walks[0] == 0, "States: the restored room walked N in again.")
+	_check.expect(
+		_sequence.get_n_entry().state_name() == "DONE",
+		"States: the resumed room reads %s, not DONE." % _sequence.get_n_entry().state_name()
+	)
+	_check.expect(
+		not _sequence.get_n_entry().try_begin_arrival(),
+		"States: the finished lesson allowed a second entrance."
+	)
+	n = _find_n()
+	if n != null:
+		_check.expect(
+			n.global_position.distance_to(where) < 0.001,
+			"States: N moved %.2f m in the restored room."
+			% n.global_position.distance_to(where)
+		)
+	_notes.append(
+		"states: a cancelled wait is a wall, mid-lesson reads ENTERING, a mid-lesson save resumes one lesson"
+	)
 
 
 ## Only Q's conversation and the expectation beat behind it - deliberately none of
