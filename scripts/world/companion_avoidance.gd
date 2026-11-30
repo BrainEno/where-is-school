@@ -66,6 +66,12 @@ const MAX_TURN_DEGREES := 60.0
 const MIN_SIDESTEP := 0.45
 const MAX_SIDESTEP := 1.2
 ## Inside this distance along the way, a body is waited out rather than squeezed past.
+const GOAL_REACH := 1.0
+## Close enough behind the player that the next step would be into them.
+const FOLLOWING_HOLD := 1.4
+## How far past Q a body has to be before it stops being traffic.
+const PASSED_DISTANCE := 0.6
+## The two together are the hysteresis that keeps Q from shuffling in place.
 const BLOCKED_DISTANCE := 0.9
 ## A body moving faster than this is a walker; its heading then says whether it is closing.
 const MOVING_SPEED := 0.05
@@ -142,6 +148,13 @@ func adjust(
 	if obstacles.is_empty():
 		return direction
 	var heading := forward.normalized()
+	var goal := _find(obstacles, towards)
+	if not goal.is_empty() and float(goal["distance"]) <= FOLLOWING_HOLD:
+		# The player is right there and the step is still aimed at them: holding is the only
+		# movement that does not end with Q pressed into their back. This is not a wait -
+		# the route is untouched, and the player walking away restores it next frame.
+		nudge_frames += 1
+		return Vector3.ZERO
 	# Q's left, for an observer looking along `heading`: a right-handed turn.
 	var left := Vector3(heading.z, 0.0, -heading.x)
 	var cost_left := MAX_COST
@@ -154,6 +167,8 @@ func adjust(
 		var offset: Vector3 = obstacle["position"] - here
 		offset.y = 0.0
 		var along := offset.dot(heading)
+		if along < -PASSED_DISTANCE:
+			continue
 		var lateral := offset.dot(left)
 		var clearance := float(obstacle["radius"]) + _body_radius + MARGIN
 		# Inside the personal space and across Q's path: too close to step around.
@@ -258,7 +273,7 @@ func scan(
 		var obstacle := _describe(body)
 		if obstacle.is_empty():
 			continue
-		obstacle["ignored"] = body == towards
+		obstacle["ignored"] = is_goal(body, towards)
 		obstacles.append(obstacle)
 	for obstacle: Dictionary in obstacles:
 		var offset: Vector3 = obstacle["position"] - here
@@ -353,6 +368,31 @@ func _body_height(body: Node) -> float:
 		if shape_node != null and shape_node.shape is BoxShape3D:
 			tallest = maxf(tallest, (shape_node.shape as BoxShape3D).size.y)
 	return tallest
+
+
+## The obstacle that is the goal, or an empty dictionary when the scan met none.
+static func _find(obstacles: Array[Dictionary], towards: Node) -> Dictionary:
+	if towards == null:
+		return {}
+	for obstacle: Dictionary in obstacles:
+		if bool(obstacle["ignored"]):
+			return obstacle
+	return {}
+
+
+## True when `body` is the thing Q is walking towards. Identity is not enough on its own:
+## the player's capsule and Q's are on separate layers, and a scan can meet one frame's
+## worth of a body before the other's transform has been copied, so a body standing within
+## the goal's reach is the goal too. Holding a step for the player is the one behaviour
+## that must never happen by accident.
+static func is_goal(body: Node, towards: Node) -> bool:
+	if towards == null or body == null:
+		return false
+	if body == towards:
+		return true
+	var offset: Vector3 = body.global_position - towards.global_position
+	offset.y = 0.0
+	return offset.length() <= GOAL_REACH
 
 
 ## The actor a body belongs to, for diagnostics only: the body itself, the `NpcActor` it

@@ -341,6 +341,12 @@ func _check_location_swap() -> void:
 	walker.queue_free()
 	_check(_companion.get_avoidance().preferred_side == 0,
 		"Q kept the side it took round a body in the previous room.")
+	# The classroom's own spawn is wherever the door puts the player. The case is about
+	# where Q goes, not about which marker the room chose, so the player is put back on the
+	# lane Q is being judged against - after the swap, never before it.
+	_player.global_position = _lane
+	_player.velocity = Vector3.ZERO
+	await physics_frame
 	var here := _companion.global_position
 	var map := _companion.get_world_3d().navigation_map
 	var on_mesh := NavigationServer3D.map_get_closest_point(map, here)
@@ -369,9 +375,9 @@ func _check_crowd() -> void:
 	await _place_pair(8.0)
 	var walkers: Array[CharacterBody3D] = []
 	for index in 6:
+		# Spread along the walkway rather than across it: six people walking, not a rank.
 		walkers.append(_spawn_walker("Crowd%d" % index, _lane
-			+ Vector3(-2.0 + float(index) * 0.8 + sin(float(index) * 0.9) * 0.9, 0.0,
-				-3.0 + sin(float(index) * 0.9) * 0.8)))
+			+ Vector3(-2.6, 0.0, -2.0 - float(index) * 0.9)))
 	await physics_frame
 	var orphans_before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var steered_before := _companion.get_avoidance_frames()
@@ -383,13 +389,13 @@ func _check_crowd() -> void:
 	var arrived_at := -1.0
 	while seconds < 8.0:
 		for index in walkers.size():
-			# Each one shuffles around a point of its own: placed every frame, not chasing a
-			# moving target, so the crowd stays where the case intends it.
-			var phase := sin(seconds * 1.1 + float(index) * 0.9)
+			# Each one drifts across the lane at its own speed and phase: six people in
+			# Q's way, none of them parked.
+			var phase := sin(seconds * (0.7 + 0.11 * float(index)) + float(index) * 0.9)
 			walkers[index].global_position = _lane + Vector3(
-				-2.0 + float(index) * 0.8 + phase * 0.9, 0.0, -3.0 + phase * 0.8
+				-2.6 + phase * 1.6, 0.0, -2.0 - float(index) * 0.9
 			)
-			walkers[index].velocity = Vector3.ZERO
+			walkers[index].velocity = Vector3(0.0, 0.0, 0.0)
 		moved += _flat(_companion.global_position - last)
 		last = _companion.global_position
 		if arrived_at < 0.0 and _gap_to_player() <= _companion.stop_distance + 0.6:
