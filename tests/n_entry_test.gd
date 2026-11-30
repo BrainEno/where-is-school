@@ -330,9 +330,11 @@ func _check_once() -> void:
 	)
 
 	var plays := [0]
+	var state_during_class: Array[String] = []
 	var on_conversation := func(id: StringName) -> void:
 		if id == &"n_class":
 			plays[0] += 1
+			state_during_class.append(_sequence.get_n_entry().state_name())
 	_dialogue.conversation_started.connect(on_conversation)
 
 	# Two callers at once: the event's latch lets exactly one entrance run. The
@@ -350,6 +352,10 @@ func _check_once() -> void:
 	)
 	_check.expect(
 		plays[0] == 1, "Once: the lesson ran %d times for two concurrent callers." % plays[0]
+	)
+	_check.expect(
+		state_during_class == ["ENTERING"],
+		"Once: N's class began in %s; it must remain ENTERING until dismissal." % str(state_during_class)
 	)
 	_check.expect(
 		_sequence.get_n_entry().state_name() == "DONE",

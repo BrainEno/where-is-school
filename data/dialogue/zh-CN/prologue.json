@@ -2200,7 +2200,7 @@
         {
           "id": "sta_2",
           "speaker": "protagonist",
-          "text": "他往旁边挪了半格，腾出半张凳子。不知道是邀请，还是习惯。",
+          "text": "他往旁边挪了挪，给你留了点地方。",
           "source": "observed",
           "next": "sta_3"
         },

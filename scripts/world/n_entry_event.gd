@@ -79,12 +79,15 @@ func precondition_met() -> bool:
 
 ## The state the story is in right now (see the enum docs above).
 func state() -> State:
-	if _flag(StoryFlags.SKIPPED_CLASS):
-		return State.CANCELLED
+	# A completed lesson is authoritative; arrival alone is not completion.
 	if _flag(StoryFlags.CLASS_DISMISSED):
 		return State.DONE
-	if _phase == State.ENTERING or _phase == State.DONE:
-		return _phase
+	# Cancellation is an event state in its own right as well as a consequence of
+	# the skip flag. Keep cancel()/state() coherent for callers and resumed waits.
+	if _flag(StoryFlags.SKIPPED_CLASS) or _phase == State.CANCELLED:
+		return State.CANCELLED
+	if _phase == State.ENTERING:
+		return State.ENTERING
 	if _flag(StoryFlags.BELL_RUNG) or _flag(StoryFlags.N_ARRIVED):
 		# The ring ends the waiting phase even if some other caller rang while the
 		# delay was running; a resumed room with N already at the lectern is the
@@ -122,7 +125,9 @@ func begin_entering() -> bool:
 ## The live run reaches its final phase (`n_arrived` written; the lesson that
 ## follows completes the flag-level `DONE` when it dismisses the class).
 func mark_done() -> void:
-	_phase = State.DONE
+	# DONE is proven by the dismissal flag, never by reaching the lectern.
+	if _flag(StoryFlags.CLASS_DISMISSED):
+		_phase = State.DONE
 
 
 ## The class was skipped while the event was queued or waiting.
