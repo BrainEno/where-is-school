@@ -106,8 +106,11 @@ Official engine reference: [Godot 4.7.2 stable release](https://godotengine.org/
   movement, which **is** implemented: Q follows the player's navigation path, keeps a
   follow distance, stops when the player stops, resumes on movement, and gives up
   beyond its leash (see `docs/ARCHITECTURE.md` §5d and `tests/companion_route_test.gd`).
-  What the companion still does not do is dynamic obstacle avoidance around other
-  moving bodies: it walks the map, it does not negotiate with anyone on it.
+  Dynamic avoidance around other moving bodies has since landed for the companion
+  (`scripts/world/companion_avoidance.gd`, `tests/companion_avoidance_test.gd`):
+  local steering that bends the walk direction around people and holds when boxed
+  in, without rewriting the route. The player's click-to-move still has no agent
+  avoidance between bodies.
 
 Do not implement every planned item in one large foundation PR. Add each when a
 concrete slice requires it.
