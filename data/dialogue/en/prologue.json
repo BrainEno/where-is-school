@@ -2213,7 +2213,7 @@
         {
           "id": "sta_4",
           "speaker": "protagonist",
-          "text": "You don't remember answering. Maybe you did. Maybe you didn't.",
+          "text": "You don't remember answering.【待修改】",
           "source": "observed",
           "next": "sta_5"
         },
