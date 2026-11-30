@@ -21,6 +21,8 @@ extends SceneTree
 ##    the story's order, never a place not reached, with where the player stands now.
 ## F. **Compare.** Only complete pairs appear, still labelled with both sources and places.
 ##    Rewording, clear and restore work without persisting extra state.
+## G. **The page is rebuilt for the flags it reads.** With the notebook open, a flag the
+##    route line and the log ignore changes nothing on the page; the current place does.
 
 const Harness = preload("res://tests/test_harness.gd")
 const SETTINGS_SCRIPT := "res://scripts/autoload/settings_manager.gd"
@@ -486,6 +488,7 @@ func _check_panel() -> void:
 	await _frames(2)
 	_expect(not menu.is_open(), "C: closing the notebook opened from play left the menu open.")
 	await _check_comparison_panel(menu, journal)
+	await _check_flag_filter(menu, journal)
 	menu.queue_free()
 	await _frames(1)
 
@@ -549,6 +552,51 @@ func _check_route() -> void:
 	_expect(JournalRoute.objective_text(flags) == L10n.objective_text("objective.leave_classroom"),
 		"E: the objective line is '%s'." % JournalRoute.objective_text(flags))
 	_expect(JournalRoute.compose(null, flags).is_empty(), "E: no catalog still made a route.")
+
+
+func _check_flag_filter(menu: PauseMenu, journal: JournalPanel) -> void:
+	Harness.stage = "G. flag filter"
+	_narrative.clear()
+	_narrative.call("restore_snapshot", {"entries": [_stored_entry(&"saw_set_square").to_dict()]})
+	# A run that has only stood in the classroom, whatever the stages before it wrote.
+	var game_state := root.get_node(^"GameState")
+	game_state.call("set_flag", StoryFlags.CURRENT_LOCATION, "classroom")
+	game_state.call("set_flag", StoryFlags.LEFT_CLASSROOM, false)
+	game_state.call("set_flag", StoryFlags.OBJECTIVE_KEY, "")
+	await _frames(1)
+	menu.open_journal(true)
+	await _frames(2)
+	var place := L10n.t("place.front_yard")
+	var route := journal.get_route_text()
+	_expect(journal.is_open() and not route.contains(place),
+		"G: the run starts on '%s', which already names the front yard." % route)
+
+	# A flag the page does not read: the same page, not a copy composed again.
+	var page := journal.get_page()
+	game_state.call("set_flag", StoryFlags.MET_Q, true)
+	game_state.call("set_flag", StoryFlags.CLASS_DISMISSED, false)
+	await _frames(2)
+	_expect(journal.get_page() == page,
+		"G: a flag the route and the log ignore rebuilt the page.")
+	_expect(journal.get_route_text() == route,
+		"G: a flag the route does not read changed the route line.")
+
+	# The flag it does read: the route line comes with it.
+	game_state.call("set_flag", StoryFlags.CURRENT_LOCATION, "front_yard")
+	_expect(await Harness.wait_until(func() -> bool: return journal.get_route_text().contains(place), 2.0),
+		"G: reaching the front yard did not rebuild the route line '%s'." % journal.get_route_text())
+	_expect(journal.get_row_ids() == [&"saw_set_square"],
+		"G: rebuilding the route dropped or added rows: %s." % str(journal.get_row_ids()))
+	var objective := L10n.objective_text("objective.leave_classroom")
+	game_state.call("set_flag", StoryFlags.OBJECTIVE_KEY, "objective.leave_classroom")
+	_expect(await Harness.wait_until(func() -> bool:
+		return journal.get_objective_text() == L10n.t("journal.objective", {"objective": objective}), 2.0),
+		"G: a new objective did not reach the notebook: '%s'." % journal.get_objective_text())
+	await _key(KEY_ESCAPE)
+	await _frames(2)
+	_expect(not journal.is_open() and not menu.is_open(), "G: Esc did not return to play.")
+	_narrative.clear()
+	game_state.call("set_flag", StoryFlags.CURRENT_LOCATION, "")
 
 
 func _route_ids(rows: Array[Dictionary]) -> Array[StringName]:
