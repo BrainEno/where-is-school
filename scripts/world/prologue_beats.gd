@@ -313,7 +313,6 @@ func substitute() -> void:
 		_n_entry.end_arrival()
 		return
 	_game_state.set_flag(StoryFlags.N_ARRIVED, true)
-	_n_entry.mark_done()
 	await _director.wait_seconds(0.4)
 	await _director.play_conversation(&"n_class")
 	_director.end_beat()
