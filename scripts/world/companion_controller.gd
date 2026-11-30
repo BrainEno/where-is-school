@@ -501,7 +501,7 @@ func _should_resume(distance: float) -> bool:
 		# A moving blocker owns this wait: it ends when the way is actually free, or
 		# when the player explicitly asks Q along again. Player movement alone must
 		# not restart the chase — that is what made Q shove at a stander forever.
-		return _avoidance.blocker_cleared(_avoidance_space(), self)
+		return _avoidance.blocker_cleared(_avoidance_space(), self, _player)
 	# A chase that ended against something: only a player who has actually moved, so that
 	# the retry is a new situation rather than the same wall from the same angle.
 	return _player.global_position.distance_to(_stuck_player_position) > resume_move_distance
@@ -531,6 +531,7 @@ func _enter_waiting(note: String, stuck: bool = true) -> void:
 		_last_chase_note = note
 	_moving = false
 	_catching_up = false
+	_avoidance.end_yield()
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
 	_clear_route()

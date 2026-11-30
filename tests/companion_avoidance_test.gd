@@ -478,17 +478,19 @@ func _remove_movers() -> void:
 
 ## The gap is 1.15 m wide — less than two capsules side by side — and deliberately
 ## unknown to the navigation mesh, so Q's route still runs straight through it and
-## only the stander decides whether the way is passable.
+## only the stander decides whether the way is passable. The wall segments run 9 m
+## to each side, well past any walkable floor in the scene, so there is no walking
+## around their ends.
 func _make_gap_walls() -> void:
 	_clean_up_walls()
-	for side: float in [-1.3875, 1.3875]:
+	for side: float in [-4.7875, 4.7875]:
 		var wall := StaticBody3D.new()
 		wall.name = "AvoidanceTestGapWall"
 		wall.collision_layer = 1
 		wall.collision_mask = 0
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(1.625, 3.0, 0.2)
+		box.size = Vector3(8.425, 3.0, 0.2)
 		shape.shape = box
 		wall.add_child(shape)
 		_location.add_child(wall)

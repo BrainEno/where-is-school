@@ -62,9 +62,11 @@ extends RefCounted
 ## walking into the companion is met with a sidestep, not a shove through.
 @export var contact_band: float = 1.1
 ## Ahead rays reach this far: the distance the body starts slowing over.
-@export var brake_distance: float = 1.5
-## Below this ray distance the body stops completely instead of creeping.
-@export var yield_gap: float = 0.6
+@export var brake_distance: float = 2.0
+## Below this ray distance the body stops completely instead of creeping. Sized above
+## the body's own coasting distance (catch_up_speed^2 / 2*acceleration is about 0.7 m)
+## so "stop" is decided early enough to actually stop before contact.
+@export var yield_gap: float = 0.9
 ## A chosen sidestep is held this long so the body cannot zigzag.
 @export var side_lock_seconds: float = 2.5
 ## A yield that lasts longer than this asks the caller to park in waiting. Deliberately
@@ -181,7 +183,7 @@ func update(
 
 	var steer := route + repulsion * repulsion_weight
 	if sidestep_needed:
-		_refresh_side(space, self_body, here, route, tangent)
+		_refresh_side(space, self_body, here, route, tangent, follow_target)
 		if _side != 0:
 			steer += tangent * float(_side) * sidestep_weight
 	if steer.length_squared() < 0.0001:
@@ -197,7 +199,7 @@ func update(
 			steer = route
 	steer_direction = steer
 
-	var clearance := _ahead_clearance(space, self_body, here, steer)
+	var clearance := _ahead_clearance(space, self_body, here, steer, false, follow_target)
 	if clearance >= 0.0 and clearance < brake_distance:
 		speed_scale = clampf((clearance - yield_gap) / (brake_distance - yield_gap), 0.0, 1.0)
 		if clearance < yield_gap:
@@ -221,18 +223,25 @@ func update(
 ## after `wait_requested`; a wait caused by static geometry is answered by the
 ## caller's own stall rules, so a street that only holds a wall reports true here
 ## and the caller keeps its existing behaviour.
-func blocker_cleared(space: PhysicsDirectSpaceState3D, self_body: CharacterBody3D) -> bool:
+func blocker_cleared(
+	space: PhysicsDirectSpaceState3D,
+	self_body: CharacterBody3D,
+	follow_target: Node3D = null
+) -> bool:
 	if not _saw_mover_blocker:
 		return false
 	if space == null or self_body == null or not self_body.is_inside_tree():
 		return false
 	var here := self_body.global_position
 	var probe := _probe_direction if _probe_direction.length_squared() > 0.0001 else Vector3.FORWARD
-	if _ahead_clearance(space, self_body, here, probe, true) >= 0.0:
+	# The followed player is never "the obstacle": standing in front of Q is their
+	# right, and mistaking them for the blocker parks Q forever.
+	if _ahead_clearance(space, self_body, here, probe, true, follow_target) >= 0.0:
 		return false
 	wait_requested = false
 	_saw_mover_blocker = false
 	_yield_seconds = 0.0
+	yielding = false
 	return true
 
 
@@ -267,6 +276,12 @@ func get_stats() -> Dictionary:
 
 func is_waiting_on_mover() -> bool:
 	return _saw_mover_blocker
+
+
+## Ends an in-flight yield without clearing anything else. The caller parks the body
+## in its own waiting state; leaving `yielding` latched would misreport the reason.
+func end_yield() -> void:
+	_end_yield()
 
 
 # --- internals ---------------------------------------------------------------
@@ -312,14 +327,15 @@ func _refresh_side(
 	self_body: CharacterBody3D,
 	here: Vector3,
 	route: Vector3,
-	tangent: Vector3
+	tangent: Vector3,
+	follow_target: Node3D = null
 ) -> void:
 	if _side_lock_left > 0.0:
 		return
-	var right_free := _side_clear(space, self_body, here, route, tangent, 1)
-	var left_free := _side_clear(space, self_body, here, route, tangent, -1)
+	var right_free := _side_clear(space, self_body, here, route, tangent, 1, follow_target)
+	var left_free := _side_clear(space, self_body, here, route, tangent, -1, follow_target)
 	var chosen := 0
-	if _side != 0 and _side_clear(space, self_body, here, route, tangent, _side):
+	if _side != 0 and _side_clear(space, self_body, here, route, tangent, _side, follow_target):
 		chosen = _side
 	elif right_free:
 		chosen = 1
@@ -341,10 +357,11 @@ func _side_clear(
 	here: Vector3,
 	route: Vector3,
 	tangent: Vector3,
-	side: int
+	side: int,
+	follow_target: Node3D = null
 ) -> bool:
 	var lane := (route + tangent * float(side) * 0.9).normalized()
-	return _ray_distance(space, self_body, here, lane, radius * 0.85) < 0.0
+	return _ray_distance(space, self_body, here, lane, radius * 0.85, false, follow_target) < 0.0
 
 
 ## Distance to the first thing along `direction`, or -1 when the lane is open.
@@ -354,9 +371,12 @@ func _ahead_clearance(
 	self_body: CharacterBody3D,
 	here: Vector3,
 	direction: Vector3,
-	movers_only: bool = false
+	movers_only: bool = false,
+	follow_target: Node3D = null
 ) -> float:
-	var distance := _ray_distance(space, self_body, here, direction, brake_distance + 0.35, movers_only)
+	var distance := _ray_distance(
+		space, self_body, here, direction, brake_distance + 0.35, movers_only, follow_target
+	)
 	_ahead_is_mover = _last_hit_mover
 	return distance
 
@@ -367,7 +387,8 @@ func _ray_distance(
 	here: Vector3,
 	direction: Vector3,
 	length: float,
-	movers_only: bool = false
+	movers_only: bool = false,
+	follow_target: Node3D = null
 ) -> float:
 	var flat := direction
 	flat.y = 0.0
@@ -379,6 +400,10 @@ func _ray_distance(
 	query.collide_with_bodies = true
 	query.collide_with_areas = false
 	query.exclude = [self_body.get_rid()]
+	if follow_target is CollisionObject3D:
+		# The followed player owns the space in front of Q through the follow band,
+		# not through the avoidance rays.
+		query.exclude.append((follow_target as CollisionObject3D).get_rid())
 	var hit := space.intersect_ray(query)
 	if hit.is_empty():
 		_last_hit_mover = false
