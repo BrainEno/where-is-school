@@ -3,16 +3,14 @@
 
 The runtime model is built by tools/head_v2.py from
 art/character_models/sculpt/lead_v1_head.glb -- the sculpt chain's own output --
-so the contract lives here: the build is reproducible, the head got the density,
-UV and morph resampling it was rebuilt for, and everything outside the scope of
-the change arrives from V1 with its values intact.
+so the contract lives here: the face remains V1, the brows alone are seated/aligned,
+and the restored spiked hair retains its authored geometry with UV/morph data intact.
 
 Pin history (deliberate updates, each with its reason):
-- 2026-11 the protagonist reconstruction brief supersedes issue #383's
-  "mirror-perfect brows": the art direction now asks for controlled asymmetry
-  (his right brow rides ~2 mm higher and thicker). The brow test pins the
-  designed asymmetry band and its direction instead of a sub-mm mirror, while
-  the brow morph deltas stay mirrored so an expression cannot re-tilt them.
+- 2026-12 the owner requests the original face baseline, with the two resting
+  eyebrows aligned. The brow test pins a shared arch profile, matched thickness,
+  local skin seating, and mirrored brow morph deltas; expression changes may still
+  create authored asymmetry when explicitly played.
 - 2026-11 the wardrobe pass (issue #383's later clothing phase) subdivides and
   reshapes three garment primitives (jacket, trousers, jacket details). Those
   are now in scope: their joints/weights/attribute sets are asserted by value
@@ -147,27 +145,61 @@ class V2Export(unittest.TestCase):
         cls.v1_doc, cls.v1_bin = decode(cls.v1)
         cls.rt_doc, cls.rt_bin = decode(cls.rt)
 
-    def test_protagonist_ink_hull_stays_jaw_safe(self):
+    def test_protagonist_face_look_matches_owner_baseline(self):
         look = (ROOT / "assets/characters/protagonist/protagonist_look.tres").read_text(encoding="utf-8")
         self.assertIn(
-            "shader_parameter/width = 0.004", look,
-            "4 mm ink hull prevents the jaw from becoming a second black jaw",
+            "shader_parameter/width = 0.006", look,
+            "retain the original protagonist ink hull width",
         )
         self.assertIn(
-            "shader_parameter/wobble = 0.12", look,
-            "keep the outline wobble beside the approved N profile",
+            "shader_parameter/wobble = 0.22", look,
+            "restore the original face-outline wobble",
         )
         self.assertRegex(
-            look, "shader_parameter/patch_strength = 0\\n",
-            "the lower-face paint patch was centered on the chin and read as a black mass",
+            look, "shader_parameter/patch_strength = 0.34\\n",
+            "retain the original V1-positioned under-eye pigment",
         )
         self.assertRegex(
-            look, "shader_parameter/patch2_strength = 0\\n",
-            "the second lower-face patch must not darken the chin/neck junction",
+            look, "shader_parameter/patch2_strength = 0.26\\n",
+            "retain the original cheekbone hollow pigment",
         )
-        self.assertIn('"BrowCompress": 0.32', look, "keep the tired brow, not a permanent scowl")
-        self.assertIn('"LipTension": 0.22', look, "keep the mouth relaxed at rest")
-        self.assertIn('"Frown": 0.06', look, "the resting face should not read as an exaggerated frown")
+        self.assertIn('"BrowCompress": 0.45', look, "keep the tired brow, not a permanent scowl")
+        self.assertIn('"LipTension": 0.35', look, "keep the mouth relaxed at rest")
+        self.assertIn('"Frown": 0.15', look, "the resting face should not read as an exaggerated frown")
+
+    def test_face_keeps_the_archived_v1_shape(self):
+        # The rebuilt head may be subdivided and UV seam-split, but the facial
+        # surface itself must remain the archived V1 geometry. Compare every
+        # vertex to the deterministic V1 subdivision; no V4 face sculpt,
+        # eyelid wrap, nose/mouth/chin redesign or ear relief may slip in.
+        primitive = self.v1_doc["meshes"][head_v2.HEAD_MESH]["primitives"][0]
+        source = np.asarray(accessor(
+            self.v1_doc, self.v1_bin, primitive["attributes"]["POSITION"]
+        )).astype(np.float64)
+        source_triangles = np.asarray(accessor(
+            self.v1_doc, self.v1_bin, primitive["indices"]
+        ), dtype=np.int64).reshape(-1, 3)
+        source_targets = head_v2.dense_targets(
+            self.v1_doc, self.v1_bin, primitive, len(source)
+        )
+        expected, _, _ = head_v2.subdivide(source, source_triangles, source_targets)
+        runtime = np.asarray(accessor(
+            self.rt_doc, self.rt_bin,
+            self.rt_doc["meshes"][head_v2.HEAD_MESH]["primitives"][0]["attributes"]["POSITION"]
+        )).astype(np.float64)
+        # UV seam splitting can omit unreferenced source vertices and duplicate
+        # seam positions. Every emitted runtime vertex must nevertheless lie
+        # exactly on the deterministic V1 subdivision. Use bounded chunks to
+        # avoid allocating the full pairwise distance matrix.
+        nearest = []
+        for offset in range(0, len(runtime), 128):
+            block = runtime[offset:offset + 128]
+            delta = block[:, None, :] - expected[None, :, :]
+            distance_sq = np.einsum("ijk,ijk->ij", delta, delta)
+            nearest.append(np.sqrt(distance_sq.min(axis=1)))
+        nearest = np.concatenate(nearest)
+        self.assertLessEqual(float(nearest.max()), 1e-7,
+                             "runtime face vertices must remain on archived V1 geometry")
 
     def test_v1_source_is_the_recorded_export(self):
         digest = hashlib.sha256(self.v1).hexdigest()
@@ -349,14 +381,11 @@ class V2Export(unittest.TestCase):
         )
         self.assertGreater(tris(self.rt_doc, self.rt_bin), 3 * tris(self.v1_doc, self.v1_bin))
 
-    def test_brows_read_as_one_design_with_mirrored_motions(self):
-        # Issue #385 asked for one perfectly even arch; the reconstruction brief
-        # that supersedes it asks for controlled asymmetry - a tired face where
-        # the his-right brow rides about 2 mm higher and reads thicker. So the
-        # rest pose pins a designed asymmetry band WITH a direction (his side,
-        # every band), while the brow-moving morph deltas stay mirrored so no
-        # expression can re-tilt the pair. Seating is unchanged: no vertex may
-        # droop off its tube or float off the skin.
+    def test_brows_are_aligned_on_original_face_baseline(self):
+        # Preserve the existing face and tired arch, but align both brows in
+        # the neutral/rest pose. No side receives a baked-in height or thickness
+        # advantage. The pair remains seated on its own local skin, and morph
+        # deltas remain mirrored so only explicit expression states can alter it.
         brow = np.asarray(accessor(self.rt_doc, self.rt_bin,
                                    self.rt_doc["meshes"][head_v2.HEAD_MESH]["primitives"][1]["attributes"]["POSITION"])).astype(float)
         skin = np.asarray(accessor(self.rt_doc, self.rt_bin,
@@ -364,15 +393,12 @@ class V2Export(unittest.TestCase):
         tris = np.asarray(accessor(self.rt_doc, self.rt_bin,
                                    self.rt_doc["meshes"][head_v2.HEAD_MESH]["primitives"][0]["indices"]), np.int64).reshape(-1, 3)
         residual = brow_seat.mirror_residuals(brow) * 1000
-        self.assertGreaterEqual(residual.mean(), 1.0, "designed brow asymmetry mean (mm)")
-        self.assertLessEqual(residual.mean(), 3.5, "designed brow asymmetry mean (mm)")
-        self.assertLessEqual(residual.max(), 6.0, "brow mirror max (mm)")
+        self.assertLessEqual(residual.mean(), 0.8, "aligned brow mirror mean (mm)")
+        self.assertLessEqual(residual.max(), 3.0, "aligned brow mirror max (mm)")
         arch = brow_seat.arch_profile(brow)
         for band in ("inner", "mid", "outer"):
-            # brow_seat's L is the x < 0 side = the character's right.
-            gap = (arch[("L", band)] - arch[("R", band)]) * 1000
-            self.assertGreaterEqual(gap, 0.5, f"arch {band} his-right lift (mm)")
-            self.assertLessEqual(gap, 4.0, f"arch {band} his-right lift (mm)")
+            gap = abs(arch[("L", band)] - arch[("R", band)]) * 1000
+            self.assertLessEqual(gap, 0.8, f"arch {band} L-R height gap (mm)")
         gap = brow_seat.surface_gap(skin, tris, brow) * 1000
         self.assertLessEqual(gap.mean(), 1.5, "brow-to-skin gap mean (mm)")
         self.assertLessEqual(gap.max(), 3.5, "brow-to-skin gap max (mm)")
