@@ -42,8 +42,11 @@ extends RefCounted
 ##   filtered by distance. Timings are recorded in `get_stats()` so tests can quote
 ##   real numbers instead of guessing.
 
-## How far around Q's centre counts as "in the way", metres.
-const SENSE_RADIUS := 0.9
+## How far around Q's centre counts as "in the way", metres. Wide enough that a
+## body walking at Q is felt while there is still room to slow down: braking
+## from a walk takes distance, and a sense radius that only fires at arm's length
+## lets Q arrive at full speed.
+const SENSE_RADIUS := 1.5
 ## The sense sphere sits at waist height so the floor under Q is not a hit.
 const WAIST_HEIGHT := 0.55
 ## Side probe: how far from the body centre the room is tested, and the probe radius.
@@ -56,10 +59,12 @@ const QUERY_MASK := 1 | 4
 ## further aside than this is being walked past, not walked into.
 const CORRIDOR_HALF_WIDTH := 0.8
 ## Closer than this with no room to step into, and Q stands rather than presses.
-const BLOCK_DISTANCE := 0.85
-## Frames of contact before steering engages — one grazing frame is not a person —
-## and frames of quiet after which the blend is allowed to snap back to the route.
-const ENGAGE_FRAMES := 2
+## Deliberately larger than a capsule: a body decelerating from a walk needs
+## braking room, and a hold that engages at the last moment lets Q coast into
+## whoever it was trying to wait for.
+const BLOCK_DISTANCE := 1.5
+## Frames of quiet after which a hold may release: a hold is only given up after
+## a sustained clear, so one flickering frame cannot walk/hold/walk.
 const RELEASE_FRAMES := 4
 ## Minimum seconds to keep a chosen side before re-evaluating it.
 const MIN_SIDE_HOLD := 0.5
@@ -75,16 +80,17 @@ const LEAVING_SPEED := 0.5
 ## Below this speed an `npc_actor` walker counts as standing still — the same floor
 ## the animator uses to call something a walk.
 const WALKER_SPEED_MIN := 0.15
-## Slow down (rather than swerve harder) when the way ahead is very close.
-const NEAR_SPEED_SCALE := 0.55
-const NEAR_DISTANCE := 0.75
+## Slow down (rather than swerve harder) as a threat gets close: full speed
+## beyond `NEAR_DISTANCE`, down to `NEAR_SPEED_SCALE` at `BLOCK_DISTANCE`, so the
+## body is already slow when a hold starts and the coast after stopping is
+## centimetres instead of half a metre.
+const NEAR_SPEED_SCALE := 0.35
+const NEAR_DISTANCE := 2.5
 
 var _side := 1.0
 var _side_hold_elapsed := 0.0
 ## The last blended steering direction; ZERO means "not steering, route untouched".
 var _current_dir := Vector3.ZERO
-var _engage_frames := 0
-var _release_frames := 0
 ## Frames since the corridor last looked clear, while holding: a hold is released
 ## only after a sustained clear, so one flickering frame cannot walk/hold/walk.
 var _clear_frames := 0
@@ -124,8 +130,6 @@ func reset() -> void:
 	_side = 1.0
 	_side_hold_elapsed = 0.0
 	_current_dir = Vector3.ZERO
-	_engage_frames = 0
-	_release_frames = 0
 	_clear_frames = 0
 	_set_blocked(false)
 	_tracked.clear()
@@ -147,7 +151,6 @@ func steer(body: CharacterBody3D, route_dir: Vector3, delta: float) -> Vector3:
 	var threats := _gather_threats(body, forward, delta)
 	if threats.is_empty():
 		# Nobody near: hand the route back untouched once the blend has settled.
-		_engage_frames = 0
 		if _blocked:
 			_clear_frames += 1
 			if _clear_frames < RELEASE_FRAMES:
@@ -167,18 +170,11 @@ func steer(body: CharacterBody3D, route_dir: Vector3, delta: float) -> Vector3:
 		_count(started)
 		return _current_dir if _current_dir.length_squared() > 0.000001 else forward
 
-	_engage_frames += 1
-	_release_frames = 0
 	_clear_frames = 0
-	if _engage_frames < ENGAGE_FRAMES:
-		# One frame of contact is not a person yet; the blend starts next frame —
-		# continuing any blend already running, so a flicker cannot snap the heading.
-		_count(started)
-		if _current_dir.length_squared() <= 0.000001:
-			return forward
-		_current_dir = _current_dir.move_toward(forward, BLEND_RATE * delta)
-		return _current_dir
-
+	# Engaging immediately (no debounce): the rate-limited blend already smooths
+	# a single grazing frame, while a debounce gate would hand back the raw route
+	# direction — full speed, no scaling — on every frame the sense flickers,
+	# which is exactly when braking matters most.
 	var just_engaged := _current_dir.length_squared() <= 0.000001
 	if just_engaged:
 		_current_dir = forward
@@ -201,14 +197,16 @@ func steer(body: CharacterBody3D, route_dir: Vector3, delta: float) -> Vector3:
 
 	if nearest_distance == INF:
 		# Everyone counted is beside or behind now: same as a clear road.
-		_engage_frames = 0
 		_count(started)
 		return forward
 
 	# Keep-right with hysteresis: re-check the chosen side only when its hold has
 	# expired or right away on a fresh engagement, and flip only if it lost room
 	# while the other side still has some.
-	var fresh := just_engaged
+	# A hold keeps the side it engaged with: re-evaluating on every held frame
+	# (the blended direction reads ZERO while standing) would flip the moment a
+	# probe grazed open and turn a stop into a dance.
+	var fresh := just_engaged and not _blocked
 	_side_hold_elapsed += delta
 	if fresh or _side_hold_elapsed >= MIN_SIDE_HOLD:
 		_side_hold_elapsed = 0.0
@@ -216,10 +214,11 @@ func steer(body: CharacterBody3D, route_dir: Vector3, delta: float) -> Vector3:
 			if _side_is_clear(body, forward, -_side):
 				_side = -_side
 				_side_flips += 1
+	# The side was re-checked above on engagement: if the chosen side still has
+	# no room, either the other one was blocked too (a true standstill) or the
+	# hold already owns the side. Stand, holding the route, until the way opens.
 	var side_clear := _side_is_clear(body, forward, _side)
 	if nearest_distance <= BLOCK_DISTANCE and not side_clear:
-		# Ahead is taken and there is no room to step into: stand, holding the
-		# route, until the way opens. Pushing would only grind the body.
 		_current_dir = Vector3.ZERO
 		_set_blocked(true)
 		_count(started)
@@ -236,7 +235,11 @@ func steer(body: CharacterBody3D, route_dir: Vector3, delta: float) -> Vector3:
 	_set_blocked(false)
 	var speed_scale := 1.0
 	if nearest_distance < NEAR_DISTANCE:
-		speed_scale = lerpf(NEAR_SPEED_SCALE, 1.0, nearest_distance / NEAR_DISTANCE)
+		var approach := clampf(
+			(nearest_distance - BLOCK_DISTANCE) / (NEAR_DISTANCE - BLOCK_DISTANCE),
+			0.0, 1.0
+		)
+		speed_scale = lerpf(NEAR_SPEED_SCALE, 1.0, approach)
 	_count(started)
 	return _current_dir * speed_scale
 
@@ -355,9 +358,12 @@ func _side_is_clear(body: CharacterBody3D, forward: Vector3, side: float) -> boo
 	var space := body.get_world_3d().direct_space_state
 	if space == null:
 		return false
+	# One step ahead and to the side: the room Q would *move into*, not the space
+	# beside its current feet. Probing beside the feet reads "clear" in a doorway
+	# Q is already centered in, and a sidestep off-center turns a hold into a dance.
 	var lateral := forward.cross(Vector3.UP) * side
-	var centre := body.global_position + lateral * SIDE_PROBE_DISTANCE \
-		+ Vector3.UP * WAIST_HEIGHT
+	var centre := body.global_position + forward * SIDE_PROBE_DISTANCE \
+		+ lateral * SIDE_PROBE_DISTANCE + Vector3.UP * WAIST_HEIGHT
 	_probe_query.transform = Transform3D(Basis.IDENTITY, centre)
 	var excludes: Array[RID] = [body.get_rid()]
 	_probe_query.exclude = excludes

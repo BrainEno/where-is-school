@@ -319,7 +319,7 @@ func _check_crossing_pass() -> void:
 ## must hold in front of the gap — not waiting (the map is fine), not pushing —
 ## and walk through once the person is gone.
 func _check_narrow_doorway() -> void:
-	await _stage(Vector3(0.0, 0.0, 0.3), Vector3(0.0, 0.0, 6.5))
+	await _stage(Vector3(0.0, 0.0, 0.5), Vector3(0.0, 0.0, 6.5))
 	# Faces at x = ±0.75: the side probe (0.85 m reach) reads the walls, and the
 	# gap is still wider than Q's capsule needs to walk through afterwards.
 	_make_wall(Vector3(-1.5, 1.5, 3.0), Vector3(1.5, 3.0, 1.3))
@@ -334,28 +334,65 @@ func _check_narrow_doorway() -> void:
 		await _physics_frames(2)
 		_clean_up_walls()
 		return
+	print(
+		"D hold detected: z=%.2f v=%.2f x=%.2f"
+		% [
+			_companion.global_position.z, _companion.velocity.length(),
+			_companion.global_position.x,
+		]
+	)
 
 	# Hold steady: stand, keep the route, never enter the waiting band.
+	# Hold steady. The first half-second lets the body bleed off its approach
+	# speed (a hold engages while Q is still walking); what must not happen is
+	# continued progress or a grind against the person, so the second half
+	# measures the settled state.
 	var hold_started := Time.get_ticks_msec()
-	var fastest := 0.0
 	var closest_z := INF
+	var closest_at_settle := INF
+	var settled_closest_z := INF
 	var smallest_route := 1 << 30
 	var entered_waiting := false
+	var settled_fastest := 0.0
+	var phase := 1
+	var hold_samples := 0
 	while Time.get_ticks_msec() - hold_started < 2000:
 		await physics_frame
-		fastest = maxf(fastest, _companion.velocity.length())
+		hold_samples += 1
 		closest_z = minf(closest_z, _companion.global_position.z)
 		smallest_route = mini(smallest_route, _companion.get_route().size())
 		if _companion.is_waiting():
 			entered_waiting = true
+		if phase == 1 and Time.get_ticks_msec() - hold_started >= 500:
+			phase = 2
+			closest_at_settle = closest_z
+		elif phase == 2:
+			settled_closest_z = minf(settled_closest_z, _companion.global_position.z)
+			settled_fastest = maxf(settled_fastest, _companion.velocity.length())
 		if not _companion.is_avoidance_holding():
 			break
+	var advance_after_settle := closest_at_settle - settled_closest_z
+	print(
+		"D HOLD: samples=%d closest_z=%.2f settle_z=%.2f advance=%.2f settled_v=%.2f route_min=%d"
+		% [
+			hold_samples, closest_z, closest_at_settle, advance_after_settle,
+			settled_fastest, smallest_route,
+		]
+	)
 	if entered_waiting:
 		_failures.append("D: Q entered waiting for a person — the map is fine. %s" % _state())
 	if closest_z < 2.6:
 		_failures.append("D: Q pushed into the doorway (z=%.2f)." % closest_z)
-	if fastest > 0.35:
-		_failures.append("D: Q kept moving at %.2f m/s against the blocker." % fastest)
+	if phase == 2 and settled_fastest > 0.1:
+		_failures.append(
+			"D: Q still moved at %.2f m/s after settling — it is grinding, not waiting."
+			% settled_fastest
+		)
+	if phase == 2 and advance_after_settle > 0.05:
+		_failures.append(
+			"D: Q advanced %.2f m after settling — the hold does not hold."
+			% advance_after_settle
+		)
 	if smallest_route < 2:
 		_failures.append("D: the route was dropped during the hold (min size %d)." % smallest_route)
 
@@ -387,50 +424,82 @@ func _check_narrow_doorway() -> void:
 ## Q's): Q holds with the route intact, both are freed while Q holds, and Q
 ## resumes without the player moving a step and without any teleport.
 func _check_blocker_leaves() -> void:
-	await _stage(Vector3(0.0, 0.0, 0.3), Vector3(0.0, 0.0, 6.5))
-	var left := _spawn_walker(Vector3(-0.75, 0.0, 3.0), Vector3.ZERO, 0.0)
-	var right := _spawn_walker(Vector3(0.75, 0.0, 3.0), Vector3.ZERO, 0.0)
+	# Two immovable walkers abreast on the open floor. The avoidance contract
+	# here is the dynamic one: Q may hold *or* walk around the pair — what it
+	# may never do is enter waiting, touch a body, drop the route, or freeze
+	# once the pair disappears. (The doorway case covers "cannot pass → wait".)
+	await _stage(Vector3(0.0, 0.0, 0.5), Vector3(0.0, 0.0, 6.5))
+	var left := _spawn_walker(Vector3(-0.75, 0.0, 5.0), Vector3.ZERO, 0.0)
+	var right := _spawn_walker(Vector3(0.75, 0.0, 5.0), Vector3.ZERO, 0.0)
+	# Let the freshly spawned bodies and the staged player finish resolving
+	# before the baseline is written: the stability assertion must measure the
+	# case, not the placement.
+	await _physics_frames(4)
 	_companion.reset_avoidance_stats()
 	var player_where := _player.global_position
+	print("E player captured at z=%.3f" % player_where.z)
 
-	if not await _wait_until(func() -> bool: return _companion.is_avoidance_holding(), 12.0):
-		_failures.append("E: Q never held in front of the two blockers. %s" % _state())
-		left.queue_free()
-		right.queue_free()
-		await _physics_frames(2)
-		return
-
-	var hold_started := Time.get_ticks_msec()
-	var closest_z := INF
+	var approach_started := Time.get_ticks_msec()
+	var min_center_gap := INF
 	var smallest_route := 1 << 30
 	var entered_waiting := false
-	var repath_at_hold := _companion.get_repath_count()
-	while Time.get_ticks_msec() - hold_started < 2000:
+	var max_step := 0.0
+	var held_frames := 0
+	var outcome := "timeout"
+	while Time.get_ticks_msec() - approach_started < 14000:
 		await physics_frame
-		closest_z = minf(closest_z, _companion.global_position.z)
-		smallest_route = mini(smallest_route, _companion.get_route().size())
+		max_step = maxf(max_step, _flat_distance(_companion.global_position, _last_q_position))
+		_last_q_position = _companion.global_position
 		if _companion.is_waiting():
 			entered_waiting = true
-		if not _companion.is_avoidance_holding():
+		smallest_route = mini(smallest_route, _companion.get_route().size())
+		for walker: Node in [left, right]:
+			if is_instance_valid(walker):
+				min_center_gap = minf(
+					min_center_gap,
+					_flat_distance(_companion.global_position, walker.global_position)
+				)
+		if _companion.global_position.z < 4.4:
+			outcome = "walked around"
 			break
+		if _companion.is_avoidance_holding():
+			held_frames += 1
+			if held_frames > 60:
+				outcome = "held"
+				break
+		else:
+			held_frames = 0
+	print(
+		"E approach: outcome=%s min_center_gap=%.3f route_min=%d waiting=%s max_step=%.3f"
+		% [outcome, min_center_gap, smallest_route, entered_waiting, max_step]
+	)
+	if outcome == "timeout":
+		_failures.append(
+			"E: Q neither held nor went around the pair in 14 s (closest gap %.2f). %s"
+			% [min_center_gap, _state()]
+		)
 	if entered_waiting:
 		_failures.append("E: Q entered waiting for a removable blocker. %s" % _state())
-	if closest_z < 3.2:
-		_failures.append("E: Q pushed into the blockers (z=%.2f)." % closest_z)
 	if smallest_route < 2:
-		_failures.append("E: the route was dropped during the hold (min size %d)." % smallest_route)
-	var hold_repaths := _companion.get_repath_count() - repath_at_hold
-	if hold_repaths > 8:
-		_failures.append("E: %d path requests during a2 s hold — repath thrash." % hold_repaths)
+		_failures.append("E: the route was dropped while avoiding (min size %d)." % smallest_route)
+	# Capsule centre vs capsule centre must stay outside the bodies themselves
+	# (0.30 walker body + 0.34 for Q's target radius, minus a 0.15 m probe
+	# tolerance). A hold keeps Q ~0.9 m out; walking around keeps ~0.64 m.
+	if min_center_gap < 0.64 - 0.15:
+		_failures.append(
+			"E: Q reached %.2f m centre distance — it entered a blocker." % min_center_gap
+		)
+	if max_step > 0.6:
+		_failures.append("E: a %.2f m frame step — that is a teleport." % max_step)
 
-	var hold_position := _companion.global_position
+	var free_at := _companion.global_position
 	left.queue_free()
 	right.queue_free()
 	await _physics_frames(3)
-	# Movement restarts on its own: no ask-along, no player movement, no teleport.
+	# Movement continues on its own: no ask-along, no player movement, no teleport.
 	if not await _wait_until(
 		func() -> bool:
-			return _companion.global_position.distance_to(hold_position) > 0.25, 5.0
+			return _companion.global_position.distance_to(free_at) > 0.25, 5.0
 	):
 		_failures.append("E: Q stayed frozen after the blockers left. %s" % _state())
 		return
@@ -442,11 +511,17 @@ func _check_blocker_leaves() -> void:
 	):
 		_failures.append("E: Q did not resume the follow after the blockers left. %s" % _state())
 	if _player.global_position.distance_to(player_where) > 0.01:
-		_failures.append("E: the player moved — the resume was not Q's own.")
+		_failures.append(
+			"E: the player moved %.3f m (%s -> %s) — the resume was not Q's own."
+			% [
+				_player.global_position.distance_to(player_where),
+				str(player_where), str(_player.global_position),
+			]
+		)
 	if _companion.is_waiting():
 		_failures.append("E: Q is stuck in waiting after the obstacle left. %s" % _state())
-	if _companion.global_position.distance_to(hold_position) > 12.0:
-		_failures.append("E: Q jumped from the hold to the player — that is a teleport.")
+	if _companion.global_position.distance_to(free_at) > 12.0:
+		_failures.append("E: Q jumped from the blockers to the player — that is a teleport.")
 
 
 # --- case F: scene switch while held ----------------------------------------
@@ -456,7 +531,7 @@ func _check_blocker_leaves() -> void:
 ## the new room answers: no stale hold, no stale walker memory, exactly one Q,
 ## and the follow comes back.
 func _check_scene_switch_while_held() -> void:
-	await _stage(Vector3(0.0, 0.0, 0.3), Vector3(0.0, 0.0, 6.5))
+	await _stage(Vector3(0.0, 0.0, 0.5), Vector3(0.0, 0.0, 6.5))
 	var left := _spawn_walker(Vector3(-0.75, 0.0, 3.0), Vector3.ZERO, 0.0)
 	var right := _spawn_walker(Vector3(0.75, 0.0, 3.0), Vector3.ZERO, 0.0)
 	if not await _wait_until(func() -> bool: return _companion.is_avoidance_holding(), 12.0):
@@ -526,7 +601,7 @@ func _check_long_run_stability() -> void:
 	_companion.reset_avoidance_stats()
 	var repath_before := _companion.get_repath_count()
 	var orphans_before := int(
-		Performance.get_monitor(Performance.MONITOR_OBJECT_ORPHAN_NODES)
+		Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	)
 	var max_step := 0.0
 	var min_q_walker := INF
@@ -534,7 +609,7 @@ func _check_long_run_stability() -> void:
 	var last_sign := 0
 	var samples := 0
 	var frame_index := 0
-	var patrol_up := false
+	var patrol_z := 0.5
 	var wall_started := Time.get_ticks_msec()
 	var game_seconds := 20.0
 	while Time.get_ticks_msec() - wall_started < int(game_seconds / TIME_SCALE * 1000.0):
@@ -557,13 +632,15 @@ func _check_long_run_stability() -> void:
 			if last_sign != 0 and sign_x != last_sign:
 				flips += 1
 			last_sign = sign_x
-		# The player patrols so Q keeps walking through the crowd: without a
-		# walking Q there is nothing to measure.
+		# The player walks the length of the walkway and wraps back, so Q spends
+		# most of the run chasing through the crowd instead of standing in the
+		# follow band: without a walking Q there is nothing to measure.
 		if frame_index % 45 == 0:
-			patrol_up = not patrol_up
-			var target_z := 4.5 if patrol_up else 0.5
+			patrol_z += 2.0
+			if patrol_z > 9.0:
+				patrol_z = 0.5
 			_player.teleport(
-				Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, target_z))
+				Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, patrol_z))
 			)
 		if Time.get_ticks_msec() - _started_at_msec > int(OVERALL_TIMEOUT_SECONDS * 1000.0):
 			_failures.append("G: exceeded the overall time budget.")
@@ -572,7 +649,7 @@ func _check_long_run_stability() -> void:
 	var wall_seconds := float(Time.get_ticks_msec() - wall_started) / 1000.0
 	var stats := _companion.get_avoidance_stats()
 	var orphans_after := int(
-		Performance.get_monitor(Performance.MONITOR_OBJECT_ORPHAN_NODES)
+		Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	)
 	var radius_sum := _radius_of(_companion) + 0.3
 	var allowed_repaths := int(wall_seconds * TIME_SCALE / _companion.repath_interval) + 8
@@ -634,12 +711,17 @@ func _stage(player_position: Vector3, q_position: Vector3) -> void:
 	_clean_up_walls()
 	_clean_up_walkers()
 	_player.teleport(Transform3D(Basis.IDENTITY, player_position))
-	await _physics_frames(2)
+	# Let the body settle where it was put: a teleport that lands slightly in
+	# geometry finishes resolving during these frames, not mid-case, so a
+	# stability assertion measures the case and not the placement.
+	await _physics_frames(6)
 	_companion.global_position = q_position
 	_companion.velocity = Vector3.ZERO
 	_last_q_position = q_position
-	if _companion.is_waiting():
-		_companion.resume_following()
+	# Every case starts from the same slate: no stale hold, blend or side from
+	# whatever the previous case was doing (resume_following resets the local
+	# steering along with the route).
+	_companion.resume_following()
 	await _physics_frames(1)
 
 

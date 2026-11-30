@@ -430,6 +430,9 @@ func _follow_direction(delta: float) -> Vector3:
 		var stepped := _yield_to_approacher(delta)
 		if stepped.length_squared() > 0.0001:
 			return stepped
+		# Standing by choice now: any hold or blend from the walk just ended is
+		# history, and diagnostics must not report it as a live avoidance state.
+		_avoidance.reset()
 		_face_player()
 		_idle_look(delta)
 		return Vector3.ZERO
@@ -437,11 +440,13 @@ func _follow_direction(delta: float) -> Vector3:
 	if not _navigation_ready:
 		# The new location's mesh is not answering yet. Standing still is the only
 		# honest thing to do on a map that cannot say where a wall is.
+		_avoidance.reset()
 		return Vector3.ZERO
 
 	if _repath_due(delta):
 		if not _rebuild_route():
 			_face_player()
+			_avoidance.reset()
 			_no_route_elapsed += delta
 			if _no_route_elapsed >= stall_timeout:
 				_enter_waiting("no route to the player from %s" % str(global_position))
@@ -462,6 +467,7 @@ func _follow_direction(delta: float) -> Vector3:
 	if not _moving and not detour and distance <= follow_distance:
 		# Inside the band, on a route that is the straight line: stay put. Moving here is
 		# what produces the shuffle.
+		_avoidance.reset()
 		_face_player()
 		_idle_look(delta)
 		return Vector3.ZERO
@@ -469,6 +475,7 @@ func _follow_direction(delta: float) -> Vector3:
 	if remaining <= stop_distance:
 		_moving = false
 		_catching_up = false
+		_avoidance.reset()
 		_face_player()
 		_idle_look(delta)
 		return Vector3.ZERO
