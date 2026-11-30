@@ -21,6 +21,27 @@ const ROUTES: Dictionary = {
 			"conversation": &"q_after_bag",
 			"requires": {StoryFlags.TEXTBOOK_MISSING: true},
 		},
+		# The waiting phase after Q's talk, before the second bell: the imagined lesson
+		# is settled (played or skipped) and the bell has not rung. `BELL_RUNG: false`
+		# reads an absent flag as false (see `matches`), which is exactly a run still
+		# waiting. A bag searched earlier still wins through the rules above, and after
+		# the bell this falls through to the studying response.
+		{
+			"conversation": &"q_waiting",
+			"requires": {
+				StoryFlags.MET_Q: true,
+				StoryFlags.EXPECTATION_PLAYED: true,
+				StoryFlags.BELL_RUNG: false,
+			},
+		},
+		{
+			"conversation": &"q_waiting",
+			"requires": {
+				StoryFlags.MET_Q: true,
+				StoryFlags.EXPECTATION_SKIPPED: true,
+				StoryFlags.BELL_RUNG: false,
+			},
+		},
 		# MET_Q is set on the first line, but interaction stays locked until the
 		# conversation ends. Legal checkpoints are after that beat, never mid-line.
 		# Keep the older flag/save contract; bag and dismissal still win above it.
@@ -74,8 +95,16 @@ const ROUTES: Dictionary = {
 	&"street_wall": [{"conversation": &"street_wall", "requires": {}}],
 	# The classmate at the last desk is a witness, not a quest giver: he is the one who
 	# stayed and has been counting the empty desks, and what he offers is a habit of not
-	# looking too closely. One conversation, no state of his own beyond having been asked.
-	&"student": [{"conversation": &"student", "requires": {}}],
+	# looking too closely. After N dismisses the class he has a second, quieter exchange
+	# (`student_after_lesson`); the lesson conversation's "class has started" ending
+	# would be stage-wrong by then. No state of his own beyond having been asked.
+	&"student": [
+		{
+			"conversation": &"student_after_lesson",
+			"requires": {StoryFlags.CLASS_DISMISSED: true},
+		},
+		{"conversation": &"student", "requires": {}},
+	],
 	&"street_notice": [{"conversation": &"street_notice", "requires": {}}],
 	&"residential_stair": [{"conversation": &"residential_stair", "requires": {}}],
 	# The yard's two attempts are conversations with a choice (and then a check), not
@@ -120,7 +149,16 @@ static func select(route_id: StringName, flags: Dictionary) -> StringName:
 
 static func matches(requires: Dictionary, flags: Dictionary) -> bool:
 	for flag: Variant in requires.keys():
-		if flags.get(flag, null) != requires[flag]:
+		var wanted: Variant = requires[flag]
+		var actual: Variant = flags.get(flag, null)
+		# A boolean requirement reads an absent flag as false. Flags are only written
+		# when they happen (a few, like `q_first_talk_done`, are written false once),
+		# so `{bell_rung: false}` must match a run where the bell has not rung yet -
+		# which is how the waiting phase's route asks for "before the bell". Positive
+		# requirements are unchanged: absent still fails to match `true`.
+		if actual == null and typeof(wanted) == TYPE_BOOL:
+			actual = false
+		if actual != wanted:
 			return false
 	return true
 
