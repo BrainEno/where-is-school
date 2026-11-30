@@ -572,6 +572,10 @@ jobs:
           run_check subjective_isolation 180 godot --headless --path . --script res://tests/subjective_isolation_test.gd || status=1
           run_check companion_route 300 godot --headless --path . --script res://tests/companion_route_test.gd || status=1
           run_check companion_obstacle 300 godot --headless --path . --script res://tests/companion_obstacle_test.gd || status=1
+          # Dynamic avoidance with real moving bodies: oncoming, crossing, a stander in
+          # a narrow gap, the stander leaving, a location swap while parked, and a small
+          # crowd whose measured cost is printed as a metric.
+          run_check companion_avoidance 420 godot --headless --path . --script res://tests/companion_avoidance_test.gd || status=1
           run_check interaction_hover 240 godot --headless --path . --script res://tests/interaction_hover_test.gd || status=1
           # The kerb: what the bake does to the step numbers it is given, whether the
           # street's pavement is a walkable surface or an island, and whether the body

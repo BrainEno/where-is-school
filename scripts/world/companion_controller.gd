@@ -33,6 +33,10 @@ extends CharacterBody3D
 ##   picking and line-of-sight probes do not mistake Q for a wall or for floor;
 ## - **navigation and movement** — map path queries plus `move_and_slide()`, both here,
 ##   both written once;
+## - **local avoidance** — `LocalAvoidance`, asked once per walking frame for a small
+##   correction to the route direction: sidestep and yield to moving neighbours without
+##   ever owning where the journey goes. The route stays the route; the correction only
+##   bends the next few metres of it;
 ## - **waiting and resuming** — the `_waiting` band and the `AskAlong` interactable;
 ## - **the location seam** — `_on_location_entered()` / `_settle_after_transition()`,
 ##   which place Q behind the player and check that the new scene's navigation is
@@ -147,6 +151,11 @@ var _last_chase_note := ""
 var _place_count := 0
 var _last_place_from: Vector3 = Vector3.ZERO
 var _last_place_to: Vector3 = Vector3.ZERO
+## Local avoidance state: sidestep/yield decisions for the next few metres of walking.
+## Kept as a value object, not a node: it owns no scene state and dies with this body.
+var _avoidance := LocalAvoidance.new()
+## How many times Q settled into waiting. Read by tests and logs.
+var _wait_count := 0
 
 
 func _ready() -> void:
@@ -200,6 +209,7 @@ func leave() -> void:
 	_moving = false
 	_stuck = false
 	_clear_route()
+	_avoidance.reset()
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
 	if _ask != null:
@@ -298,6 +308,19 @@ func get_placement_report() -> String:
 	return "%d: %s -> %s" % [_place_count, str(_last_place_from), str(_last_place_to)]
 
 
+## True while local avoidance is holding Q still in front of a moving blocker.
+func is_avoidance_yielding() -> bool:
+	return _avoidance.yielding
+
+
+## What the local avoidance layer actually cost and decided. Read by tests and logs.
+func get_avoidance_stats() -> Dictionary:
+	var stats := _avoidance.get_stats()
+	stats["repaths"] = _repath_count
+	stats["waits"] = _wait_count
+	return stats
+
+
 ## Whether Q is allowed to walk yet. False only between a location change and the new
 ## scene's navigation answering.
 func is_navigation_ready() -> bool:
@@ -323,6 +346,7 @@ func resume_following() -> void:
 	_clear_route()
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
+	_avoidance.reset()
 	_set_waiting(false)
 
 
@@ -427,11 +451,26 @@ func _follow_direction(delta: float) -> Vector3:
 
 	_moving = true
 	var direction := _route_direction()
+	if direction.length_squared() <= 0.0001:
+		return direction
+	# Local avoidance only bends what the route decided: a sidestep past an oncoming
+	# classmate, a slowdown, a standstill while a moving blocker holds a doorway. The
+	# route stays the route; see `LocalAvoidance` for why this is not RVO.
+	var space := get_world_3d().direct_space_state
+	_avoidance.update(space, self, direction, _player, delta)
+	if _avoidance.wait_requested:
+		_enter_waiting("a moving obstacle holds the way at %s" % str(global_position))
+		return Vector3.ZERO
+	direction = _avoidance.steer_direction
+	if _avoidance.yielding:
+		# Deliberate standstill in front of a moving blocker. Facing stays as it is
+		# and the velocity decay in `_apply_movement` drops the animator to idle.
+		return Vector3.ZERO
 	if direction.length_squared() > 0.0001:
 		_actor.turn_towards(global_position + direction, delta, walk_turn_speed)
 		_look_timer = 0.0
 		_look_aside = false
-	return direction
+	return direction * _avoidance.speed_scale
 
 
 ## Path queries are throttled on two clocks: the interval, and how far the player has
@@ -458,9 +497,22 @@ func _should_resume(distance: float) -> bool:
 		return distance <= follow_distance
 	if distance > give_up_distance:
 		return false
+	if _avoidance.is_waiting_on_mover():
+		# A moving blocker owns this wait: it ends when the way is actually free, or
+		# when the player explicitly asks Q along again. Player movement alone must
+		# not restart the chase — that is what made Q shove at a stander forever.
+		return _avoidance.blocker_cleared(_avoidance_space(), self)
 	# A chase that ended against something: only a player who has actually moved, so that
 	# the retry is a new situation rather than the same wall from the same angle.
 	return _player.global_position.distance_to(_stuck_player_position) > resume_move_distance
+
+
+## The physics space avoidance probes read, or null outside the tree. Kept in one
+## place so `_should_resume()` cannot ask a freed world anything.
+func _avoidance_space() -> PhysicsDirectSpaceState3D:
+	if not is_inside_tree():
+		return null
+	return get_world_3d().direct_space_state
 
 
 func _release_waiting() -> void:
@@ -506,7 +558,9 @@ func _apply_movement(direction: Vector3, delta: float) -> void:
 func _watch_progress(delta: float) -> void:
 	var moved := global_position.distance_to(_last_body_position)
 	_last_body_position = global_position
-	if not _moving or _route.is_empty() or _waiting:
+	if not _moving or _route.is_empty() or _waiting or _avoidance.yielding:
+		# A standstill in front of a moving blocker is deliberate: the avoidance
+		# layer's own patience owns when it becomes a wait, not the stall watchdog.
 		_stall_elapsed = 0.0
 		return
 	if moved > 0.01:
@@ -670,6 +724,8 @@ func _set_waiting(value: bool) -> void:
 	if _waiting == value:
 		return
 	_waiting = value
+	if value:
+		_wait_count += 1
 	if _ask != null:
 		_ask.interaction_enabled = value
 	waiting_changed.emit(_waiting)
@@ -762,6 +818,7 @@ func _on_location_entered(location: LocationRoot, _spawn_id: StringName) -> void
 func _settle_after_transition() -> void:
 	_navigation_ready = false
 	_clear_route()
+	_avoidance.reset()
 	_moving = false
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
@@ -812,6 +869,7 @@ func _refresh_visibility(location: LocationRoot) -> void:
 	_moving = false
 	_stuck = false
 	_clear_route()
+	_avoidance.reset()
 	_stall_elapsed = 0.0
 	_no_route_elapsed = 0.0
 	_set_waiting(false)
