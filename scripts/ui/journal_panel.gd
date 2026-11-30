@@ -61,6 +61,10 @@ var _filter_buttons: Dictionary = {}
 var _filter: int = JournalPage.ALL
 var _catalog: JournalCatalog = null
 var _locations: LocationCatalog = null
+## The flags the page reads (`JournalRoute.dependencies`). Story flags are written
+## constantly - arrivals, dialogue effects, the concussion countdown - and any other flag
+## leaves every line on the page unchanged, so it must not rebuild it.
+var _route_flags: Dictionary = {}
 var _characters: CharacterDirectory = null
 ## entry_id -> true, for every entry that is not news any more.
 var _read: Dictionary = {}
@@ -544,6 +548,7 @@ func _refresh_route() -> void:
 		return
 	if _locations == null:
 		_locations = LocationCatalog.load_all()
+	_route_flags = JournalRoute.dependencies(_locations)
 	var flags := _game_state()
 	var rows := JournalRoute.compose(_locations, flags, _page.get("place_counts", {}))
 	_route.text = JournalRoute.describe(rows)
@@ -702,14 +707,20 @@ func _on_entries_restored(_count: int) -> void:
 	_queue_rebuild()
 
 
-## The location, the objective or an arrival flag can each change the route line.
-func _on_story_flag_changed(_flag: StringName, _previous: Variant, _value: Variant) -> void:
-	if visible:
-		_queue_rebuild()
+## The location, the objective or an arrival flag can each change the route line; any other
+## flag changes nothing the page draws, so the expensive rebuild (`JournalPage.compose`
+## plus every row and the reading-progress measurement) is not spent on it.
+##
+## Nothing is rebuilt before the first page exists, either: the route flags describe
+## `_locations`, which only a rebuild loads, and the first page is the open call's to make.
+func _on_story_flag_changed(flag: StringName, _previous: Variant, _value: Variant) -> void:
+	if not visible or _page.is_empty() or not _route_flags.has(flag):
+		return
+	_queue_rebuild()
 
 
 func _on_story_state_replaced() -> void:
-	if visible:
+	if visible and not _page.is_empty():
 		_queue_rebuild()
 
 
