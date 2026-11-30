@@ -715,6 +715,12 @@ func _apply_choice(id: StringName, value: String) -> void:
 			var loc := get_node_or_null(^"/root/Loc")
 			if loc != null:
 				loc.call("set_locale", value)
+				# A refused save must be visible like any other settings row: name the step
+				# the machine refused instead of silently pretending the switch stuck (#441).
+				var step := _store_failure_step(loc)
+				_story_feedback = "settings.done_note" if step.is_empty() else "settings.save_failed_step"
+				_story_feedback_args = {"step": step}
+				_refresh_status_hint()
 			else:
 				L10n.set_locale(value)
 				_queue_rebuild(&"language")
