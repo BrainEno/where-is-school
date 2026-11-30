@@ -124,15 +124,20 @@ func reset() -> void:
 ## The direction to walk: `direction` itself when the way is clear, a turned and stretched
 ## version of it when something is beside the way, and `Vector3.ZERO` when a body is too
 ## close to pass. `here` is where the body stands, `self_node` the node that must not be
-## its own obstacle.
-func adjust(direction: Vector3, here: Vector3, world: World3D, self_node: Node) -> Vector3:
+## its own obstacle, and `towards` the body Q is walking to (the player): that one is the
+## destination, and the capsule's own contact - not this class - is what happens if the
+## two meet, unless the way past it is a step aside rather than a stop.
+func adjust(
+	direction: Vector3, here: Vector3, world: World3D, self_node: Node,
+	towards: Node = null
+) -> Vector3:
 	last_stop = false
 	last_blocker = null
 	last_obstacle_count = 0
 	var forward := Vector3(direction.x, 0.0, direction.z)
 	if forward.length_squared() <= 0.0001:
 		return direction
-	var obstacles := scan(world, here, forward, self_node)
+	var obstacles := scan(world, here, forward, self_node, towards)
 	last_obstacle_count = obstacles.size()
 	if obstacles.is_empty():
 		return direction
@@ -153,7 +158,7 @@ func adjust(direction: Vector3, here: Vector3, world: World3D, self_node: Node) 
 		var clearance := float(obstacle["radius"]) + _body_radius + MARGIN
 		# Inside the personal space and across Q's path: too close to step around.
 		var in_front := along > 0.0 and absf(lateral) < clearance
-		if in_front and along < BLOCKED_DISTANCE:
+		if in_front and along < BLOCKED_DISTANCE and not bool(obstacle["ignored"]):
 			# Already inside the personal space: no sideways step is wide enough to be a
 			# separation, so this frame is a hold and the rest of the scan cannot help.
 			last_stop = true
@@ -161,6 +166,11 @@ func adjust(direction: Vector3, here: Vector3, world: World3D, self_node: Node) 
 			nudge_frames += 1
 			return Vector3.ZERO
 		var need := clearance - lateral
+		if bool(obstacle["ignored"]):
+			# Just far enough that the capsule is not aimed at the player's: a lean, so the
+			# contact that follows slides Q past instead of stopping it head-on. The full
+			# sidestep is for traffic Q wants to be clear of, not for the goal.
+			need = minf(need, clearance * 0.5)
 		if bool(obstacle["approaching"]) and along > 0.0:
 			# Someone bearing down on Q is already a reason to make room: waiting until it
 			# is inside the personal space turns every meeting into a stop-and-restart.
@@ -168,10 +178,12 @@ func adjust(direction: Vector3, here: Vector3, world: World3D, self_node: Node) 
 		if need <= 0.0 or minf(need, max_sidestep) <= 0.0:
 			# Beside the way, outside the personal space: nothing to do about this one.
 			continue
-		if need > max_sidestep:
+		if need > max_sidestep and not bool(obstacle["ignored"]):
 			# Wider than the widest step aside this companion will take - a cluster of
 			# people, a doorway full of them, a queue. Steering round it is a detour the
 			# route would have planned; a step beside it is not, so this frame is a hold.
+			# The goal is the exception: standing between Q and the player is what a player
+			# walking towards Q looks like, and the step aside is how the player gets past.
 			last_stop = true
 			last_blocker = _actor_of(obstacle["node"] as Node)
 			nudge_frames += 1
@@ -204,8 +216,13 @@ func adjust(direction: Vector3, here: Vector3, world: World3D, self_node: Node) 
 ## Everything on the person layer inside the sample box, nearest along the way first.
 ##
 ## A dictionary per obstacle: `node`, `position`, `velocity` (zero for a tweened actor),
-## `radius`, `approaching`, `distance` (along the way; negative is behind Q).
-func scan(world: World3D, here: Vector3, direction: Vector3, self_node: Node) -> Array[Dictionary]:
+## `radius`, `approaching`, `ignored`, `distance` (along the way; negative is behind Q).
+## `ignored` is the body Q is walking towards: the player the route is aimed at is the
+## destination, not traffic, and the capsule's own contact is the right answer when the
+## two meet. Holding a step for it would be Q refusing to walk to its goal.
+func scan(
+	world: World3D, here: Vector3, direction: Vector3, self_node: Node, towards: Node = null
+) -> Array[Dictionary]:
 	var obstacles: Array[Dictionary] = []
 	if world == null or direction.length_squared() <= 0.0001:
 		return obstacles
@@ -239,8 +256,10 @@ func scan(world: World3D, here: Vector3, direction: Vector3, self_node: Node) ->
 			continue
 		seen[body] = true
 		var obstacle := _describe(body)
-		if not obstacle.is_empty():
-			obstacles.append(obstacle)
+		if obstacle.is_empty():
+			continue
+		obstacle["ignored"] = body == towards
+		obstacles.append(obstacle)
 	for obstacle: Dictionary in obstacles:
 		var offset: Vector3 = obstacle["position"] - here
 		offset.y = 0.0
@@ -268,6 +287,7 @@ func _describe(body: Node) -> Dictionary:
 		"velocity": velocity,
 		"radius": radius,
 		"approaching": false,
+		"ignored": false,
 		"distance": 0.0,
 	}
 

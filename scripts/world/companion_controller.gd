@@ -579,7 +579,9 @@ func _avoid_walk(direction: Vector3) -> Vector3:
 		return direction
 	if not avoid_other_bodies or not is_inside_tree():
 		return direction
-	var adjusted := _avoidance.adjust(direction, global_position, get_world_3d(), self)
+	# The player is passed as the body Q is walking towards: no hold for them, and a step
+	# aside is how the player gets past on a narrow gallery (see `adjust`).
+	var adjusted := _avoidance.adjust(direction, global_position, get_world_3d(), self, _player)
 	_avoid_frames += 1
 	if _avoidance.last_stop:
 		_avoid_stops += 1

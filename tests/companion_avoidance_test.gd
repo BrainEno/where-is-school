@@ -167,15 +167,16 @@ func _build_floor() -> void:
 
 	# The source geometry is given *in world space*: `bake_from_source_geometry_data` does
 	# not apply the region's transform, so a floor built at the origin and then moved would
-	# bake a mesh at the origin and put it somewhere else.
+	# bake a mesh at the origin and put it somewhere else. `set_vertices` takes flat
+	# floats, and the two faces are the rect's four corners twice.
 	var source := NavigationMeshSourceGeometryData3D.new()
 	var half := FLOOR_SIZE * 0.5
-	source.set_vertices(PackedVector3Array([
-		_floor_origin + Vector3(-half, 0.0, -half), _floor_origin + Vector3(half, 0.0, -half),
-		_floor_origin + Vector3(half, 0.0, half), _floor_origin + Vector3(-half, 0.0, half),
+	source.set_vertices(PackedFloat32Array([
+		_floor_origin.x - half, 0.0, _floor_origin.z - half, _floor_origin.x + half, 0.0, _floor_origin.z - half,
+		_floor_origin.x + half, 0.0, _floor_origin.z + half, _floor_origin.x - half, 0.0, _floor_origin.z + half,
 	]))
-	source.add_face(PackedInt32Array([0, 2, 1]))
-	source.add_face(PackedInt32Array([0, 3, 2]))
+	source.add_face(PackedInt32Array([0, 1, 2]))
+	source.add_face(PackedInt32Array([0, 2, 3]))
 	var mesh := NavigationMesh.new()
 	mesh.cell_size = 0.25
 	mesh.cell_height = 0.25
@@ -197,9 +198,12 @@ func _build_floor() -> void:
 ## The fixture floor becomes the world the game's own bodies navigate on, and Q joins and
 ## is told the floor will answer - the same question its controller asks in the game.
 func _join_on_floor() -> void:
+	# A bare floor with the player standing on it is still a floor: the player has no navmesh
+	# of their own, so the bodies and the map are put where they belong, below or above the
+	# surface, rather than the floor being raised to meet the player's feet.
 	_companion.get_world_3d().navigation_map = _map
-	_companion.global_position = _floor_origin + Vector3(0.0, 0.0, 8.0)
-	_player.global_position = _floor_origin
+	_companion.global_position = _floor_origin + Vector3(0.0, 0.05, 8.0)
+	_player.global_position = _floor_origin + Vector3(0.0, 0.05, 0.0)
 	_player.velocity = Vector3.ZERO
 	_game_state.call("set_flag", StoryFlags.Q_COMPANION, true)
 	_companion.call("join")
@@ -226,7 +230,7 @@ func _spawn_walker(label: String, at: Vector3) -> CharacterBody3D:
 	actor.name = "Actor"
 	actor.npc_id = StringName(label.to_lower())
 	walker.add_child(actor)
-	walker.global_position = at
+	walker.global_position = at + Vector3(0.0, 0.05, 0.0)
 	root.add_child(walker)
 	return walker
 
@@ -529,9 +533,9 @@ func _check_no_leaks() -> void:
 
 ## Both on the fixture floor: the player at its origin, Q `gap` behind, both standing.
 func _place_pair(gap: float) -> void:
-	_player.global_position = _floor_origin
+	_player.global_position = _floor_origin + Vector3(0.0, 0.05, 0.0)
 	_player.velocity = Vector3.ZERO
-	_companion.global_position = _floor_origin + Vector3(0.0, 0.0, gap)
+	_companion.global_position = _floor_origin + Vector3(0.0, 0.05, gap)
 	_companion.velocity = Vector3.ZERO
 	_companion.call("_reset_avoidance")
 	_companion.set("_navigation_ready", true)
