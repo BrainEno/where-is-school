@@ -201,10 +201,19 @@ func update(
 
 	var clearance := _ahead_clearance(space, self_body, here, steer, false, follow_target)
 	if clearance >= 0.0 and clearance < brake_distance:
-		speed_scale = clampf((clearance - yield_gap) / (brake_distance - yield_gap), 0.0, 1.0)
-		if clearance < yield_gap:
-			_begin_yield(delta, _ahead_is_mover)
+		var scale := clampf((clearance - yield_gap) / (brake_distance - yield_gap), 0.0, 1.0)
+		if _ahead_is_mover:
+			# A moving blocker can move: stopping is a decision with a way out.
+			speed_scale = scale
+			if clearance < yield_gap:
+				_begin_yield(delta, true)
+			else:
+				_end_yield()
 		else:
+			# Static geometry cannot leave. Slowing is courtesy; stopping here
+			# would freeze Q in every doorway the route bends through, and the
+			# caller's stall watchdog already owns "pressed against a wall".
+			speed_scale = maxf(scale, 0.45)
 			_end_yield()
 	else:
 		_end_yield()
@@ -234,10 +243,21 @@ func blocker_cleared(
 		return false
 	var here := self_body.global_position
 	var probe := _probe_direction if _probe_direction.length_squared() > 0.0001 else Vector3.FORWARD
-	# The followed player is never "the obstacle": standing in front of Q is their
-	# right, and mistaking them for the blocker parks Q forever.
-	if _ahead_clearance(space, self_body, here, probe, true, follow_target) >= 0.0:
-		return false
+	# Same perception the sidestep uses — the neighbour sphere — rather than one
+	# ray: a ray can skim past a body that is still squarely in the way, and one
+	# narrow miss would park Q forever. A mover only holds the way while it is
+	# close (inside 2 m) and roughly ahead (alignment over 0.5). The followed
+	# player is never "the obstacle": standing in front of Q is their right.
+	for neighbour: Dictionary in _collect_neighbours(space, self_body, here, follow_target):
+		if neighbour["body"] == follow_target:
+			continue
+		var offset: Vector3 = neighbour["offset"]
+		if offset.length() > 2.0:
+			continue
+		if offset.length_squared() < 0.0001:
+			return false
+		if probe.dot(offset.normalized()) > 0.5:
+			return false
 	wait_requested = false
 	_saw_mover_blocker = false
 	_yield_seconds = 0.0
@@ -271,6 +291,7 @@ func get_stats() -> Dictionary:
 		"side_flips": _side_flips,
 		"yield_episodes": _yield_episodes,
 		"wait_reports": _wait_reports,
+		"on_mover_wait": _saw_mover_blocker,
 	}
 
 

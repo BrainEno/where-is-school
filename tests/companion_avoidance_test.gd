@@ -278,9 +278,10 @@ func _check_narrow_gap_and_release() -> void:
 			_failures.append("D: a long yield never became a proper wait: %s." % _state())
 	var waits_before := int(_companion.get_avoidance_stats()["waits"])
 
-	# E: the stander walks away. Q must notice the empty way and carry on by
-	# itself — no ask-along, no player movement, no teleport, no scene reset.
-	stander.set("move_target", Vector3(1.8, 0.0, 5.2))
+	# E: the stander walks away, out past the player's side of the gap. Q must
+	# notice the empty way and carry on by itself — no ask-along, no player
+	# movement, no teleport, no scene reset.
+	stander.set("move_target", Vector3(1.2, 0.0, 5.6))
 	stander.set("move_speed", 1.8)
 	var released := await _wait_until(func() -> bool: return not _companion.is_waiting(), 10.0)
 	if not released:
