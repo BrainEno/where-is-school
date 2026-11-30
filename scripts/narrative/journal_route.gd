@@ -61,6 +61,31 @@ static func compose(
 	return rows
 
 
+## Every flag `compose()` reads: the current place, the objective, and each location's
+## arrival flags (set of `StringName`, empty when the catalog is null).
+##
+## The reader of a line does not always have to be its writer: `JournalPanel` listens to
+## `story_flag_changed` and has to tell a flag that changes the route from the hundreds
+## that do not, so the dependency list is derived here, next to the only code that reads
+## them, instead of being typed out a second time in the panel.
+static func dependencies(locations: LocationCatalog) -> Dictionary:
+	var flags: Dictionary = {
+		CURRENT_LOCATION_FLAG: true,
+		OBJECTIVE_FLAG: true,
+	}
+	if locations == null:
+		return flags
+	for location_id: StringName in locations.get_ids_in_file_order():
+		var entry := locations.get_entry(location_id)
+		if entry == null:
+			continue
+		if not String(entry.arrival_flag).is_empty():
+			flags[entry.arrival_flag] = true
+		for flag: StringName in entry.arrival_flags:
+			flags[flag] = true
+	return flags
+
+
 ## Where the player stands, as the story records it; empty when nothing says.
 static func current_location(flags: Object) -> StringName:
 	if flags == null or not flags.has_method("get_flag"):
