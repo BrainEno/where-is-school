@@ -152,7 +152,7 @@ func adjust(direction: Vector3, here: Vector3, world: World3D, self_node: Node) 
 		var lateral := offset.dot(left)
 		var clearance := float(obstacle["radius"]) + _body_radius + MARGIN
 		# Inside the personal space and across Q's path: too close to step around.
-		var in_front := along > 0.0 and lateral.abs() < clearance
+		var in_front := along > 0.0 and absf(lateral) < clearance
 		if in_front and along < BLOCKED_DISTANCE:
 			# Already inside the personal space: no sideways step is wide enough to be a
 			# separation, so this frame is a hold and the rest of the scan cannot help.
@@ -219,10 +219,10 @@ func scan(world: World3D, here: Vector3, direction: Vector3, self_node: Node) ->
 	# The box is axis-aligned, so it is turned to face the way Q is walking: half of it in
 	# front, and its square section across that line.
 	_shape.size = Vector3(look_ahead * 2.0, SAMPLE_HEIGHT, LOOK_HALF_WIDTH * 2.0 + _body_radius)
-	var basis := Basis(Vector3.UP, atan2(forward.x, forward.z))
+	var facing := Basis(Vector3.UP, atan2(forward.x, forward.z))
 	_params.shape = _shape
 	_params.transform = Transform3D(
-		basis, here + forward * look_ahead + Vector3.UP * (SAMPLE_BOTTOM + SAMPLE_HEIGHT * 0.5)
+		facing, here + forward * look_ahead + Vector3.UP * (SAMPLE_BOTTOM + SAMPLE_HEIGHT * 0.5)
 	)
 	_params.collision_mask = PERSON_LAYER
 	_params.collide_with_bodies = true
