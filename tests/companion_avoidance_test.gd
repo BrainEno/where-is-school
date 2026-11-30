@@ -420,6 +420,13 @@ func _check_multi_mover_stability() -> void:
 		"closest_q_mover_m": snappedf(_min_q_mover, 0.01),
 	}
 	print("::notice::companion-avoidance-metrics %s" % JSON.stringify(metrics))
+	if OS.get_environment("GITHUB_ACTIONS") == "true":
+		# Annotations are capped per step; a dedicated workflow step publishes
+		# this file so the numbers are retrievable from the run afterwards.
+		var record := FileAccess.open("res://companion_avoidance_metrics.json", FileAccess.WRITE)
+		if record != null:
+			record.store_string(JSON.stringify(metrics))
+			record.close()
 
 	if not _is_finite(travelled):
 		_failures.append("G: Q ended up somewhere non-finite: %s." % _state())
