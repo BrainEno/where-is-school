@@ -313,11 +313,14 @@ func _residence_landing() -> Dictionary:
 
 
 func _state() -> String:
-	return "Q at %s (route %d, waiting %s, on floor %s), player at %s" % [
+	return "Q at %s (velocity %s, route %d, waiting %s, on floor %s, avoiding %s, last note '%s'), player at %s" % [
 		str(_companion.global_position),
+		str(_companion.velocity),
 		_companion.get_route().size(),
 		str(_companion.is_waiting()),
 		str(_companion.is_on_floor()),
+		str(_companion.is_avoiding()),
+		_companion.get_last_chase_note(),
 		str(_player.global_position),
 	]
 
