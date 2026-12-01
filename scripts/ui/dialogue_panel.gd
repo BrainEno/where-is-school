@@ -668,6 +668,26 @@ func get_choice_buttons() -> Array[Button]:
 	return _choice_buttons.duplicate()
 
 
+## Where each option actually on screen sits right now, and which stable id it carries -
+## `{id, rect}` per visible row. The live editor's unpaused controls place themselves from
+## these facts; the panel only reports them, so the editor stays a stranger to how the
+## rows are built and the panel stays a stranger to why anyone is measuring them.
+func presented_choices() -> Array[Dictionary]:
+	var presented: Array[Dictionary] = []
+	if not is_visible_in_tree():
+		return presented
+	for index in _choice_buttons.size():
+		var button := _choice_buttons[index]
+		if button == null or not button.is_visible_in_tree():
+			continue
+		var id := ""
+		if index < _shown_choices.size():
+			id = String((_shown_choices[index] as Dictionary).get("choice_id", ""))
+		if not id.is_empty():
+			presented.append({"id": id, "rect": button.get_global_rect()})
+	return presented
+
+
 ## The option a controller or the arrow keys point at, or -1 when none is marked.
 func get_choice_cursor() -> int:
 	return _choice_cursor
