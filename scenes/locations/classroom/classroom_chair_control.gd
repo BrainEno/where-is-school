@@ -56,6 +56,11 @@ func _ready() -> void:
 
 
 func _bind_player() -> void:
+	# Deferred from `_ready()`: the location can be swapped out before this runs, and a
+	# node outside the tree has no tree to search — the swap happens in the same frame
+	# this is queued, so the guard is the common case, not an edge.
+	if not is_inside_tree():
+		return
 	var player := get_tree().get_first_node_in_group(player_group) as PlayerController
 	_seat.player = player
 	# Continue restores a position, not an in-progress pose. At the wake mark,

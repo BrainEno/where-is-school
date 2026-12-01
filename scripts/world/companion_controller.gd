@@ -59,8 +59,14 @@ signal joined()
 signal waiting_changed(waiting: bool)
 
 ## How fast the player must still be walking towards Q before Q steps aside for
-## them in the stop band. Slow drifts are not an approach.
+## them in the stop band. Slow drifts are not an approach — but a player pressed
+## against Q is not drifting either: below `YIELD_CONTACT_DISTANCE` the yield runs
+## whatever their velocity says, or a player blocked by Q and a Q waiting for the
+## player to keep moving deadlock on the spot (the residence stair's head-on leg).
 const YIELD_CLOSING_SPEED := 0.3
+## Separation within which the player's own motion is no longer required for Q to
+## step aside: contact means the way is taken now, not that it might be taken soon.
+const YIELD_CONTACT_DISTANCE := 0.9
 
 @export_category("Wiring")
 @export var player_path: NodePath = ^"../Player"
@@ -81,6 +87,13 @@ const YIELD_CLOSING_SPEED := 0.3
 @export var follow_distance: float = 2.6
 ## Q stops here, so it does not walk into the player's back.
 @export var stop_distance: float = 1.8
+## How far above or below the player Q may be and still count as standing beside them.
+## Flat distance alone stranded Q on a stair: it entered the stop band at a step's height
+## while the player stood at the foot, stopped there, and the follow never completed —
+## the player had arrived and Q was "close enough" from above. The value is the same
+## tolerance the follow's own catch-up check judges Q by, so Q stops exactly when the
+## arrival it is aiming at would be accepted.
+@export_range(0.0, 2.0, 0.05) var stop_height_tolerance: float = 0.3
 ## Faster than the player's walk (3.6) so being left behind is recoverable.
 @export var catch_up_speed: float = 4.4
 @export_range(1.0, 40.0, 0.5) var acceleration: float = 14.0
@@ -447,6 +460,7 @@ func _follow_direction(delta: float) -> Vector3:
 	var to_player := _player.global_position - global_position
 	to_player.y = 0.0
 	var distance := to_player.length()
+	var height_delta := absf(_player.global_position.y - global_position.y)
 
 	if _waiting:
 		if _should_resume(distance):
@@ -461,8 +475,9 @@ func _follow_direction(delta: float) -> Vector3:
 		_face_player()
 		return Vector3.ZERO
 
-	if distance <= stop_distance and not _waiting:
-		# Close enough to stand beside without walking into their back.
+	if distance <= stop_distance and height_delta <= stop_height_tolerance and not _waiting:
+		# Close enough — at the player's level — to stand beside them without walking
+		# into their back. Height is part of "beside": see `stop_height_tolerance`.
 		_moving = false
 		_catching_up = false
 		_no_route_elapsed = 0.0
@@ -503,15 +518,15 @@ func _follow_direction(delta: float) -> Vector3:
 
 	var remaining := _remaining_route_length()
 	var detour := remaining > distance + detour_slack
-	if not _moving and not detour and distance <= follow_distance:
-		# Inside the band, on a route that is the straight line: stay put. Moving here is
-		# what produces the shuffle.
+	if not _moving and not detour and distance <= follow_distance and height_delta <= stop_height_tolerance:
+		# Inside the band, on a route that is the straight line, and at the player's
+		# level: stay put. Moving here is what produces the shuffle.
 		_avoidance.reset()
 		_face_player()
 		_idle_look(delta)
 		return Vector3.ZERO
 
-	if remaining <= stop_distance:
+	if remaining <= stop_distance and height_delta <= stop_height_tolerance:
 		_moving = false
 		_catching_up = false
 		_avoidance.reset()
@@ -564,7 +579,10 @@ func _yield_to_approacher(delta: float) -> Vector3:
 	if separation <= 0.001 or separation > yield_distance:
 		return Vector3.ZERO
 	var towards := away / separation
-	if player_body.velocity.dot(towards) < YIELD_CLOSING_SPEED:
+	if (
+		player_body.velocity.dot(towards) < YIELD_CLOSING_SPEED
+		and separation > YIELD_CONTACT_DISTANCE
+	):
 		return Vector3.ZERO
 	var step := _steer_around_characters(towards, delta)
 	if step.length_squared() <= 0.0001:
