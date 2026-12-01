@@ -578,6 +578,10 @@ jobs:
           # street's pavement is a walkable surface or an island, and whether the body
           # still steps only what it says it steps.
           run_check step_up 420 godot --headless --path . --script res://tests/step_up_test.gd || status=1
+          # Q on the same stairs as the player: the porch, the street stair and the residence
+          # stair, walked up and down, with Q on the floor at every stop and never sunk into a
+          # landing (the navigation mesh promises those steps; the body has to take them).
+          run_check companion_stairs 300 godot --headless --path . --script res://tests/companion_stairs_test.gd || status=1
           run_check navigation 420 godot --headless --path . --script res://tests/navigation_test.gd || status=1
           run_check location_transition 420 godot --headless --path . --script res://tests/location_transition_test.gd || status=1
           # Ten rounds of switching between all six locations, measuring the navigation
