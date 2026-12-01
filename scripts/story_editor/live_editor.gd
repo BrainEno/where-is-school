@@ -9,6 +9,7 @@ const Exchange := preload("res://scripts/story_editor/author_exchange.gd")
 const RoundForm := preload("res://scripts/story_editor/live_round_form.gd")
 const Form := preload("res://scripts/story_editor/author_form.gd")
 const KeyboardArea := preload("res://scripts/story_editor/keyboard_area.gd")
+const Affordance := preload("res://scripts/story_editor/line_affordance.gd")
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 
 ## Emitted whenever this editor really stops editing - a successful close, or the world
@@ -33,6 +34,11 @@ var _open := false
 var _release_when_clear := false
 var _native_target: TextEdit
 var _export_warning := ""
+## The unpaused layer (#395): with the mode on the controls sit on the dialogue itself
+## while the game runs - one click from the words to the edit they name - in its own
+## Control (`line_affordance.gd`) on this CanvasLayer, absent from a player's package
+## and standing down the moment the paused toolbar takes over.
+var _affordance: Affordance
 
 
 func _ready() -> void:
@@ -70,8 +76,16 @@ func _ready() -> void:
 	_timer.wait_time = 0.32
 	add_child(_timer)
 	_timer.timeout.connect(_save_input)
+	_affordance = Affordance.new()
+	_affordance.name = "LineAffordanceLayer"
+	add_child(_affordance)
+	_affordance.line_edit_requested.connect(_hint_line_pressed)
+	_affordance.round_edit_requested.connect(_hint_round_pressed)
 	_root.hide()
-	set_process(false)
+	# Process stays on for the node's whole life: while the editor is closed it is what
+	# keeps the unpaused controls on the presented line (a player's package never loads
+	# this file for that work to worry about).
+	set_process(true)
 
 
 func can_open() -> bool:
@@ -98,6 +112,7 @@ func open_editor() -> bool:
 	controller.set_author_editing(true)
 	_panel.set_author_controls(_begin, _begin, "编辑")
 	controller.refresh_author_dialogue()
+	_affordance.refresh(_panel, Affordance.HIDDEN)
 	_root.show()
 	_notice(store.blocked)
 	set_process(true)
@@ -121,14 +136,20 @@ func close_editor() -> bool:
 		return false
 	_finish_form()
 	_open = false
+	var releasing := _release_when_clear
 	_release_when_clear = false
 	_root.hide()
-	set_process(false)
 	if is_instance_valid(_panel):
 		_panel.set_author_controls()
 	if is_instance_valid(controller):
 		controller.set_author_editing(false)
 	get_tree().paused = false
+	# A release that turned the mode off must not flash the layer back up in the frame
+	# before the bootstrap frees this node; a normal close hands the line back.
+	_affordance.refresh(
+		_panel,
+		Affordance.HIDDEN if releasing else _affordance_state()
+	)
 	closed.emit()
 	return true
 
@@ -185,8 +206,14 @@ func _address(choice: String = "") -> Dictionary:
 func _begin(choice: String = "") -> void:
 	if not _open or not get_tree().paused or _exchange.is_busy():
 		return
-	if not store.blocked.is_empty() or L10n.current != Patch.LOCALE:
+	if not store.blocked.is_empty():
 		_notice(store.blocked)
+		return
+	if L10n.current != Patch.LOCALE:
+		# The unpaused controls open this editor straight onto the words, so a
+		# wrong-language press has to say which button fixes it instead of
+		# showing an empty status line.
+		_notice("现场只编辑简中主稿；点「切到简中」后再改这一句。")
 		return
 	var address := _address(choice)
 	if address.is_empty():
@@ -495,6 +522,34 @@ func _fit() -> void:
 func _process(_delta: float) -> void:
 	if _open:
 		_fit()
+	else:
+		_affordance.refresh(_panel, _affordance_state())
+
+
+## What the layer may show: hidden while the editor or pause menu owns the screen,
+## the chip alone with no dialogue addressable, the full set on the presented line.
+func _affordance_state() -> StringName:
+	if _open or not is_inside_tree() or get_tree() == null or get_tree().paused:
+		return Affordance.HIDDEN
+	if not can_open():
+		return Affordance.CHIP
+	return Affordance.ON_LINE
+
+
+## The layer's 「编辑」: one click from the words on screen to the in-place text.
+func _hint_line_pressed() -> void:
+	if _affordance_state() != Affordance.ON_LINE:
+		return
+	if open_editor():
+		_begin()
+
+
+## The layer's 「+」: one click from the option to the next-round form bound to it.
+func _hint_round_pressed(id: String) -> void:
+	if _affordance_state() != Affordance.ON_LINE:
+		return
+	if open_editor():
+		_begin(id)
 
 
 func _unhandled_input(event: InputEvent) -> void:
