@@ -1878,7 +1878,7 @@ material_override = ExtResource("art_metal_ink")
 [node name="PorchLandingSurface" type="StaticBody3D" parent="."]
 position = Vector3(-9.975, 0.575, 15.8)
 rotation = Vector3(0, 0, 0)
-collision_layer = 4
+collision_layer = 32
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="PorchLandingSurface"]
 shape = SubResource("RampShape_0")

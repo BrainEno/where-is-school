@@ -4,7 +4,7 @@ extends SceneTree
 ## The street is a road at y = 0 with a 0.28 m kerb onto a pavement, and everything the
 ## street offers on its east side sits on that pavement: the notice, the shutter, the bins,
 ## the lamp, and the stairs to the residential block — the only way out of the street that
-## does not go back into the school. The body can take a 0.30 m step
+## does not go back into the school. The body can take a 0.25 m step
 ## (`PlayerController.max_step_height`), so the kerb is walkable in principle, and walking
 ## it by hand does work.
 ##
@@ -39,7 +39,10 @@ const RESIDENTIAL := "res://scenes/locations/residential/residential.tscn"
 const STREET_SPAWN := &"FromCorridor"
 const NAVIGATION_ONLY_LAYER := 1 << 3
 const BAKE_ONLY_LAYER := 1 << 4
-const PLAYER_ONLY_LAYER := 1 << 2
+## The walkable-top layer: the player and Q both collide with it, and no bake or occluder mask
+## includes it. It replaces the player-only layer 3, which also holds the classroom chairs and
+## the glass safety panels that Q must not be blocked by.
+const LANDING_TOP_LAYER := 1 << 5
 const OUTDOOR_STAIR_CONTRACTS: Array[Dictionary] = [
 	{
 		"scene": STREET,
@@ -322,9 +325,9 @@ func _check_outdoor_stair_collision_contract() -> void:
 				continue
 			if (surface.collision_layer & _player.collision_mask) == 0:
 				_failures.append("The player cannot stand on '%s' in %s." % [surface_name, scene_path])
-			if surface.collision_layer != PLAYER_ONLY_LAYER:
+			if surface.collision_layer != LANDING_TOP_LAYER:
 				_failures.append(
-					"Landing surface '%s' in %s is not isolated on the player-only layer."
+					"Landing surface '%s' in %s is not isolated on the walkable-top layer."
 					% [surface_name, scene_path]
 				)
 			if nav != null and (surface.collision_layer & nav.geometry_collision_mask) != 0:

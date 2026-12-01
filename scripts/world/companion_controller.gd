@@ -16,6 +16,10 @@ extends CharacterBody3D
 ##   a desk, a fence or a wall instead of through it;
 ## - is a `CharacterBody3D`, so even a route that is wrong cannot push Q through
 ##   solid geometry — the body stops against the wall and the stall watchdog notices;
+## - stands on the floors the player stands on (world geometry and the raised landing tops,
+##   `walk_collision_mask`) and climbs the steps the navigation mesh promises
+##   (`max_step_height` = `agent_max_climb`, through the shared `BodyStepUp`). A landing the
+##   mesh walks onto but the body cannot collide with is a fall through the porch;
 ## - stops when the player stops, and looks around rather than staring;
 ## - steps aside for people in the way — the player walking back into Q, a walker
 ##   crossing the path — and stands rather than pushing when there is no room; the
@@ -55,8 +59,14 @@ signal joined()
 signal waiting_changed(waiting: bool)
 
 ## How fast the player must still be walking towards Q before Q steps aside for
-## them in the stop band. Slow drifts are not an approach.
+## them in the stop band. Slow drifts are not an approach — but a player pressed
+## against Q is not drifting either: below `YIELD_CONTACT_DISTANCE` the yield runs
+## whatever their velocity says, or a player blocked by Q and a Q waiting for the
+## player to keep moving deadlock on the spot (the residence stair's head-on leg).
 const YIELD_CLOSING_SPEED := 0.3
+## Separation within which the player's own motion is no longer required for Q to
+## step aside: contact means the way is taken now, not that it might be taken soon.
+const YIELD_CONTACT_DISTANCE := 0.9
 
 @export_category("Wiring")
 @export var player_path: NodePath = ^"../Player"
@@ -77,6 +87,13 @@ const YIELD_CLOSING_SPEED := 0.3
 @export var follow_distance: float = 2.6
 ## Q stops here, so it does not walk into the player's back.
 @export var stop_distance: float = 1.8
+## How far above or below the player Q may be and still count as standing beside them.
+## Flat distance alone stranded Q on a stair: it entered the stop band at a step's height
+## while the player stood at the foot, stopped there, and the follow never completed —
+## the player had arrived and Q was "close enough" from above. The value is the same
+## tolerance the follow's own catch-up check judges Q by, so Q stops exactly when the
+## arrival it is aiming at would be accepted.
+@export_range(0.0, 2.0, 0.05) var stop_height_tolerance: float = 0.3
 ## Faster than the player's walk (3.6) so being left behind is recoverable.
 @export var catch_up_speed: float = 4.4
 @export_range(1.0, 40.0, 0.5) var acceleration: float = 14.0
@@ -108,6 +125,10 @@ const YIELD_CLOSING_SPEED := 0.3
 @export_range(0.5, 3.0, 0.1) var yield_distance: float = 1.4
 
 @export_category("Navigation")
+## How tall a step Q walks up, through `BodyStepUp`. Equal to the player's `max_step_height`
+## and to the navigation mesh's `agent_max_climb`: Q's route is planned with that climb, so Q
+## has to be able to take it. A kerb on the route used to be a wall for Q alone.
+@export_range(0.0, 0.6, 0.01) var max_step_height: float = 0.25
 ## The route to the player is rebuilt at most this often. Walking does not need a new
 ## route every frame, and asking for one every frame is wasted work in every language.
 @export_range(0.05, 2.0, 0.05) var repath_interval: float = 0.4
@@ -127,6 +148,11 @@ const YIELD_CLOSING_SPEED := 0.3
 ## Which physics layer the body occupies. Layer 4 is not world geometry, so the
 ## navigation bake, the ground pick and the line-of-sight probe all ignore it.
 @export_flags_3d_physics var body_collision_layer: int = 4
+## The floors Q collides with, applied whenever Q is shown: world geometry (layer 1) and the
+## walkable landing tops (layer 6, `LANDING_TOP_LAYER` in the outdoor generator). Layer 3 is
+## deliberately not here: it carries the classroom chairs and the glass safety panels, which
+## Q must not be blocked by. `player.tscn` carries the player's floors (this plus layer 3).
+@export_flags_3d_physics var walk_collision_mask: int = 33
 
 var _player: Node3D = null
 var _host: LocationHost = null
@@ -159,6 +185,8 @@ var _last_repath_player_position: Vector3 = Vector3.ZERO
 var _stall_elapsed := 0.0
 var _no_route_elapsed := 0.0
 var _last_body_position: Vector3 = Vector3.ZERO
+## The radius of Q's capsule, read once in `_ready()`: where the shared step probe looks.
+var _body_radius: float = 0.4
 ## True once the current location can answer a path query. Q does not walk on a map
 ## that has not finished loading.
 var _navigation_ready := false
@@ -195,6 +223,7 @@ func _ready() -> void:
 		# Q's walk and idle come from this body's velocity, exactly as the player's do.
 		_actor.get_character_animator().bind_body(self)
 	_last_body_position = global_position
+	_body_radius = BodyStepUp.measure_capsule_radius(self)
 	_refresh_visibility(null)
 	_restore_from_story()
 
@@ -431,6 +460,7 @@ func _follow_direction(delta: float) -> Vector3:
 	var to_player := _player.global_position - global_position
 	to_player.y = 0.0
 	var distance := to_player.length()
+	var height_delta := absf(_player.global_position.y - global_position.y)
 
 	if _waiting:
 		if _should_resume(distance):
@@ -445,8 +475,9 @@ func _follow_direction(delta: float) -> Vector3:
 		_face_player()
 		return Vector3.ZERO
 
-	if distance <= stop_distance and not _waiting:
-		# Close enough to stand beside without walking into their back.
+	if distance <= stop_distance and height_delta <= stop_height_tolerance and not _waiting:
+		# Close enough — at the player's level — to stand beside them without walking
+		# into their back. Height is part of "beside": see `stop_height_tolerance`.
 		_moving = false
 		_catching_up = false
 		_no_route_elapsed = 0.0
@@ -487,15 +518,15 @@ func _follow_direction(delta: float) -> Vector3:
 
 	var remaining := _remaining_route_length()
 	var detour := remaining > distance + detour_slack
-	if not _moving and not detour and distance <= follow_distance:
-		# Inside the band, on a route that is the straight line: stay put. Moving here is
-		# what produces the shuffle.
+	if not _moving and not detour and distance <= follow_distance and height_delta <= stop_height_tolerance:
+		# Inside the band, on a route that is the straight line, and at the player's
+		# level: stay put. Moving here is what produces the shuffle.
 		_avoidance.reset()
 		_face_player()
 		_idle_look(delta)
 		return Vector3.ZERO
 
-	if remaining <= stop_distance:
+	if remaining <= stop_distance and height_delta <= stop_height_tolerance:
 		_moving = false
 		_catching_up = false
 		_avoidance.reset()
@@ -548,7 +579,10 @@ func _yield_to_approacher(delta: float) -> Vector3:
 	if separation <= 0.001 or separation > yield_distance:
 		return Vector3.ZERO
 	var towards := away / separation
-	if player_body.velocity.dot(towards) < YIELD_CLOSING_SPEED:
+	if (
+		player_body.velocity.dot(towards) < YIELD_CLOSING_SPEED
+		and separation > YIELD_CONTACT_DISTANCE
+	):
 		return Vector3.ZERO
 	var step := _steer_around_characters(towards, delta)
 	if step.length_squared() <= 0.0001:
@@ -624,6 +658,10 @@ func _apply_movement(direction: Vector3, delta: float) -> void:
 		velocity.y -= gravity * delta
 	elif velocity.y < 0.0:
 		velocity.y = 0.0
+	# The same climb the player takes: a kerb on the mesh's route is lifted onto, not pressed
+	# against.
+	var step_motion := Vector3(velocity.x, 0.0, velocity.z) * delta
+	BodyStepUp.try_lift(self, step_motion, max_step_height, _body_radius)
 	move_and_slide()
 	_watch_progress(delta)
 
@@ -937,7 +975,7 @@ func _refresh_visibility(location: LocationRoot) -> void:
 	# A hidden Q is not a wall either: the body leaves the collision world entirely, so
 	# nothing the player does can bump into an invisible classmate.
 	collision_layer = body_collision_layer if should_show else 0
-	collision_mask = 1
+	collision_mask = walk_collision_mask
 	_catching_up = false
 	_moving = false
 	_stuck = false
