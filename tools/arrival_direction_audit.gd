@@ -57,13 +57,14 @@ func _initialize() -> void:
 	print("  screen right (world): %s" % str(_right))
 	print("  connections read: %d" % rows.size())
 	print("")
-	print("%-16s %-18s %-16s %-19s %-9s %-14s %s" % [
-		"FROM", "EXIT", "TO", "SPAWN", "HEADING", "SCREEN", "WALK"
+	print("%-16s %-18s %-16s %-19s %-9s %-12s %-7s %s" % [
+		"FROM", "EXIT", "TO", "SPAWN", "HEADING", "SCREEN", "HAND", "WALK"
 	])
 	for row: Dictionary in rows:
-		print("%-16s %-18s %-16s %-19s %-9s %-14s %.1f" % [
+		print("%-16s %-18s %-16s %-19s %-9s %-12s %-7s %.1f" % [
 			row["from"], row["exit"], row["to"], row["spawn"],
-			_compass(row["heading"]), _screen_of(row["heading"]), row["walk"],
+			_compass(row["heading"]), _screen_of(row["heading"]),
+			_hand_of(row["heading"]), row["walk"],
 		])
 
 	var flips := _flips(rows)
@@ -72,6 +73,12 @@ func _initialize() -> void:
 		flips.size(), rows.size()
 	])
 	for row: Dictionary in flips:
+		print("  %s/%s -> %s/%s" % [row["from"], row["exit"], row["to"], row["spawn"]])
+	print("")
+	print("lateral differences (the facing holds, the side of the screen changes): %d" % [
+		_lateral(rows).size()
+	])
+	for row: Dictionary in _lateral(rows):
 		print("  %s/%s -> %s/%s" % [row["from"], row["exit"], row["to"], row["spawn"]])
 
 	for failure: String in failures:
@@ -182,19 +189,45 @@ func _instantiate(scene_path: String) -> Node:
 ## they face on arrival read differently on screen. The walking-in direction is
 ## the reverse connection's arrival heading, negated: the player came in through
 ## that door and walked away from it, so they walk back towards it.
+##
+## The facing is the criterion, and the facing is what "the character turned
+## around on screen" means: a door whose two rooms are mirrored relative to
+## each other makes the two directions opposite on screen, and a door whose two
+## rooms are merely rotated keeps the facing and moves the character to the
+## other side of the screen. The latter is counted separately.
 func _flips(rows: Array) -> Array:
 	var out: Array = []
 	for row: Dictionary in rows:
-		var reverse: Dictionary = {}
-		for other: Dictionary in rows:
-			if other["from"] == row["to"] and other["to"] == row["from"]:
-				reverse = other
-				break
+		var reverse: Dictionary = _reverse_of(row, rows)
 		if reverse.is_empty():
 			continue
 		if _screen_of(-reverse["heading"]) != _screen_of(row["heading"]):
 			out.append(row)
 	return out
+
+
+## The same pair, but the character keeps its facing and moves across the screen.
+func _lateral(rows: Array) -> Array:
+	var out: Array = []
+	for row: Dictionary in rows:
+		var reverse: Dictionary = _reverse_of(row, rows)
+		if reverse.is_empty():
+			continue
+		var walking_in := -reverse["heading"]
+		if (
+			_screen_of(walking_in) == _screen_of(row["heading"])
+			and _hand_of(walking_in) != _hand_of(row["heading"])
+		):
+			out.append(row)
+	return out
+
+
+## The connection that crosses the same door the other way, if there is one.
+func _reverse_of(row: Dictionary, rows: Array) -> Dictionary:
+	for other: Dictionary in rows:
+		if other["from"] == row["to"] and other["to"] == row["from"]:
+			return other
+	return {}
 
 
 # --- the self-check -----------------------------------------------------------
@@ -228,19 +261,26 @@ func _flat(v: Vector3) -> Vector3:
 	return out if out.length() > 0.0001 else Vector3.ZERO
 
 
+## How the heading reads on screen: the character faces the camera, or away
+## from it. This is the criterion `docs/ARRIVAL_DIRECTION.md` counts its flips
+## by; the side of the screen is reported separately by `_hand_of()`.
 func _screen_of(heading: Vector3) -> String:
 	if heading.is_zero_approx():
 		return "none"
 	var flat := heading.normalized()
-	var depth := flat.dot(_view)
-	var side := flat.dot(_right)
-	var facing := "INTO-SCREEN" if depth > 0.0 else "AT-CAMERA"
-	var hand := "centre"
+	return "INTO-SCREEN" if flat.dot(_view) > 0.0 else "AT-CAMERA"
+
+
+## Which side of the screen the heading leans to.
+func _hand_of(heading: Vector3) -> String:
+	if heading.is_zero_approx():
+		return "none"
+	var side := heading.normalized().dot(_right)
 	if side > 0.35:
-		hand = "right"
-	elif side < -0.35:
-		hand = "left"
-	return "%s/%s" % [facing, hand]
+		return "right"
+	if side < -0.35:
+		return "left"
+	return "centre"
 
 
 func _compass(v: Vector3) -> String:

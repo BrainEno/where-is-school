@@ -106,6 +106,13 @@ A flip is not a mistake in either room: in both, the heading points *into* the
 room and away from the door. It is the two rooms' world frames that disagree
 about which way "through the door" points.
 
+Three further doors keep the facing but move the character to the other side of
+the screen - the rooms are rotated relative to each other rather than mirrored:
+`corridor/EntranceToStreet -> front_yard/FromCorridor`,
+`corridor/BlockNorthToYard -> front_yard/FromBlockNorth` and
+`front_yard/BackInside -> corridor/FromTeachingEntrance`. `tools/arrival_direction_audit.gd`
+counts these separately from the flips, so the two numbers can be told apart.
+
 ## 3. The entry walk, and why the view drifts after the fade-in
 
 Thirteen of the 51 arrivals carry `metadata/entry_walk`: a distance the player
