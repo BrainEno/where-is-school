@@ -378,6 +378,11 @@ jobs:
           # to the room they were taken in, so they must not follow the player into
           # the next one.
           run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
+          # What every connection's arrival heading reads like through the shipped
+          # camera. The table in `docs/ARRIVAL_DIRECTION.md` is written from the
+          # scenes; this re-derives it with the engine, and it fails if its own
+          # arithmetic disagrees with the doorway headings the tests already pin.
+          run_check arrival_direction 240 godot --headless --path . --script res://tools/arrival_direction_audit.gd || status=1
           run_check narrative_state 180 godot --headless --path . --script res://tests/narrative_state_test.gd || status=1
           # The notebook (journal): every recorded entry indexed in both languages, the log
           # filed and filtered in reading order, opened from its key and the pause menu,
