@@ -159,6 +159,20 @@ func _check_interactable(interactable: Interactable, label: String) -> void:
 			% [label, id]
 		)
 		return
+	# A way out that is not a support of its own body is hidden by that body from the side
+	# it is not anchored on: the visibility probe ignores only declared supports, so the
+	# door leaf the outline traces blocks the pointer and the outline with it.
+	if interactable is LocationExit:
+		var supports := interactable.get_support_rids()
+		for mesh in meshes:
+			var shape_body := _solid_owner(mesh)
+			if shape_body == null or shape_body == interactable or interactable.is_ancestor_of(shape_body):
+				continue
+			if not supports.has(shape_body.get_rid()):
+				_failures.append(
+					"%s: '%s' outlines '%s', whose collision body '%s' is not in its support_paths, so it hides the way out from the side it is not anchored on."
+					% [label, id, String(mesh.get_path()), String(shape_body.get_path())]
+				)
 	var expected := 0
 	for mesh in meshes:
 		if interactable.gets_pick_box(mesh):
@@ -172,6 +186,25 @@ func _check_interactable(interactable: Interactable, label: String) -> void:
 		# Floor paint or something longer than a pick box: found by its anchor alone. Said
 		# out loud so the choice is visible in the log, not failed.
 		print("OUTLINE %s: '%s' is pointable by its anchor only." % [label, id])
+
+
+## The nearest collision object above an outline mesh that actually has a shape: the body a
+## ray can hit there. A mesh with no body above it has nothing to hide behind.
+func _solid_owner(mesh: Node) -> CollisionObject3D:
+	var node := mesh.get_parent()
+	while node != null:
+		var body := node as CollisionObject3D
+		if body != null and _has_shape(body):
+			return body
+		node = node.get_parent()
+	return null
+
+
+func _has_shape(body: Node) -> bool:
+	for child in body.get_children():
+		if child is CollisionShape3D or child is CollisionPolygon3D:
+			return true
+	return false
 
 
 func _check_no_mask_layer(scope: Node, label: String) -> void:
