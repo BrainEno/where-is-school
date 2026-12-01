@@ -65,9 +65,11 @@ reasoning and the evidence.
   corners it had already passed, for as long as the walk was allowed to last.
 - **The body climbs a kerb, and the mesh agrees.** `CharacterBody3D` treats every box
   as a wall, so a 15–28 cm kerb stopped the character dead while the mesh (with a
-  0.4 m climb) promised it was walkable. `PlayerController.max_step_height` (0.3 m)
+  0.4 m climb) promised it was walkable. `PlayerController.max_step_height` (0.25 m)
   lifts the body onto low steps only — a desk or a wall still stops it — and
-  `agent_max_climb` is set to the same 0.3 m so the two cannot disagree again.
+  `agent_max_climb` is set to the same 0.25 m so the two cannot disagree again. Since the
+  landing work, Q takes the same climb through the shared `BodyStepUp` (see ARCHITECTURE §5d).
+  The earlier 0.3 m figure was the property, not the bake: the bake floors it to one voxel.
 - **The street's way back is its own key.** `prompt.back_to_classroom`
   ("Return to classroom" / "回到教室") on `street_back_to_school` only; the corridor's
   door keeps `prompt.back_inside` ("Go back inside" / "回到里面"). The destination,
