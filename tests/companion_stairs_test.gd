@@ -62,10 +62,15 @@ const PENETRATION_MARGIN := 0.1
 const FALL_DROP := 1.2
 const FALL_RANGE := 1.5
 
+## How far (on the flat) the mesh's nearest walkable point may be from a requested target.
+const SNAP_TOLERANCE := 0.6
+
 ## The height a leg has to reach to count as having gone up, and the height at or below
-## which it counts as having come down.
+## which it counts as having come down. The landings are 1.6 m and 1.8 m up; the foot of a
+## stair is at most about 0.6 m, so 0.7 m separates "off the landing" from "still on it" without
+## asking the foot to be exactly the ground.
 const UP_TO := 1.35
-const DOWN_TO := 0.2
+const DOWN_TO := 0.7
 
 ## The assertions go through the shared checker, as new tests do: `fail()` records a message,
 ## `failures` is what the run reports.
@@ -143,7 +148,7 @@ func _run() -> void:
 		await _leg("street: up the stair", Vector3(10.5, 1.6, -35.8))
 		_expect_height("street: the landing", _player.global_position.y, UP_TO, INF)
 		await _leg("street: back down the stair", Vector3(10.5, 0.0, -29.8))
-		_expect_height("street: the pavement", _player.global_position.y, -INF, DOWN_TO)
+		_expect_height("street: the foot of the stair", _player.global_position.y, -INF, DOWN_TO)
 
 	# Case 3: the residence stair, from its foot up to the landing and back down.
 	var in_residence: bool = await _enter(RESIDENTIAL, &"FromStreet", _residence_landing())
@@ -153,7 +158,7 @@ func _run() -> void:
 		await _leg("residence: up the stair", Vector3(-9.9, 1.8, -13.7))
 		_expect_height("residence: the landing", _player.global_position.y, 1.6, INF)
 		await _leg("residence: back down the stair", foot)
-		_expect_height("residence: the ground", _player.global_position.y, -INF, DOWN_TO)
+		_expect_height("residence: the foot of the stair", _player.global_position.y, -INF, DOWN_TO)
 
 	_finish()
 
@@ -166,7 +171,7 @@ func _run() -> void:
 ## catch up with the player on the floor afterwards.
 func _leg(label: String, target: Vector3) -> void:
 	var goal := _snap(target)
-	if goal.distance_to(target) > 0.6:
+	if _flat_distance(goal, target) > SNAP_TOLERANCE:
 		_checker.fail(
 			"%s: the navigation mesh has no walkable point at %s (nearest %s)."
 			% [label, str(target), str(goal)]
@@ -214,6 +219,9 @@ func _q_caught_up() -> bool:
 ## if the walk has already moved on by the time anything waits on it.
 func _on_physics_frame() -> void:
 	if not _sampling or _companion == null or _player == null or not _companion.is_with_player():
+		return
+	# A body that is not in the tree has no global position to read; reading one is an error.
+	if not _companion.is_inside_tree() or not _player.is_inside_tree():
 		return
 	var feet := _companion.global_position
 	if feet.y < SINK_LIMIT:
