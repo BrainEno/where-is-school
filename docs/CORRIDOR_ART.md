@@ -320,7 +320,7 @@ distant buildings); see [MAP_PLAN.md](MAP_PLAN.md).
   (hand-ported into the art-passed `front_yard.tscn`): a 0.6 m high concrete landing (x
   -11 to -8.65, z 12.5 to 19.1) in front of the glass doors, three 0.15 m steps of 0.35 m
   run east down to the dirt at x -7.6 (`PorchStep_0..2`, with pale nosings and one
-  `PorchRamp` under them for the capsule), and iron rails along both sides of the landing
+  `PorchRamp` under them for the capsule; the landing's walkable top is a 5 cm collider on layer 6, value 32, that the player and Q both stand on, while the visible concrete is not a collider, see ARCHITECTURE §5d), and iron rails along both sides of the landing
   (`PorchRailNorth/South`, camera occluders). The door, the mat and the entrance's end
   return stand on the landing. `FromCorridor` is on the landing at (-9.8, 0.6, 15.8),
   facing east, with `entry_walk = 3.0`: after the fade-in the protagonist walks down the
