@@ -1,0 +1,257 @@
+extends SceneTree
+## ARRIVAL DIRECTION AUDIT - what the arrival heading of every connection reads
+## like on screen, and which doors reverse it.
+##
+## The camera rig keeps one world orientation in every room (its offset is in
+## world axes and it never rotates), so a world heading always reads the same
+## way on screen and only the room's own layout decides whether an arrival
+## shows the character's face or their back. This tool re-derives that table
+## from the real scenes, so the numbers in `docs/ARRIVAL_DIRECTION.md` can be
+## checked against the engine rather than read out of the text files.
+##
+## It is a report, not a gate: it prints the table and exits 0. It only exits
+## nonzero when its own arithmetic is wrong - the eight doorway headings that
+## `tests/corridor_art_test.gd` already pins as world vectors are the self-check.
+##
+##   godot --headless --path . --script res://tools/arrival_direction_audit.gd
+
+const CATALOG_PATH := "res://data/story/locations.json"
+const MAIN_SCENE := "res://scenes/main/main.tscn"
+
+## The doorway headings `tests/corridor_art_test.gd` pins as world vectors. If
+## the rotation arithmetic here disagrees with the shipped contract, the audit
+## is wrong and says so rather than printing a confident table.
+const SELF_CHECK: Array = [
+	["corridor", "FromTeachingEntrance", Vector3.FORWARD],
+	["corridor", "FromSchoolyard", Vector3.FORWARD],
+	["front_yard", "FromCorridor", Vector3.RIGHT],
+	["playground", "FromCorridor", Vector3.BACK],
+	["north_grove", "FromFrontYard", Vector3.BACK],
+	["north_grove", "FromPlayground", Vector3.RIGHT],
+	["alley", "FromPlayground", Vector3.BACK],
+	["playground", "FromAlley", Vector3.FORWARD],
+]
+
+## The rig's default framing, read once from the shipped scene.
+var _view := Vector3.ZERO
+var _right := Vector3.ZERO
+
+
+func _initialize() -> void:
+	if not _read_camera_axes():
+		push_error("ARRIVAL_DIRECTION_AUDIT: the camera rig could not be read.")
+		quit(1)
+		return
+	var catalog := _load_catalog()
+	if catalog.is_empty():
+		push_error("ARRIVAL_DIRECTION_AUDIT: %s parsed to no locations." % CATALOG_PATH)
+		quit(1)
+		return
+
+	var spawns := _read_spawns(catalog)
+	var rows := _read_rows(catalog, spawns)
+	var failures := _self_check(spawns)
+
+	print("ARRIVAL DIRECTION AUDIT")
+	print("  view axis (world): %s" % str(_view))
+	print("  screen right (world): %s" % str(_right))
+	print("  connections read: %d" % rows.size())
+	print("")
+	print("%-16s %-18s %-16s %-19s %-9s %-14s %s" % [
+		"FROM", "EXIT", "TO", "SPAWN", "HEADING", "SCREEN", "WALK"
+	])
+	for row: Dictionary in rows:
+		print("%-16s %-18s %-16s %-19s %-9s %-14s %.1f" % [
+			row["from"], row["exit"], row["to"], row["spawn"],
+			_compass(row["heading"]), _screen_of(row["heading"]), row["walk"],
+		])
+
+	var flips := _flips(rows)
+	print("")
+	print("screen flips (the facing reverses with the direction of travel): %d of %d" % [
+		flips.size(), rows.size()
+	])
+	for row: Dictionary in flips:
+		print("  %s/%s -> %s/%s" % [row["from"], row["exit"], row["to"], row["spawn"]])
+
+	for failure: String in failures:
+		push_error("ARRIVAL_DIRECTION_AUDIT: %s" % failure)
+	quit(1 if not failures.is_empty() else 0)
+
+
+# --- the camera's own axes ----------------------------------------------------
+
+
+## The rig's default framing, read from the shipped scene: the offset is in
+## world axes and the camera always looks at the player from it, so the view and
+## the screen's right axis are the same in every room.
+func _read_camera_axes() -> bool:
+	var packed := load(MAIN_SCENE) as PackedScene
+	if packed == null:
+		return false
+	var main := packed.instantiate()
+	var rig := main.get_node_or_null(NodePath("CameraRig")) as CameraRig
+	if rig == null:
+		main.free()
+		return false
+	var look := Vector3(0.0, rig.target_height, 0.0) - rig.offset
+	var basis := Basis.looking_at(look, Vector3.UP)
+	_view = _flat(-basis.z)
+	_right = _flat(basis.x)
+	main.free()
+	return not _view.is_zero_approx() and not _right.is_zero_approx()
+
+
+# --- the scenes ---------------------------------------------------------------
+
+
+func _load_catalog() -> Dictionary:
+	var file := FileAccess.open(CATALOG_PATH, FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if not (parsed is Dictionary) or not parsed.has("locations"):
+		return {}
+	return parsed["locations"]
+
+
+## Every spawn marker of every location, with the world heading it declares.
+func _read_spawns(catalog: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for location_id: String in catalog:
+		var scene_path := String(catalog[location_id]["scene"])
+		var root := _instantiate(scene_path)
+		if root == null:
+			continue
+		var points := root.get_node_or_null(NodePath("SpawnPoints"))
+		if points != null:
+			for child in points.get_children():
+				var marker := child as Marker3D
+				if marker == null or not marker.is_in_group("spawn_point"):
+					continue
+				out["%s/%s" % [location_id, marker.name]] = {
+					"heading": _flat(-marker.global_transform.basis.z),
+					"facing": bool(marker.get_meta("entry_facing", false)),
+					"walk": float(marker.get_meta("entry_walk", 0.0)),
+				}
+		root.free()
+	return out
+
+
+## Every non-milestone exit, with the arrival heading it lands on.
+func _read_rows(catalog: Dictionary, spawns: Dictionary) -> Array:
+	var out: Array = []
+	for location_id: String in catalog:
+		var scene_path := String(catalog[location_id]["scene"])
+		var root := _instantiate(scene_path)
+		if root == null:
+			continue
+		var location := root as LocationRoot
+		if location != null:
+			for interactable in location.get_interactables():
+				var exit := interactable as LocationExit
+				if exit == null or exit.is_milestone_end:
+					continue
+				var key := "%s/%s" % [exit.destination_id, exit.destination_spawn]
+				if not spawns.has(key):
+					push_warning("ARRIVAL_DIRECTION_AUDIT: no spawn '%s'." % key)
+					continue
+				out.append({
+					"from": location_id,
+					"exit": String(exit.interact_id) if not String(exit.interact_id).is_empty() else String(exit.name),
+					"to": String(exit.destination_id),
+					"spawn": String(exit.destination_spawn),
+					"heading": spawns[key]["heading"],
+					"walk": spawns[key]["walk"],
+				})
+		root.free()
+	return out
+
+
+func _instantiate(scene_path: String) -> Node:
+	var packed := load(scene_path) as PackedScene
+	if packed == null:
+		return null
+	return packed.instantiate()
+
+
+# --- the report ---------------------------------------------------------------
+
+
+## A door flips when the direction the player walks into it and the direction
+## they face on arrival read differently on screen. The walking-in direction is
+## the reverse connection's arrival heading, negated: the player came in through
+## that door and walked away from it, so they walk back towards it.
+func _flips(rows: Array) -> Array:
+	var out: Array = []
+	for row: Dictionary in rows:
+		var reverse: Dictionary = {}
+		for other: Dictionary in rows:
+			if other["from"] == row["to"] and other["to"] == row["from"]:
+				reverse = other
+				break
+		if reverse.is_empty():
+			continue
+		if _screen_of(-reverse["heading"]) != _screen_of(row["heading"]):
+			out.append(row)
+	return out
+
+
+# --- the self-check -----------------------------------------------------------
+
+
+## The same eight doorway headings `tests/corridor_art_test.gd` pins. If the
+## audit's arithmetic disagrees with them, the audit is wrong.
+func _self_check(spawns: Dictionary) -> Array[String]:
+	var failures: Array[String] = []
+	for case: Array in SELF_CHECK:
+		var key := "%s/%s" % [case[0], case[1]]
+		if not spawns.has(key):
+			failures.append("the self-check could not find the marker %s." % key)
+			continue
+		var heading: Vector3 = spawns[key]["heading"]
+		var want: Vector3 = case[2]
+		if heading.dot(want) < 0.99:
+			failures.append(
+				"the self-check disagrees with the shipped contract: %s reads %s, not %s."
+				% [key, str(heading), str(want)]
+			)
+	return failures
+
+
+# --- helpers ------------------------------------------------------------------
+
+
+## The heading on the floor: the marker's world -Z without its pitch or roll.
+func _flat(v: Vector3) -> Vector3:
+	var out := Vector3(v.x, 0.0, v.z)
+	return out if out.length() > 0.0001 else Vector3.ZERO
+
+
+func _screen_of(heading: Vector3) -> String:
+	if heading.is_zero_approx():
+		return "none"
+	var flat := heading.normalized()
+	var depth := flat.dot(_view)
+	var side := flat.dot(_right)
+	var facing := "INTO-SCREEN" if depth > 0.0 else "AT-CAMERA"
+	var hand := "centre"
+	if side > 0.35:
+		hand = "right"
+	elif side < -0.35:
+		hand = "left"
+	return "%s/%s" % [facing, hand]
+
+
+func _compass(v: Vector3) -> String:
+	if v.is_zero_approx():
+		return "zero"
+	var x := v.x
+	var z := v.z
+	if absf(x) < 0.001 and absf(z) < 0.001:
+		return "zero"
+	if absf(x) < 0.001:
+		return "-Z" if z < 0.0 else "+Z"
+	if absf(z) < 0.001:
+		return "+X" if x > 0.0 else "-X"
+	return ("+X" if x > 0.0 else "-X") + ("+Z" if z > 0.0 else "-Z")
