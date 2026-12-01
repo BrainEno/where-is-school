@@ -578,6 +578,9 @@ jobs:
           run_check companion_route 300 godot --headless --path . --script res://tests/companion_route_test.gd || status=1
           run_check companion_obstacle 300 godot --headless --path . --script res://tests/companion_obstacle_test.gd || status=1
           run_check companion_avoidance 300 godot --headless --path . --script res://tests/companion_avoidance_test.gd || status=1
+          # Q up and down the porch and both stairs: no sinking under a landing, no hovering
+          # above the stair she stands on, and back on the player's level after each leg.
+          run_check companion_stairs 300 godot --headless --path . --script res://tests/companion_stairs_test.gd || status=1
           run_check interaction_hover 240 godot --headless --path . --script res://tests/interaction_hover_test.gd || status=1
           # The kerb: what the bake does to the step numbers it is given, whether the
           # street's pavement is a walkable surface or an island, and whether the body

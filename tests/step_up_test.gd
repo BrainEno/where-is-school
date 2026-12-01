@@ -39,7 +39,9 @@ const RESIDENTIAL := "res://scenes/locations/residential/residential.tscn"
 const STREET_SPAWN := &"FromCorridor"
 const NAVIGATION_ONLY_LAYER := 1 << 3
 const BAKE_ONLY_LAYER := 1 << 4
-const PLAYER_ONLY_LAYER := 1 << 2
+# Landing tops live on the outdoor support layer (6), which the player and Q collide
+# with. It is not layer 3: that layer holds the teaching block glass Q must not touch.
+const SUPPORT_LAYER := 1 << 5
 const OUTDOOR_STAIR_CONTRACTS: Array[Dictionary] = [
 	{
 		"scene": STREET,
@@ -322,9 +324,9 @@ func _check_outdoor_stair_collision_contract() -> void:
 				continue
 			if (surface.collision_layer & _player.collision_mask) == 0:
 				_failures.append("The player cannot stand on '%s' in %s." % [surface_name, scene_path])
-			if surface.collision_layer != PLAYER_ONLY_LAYER:
+			if surface.collision_layer != SUPPORT_LAYER:
 				_failures.append(
-					"Landing surface '%s' in %s is not isolated on the player-only layer."
+					"Landing surface '%s' in %s is not isolated on the support layer."
 					% [surface_name, scene_path]
 				)
 			if nav != null and (surface.collision_layer & nav.geometry_collision_mask) != 0:

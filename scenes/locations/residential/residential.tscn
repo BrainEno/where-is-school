@@ -1919,7 +1919,7 @@ shape = SubResource("RampShape_0")
 [node name="StairLandingSurface" type="StaticBody3D" parent="."]
 position = Vector3(-9.9, 1.775, -13.7)
 rotation = Vector3(0, 0, 0)
-collision_layer = 4
+collision_layer = 32
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairLandingSurface"]
 shape = SubResource("RampShape_1")

@@ -90,6 +90,11 @@ const YIELD_CLOSING_SPEED := 0.3
 ## A route longer than the straight line by more than this is a detour — around a desk,
 ## through a doorway — and Q walks it even when the player looks close enough to stop.
 @export var detour_slack: float = 0.75
+## A height gap larger than this is another level: the foot of a stair, or the landing at
+## its top. Q's separation is flat, so without this she stood halfway up a stair because
+## the player was within `follow_distance` across the treads. It is the body's own step
+## height (`PlayerController.max_step_height`), the same rise the navigation mesh climbs.
+@export_range(0.05, 1.0, 0.05) var level_tolerance: float = 0.25
 ## How often Q looks somewhere else while standing still.
 @export var idle_look_interval: float = 5.0
 ## How quickly Q turns towards the way it is walking. Q faces its route while it walks — the
@@ -127,6 +132,11 @@ const YIELD_CLOSING_SPEED := 0.3
 ## Which physics layer the body occupies. Layer 4 is not world geometry, so the
 ## navigation bake, the ground pick and the line-of-sight probe all ignore it.
 @export_flags_3d_physics var body_collision_layer: int = 4
+## World geometry Q walks on and bumps into (layer 1), and the outdoor support layer that
+## holds the landing tops (layer 6, see tools/build_outdoor_locations.py). Layer 3 is not
+## here on purpose: it holds the teaching block's glass and chairs.
+const WORLD_LAYER := 1
+const SUPPORT_LAYER := 1 << 5
 
 var _player: Node3D = null
 var _host: LocationHost = null
@@ -445,7 +455,8 @@ func _follow_direction(delta: float) -> Vector3:
 		_face_player()
 		return Vector3.ZERO
 
-	if distance <= stop_distance and not _waiting:
+	var same_level := absf(_player.global_position.y - global_position.y) <= level_tolerance
+	if distance <= stop_distance and not _waiting and same_level:
 		# Close enough to stand beside without walking into their back.
 		_moving = false
 		_catching_up = false
@@ -487,7 +498,7 @@ func _follow_direction(delta: float) -> Vector3:
 
 	var remaining := _remaining_route_length()
 	var detour := remaining > distance + detour_slack
-	if not _moving and not detour and distance <= follow_distance:
+	if not _moving and not detour and distance <= follow_distance and same_level:
 		# Inside the band, on a route that is the straight line: stay put. Moving here is
 		# what produces the shuffle.
 		_avoidance.reset()
@@ -495,7 +506,7 @@ func _follow_direction(delta: float) -> Vector3:
 		_idle_look(delta)
 		return Vector3.ZERO
 
-	if remaining <= stop_distance:
+	if remaining <= stop_distance and same_level:
 		_moving = false
 		_catching_up = false
 		_avoidance.reset()
@@ -937,7 +948,7 @@ func _refresh_visibility(location: LocationRoot) -> void:
 	# A hidden Q is not a wall either: the body leaves the collision world entirely, so
 	# nothing the player does can bump into an invisible classmate.
 	collision_layer = body_collision_layer if should_show else 0
-	collision_mask = 1
+	collision_mask = WORLD_LAYER | SUPPORT_LAYER
 	_catching_up = false
 	_moving = false
 	_stuck = false

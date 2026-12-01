@@ -307,6 +307,19 @@ during the stop band gets the same steering as a step-aside yield. Proven by
 `tests/companion_avoidance_test.gd` (head-on, crossing, doorway, blocker-leaves,
 scene switch, long run) against real bodies in the real corridor.
 
+**Stairs and levels.** Q's separation is measured flat, so a player on a landing a storey
+up is "close" to Q at the foot of the stair. Q therefore counts as with the player only
+on the player's level: within `level_tolerance` (0.25 m, the body's own `max_step_height`,
+the rise the navigation mesh climbs). Outside it she keeps walking the route instead of
+standing halfway up. Her body must also be able to stand on the landing. Outdoor landing
+tops are thin colliders on **physics layer 6** (`SUPPORT_LAYER` in
+`tools/build_outdoor_locations.py`): the player and Q collide with it, while navigation,
+the interaction occluder and sight do not. Layer 3 is not used, because the teaching
+block's glass and the classroom's chairs live there. Before this layer a landing top was
+on layer 3 and Q's mask was 1, so Q walked up the ramp, fell off the deck's edge and ended
+up under it. Proven by `tests/companion_stairs_test.gd` on the porch, the street stair and
+the residential stair: no sinking, no hovering, and catching up after each leg.
+
 ## 5e. Targeting: pointer, facing, and the cue
 
 `InteractionController` resolves one target per physics frame from two inputs:
