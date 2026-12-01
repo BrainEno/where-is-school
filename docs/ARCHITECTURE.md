@@ -1022,7 +1022,16 @@ actually runs without staging a copy (#395 follow-up). From a paused, visible co
 in any chapter and any room, the pause entry hands off to `live_editor.gd` - the address is
 the running cursor looked up in the store's index of every shipped chapter, so a corridor
 line hands off exactly like a prologue one and the drawer is what remains only when no
-dialogue is on screen (#395). The staged app also boots into the Simplified Chinese master:
+dialogue is on screen (#395). With the mode on the layer is also on the dialogue while
+the game runs: `live_editor.gd` keeps an unpaused control set on its own `CanvasLayer` -
+「编辑」 at the presented line's corner, a 「+」 after every visible option, and a small
+mode chip while the world runs - and each control pauses straight into the edit it
+names, standing down while the paused toolbar owns the screen. The option rectangles
+come from `DialoguePanel.presented_choices()`, which reports only where its rows are,
+so the editor remains a stranger to how the panel builds them and the panel remains a
+stranger to why anyone is measuring; the panel's own author controls stay a
+paused-session thing, so the player's advance input never shares the band with the
+editor. The staged app also boots into the Simplified Chinese master:
 a fresh author profile would otherwise open in the fallback language and ask for a switch
 before the first line can be edited. `live_editor.gd` uses `DialoguePanel` itself for input
 and text redraw, not the drawer's detached panel. The controller opts into validated shadow

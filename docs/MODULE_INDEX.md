@@ -51,7 +51,7 @@ file; descriptions state the responsibility/boundary rather than copying APIs th
 | `CheckOverlay` | [`scripts/ui/check_overlay.gd`](../scripts/ui/check_overlay.gd) | Present visible dice checks; calculation remains in CheckResolver. |
 | `ConfirmPrompt` | [`scripts/ui/confirm_prompt.gd`](../scripts/ui/confirm_prompt.gd) | Shared cancel-first confirmation surface for destructive actions. |
 | `DialogueModeBar` | [`scripts/ui/dialogue_mode_bar.gd`](../scripts/ui/dialogue_mode_bar.gd) | Mouse-accessible auto/skip controls in the dialogue hint line; preserve the reading-band layout contract. |
-| `DialoguePanel` | [`scripts/ui/dialogue_panel.gd`](../scripts/ui/dialogue_panel.gd) | Render speakers, text, portraits, choices, typing and layout; it does not walk the content graph. |
+| `DialoguePanel` | [`scripts/ui/dialogue_panel.gd`](../scripts/ui/dialogue_panel.gd) | Render speakers, text, portraits, choices, typing and layout; it does not walk the content graph, and `presented_choices()` reports where the visible options sit so the live editor can place its own unpaused controls. |
 | `EndCard` | [`scripts/ui/end_card.gd`](../scripts/ui/end_card.gd) | Present the slice boundary and restart/title actions; delegate lifecycle changes to Session. |
 | `FadeLayer` | [`scripts/ui/fade_layer.gd`](../scripts/ui/fade_layer.gd) | Presentation-only full-screen fades for beats and location transitions. |
 | `GameHud` | [`scripts/ui/hud.gd`](../scripts/ui/hud.gd) | Localized objective, interaction hint and notebook notices; thin presentation of director-owned state. |
