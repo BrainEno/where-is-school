@@ -1681,6 +1681,167 @@
         }
       ]
     },
+    "q_walk_talk": {
+      "default_source": "observed",
+      "subjective": false,
+      "start": "qt_1",
+      "nodes": [
+        {
+          "id": "qt_1",
+          "speaker": "protagonist",
+          "text": "他跟在你侧后方半步的地方，不紧不慢，像是早就量好了这段距离。",
+          "choices": [
+            {
+              "id": "care",
+              "text": "走这么久，书包要不要我帮你背一段？",
+              "next": "qt_care"
+            },
+            {
+              "id": "tease",
+              "text": "你这么跟着，不怕别人以为我们是一伙的？",
+              "next": "qt_tease"
+            },
+            {
+              "id": "plan",
+              "text": "接下来去哪？你要是有主意，现在说。",
+              "next": "qt_plan"
+            },
+            {
+              "id": "silent",
+              "text": "（没有回头，继续走。）",
+              "next": "qt_silent"
+            }
+          ]
+        },
+        {
+          "id": "qt_care",
+          "speaker": "protagonist",
+          "text": "走这么久，书包要不要我帮你背一段？",
+          "source": "observed",
+          "next": "qt_care_q"
+        },
+        {
+          "id": "qt_care_q",
+          "speaker": "q",
+          "text": "背得动。……你今天倒是反常。行，那就先谢了，下回轮到你。",
+          "next": "qt_end"
+        },
+        {
+          "id": "qt_tease",
+          "speaker": "protagonist",
+          "text": "你这么跟着，不怕别人以为我们是一伙的？",
+          "source": "observed",
+          "next": "qt_tease_q"
+        },
+        {
+          "id": "qt_tease_q",
+          "speaker": "q",
+          "text": "一伙就一伙。反正从教室到这儿，路统共就这么一条。谁跟着谁，还两说。",
+          "next": "qt_end"
+        },
+        {
+          "id": "qt_plan",
+          "speaker": "protagonist",
+          "text": "接下来去哪？你要是有主意，现在说。",
+          "source": "observed",
+          "next": "qt_plan_q"
+        },
+        {
+          "id": "qt_plan_q",
+          "speaker": "q",
+          "text": "先去操场看看。……你要想去别处也行，提前两步说一声，我好决定要不要改。",
+          "next": "qt_end"
+        },
+        {
+          "id": "qt_silent",
+          "speaker": "protagonist",
+          "text": "（没有回头，继续走。）",
+          "source": "observed",
+          "next": "qt_end"
+        },
+        {
+          "id": "qt_end",
+          "speaker": "q",
+          "text": "走吧。站着不动，风都比我们快。",
+          "next": null,
+          "effects": [
+            {
+              "type": "set_flag",
+              "flag": "q_walk_talk_done",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "q_walk_talk_again": {
+      "default_source": "observed",
+      "subjective": false,
+      "start": "qta_1",
+      "nodes": [
+        {
+          "id": "qta_1",
+          "speaker": "protagonist",
+          "text": "他又往你这边凑了半步，像是有话要说。",
+          "choices": [
+            {
+              "id": "brief",
+              "text": "今天话不多？",
+              "next": "qta_brief"
+            },
+            {
+              "id": "follow",
+              "text": "还跟着我？",
+              "next": "qta_follow"
+            },
+            {
+              "id": "nod",
+              "text": "（点点头，继续走。）",
+              "next": "qta_nod"
+            }
+          ]
+        },
+        {
+          "id": "qta_brief",
+          "speaker": "protagonist",
+          "text": "今天话不多？",
+          "source": "observed",
+          "next": "qta_brief_q"
+        },
+        {
+          "id": "qta_brief_q",
+          "speaker": "q",
+          "text": "在想事。……也不是不能说，你先说你的。",
+          "next": "qta_end"
+        },
+        {
+          "id": "qta_follow",
+          "speaker": "protagonist",
+          "text": "还跟着我？",
+          "source": "observed",
+          "next": "qta_follow_q"
+        },
+        {
+          "id": "qta_follow_q",
+          "speaker": "q",
+          "text": "顺路。这学校统共就这么大。",
+          "next": "qta_end"
+        },
+        {
+          "id": "qta_nod",
+          "speaker": "protagonist",
+          "text": "（点点头，继续走。）",
+          "source": "observed",
+          "next": "qta_end"
+        },
+        {
+          "id": "qta_end",
+          "speaker": "q",
+          "text": "那就走吧。你定方向，我看着路。",
+          "next": null
+        }
+      ]
+    },
     "classroom_curtain_lesson": {
       "default_source": "observed",
       "subjective": false,

@@ -38,3 +38,14 @@ speaker_id = &"q"
 conversation_route = &"q_ask_along"
 radius = 1.3
 interaction_enabled = false
+
+[node name="TalkQ" parent="." instance=ExtResource("3_interactable")]
+position = Vector3(0, 0.9, 0)
+interact_id = &"q_talk"
+outline_paths = PackedStringArray("../Actor")
+prompt_text = "Talk to Q"
+prompt_key = "prompt.talk"
+speaker_id = &"q"
+conversation_route = &"q_talk"
+radius = 1.3
+interaction_enabled = false
