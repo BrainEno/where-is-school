@@ -447,11 +447,16 @@ func discard_staged(staged_path: String) -> Dictionary:
 	return {"ok": true, "removed": true, "detail": ""}
 
 
-## Removes every temporary, backup and staged file beside the save. Returns
-## `{ok, removed, leftovers}`.
-func discard_strays() -> Dictionary:
+## Removes every temporary, backup and staged file beside the save, except the `protected`
+## paths the caller still needs. Returns `{ok, removed, leftovers}`.
+##
+## A committing new game protects its own staged copy here and discards it last: this call
+## may delete a file it cannot get back, so it must run while the sole original is still on
+## disk, and a caller that cannot remove every leftover must not commit - the recovery
+## entry (`recover_pending_swap()`) would restore one of them as the run being replaced.
+func discard_strays(protected: Array = []) -> Dictionary:
 	var before := stray_paths()
-	var leftovers := cleanup_strays([], ALL_STRAY_KINDS)
+	var leftovers := cleanup_strays(protected, ALL_STRAY_KINDS)
 	var removed: Array = []
 	for path: String in before:
 		if not leftovers.has(path):

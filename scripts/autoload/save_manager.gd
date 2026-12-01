@@ -196,14 +196,16 @@ func discard_staged(staged_path: String) -> Dictionary:
 	return _store.discard_staged(staged_path)
 
 
-## Removes every temporary, backup and staged file beside the save, and says which could
-## not be removed. Only a committed new game calls this, while writes are still suspended:
-## the player has just confirmed that the run those files belong to is to be discarded, and
-## a leftover from it must not be "recovered" as the save of the run that replaces it
-## (`recover_pending_swap()` would do exactly that the first time the save path is empty).
+## Removes every temporary, backup and staged file beside the save, except the `protected`
+## paths the caller still needs, and says which could not be removed. Only a committed new
+## game calls this, while writes are still suspended: the player has just confirmed that the
+## run those files belong to is to be discarded, and a leftover from it must not be
+## "recovered" as the save of the run that replaces it (`recover_pending_swap()` would do
+## exactly that the first time the save path is empty). The caller protects the staged copy
+## it is about to discard last and aborts the commit when anything is left over.
 ## Returns `{ok, removed, leftovers}`.
-func discard_strays() -> Dictionary:
-	return _store.discard_strays()
+func discard_strays(protected: Array = []) -> Dictionary:
+	return _store.discard_strays(protected)
 
 
 ## Refuses writes until `false`. A new game holds this while it moves the save away and
