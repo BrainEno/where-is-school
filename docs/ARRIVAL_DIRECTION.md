@@ -27,7 +27,7 @@ view and the roll, and it follows the player's **position** only:
 
 | Property | Value | Where |
 |---|---|---|
-| Offset from the player | `(3.4, 6.4, 3.4)` in world axes | `main.tscn`, `CameraRig.offset` |
+| Offset from the player | `(3.4, 6.4, 3.4)` in world axes | `CameraRig.offset` (`main.tscn` carries the same numbers on the camera, but the rig rewrites the camera's local position every frame) |
 | Field of view | `60` | `CameraRig.fov` |
 | Height aimed at | `0.9` above the player's origin | `CameraRig.target_height` |
 | Orientation | `look_at` from the offset to the player, every physics frame | `CameraRig.snap()` |
