@@ -125,7 +125,8 @@ It is doing what it was written for (`docs/ARCHITECTURE.md` §5h): the way back
 sits at the player's feet until they have walked past it. Checked for all
 thirteen, the return exit is behind the player once the walk ends - the
 shortest case is `front_yard/FromCorridor`, whose 3.0 m walk goes down the three
-porch steps and 0.8 m past their foot, leaving the glass doors 2.8 m behind.
+porch steps and 0.8 m past the last one, leaving the way back (the
+`BackInside` door) 2.8 m behind.
 
 ## 4. Root cause of the flips
 
