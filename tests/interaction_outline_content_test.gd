@@ -23,16 +23,33 @@ extends SceneTree
 const Harness = preload("res://tests/test_harness.gd")
 const WORLD_FILTER_GROUP := &"world_filter"
 
+## Every location that carries a `LocationExit`: the doors of the rooms off the corridor,
+## the gates, the stair mouths. A way out nobody tests is the way out a player finds has
+## no outline, so the list is the whole set, not the rooms that were checked first.
 const LOCATIONS := [
+	"res://scenes/locations/alley/alley.tscn",
+	"res://scenes/locations/archive/archive.tscn",
 	"res://scenes/locations/classroom/classroom.tscn",
+	"res://scenes/locations/computer_room/computer_room.tscn",
+	"res://scenes/locations/container_yard/container_yard.tscn",
 	"res://scenes/locations/corridor/corridor.tscn",
 	"res://scenes/locations/front_yard/front_yard.tscn",
-	"res://scenes/locations/north_grove/north_grove.tscn",
 	"res://scenes/locations/gym/gym.tscn",
-	"res://scenes/locations/street/street.tscn",
-	"res://scenes/locations/residential/residential.tscn",
-	"res://scenes/locations/alley/alley.tscn",
+	"res://scenes/locations/laboratory/laboratory.tscn",
+	"res://scenes/locations/north_grove/north_grove.tscn",
+	"res://scenes/locations/plan_room/plan_room.tscn",
 	"res://scenes/locations/playground/playground.tscn",
+	"res://scenes/locations/port/port.tscn",
+	"res://scenes/locations/principal_office/principal_office.tscn",
+	"res://scenes/locations/projection_room/projection_room.tscn",
+	"res://scenes/locations/residential/residential.tscn",
+	"res://scenes/locations/restroom/restroom.tscn",
+	"res://scenes/locations/restroom_02/restroom_02.tscn",
+	"res://scenes/locations/restroom_03/restroom_03.tscn",
+	"res://scenes/locations/site_interior/site_interior.tscn",
+	"res://scenes/locations/staff_office/staff_office.tscn",
+	"res://scenes/locations/street/street.tscn",
+	"res://scenes/locations/vacant_office/vacant_office.tscn",
 ]
 
 var _failures: Array[String] = []
@@ -40,7 +57,7 @@ var _main: Node = null
 
 
 func _initialize() -> void:
-	Harness.arm_watchdog(self, 240.0, "interaction_outline_content_test.gd")
+	Harness.arm_watchdog(self, 420.0, "interaction_outline_content_test.gd")
 	call_deferred("_run")
 
 
