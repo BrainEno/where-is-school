@@ -56,7 +56,11 @@ func _ready() -> void:
 
 
 func _bind_player() -> void:
-	var player := get_tree().get_first_node_in_group(player_group) as PlayerController
+	# A deferred bind can run after this node has left the tree (a room being torn down).
+	var tree := get_tree()
+	if tree == null:
+		return
+	var player := tree.get_first_node_in_group(player_group) as PlayerController
 	_seat.player = player
 	# Continue restores a position, not an in-progress pose. At the wake mark,
 	# a standing player needs the chair at the clear stop, even on an older save.
