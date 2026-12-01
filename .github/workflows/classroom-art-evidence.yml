@@ -213,6 +213,16 @@ jobs:
           printf 'head=%s\nengine=%s\n' "$HEAD_SHA" "$(godot --version)" > "$CI_LOG_DIR/BUILD.txt"
           godot --headless --path . --import > "$CI_LOG_DIR/IMPORT.log" 2>&1
           python3 art/classroom/build_schoolbag.py --check
+      - name: Verify the shipped CJK fonts load after the import
+        shell: bash
+        run: |
+          set -uo pipefail
+          source tools/ci_run_check.sh
+          # IMPORT.log's theme-before-font errors are the first pass racing itself; this is
+          # the verdict that a finished import loads the theme and both CJK fonts with the
+          # glyphs the zh-CN text reads.
+          run_check theme_cjk_font 120 godot --headless --path . --script res://tests/theme_cjk_font_test.gd
+          run_check_summary
       - name: Exercise mouse and touch in the live classroom
         shell: bash
         run: |

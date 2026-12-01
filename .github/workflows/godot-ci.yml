@@ -465,6 +465,11 @@ jobs:
           # Auto, skip and the read log: what was read is remembered by identity, language
           # and text; skip stops at unread text and at choices; auto never picks an option.
           run_check dialogue_playback 300 godot --headless --path . --script res://tests/dialogue_playback_test.gd || status=1
+          # The shipped CJK fonts, after the import that produces them: the theme resolves
+          # its font and both files carry the Chinese glyphs the player reads. The first
+          # import pass's theme error is the import racing itself (see `run_check import`);
+          # this is the runtime verdict that the finished project loads its own fonts.
+          run_check theme_cjk_font 120 godot --headless --path . --script res://tests/theme_cjk_font_test.gd || status=1
           # Reading progress: every presentable line once, in any language, against the text on
           # screen now; a line is read once shown whole; a new game keeps the log; the notebook.
           run_check reading_progress 360 godot --headless --resolution 1600x900 --path . --script res://tests/reading_progress_test.gd || status=1
