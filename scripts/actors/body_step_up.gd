@@ -50,7 +50,14 @@ static func try_lift(
 ) -> void:
 	if max_step_height <= 0.0 or not body.is_on_floor() or motion.length() < 0.0001:
 		return
-	if not body.test_move(body.global_transform, motion):
+	# A walkable slope also blocks a horizontal motion (the body cannot slide along it in a test),
+	# so "blocked" alone would lift the body off every ramp it walks up. What makes a step is a
+	# face the body cannot walk over: its normal is not floor-like. A ramp's normal is floor-like,
+	# and the body walks it; lifting it is a jump, which is what the ramp test measures.
+	var blocker := KinematicCollision3D.new()
+	if not body.test_move(body.global_transform, motion, blocker):
+		return
+	if blocker.get_normal().dot(Vector3.UP) >= cos(body.floor_max_angle):
 		return
 	var raised := body.global_transform.translated(Vector3.UP * max_step_height)
 	if body.test_move(raised, motion):
