@@ -175,6 +175,11 @@ const ASKED_N_ABOUT_B: StringName = &"asked_n_about_b"
 const ASKED_N_ABOUT_TEXTBOOK: StringName = &"asked_n_about_textbook"
 ## bool: the player talked to the classmate in the classroom (`StudentTalk`, `student`).
 const STUDENT_TALKED: StringName = &"student_talked"
+## bool: the player talked to Q while walking together outside the classroom
+## (`q_talk`, first exchange). Routes the next talk to the shorter repeat
+## (`q_walk_talk_again`); the interactable itself only exists while Q is with the
+## player, so this flag can never be written before `q_companion`.
+const Q_WALK_TALK_DONE: StringName = &"q_walk_talk_done"
 
 # --- Small runtime values used by presentation ------------------------------
 ## String: locale key of the single objective line the HUD shows, e.g.
@@ -258,6 +263,7 @@ const ALL_FLAGS: Array[StringName] = [
 	ASKED_N_ABOUT_B,
 	ASKED_N_ABOUT_TEXTBOOK,
 	STUDENT_TALKED,
+	Q_WALK_TALK_DONE,
 	OBJECTIVE_KEY,
 	CURRENT_LOCATION,
 ]

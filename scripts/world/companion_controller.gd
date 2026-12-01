@@ -40,6 +40,8 @@ extends CharacterBody3D
 ##   bends the walk direction for as long as someone is in the way and cannot touch the
 ##   route, the waiting band or the location seam;
 ## - **waiting and resuming** — the `_waiting` band and the `AskAlong` interactable;
+## - **talking** — the `TalkQ` hotspot, enabled only while Q is accompanying the
+##   player outside the classroom, routing `q_talk` to the walk conversations;
 ## - **the location seam** — `_on_location_entered()` / `_settle_after_transition()`,
 ##   which place Q behind the player and check that the new scene's navigation is
 ##   answering before Q tries to walk on it.
@@ -61,6 +63,9 @@ const YIELD_CLOSING_SPEED := 0.3
 @export var host_path: NodePath = ^"../LocationHost"
 @export var actor_path: NodePath = ^"Actor"
 @export var ask_along_path: NodePath = ^"AskAlong"
+## The "Talk to Q" hotspot, enabled only while Q is accompanying the player
+## outside the classroom (waiting is the AskAlong's turn, not the talk's).
+@export var talk_path: NodePath = ^"TalkQ"
 ## The actor id this companion stands in for.
 @export var npc_id: StringName = &"q"
 ## Story flag written on the first join, so later visits know Q came along.
@@ -127,6 +132,7 @@ var _player: Node3D = null
 var _host: LocationHost = null
 var _actor: NpcActor = null
 var _ask: Interactable = null
+var _talk: Interactable = null
 var _joined := false
 var _waiting := false
 ## True between "asked along" and "caught up". While catching up, the give-up rule
@@ -182,6 +188,7 @@ func _ready() -> void:
 		_host.location_entered.connect(_on_location_entered)
 	_actor = get_node_or_null(actor_path) as NpcActor
 	_ask = get_node_or_null(ask_along_path) as Interactable
+	_talk = get_node_or_null(talk_path) as Interactable
 	if _actor == null:
 		push_error("CompanionController: actor_path did not resolve to an NpcActor.")
 	elif _actor.get_character_animator() != null:
@@ -228,6 +235,7 @@ func leave() -> void:
 	_no_route_elapsed = 0.0
 	if _ask != null:
 		_ask.interaction_enabled = false
+	_refresh_talk()
 
 
 ## Picks up a companion the story already has. A session that comes back from a save
@@ -283,6 +291,21 @@ func is_with_player() -> bool:
 ## True when the companion is far enough behind to be worth asking along.
 func can_ask_along() -> bool:
 	return _joined and visible and _waiting
+
+
+## True when the player can strike up a conversation with Q: accompanying the
+## player, visible here (a room with its own Q has nobody to talk to), and not
+## waiting for them to catch up - waiting is the AskAlong's turn.
+func can_talk() -> bool:
+	return _joined and visible and not _waiting
+
+
+## Applies `can_talk()` to the hotspot. Called wherever visibility, joining or the
+## waiting band changes, so the two interactables stay mutually exclusive.
+func _refresh_talk() -> void:
+	if _talk == null:
+		return
+	_talk.interaction_enabled = can_talk()
 
 
 ## True while Q is walking a route rather than standing.
@@ -777,6 +800,7 @@ func _set_waiting(value: bool) -> void:
 	_waiting = value
 	if _ask != null:
 		_ask.interaction_enabled = value
+	_refresh_talk()
 	waiting_changed.emit(_waiting)
 
 
@@ -924,5 +948,6 @@ func _refresh_visibility(location: LocationRoot) -> void:
 	_set_waiting(false)
 	if _ask != null:
 		_ask.interaction_enabled = false
+	_refresh_talk()
 	if should_show:
 		_place_behind_player()
