@@ -22,8 +22,14 @@ NAVIGATION_ONLY_LAYER = 1 << 3
 # without colliding with the player or blocking interaction line-of-sight.
 BAKE_ONLY_LAYER = 1 << 4
 # Layer 3 is in the player's collision mask but not the navigation or interaction-occluder
-# masks. Thin landing-top colliders use it instead of making the tall visible plinths solid.
+# masks. The teaching block's glass safety panels use it (`build_teaching_block.py`). Q does not
+# collide with it: the classroom chairs and those panels must not block her.
 PLAYER_ONLY_LAYER = 1 << 2
+# Layer 6 is the walkable-top layer: the player's and Q's collision masks both include it, and
+# no navigation, interaction-occluder or pointer mask does. Thin landing-top colliders use it, so
+# both walking bodies stand on a raised landing while the tall visible plinths stay non-solid. It
+# is deliberately not layer 3, which Q must walk through.
+LANDING_TOP_LAYER = 1 << 5
 
 # Layer 8 is in no body mask but the camera occluder fader's (which casts against every
 # layer): nothing walks into it, clicks on it, bakes it, or is hidden from an interaction by
@@ -1900,15 +1906,16 @@ def _tread(s, name, x_range, z_range, top):
 def _landing_surface(s, name, x_range, z_range, top):
     """A thin physical top at a landing, without the tall plinth's blocking front face.
 
-    The visual plinth remains a mesh. This 5 cm collider is in the player's layer only,
-    inset behind the stair-side lip so the capsule reaches landing height before touching
-    its edge. Navigation uses `_tread`, and interaction rays do not see the support surface.
+    The visual plinth remains a mesh. This 5 cm collider is on `LANDING_TOP_LAYER`, which the
+    player and Q both walk on, inset behind the stair-side lip so the capsule reaches landing
+    height before touching its edge. Navigation uses `_tread`, and interaction rays do not see
+    the support surface.
     """
     thickness = 0.05
     pos = (round((x_range[0] + x_range[1]) / 2.0, 4), round(top - thickness / 2.0, 4),
            round((z_range[0] + z_range[1]) / 2.0, 4))
     size = (round(x_range[1] - x_range[0], 3), thickness, round(z_range[1] - z_range[0], 3))
-    s.ramp(name, pos, size, (0, 0, 0), PLAYER_ONLY_LAYER)
+    s.ramp(name, pos, size, (0, 0, 0), LANDING_TOP_LAYER)
 
 
 def _ramp(s, name, steps, rise, run, x_range, z_range, axis, direction, start, base):
