@@ -941,6 +941,7 @@ def build() -> Scene:
     s.node("BackToContainerYard", "Interactables", instance=exit_scene,
            position=v3((TRUCK_TAIL_X + 0.8, 0.9, TRUCK_Z)), interact_id='&"port_back_to_container_yard"',
            prompt_key='"prompt.port_out"', radius="1.4", outline_paths='PackedStringArray("../../Truck/Box")',
+           support_paths='PackedStringArray("../../Truck")',
            destination_scene='"res://scenes/locations/container_yard/container_yard.tscn"',
            destination_spawn='&"FromPort"', destination_id='&"container_yard"')
     s.node("SeaLook", "Interactables", instance=look, position=v3((PIER_X, 1.0, PIER_END + 1.0)),
