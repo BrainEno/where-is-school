@@ -26,6 +26,7 @@ extends SceneTree
 ## settings file is backed up and restored.
 
 const Harness = preload("res://tests/test_harness.gd")
+const ReadLogReplacement = preload("res://tests/read_log_replacement_support.gd")
 
 const TIMEOUT_SECONDS := 260.0
 const SETTINGS_PATH := "user://settings.cfg"
@@ -81,6 +82,7 @@ func _run() -> void:
 	_check_read_log_file()
 	_check_read_log_damage()
 	_check_read_log_replacement()
+	_check_read_log_replacement_support()
 	_check_auto_rules()
 	_check_skip_rules()
 	_check_skip_hold_and_resume()
@@ -348,6 +350,17 @@ func _check_read_log_replacement() -> void:
 
 func _remove(target: String) -> void:
 	DirAccess.remove_absolute(target)
+
+
+## The cases of the read log's replacement that the checks above do not reach, in the
+## support file that owns them (#374).
+func _check_read_log_replacement_support() -> void:
+	var replacement := ReadLogReplacement.new()
+	replacement.log_dir = LOG_DIR
+	root.add_child(replacement)
+	replacement.run()
+	_failures.append_array(replacement.checks.failures)
+	replacement.queue_free()
 
 
 # --- B. playback ------------------------------------------------------------------------
