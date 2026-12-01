@@ -1681,6 +1681,167 @@
         }
       ]
     },
+    "q_walk_talk": {
+      "default_source": "observed",
+      "subjective": false,
+      "start": "qt_1",
+      "nodes": [
+        {
+          "id": "qt_1",
+          "speaker": "protagonist",
+          "text": "He walks half a pace behind your shoulder, neither hurrying nor hanging back - as if he measured the distance a while ago.",
+          "choices": [
+            {
+              "id": "care",
+              "text": "Been walking a while. Want me to carry your bag for a bit?",
+              "next": "qt_care"
+            },
+            {
+              "id": "tease",
+              "text": "Following me like this - won't people think we're in this together?",
+              "next": "qt_tease"
+            },
+            {
+              "id": "plan",
+              "text": "Where to next? If you've got a plan, say it now.",
+              "next": "qt_plan"
+            },
+            {
+              "id": "silent",
+              "text": "(You don't look back. You keep walking.)",
+              "next": "qt_silent"
+            }
+          ]
+        },
+        {
+          "id": "qt_care",
+          "speaker": "protagonist",
+          "text": "Been walking a while. Want me to carry your bag for a bit?",
+          "source": "observed",
+          "next": "qt_care_q"
+        },
+        {
+          "id": "qt_care_q",
+          "speaker": "q",
+          "text": "I can manage it. ... You're being oddly polite today. Alright, thanks - I'll carry yours next time.",
+          "next": "qt_end"
+        },
+        {
+          "id": "qt_tease",
+          "speaker": "protagonist",
+          "text": "Following me like this - won't people think we're in this together?",
+          "source": "observed",
+          "next": "qt_tease_q"
+        },
+        {
+          "id": "qt_tease_q",
+          "speaker": "q",
+          "text": "In it together, then. There's only the one road from the classroom to here anyway. Who's following whom is anyone's guess.",
+          "next": "qt_end"
+        },
+        {
+          "id": "qt_plan",
+          "speaker": "protagonist",
+          "text": "Where to next? If you've got a plan, say it now.",
+          "source": "observed",
+          "next": "qt_plan_q"
+        },
+        {
+          "id": "qt_plan_q",
+          "speaker": "q",
+          "text": "The playground first. ... If you'd rather go somewhere else, fine too - just say it a couple of steps ahead, so I can decide whether to change course.",
+          "next": "qt_end"
+        },
+        {
+          "id": "qt_silent",
+          "speaker": "protagonist",
+          "text": "(You don't look back. You keep walking.)",
+          "source": "observed",
+          "next": "qt_end"
+        },
+        {
+          "id": "qt_end",
+          "speaker": "q",
+          "text": "Then let's walk. Standing still, even the wind will beat us.",
+          "next": null,
+          "effects": [
+            {
+              "type": "set_flag",
+              "flag": "q_walk_talk_done",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "q_walk_talk_again": {
+      "default_source": "observed",
+      "subjective": false,
+      "start": "qta_1",
+      "nodes": [
+        {
+          "id": "qta_1",
+          "speaker": "protagonist",
+          "text": "He edges half a step closer, as if he has something to say.",
+          "choices": [
+            {
+              "id": "brief",
+              "text": "Not talking much today?",
+              "next": "qta_brief"
+            },
+            {
+              "id": "follow",
+              "text": "Still following me?",
+              "next": "qta_follow"
+            },
+            {
+              "id": "nod",
+              "text": "(You nod and keep walking.)",
+              "next": "qta_nod"
+            }
+          ]
+        },
+        {
+          "id": "qta_brief",
+          "speaker": "protagonist",
+          "text": "Not talking much today?",
+          "source": "observed",
+          "next": "qta_brief_q"
+        },
+        {
+          "id": "qta_brief_q",
+          "speaker": "q",
+          "text": "Thinking about something. ... Not that I can't talk - you go first.",
+          "next": "qta_end"
+        },
+        {
+          "id": "qta_follow",
+          "speaker": "protagonist",
+          "text": "Still following me?",
+          "source": "observed",
+          "next": "qta_follow_q"
+        },
+        {
+          "id": "qta_follow_q",
+          "speaker": "q",
+          "text": "It's on the way. The school is this big anyway.",
+          "next": "qta_end"
+        },
+        {
+          "id": "qta_nod",
+          "speaker": "protagonist",
+          "text": "(You nod and keep walking.)",
+          "source": "observed",
+          "next": "qta_end"
+        },
+        {
+          "id": "qta_end",
+          "speaker": "q",
+          "text": "Then let's go. You pick the direction, I'll watch the road.",
+          "next": null
+        }
+      ]
+    },
     "classroom_curtain_lesson": {
       "default_source": "observed",
       "subjective": false,

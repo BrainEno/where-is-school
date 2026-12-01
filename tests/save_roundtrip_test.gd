@@ -612,6 +612,39 @@ func _expect_companion_restored(main: Node, location_id: StringName) -> bool:
 			% [gap, where, _q_state(companion, player)]
 		)
 		ok = false
+	# Restoring the story must also restore the hotspots: Q walks with the player, so
+	# talking is on, asking along is off — and the two never overlap.
+	var talk := main.get_node_or_null("Companion/TalkQ") as Interactable
+	var ask := main.get_node_or_null("Companion/AskAlong") as Interactable
+	if talk == null or ask == null:
+		_failures.append("companion: the %s restore has no TalkQ or AskAlong." % where)
+		ok = false
+	else:
+		if not talk.can_interact():
+			_failures.append("companion: restored Q in the %s cannot be talked to." % where)
+			ok = false
+		if ask.can_interact():
+			_failures.append(
+				"companion: restored Q in the %s offers ask-along while following." % where
+			)
+			ok = false
+		if talk.can_interact() and ask.can_interact():
+			_failures.append(
+				"companion: restored Q in the %s has both Q hotspots live at once." % where
+			)
+			ok = false
+		if talk.can_interact() != companion.can_talk():
+			_failures.append(
+				"companion: TalkQ (%s) disagrees with can_talk() (%s) in the %s."
+				% [talk.can_interact(), companion.can_talk(), where]
+			)
+			ok = false
+		if ask.can_interact() != companion.can_ask_along():
+			_failures.append(
+				"companion: AskAlong (%s) disagrees with can_ask_along() (%s) in the %s."
+				% [ask.can_interact(), companion.can_ask_along(), where]
+			)
+			ok = false
 	return ok
 
 
@@ -713,6 +746,18 @@ func _expect_companion_hidden_by_authored_q(main: Node) -> void:
 		qs.size() == 1 and authored != null and qs[0] == String(authored.get_path()),
 		"companion: expected only the classroom's own Q on screen, found %d (%s)."
 		% [qs.size(), ", ".join(qs)]
+	)
+	# The hidden roaming Q takes both hotspots with it: the room's own Q is what the
+	# player can talk to, and the walk conversations are not on offer in here.
+	var talk := main.get_node_or_null("Companion/TalkQ") as Interactable
+	var ask := main.get_node_or_null("Companion/AskAlong") as Interactable
+	_expect(
+		talk != null and not talk.can_interact(),
+		"companion: the hidden roaming Q still offers talk in the classroom."
+	)
+	_expect(
+		ask != null and not ask.can_interact(),
+		"companion: the hidden roaming Q still offers ask-along in the classroom."
 	)
 	_companion_notes.append(
 		"classroom: joined %s, roaming Q visible %s, visible Qs %d (%s)"

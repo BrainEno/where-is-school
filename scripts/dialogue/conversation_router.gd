@@ -85,6 +85,16 @@ const ROUTES: Dictionary = {
 	# staircase. Same table, same rules.
 	# The companion only ever says one thing when asked along, and it is not advice.
 	&"q_ask_along": [{"conversation": &"q_ask_along", "requires": {}}],
+	# Talking to Q on the walk: the interactable only exists while Q is with the
+	# player outside the classroom, so the first exchange after joining is the
+	# longer one and every later talk is the shorter, familiar loop.
+	&"q_talk": [
+		{
+			"conversation": &"q_walk_talk_again",
+			"requires": {StoryFlags.Q_WALK_TALK_DONE: true},
+		},
+		{"conversation": &"q_walk_talk", "requires": {}},
+	],
 	# The walkway's optional activities. They are conversations rather than plain
 	# inspections because Q has something to say in them when it is there, and the
 	# `conditions` on those lines are content, not a special case in code.
