@@ -70,7 +70,8 @@ func _run() -> void:
 	var verdict: String
 	if dev_run:
 		await _verify_development_live_editor()
-		verdict = "ordinary development run installs, edits and releases the live line editor"
+		verdict = "ordinary development run installs, edits and releases the live line editor, " \
+			+ "with the unpaused line controls opening each edit from the dialogue"
 	elif imported:
 		await _verify_replacement()
 		verdict = "native chapter loads with authoring off"
@@ -314,11 +315,78 @@ func _verify_live_beyond_prologue() -> void:
 			+ "recovery run")
 
 
+## The everyday #395 shape, before any menu is opened: the mode is on and the game is
+## running with a line on screen, and the editing controls are already on the dialogue
+## itself - 「编辑」 in the line's corner, 「+」 after the option. Each one pauses
+## straight into the edit it names, and the layer stands down while the paused editor
+## owns the screen, then comes back when the line does.
+func _verify_unpaused_affordances() -> bool:
+	Harness.stage = "unpaused line controls on the presented dialogue"
+	var chip := _editor.find_child("ModeChip", true, false) as Label
+	var line_button := _editor.find_child("LineAffordance", true, false) as Button
+	if not _check.expect(chip != null and chip.is_visible_in_tree() and not paused,
+			"The mode chip is not standing in while the game runs"):
+		return false
+	if not _check.expect(line_button != null and line_button.is_visible_in_tree(),
+			"The presented line has no visible edit control (#395)"):
+		return false
+	if not _check.expect(not _panel._edit_line.is_valid(),
+			"The panel switched to author controls before the unpaused control was used"):
+		return false
+	# The band itself still belongs to the game: a plain click on the words is not
+	# a press of the corner control and must not pause anything.
+	await _tap(_panel.get_body_label(), MobileLayout.enabled)
+	_check.expect(not paused and not bool(_editor.call("is_editing")),
+		"A plain click on the band opened the editor")
+	await _tap(line_button, MobileLayout.enabled)
+	var body := _editor.find_child("InlineBody", true, false) as TextEdit
+	if not _check.expect(paused and bool(_editor.call("is_editing")) and body != null
+			and body.is_visible_in_tree() and not chip.is_visible_in_tree(),
+			"The line's edit control did not pause into the in-place text"):
+		return false
+	_press("ContinueGame")
+	if not _check.expect(not paused and line_button.is_visible_in_tree() and chip.is_visible_in_tree(),
+			"Closing the editor did not hand the line back to play"):
+		return false
+	var index := _runtime.get_available_choice_ids().find(OPTION)
+	if not _check.expect(index >= 0, "The stable option is no longer offered"):
+		return false
+	_panel.reveal_choice(index)
+	if not _check.expect(
+		await Harness.wait_until(func() -> bool: return not _panel._layout_dirty, 4.0),
+		"Choices did not settle for the + control"
+	):
+		return false
+	var plus := _editor.find_child("RoundAffordance_" + String(OPTION), true, false) as Button
+	if not _check.expect(plus != null and plus.is_visible_in_tree(),
+			"The presented option has no + control (#395)"):
+		return false
+	if MobileLayout.enabled:
+		_check.expect(
+			MobileLayout.safe_rect(plus).encloses(plus.get_global_rect())
+				and plus.size.y >= MobileLayout.hit_size(plus),
+			"The + control is outside the safe area or too small"
+		)
+	await _tap(plus, MobileLayout.enabled)
+	if not _check.expect(paused and _button("ApplyRound").is_visible_in_tree(),
+			"The + control did not pause into the next-round form"):
+		return false
+	_press("DiscardRound")
+	_check.expect(not _button("ApplyRound").is_visible_in_tree(),
+		"Discarding the round form left it on screen")
+	_press("ContinueGame")
+	return _check.expect(
+		not paused and plus.is_visible_in_tree() and line_button.is_visible_in_tree(),
+		"Closing the editor did not restore the unpaused controls"
+	)
+
+
 func _verify_development_live_editor() -> void:
 	if not _check.expect(root.get_node_or_null(^"StoryEditor") != null and _world.has_node(^"LiveStoryEditor"), "Development window did not install live editor"): return
 	_editor = _world.get_node(^"LiveStoryEditor")
 	_store = _editor.get("store")
-	if not await _start_student() or not await _open_editor() or not await _edit_line():
+	if not await _start_student() or not await _verify_unpaused_affordances() \
+			or not await _open_editor() or not await _edit_line():
 		return
 	var before := _world_snapshot()
 	if not await _edit_first_round(_choice(&"leave").duplicate(true)):
