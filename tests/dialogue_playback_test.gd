@@ -5,6 +5,8 @@ extends SceneTree
 ## A. `ReadLog` on its own: what counts as read (identity, language, edited text), options,
 ##    the file round trip, and every way the file can be wrong (not JSON, not ours, a newer
 ##    version, single bad entries), with the bytes kept and nothing written over a newer file.
+##    A replacement the platform refuses partway (#374) keeps a copy of the last written log,
+##    and a missing file is recovered from the temporary or backup copy on the next load.
 ## B. `DialoguePlayback` on its own, with a hand-driven clock: the auto pause and what holds
 ##    it (typing, options, backlog, a check), skip and each of its stops, tap against hold,
 ##    and auto coming back after skip.
@@ -42,6 +44,25 @@ var _backlog: BacklogPanel = null
 var _mode_events: Array = []
 
 
+## A read log whose renames can be made to fail the way a real replacement meets them (#374).
+## Only the two file operations a replacement uses are overridden; everything else is the game's.
+class FaultyLog extends ReadLog:
+	## Windows-like: renaming the new file onto an existing old file is refused.
+	var refuse_rename_onto_existing := false
+	## The new file cannot be put in place at all.
+	var refuse_new_file := false
+	## The old file cannot be put back after a failed replacement.
+	var refuse_restore := false
+
+	func _rename(from: String, to: String) -> Error:
+		if from == _temp_path() and to == path:
+			if refuse_new_file or (refuse_rename_onto_existing and FileAccess.file_exists(path)):
+				return ERR_FILE_CANT_WRITE
+		elif from == _backup_path() and to == path and refuse_restore:
+			return ERR_FILE_CANT_WRITE
+		return DirAccess.rename_absolute(from, to)
+
+
 func _initialize() -> void:
 	_had_settings = FileAccess.file_exists(SETTINGS_PATH)
 	if _had_settings:
@@ -59,6 +80,7 @@ func _run() -> void:
 	_check_read_log_rules()
 	_check_read_log_file()
 	_check_read_log_damage()
+	_check_read_log_replacement()
 	_check_auto_rules()
 	_check_skip_rules()
 	_check_skip_hold_and_resume()
@@ -241,6 +263,91 @@ func _check_read_log_damage() -> void:
 	var cleared := read_log.forget_all()
 	_expect(bool(cleared.get("ok", false)) and not read_log.is_read_only(),
 		"A: forgetting, which the player asks for, did not replace the newer file: %s" % str(cleared))
+
+
+## A replacement the platform refuses partway (#374). The file on disk is never left without a
+## copy of the last log that was written: a failed swap puts the old file back, and a swap that
+## could not put it back is recovered on the next load, from the verified temporary copy or
+## else from the backup.
+func _check_read_log_replacement() -> void:
+	var path := _log_path("swap")
+	var backup := "%s.bak" % path
+	var temp := "%s.tmp" % path
+	var first := ReadLog.new(path)
+	first.mark_read("conv:s/old", "en", "Old.")
+	_expect(bool(first.flush().get("ok", false)), "A: the first log was not written.")
+
+	# 1. Rename onto an existing file is refused: the old file is moved aside, the new one put in.
+	var refusing := FaultyLog.new(path)
+	refusing.load_file()
+	refusing.refuse_rename_onto_existing = true
+	refusing.mark_read("conv:s/new", "en", "New.")
+	var swapped := refusing.flush()
+	_expect(bool(swapped.get("ok", false)), "A: a refused direct rename was not worked round: %s" % str(swapped))
+	var swapped_log := ReadLog.new(path)
+	_expect(swapped_log.load_file() and swapped_log.is_read("conv:s/old", "en", "Old.")
+		and swapped_log.is_read("conv:s/new", "en", "New."),
+		"A: the log after a moved-aside swap lost a line.")
+	_expect(not FileAccess.file_exists(backup) and not FileAccess.file_exists(temp),
+		"A: a swap that succeeded left its backup or temporary file behind.")
+
+	# 2. The new file cannot take the old one's place: the old file goes back, the log stays dirty.
+	var before := FileAccess.get_file_as_string(path)
+	var stuck := FaultyLog.new(path)
+	stuck.load_file()
+	stuck.refuse_rename_onto_existing = true
+	stuck.refuse_new_file = true
+	stuck.mark_read("conv:s/later", "en", "Later.")
+	var failed := stuck.flush()
+	_expect(not bool(failed.get("ok", true)) and String(failed.get("error", "")) == "rename",
+		"A: a replacement that could not finish reported success: %s" % str(failed))
+	_expect(stuck.is_dirty(), "A: a failed replacement cleared the dirty flag.")
+	_expect(FileAccess.get_file_as_string(path) == before, "A: a failed replacement changed the file on disk.")
+	_expect(not FileAccess.file_exists(backup), "A: the old file was not put back after a failed swap.")
+	stuck.refuse_rename_onto_existing = false
+	stuck.refuse_new_file = false
+	_expect(bool(stuck.flush().get("ok", false)) and not stuck.is_dirty(), "A: the dirty log was not written on the retry.")
+	var retried := ReadLog.new(path)
+	_expect(retried.load_file() and retried.is_read("conv:s/later", "en", "Later."),
+		"A: the retried log did not hold the line that failed to save.")
+
+	# 3. The swap stops after the old file moved aside and cannot be put back: the new copy is
+	#    in the temporary file, the old one in the backup. The next load takes the new copy.
+	var crashed := FaultyLog.new(path)
+	crashed.load_file()
+	crashed.refuse_rename_onto_existing = true
+	crashed.refuse_new_file = true
+	crashed.refuse_restore = true
+	crashed.mark_read("conv:s/crash", "en", "Crash.")
+	_expect(not bool(crashed.flush().get("ok", true)), "A: a swap that could not be finished reported success.")
+	_expect(not FileAccess.file_exists(path) and FileAccess.file_exists(temp) and FileAccess.file_exists(backup),
+		"A: the stopped swap did not leave the new copy and the backup on disk.")
+	var recovered := ReadLog.new(path)
+	_expect(recovered.load_file(), "A: the log was not recovered from the temporary copy.")
+	_expect(recovered.is_read("conv:s/crash", "en", "Crash.") and recovered.is_read("conv:s/old", "en", "Old."),
+		"A: the recovered log is not the newest copy.")
+	_expect(recovered.is_dirty() and not recovered.problems.is_empty(),
+		"A: a recovered log was not marked for writing back and reported.")
+	_expect(bool(recovered.flush().get("ok", false)) and FileAccess.file_exists(path)
+		and not FileAccess.file_exists(temp) and not FileAccess.file_exists(backup),
+		"A: the recovered log was not written back to its own file.")
+
+	# 4. A partly written temporary file never shadows the good backup.
+	_remove(path)
+	var good := {"format": ReadLog.FORMAT, "version": ReadLog.VERSION,
+		"lines": {"conv:s/backup": {"en": ReadLog.fingerprint("Backup.")}}, "choices": []}
+	_write_text(backup, JSON.stringify(good))
+	_write_text(temp, "{ partly written")
+	var from_backup := ReadLog.new(path)
+	_expect(from_backup.load_file() and from_backup.is_read("conv:s/backup", "en", "Backup."),
+		"A: a partly written temporary file was used instead of the backup.")
+	_expect(from_backup.is_dirty(), "A: the log recovered from a backup was not marked dirty.")
+	_remove(backup)
+	_remove(temp)
+
+
+func _remove(target: String) -> void:
+	DirAccess.remove_absolute(target)
 
 
 # --- B. playback ------------------------------------------------------------------------

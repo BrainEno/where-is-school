@@ -1168,7 +1168,10 @@ the runtime now includes `choice_id` in each presented option for this.
 - **Where it lives:** `user://read_log.json`, *not* the save. New game, deleting the save
   and loading a save leave it alone. ADR 0005's single-slot save format is unchanged.
 - **The file:** `{format: "where-is-school/read-log", version: 1, lines, choices}`.
-- **Writes:** to a temporary file, read back and compared, then renamed into place. The
+- **Writes:** to a temporary file, read back and compared, then renamed into place. Where
+  the platform cannot rename over the old file, the old one is moved to `user://read_log.json.bak`
+  first and put back if the new file cannot take its place; a replacement that stops halfway is
+  recovered on the next load from the temporary copy, else from the backup (#374). The
   controller writes once per closed presentation and on quit, not once per line.
 - **Damage:** a file that is not JSON, not an object or not this format is copied to
   `read_log.broken.json` and the log starts empty. Single bad entries are dropped and
