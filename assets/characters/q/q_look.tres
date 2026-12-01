@@ -42,6 +42,7 @@ shader_parameter/pigment_value = 0.06
 shader_parameter/shade_tint = Color(0.6745, 0.6510, 0.6471, 1)
 shader_parameter/shadow_edge = -0.05
 shader_parameter/shadow_fill = 0.52
+shader_parameter/shadow_fill_lift = 0.45
 
 [sub_resource type="ShaderMaterial" id="m_q_mat_skinbody"]
 resource_name = "q_mat_skinbody (painted)"
@@ -64,6 +65,7 @@ shader_parameter/pigment_value = 0.06
 shader_parameter/shade_tint = Color(0.6745, 0.6510, 0.6471, 1)
 shader_parameter/shadow_edge = -0.05
 shader_parameter/shadow_fill = 0.52
+shader_parameter/shadow_fill_lift = 0.45
 
 [sub_resource type="ShaderMaterial" id="m_q_hands__q_mat_skinbody"]
 resource_name = "q_hands/q_mat_skinbody (painted)"
@@ -85,6 +87,7 @@ shader_parameter/pigment_value = 0.06
 shader_parameter/shade_tint = Color(0.6745, 0.6510, 0.6471, 1)
 shader_parameter/shadow_edge = -0.05
 shader_parameter/shadow_fill = 0.52
+shader_parameter/shadow_fill_lift = 0.45
 
 [sub_resource type="ShaderMaterial" id="m_q_head__q_mat_hair"]
 resource_name = "q_head/q_mat_hair (painted)"
@@ -350,6 +353,7 @@ shader_parameter/pigment_value = 0.06
 shader_parameter/shade_tint = Color(0.6745, 0.6510, 0.6471, 1)
 shader_parameter/shadow_edge = -0.05
 shader_parameter/shadow_fill = 0.52
+shader_parameter/shadow_fill_lift = 0.45
 
 [resource]
 script = ExtResource("1_look")
