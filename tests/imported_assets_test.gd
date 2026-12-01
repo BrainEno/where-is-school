@@ -130,7 +130,7 @@ const ASSETS: Array[Dictionary] = [
 		"file": "res://assets/models/protagonist/Protagonist_Character.glb",
 		"wrapper": "res://scenes/environment/characters/protagonist.tscn",
 		# 1.05 m wide because the arms rest in an A-pose (~35° out from the body).
-		"size": Vector3(1.0457, 1.7083, 0.3173),
+		"size": Vector3(1.0457, 1.7669, 0.3173),
 		"meshes": 9,
 		"surfaces": 15,
 		"model_base": 0.0,
@@ -139,7 +139,8 @@ const ASSETS: Array[Dictionary] = [
 		"shape": "",
 		"anchor_height": 1.2,
 		"note": "the player's protagonist (PR #118): 60-joint skin, A-pose arms, five embedded "
-			+ "clips the game does not play",
+			+ "clips the game does not play; height is the owner-restored spiked silhouette (1.7669 m, "
+			+ "see tests/head_v2_test.py), not the V4 1.708 m cut",
 	},
 	{
 		"name": "former protagonist",
