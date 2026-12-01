@@ -30,7 +30,9 @@ extends RefCounted
 ## never written back (`is_read_only()`), so running an older build cannot erase a newer
 ## build's memory. Writes go to a temporary file, are read back and compared, and only then
 ## replace the old file; on a failure the old file is left as it was and the log stays in
-## memory, marked dirty, for the next attempt.
+## memory, marked dirty, for the next attempt. Where the platform cannot rename over the old
+## file, the old one is moved aside first, and a replacement that stops halfway is recovered
+## from the temporary or backup copy on the next load (`_recovery_source`, #374).
 ##
 ## The log is small (an identity and a 16-character fingerprint per line the game has) and
 ## bounded (`MAX_LINES`, `MAX_CHOICES`) so a content history of renamed nodes cannot grow it
@@ -202,11 +204,16 @@ func load_file() -> bool:
 	_dirty = false
 	_read_only = false
 	_loaded = true
+	var source := path
+	var recovered := false
 	if not FileAccess.file_exists(path):
-		return true
-	var text := FileAccess.get_file_as_string(path)
+		source = _recovery_source()
+		if source.is_empty():
+			return true
+		recovered = true
+	var text := FileAccess.get_file_as_string(source)
 	if text.is_empty() and FileAccess.get_open_error() != OK:
-		_problem("%s could not be opened (error %d)" % [path, FileAccess.get_open_error()])
+		_problem("%s could not be opened (error %d)" % [source, FileAccess.get_open_error()])
 		return false
 	var json := JSON.new()
 	if json.parse(text) != OK:
@@ -236,6 +243,10 @@ func load_file() -> bool:
 		)
 	_read_lines(root.get("lines", {}))
 	_read_choices(root.get("choices", []))
+	if recovered:
+		# Nothing is lost by writing it back: the next flush puts it at `path`.
+		_problem("%s was missing; the log was recovered from %s" % [path, source])
+		_dirty = true
 	return true
 
 
@@ -244,7 +255,7 @@ func save_file() -> Dictionary:
 	if _read_only:
 		return {"ok": false, "error": "read_only", "detail": "%s belongs to a newer version" % path}
 	var bytes := JSON.stringify(_to_dictionary(), "", true).to_utf8_buffer()
-	var temp := "%s.tmp" % path
+	var temp := _temp_path()
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return _write_failed("open", FileAccess.get_open_error(), temp)
@@ -252,21 +263,80 @@ func save_file() -> Dictionary:
 	var error := file.get_error()
 	file.close()
 	if error != OK:
-		DirAccess.remove_absolute(temp)
+		_remove(temp)
 		return _write_failed("write", error, temp)
 	if FileAccess.get_file_as_bytes(temp) != bytes:
-		DirAccess.remove_absolute(temp)
+		_remove(temp)
 		return _write_failed("verify", ERR_FILE_CORRUPT, temp)
-	error = DirAccess.rename_absolute(temp, path)
-	if error != OK and FileAccess.file_exists(path):
-		# Some platforms refuse to rename onto an existing file. The old log is only a
-		# convenience, and the verified copy is already on disk, so it may go first.
-		DirAccess.remove_absolute(path)
-		error = DirAccess.rename_absolute(temp, path)
+	error = _swap_into_place(temp)
 	if error != OK:
 		return _write_failed("rename", error, path)
+	# The new log is in place; the old copy kept for a failed swap is no longer needed.
+	if FileAccess.file_exists(_backup_path()):
+		_remove(_backup_path())
 	_dirty = false
 	return {"ok": true, "written": true}
+
+
+## Puts the verified temporary file at `path`. On platforms that refuse to rename onto an
+## existing file, the old log is moved aside to the backup rather than deleted, so a
+## replacement that then fails can put it back (#374). Only when the old log cannot be put
+## back either does the backup stay where it is, and `load_file` recovers from it.
+func _swap_into_place(temp: String) -> Error:
+	var error := _rename(temp, path)
+	if error == OK or not FileAccess.file_exists(path):
+		return error
+	_remove(_backup_path())
+	error = _rename(path, _backup_path())
+	if error != OK:
+		return error
+	error = _rename(temp, path)
+	if error != OK:
+		_rename(_backup_path(), path)
+	return error
+
+
+func _temp_path() -> String:
+	return "%s.tmp" % path
+
+
+func _backup_path() -> String:
+	return "%s.bak" % path
+
+
+## The two file operations a replacement needs. They are methods only so that a test can
+## make them fail in the order a real replacement meets them; nothing else goes through them.
+func _rename(from: String, to: String) -> Error:
+	return DirAccess.rename_absolute(from, to)
+
+
+func _remove(target: String) -> Error:
+	return DirAccess.remove_absolute(target)
+
+
+## The file a missing log is recovered from, if there is one: the verified temporary copy of
+## a save that stopped before its swap finished, else the backup of a swap that stopped after
+## the old log was moved aside. Only a copy that reads as a read log is used, so a partly
+## written temporary file never shadows a good backup.
+func _recovery_source() -> String:
+	for candidate: String in [_temp_path(), _backup_path()]:
+		if FileAccess.file_exists(candidate) \
+				and _is_read_log_text(FileAccess.get_file_as_string(candidate)):
+			return candidate
+	return ""
+
+
+func _is_read_log_text(text: String) -> bool:
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return false
+	var data: Variant = json.data
+	if not data is Dictionary:
+		return false
+	var root: Dictionary = data
+	var version: Variant = root.get("version", null)
+	return String(root.get("format", "")) == FORMAT \
+		and (version is int or version is float) and int(version) >= 1
 
 
 func _to_dictionary() -> Dictionary:
