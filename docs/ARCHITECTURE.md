@@ -295,6 +295,14 @@ merely unlikely. It owns no dialogue: the "ask along" interaction is an ordinary
 `Interactable` with a `conversation_route`, so the same director that plays every
 other conversation plays that one.
 
+**Floors and steps: the same body as the player.** Q's capsule collides with the player's own
+collision mask, not with world geometry alone. A stair landing is on a separate layer (the
+porch landing in `front_yard.tscn` is layer 3, the flights are a layer-1 ramp), and the navigation
+mesh walks Q onto that landing. A body that does not collide with the landing has no floor there
+and falls through it into the stair block; that was the bug. The step-up is `BodyStepUp`, the
+rule the player uses, with Q climbing the same `max_step_height` the mesh promises
+(`agent_max_climb`). Proven by `tests/companion_stairs_test.gd` in the front yard.
+
 **Local avoidance.** Moving people are `CompanionAvoidance`'s (a `Refcounted`
 beside the controller) problem, not the map's: one shape query plus the `npc_actor`
 group per physics frame feed a keep-right side choice with hysteresis and a

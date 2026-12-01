@@ -28,11 +28,6 @@ signal path_rerouted
 ## `_stall_repaths_left`.
 const STALL_REPATHS_PER_WALK := 1
 
-## The step probe only lifts onto a near-horizontal tread. A continuous stair ramp is
-## already a walkable floor; treating its slope as a new step makes the body fight the
-## ramp contact and produces a visible vertical wobble.
-const STEP_UP_SURFACE_DOT := 0.985
-
 @export_category("Movement")
 @export_range(0.5, 12.0, 0.1) var move_speed: float = 3.6
 ## Speed while the sprint input is held. The model picks it up on its own: above
@@ -54,12 +49,6 @@ const STEP_UP_SURFACE_DOT := 0.985
 ## around a kerb the player could have stepped over. The mesh bakes on a 0.25 m grid, so
 ## the only values that survive the bake are multiples of it, and 0.25 m is one voxel.
 @export_range(0.0, 0.6, 0.01) var max_step_height: float = 0.25
-## How far past the body's own radius the step probe looks for the surface it is about to
-## step onto. A capsule stops when its *edge* touches the step, so the step's face is one
-## radius away from the origin: a probe shorter than the radius always lands on the surface
-## the body is already standing on, and the step-up never fires. The old probe was a fixed
-## 0.30 m against a 0.35 m radius, which is why every kerb in the game was a wall.
-const STEP_PROBE_MARGIN := 0.15
 
 @export_category("Camera")
 ## The rig that frames this body. The offset, the field of view and the aim angle
@@ -89,6 +78,7 @@ const CROUCH_BLEND_SECONDS := 0.25
 const HIP_RISE_KEYS: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.467, 0.78), Vector2(1.0, 1.0)]
 const SEATED_CHAIR_GROUP := &"seated_chair"
 const SeatMotion = preload("res://scripts/actors/player/classroom_seat_motion.gd")
+const BodyStepUp = preload("res://scripts/actors/body_step_up.gd")
 
 ## The input action that asks for `jog_speed`.
 const SPRINT_ACTION := &"sprint"
@@ -197,17 +187,10 @@ func get_character_animator() -> CharacterVisualAnimation:
 	return _character_animator
 
 
-## The radius of the capsule the character is standing in, read once: it is what decides
-## where the step probe has to look, and it is a property of the scene, not of the frame.
+## The radius of the capsule the character is standing in, read once. The rule itself is
+## `BodyStepUp`'s, shared with Q.
 func _measure_body_radius() -> float:
-	for child in get_children():
-		var shape_node := child as CollisionShape3D
-		if shape_node == null or shape_node.disabled:
-			continue
-		var capsule := shape_node.shape as CapsuleShape3D
-		if capsule != null:
-			return capsule.radius
-	return 0.4
+	return BodyStepUp.measure_capsule_radius(self)
 
 
 func _physics_process(delta: float) -> void:
@@ -439,39 +422,10 @@ func _track_steps(travelled: float) -> void:
 	_play_world_sound("play_step")
 
 
-## Lifts the body onto a low step instead of letting it press against one.
-##
-## Only when the body is on the floor, moving, and actually blocked: the block has to
-## be low enough to step over (a kerb, a threshold) and there has to be room above it.
-## Anything taller — a desk, a wall — still stops the character. The probe uses the
-## body's collision mask and only accepts a horizontal tread: a smooth ramp is already
-## walkable and must not be repeatedly lifted by this curb helper.
+## Lifts the body onto a low step instead of letting it press against one. The rule is
+## shared with Q (`BodyStepUp`): same climb, same probe, same tread test.
 func _try_step_up(motion: Vector3) -> void:
-	if max_step_height <= 0.0 or not is_on_floor() or motion.length() < 0.0001:
-		return
-	if not test_move(global_transform, motion):
-		return
-	var raised := global_transform.translated(Vector3.UP * max_step_height)
-	if test_move(raised, motion):
-		return
-	# Past the body's edge, not from the middle of it: see `STEP_PROBE_MARGIN`.
-	var reach := maxf(_body_radius + STEP_PROBE_MARGIN, motion.length() + STEP_PROBE_MARGIN)
-	var ahead := motion.normalized() * reach
-	var from := global_position + Vector3.UP * max_step_height + ahead
-	var query := PhysicsRayQueryParameters3D.create(
-		from, from - Vector3.UP * max_step_height * 2.0, collision_mask
-	)
-	query.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return
-	var hit_normal: Vector3 = hit.get("normal", Vector3.UP)
-	if hit_normal.dot(Vector3.UP) < STEP_UP_SURFACE_DOT:
-		return
-	var rise := float(hit["position"].y) - global_position.y
-	if rise <= 0.02 or rise > max_step_height:
-		return
-	global_position.y += rise + 0.01
+	BodyStepUp.try_lift(self, motion, max_step_height, _body_radius)
 
 
 func _update_visual_facing(delta: float) -> void:

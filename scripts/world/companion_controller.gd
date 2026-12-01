@@ -16,6 +16,10 @@ extends CharacterBody3D
 ##   a desk, a fence or a wall instead of through it;
 ## - is a `CharacterBody3D`, so even a route that is wrong cannot push Q through
 ##   solid geometry — the body stops against the wall and the stall watchdog notices;
+## - stands on exactly the floors the player stands on, and climbs exactly the steps the
+##   navigation mesh promises (`max_step_height`, the same rule as the player's). A stair
+##   landing is a floor the mesh walks onto; a body that cannot collide with it falls
+##   through it, which is how Q used to sink into the porch steps;
 ## - stops when the player stops, and looks around rather than staring;
 ## - steps aside for people in the way — the player walking back into Q, a walker
 ##   crossing the path — and stands rather than pushing when there is no room; the
@@ -32,8 +36,10 @@ extends CharacterBody3D
 ## The parts are kept apart on purpose:
 ##
 ## - **appearance** — the `NpcActor` child (`Actor`), which only turns and is drawn;
-## - **collision** — this body's capsule, on its own layer (4) so the player's ground
-##   picking and line-of-sight probes do not mistake Q for a wall or for floor;
+## - **collision** — this body's capsule, on its own layer so the player's ground picking
+##   and line-of-sight probes do not mistake Q for a wall or for floor. What it *collides
+##   with* is the player's own mask (`_walk_collision_mask()`), so the two bodies agree on
+##   what is floor. The step-up is `BodyStepUp`, shared with the player;
 ## - **navigation and movement** — map path queries plus `move_and_slide()`, both here,
 ##   both written once;
 ## - **avoidance** — `CompanionAvoidance`, the local steering around moving people: it
@@ -48,6 +54,8 @@ extends CharacterBody3D
 ##   above it in `main.tscn`), so the `location_entered` that would have shown Q has already
 ##   fired by then. The flag is the only thing a save keeps about Q; the node state is
 ##   rebuilt from it here and is never serialised.
+
+const BodyStepUp = preload("res://scripts/actors/body_step_up.gd")
 
 signal joined()
 signal waiting_changed(waiting: bool)
@@ -103,6 +111,10 @@ const YIELD_CLOSING_SPEED := 0.3
 @export_range(0.5, 3.0, 0.1) var yield_distance: float = 1.4
 
 @export_category("Navigation")
+## How tall a step Q walks up. This is the same number as the player's `max_step_height` and
+## the navigation mesh's `agent_max_climb`: Q's route is planned with that climb, so Q has to be
+## able to take it. A kerb on the route used to be a wall for Q alone.
+@export_range(0.0, 0.6, 0.01) var max_step_height: float = 0.25
 ## The route to the player is rebuilt at most this often. Walking does not need a new
 ## route every frame, and asking for one every frame is wasted work in every language.
 @export_range(0.05, 2.0, 0.05) var repath_interval: float = 0.4
@@ -122,6 +134,10 @@ const YIELD_CLOSING_SPEED := 0.3
 ## Which physics layer the body occupies. Layer 4 is not world geometry, so the
 ## navigation bake, the ground pick and the line-of-sight probe all ignore it.
 @export_flags_3d_physics var body_collision_layer: int = 4
+## What Q collides with while the player is not there to ask. With a player it is the player's
+## own collision mask, so Q stands on the same floors the player does. The default is that mask
+## as shipped in `player.tscn`: world geometry (layer 1) and the raised stair landings (layer 3).
+@export_flags_3d_physics var walk_collision_mask: int = 5
 
 var _player: Node3D = null
 var _host: LocationHost = null
@@ -153,6 +169,8 @@ var _last_repath_player_position: Vector3 = Vector3.ZERO
 var _stall_elapsed := 0.0
 var _no_route_elapsed := 0.0
 var _last_body_position: Vector3 = Vector3.ZERO
+## The radius of Q's capsule, read once in `_ready()`. Used by the shared step-up.
+var _body_radius: float = 0.4
 ## True once the current location can answer a path query. Q does not walk on a map
 ## that has not finished loading.
 var _navigation_ready := false
@@ -188,6 +206,7 @@ func _ready() -> void:
 		# Q's walk and idle come from this body's velocity, exactly as the player's do.
 		_actor.get_character_animator().bind_body(self)
 	_last_body_position = global_position
+	_body_radius = BodyStepUp.measure_capsule_radius(self)
 	_refresh_visibility(null)
 	_restore_from_story()
 
@@ -601,6 +620,8 @@ func _apply_movement(direction: Vector3, delta: float) -> void:
 		velocity.y -= gravity * delta
 	elif velocity.y < 0.0:
 		velocity.y = 0.0
+	var step_motion := Vector3(velocity.x, 0.0, velocity.z) * delta
+	BodyStepUp.try_lift(self, step_motion, max_step_height, _body_radius)
 	move_and_slide()
 	_watch_progress(delta)
 
@@ -902,6 +923,16 @@ func _settle_after_transition() -> void:
 	_last_body_position = snapped
 
 
+## The floors Q collides with: the player's own mask, so a stair landing the player stands on
+## is a landing Q stands on too. Applied whenever Q is shown (each location change), so a
+## change to the player's mask is picked up at the next change of room.
+func _walk_collision_mask() -> int:
+	var player_body := _player as CollisionObject3D
+	if player_body != null:
+		return player_body.collision_mask
+	return walk_collision_mask
+
+
 ## Q is visible only where it belongs: joined, and not standing in a location that
 ## already has its own authored Q.
 func _refresh_visibility(location: LocationRoot) -> void:
@@ -913,7 +944,7 @@ func _refresh_visibility(location: LocationRoot) -> void:
 	# A hidden Q is not a wall either: the body leaves the collision world entirely, so
 	# nothing the player does can bump into an invisible classmate.
 	collision_layer = body_collision_layer if should_show else 0
-	collision_mask = 1
+	collision_mask = _walk_collision_mask()
 	_catching_up = false
 	_moving = false
 	_stuck = false
