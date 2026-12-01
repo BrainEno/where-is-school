@@ -31,6 +31,10 @@ extends SceneTree
 ##    order `game_session.gd` documents, and the next boot proves it: no old flag, no old
 ##    knowledge entry, no old room, no old dice seed, and the prologue starts at the wake.
 ##    An unreadable save's quarantined copy survives; the old world cannot write it back.
+##    A refused new game - leftover files or a staged copy that cannot be removed - stops
+##    before the irreversible discard and keeps the old run byte for byte, even when the
+##    put-back also fails (#373); a committed one leaves nothing beside the save for the
+##    next boot to "recover".
 ## 7. **Settings survive a restart** without touching `[display] locale`, and a damaged
 ##    controls section falls back to the defaults instead of leaving actions unbound.
 ##
@@ -74,7 +78,9 @@ const SAVE_PATH := "user://save.json"
 const USER_DIR := "user://"
 
 
-## The real file layer, with the calls a case names made to fail.
+## The real file layer, with the calls a case names made to fail - by call index, or by a
+## fragment of the path when the case must hit one file whatever order the transaction
+## reaches it in.
 ##
 ## A new game's first act is moving the save aside, and the only interesting failure is the
 ## one that happens *there*, halfway through — which no test can ask a real disk to produce.
@@ -82,6 +88,9 @@ const USER_DIR := "user://"
 class FaultyIO:
 	var fail_renames: Array = []
 	var fail_removes: Array = []
+	## Fragments matched against the path being renamed (its `from`) or removed.
+	var fail_rename_paths: Array = []
+	var fail_remove_paths: Array = []
 	var renames := 0
 	var removes := 0
 	var renamed: Array = []
@@ -105,7 +114,7 @@ class FaultyIO:
 		var index := renames
 		renames += 1
 		renamed.append([from, to])
-		if fail_renames.has(index):
+		if fail_renames.has(index) or _named(fail_rename_paths, from):
 			return ERR_FILE_CANT_WRITE
 		var dir := DirAccess.open(USER_DIR)
 		if dir == null:
@@ -115,12 +124,18 @@ class FaultyIO:
 	func remove(path: String) -> int:
 		var index := removes
 		removes += 1
-		if fail_removes.has(index):
+		if fail_removes.has(index) or _named(fail_remove_paths, path):
 			return ERR_FILE_CANT_WRITE
 		var dir := DirAccess.open(USER_DIR)
 		if dir == null:
 			return DirAccess.get_open_error()
 		return dir.remove(path)
+
+	func _named(fragments: Array, path: String) -> bool:
+		for fragment: String in fragments:
+			if path.contains(fragment):
+				return true
+		return false
 
 	func list() -> PackedStringArray:
 		var dir := DirAccess.open(USER_DIR)
@@ -215,8 +230,11 @@ func _run() -> void:
 		await _check_entry_points_share_the_flow()
 		await _check_new_game_keeps_everything_when_the_save_cannot_move()
 		await _check_new_game_rolls_back_when_staged_save_cannot_be_removed()
+		await _check_new_game_refuses_when_a_stray_cannot_be_removed()
+		await _check_new_game_keeps_the_original_when_rollback_fails()
 		await _check_new_game_rolls_back_when_the_opening_cannot_load()
 		await _check_new_game_ignores_a_second_click()
+		await _check_committed_new_game_leaves_nothing_to_recover()
 		await _check_settings_persist(settings)
 	Harness.clear_session_state(self)
 	Harness.finish(
@@ -1329,6 +1347,149 @@ func _check_new_game_rolls_back_when_staged_save_cannot_be_removed() -> void:
 	_expect(_save_strays().is_empty(), "%s: rollback left staged files %s." % [_case_label, str(_save_strays())])
 
 
+## An extra backup of the run being replaced cannot be removed. The new game must stop
+## *before* the staged copy - the sole original left - is discarded: a leftover `.bak` or
+## `.staged` beside an empty save path is exactly what `recover_pending_swap()` restores as
+## the run the player chose to end the first moment this run quits before its first
+## checkpoint (#373). The old run must survive the refusal byte for byte, and the stuck
+## backup must not become a second save to offer.
+func _check_new_game_refuses_when_a_stray_cannot_be_removed() -> void:
+	_case_label = "a stray backup that cannot be removed"
+	Harness.stage = _case_label
+	var world := await _make_saved_world()
+	var save := root.get_node_or_null(^"Save")
+	var session := root.get_node_or_null(^"Session")
+	if world == null or save == null or session == null:
+		_failures.append("%s: the fixture could not be built." % _case_label)
+		return
+	var stray := _seed_stray("doomed")
+	var stray_name := stray.get_file()
+	var before := FileAccess.get_file_as_bytes(SAVE_PATH)
+	var flags_before: Dictionary = _game_state.get_snapshot()
+	var entries_before: int = _narrative.get_entries().size()
+	var failures: Array = []
+	var on_failed := func(report: Dictionary) -> void: failures.append(report)
+	session.connect("new_game_failed", on_failed)
+	var faults := FaultyIO.new()
+	faults.fail_remove_paths = ["doomed"]
+	save.set("io", faults)
+	var report: Dictionary = await session.call("start_new_game", world)
+	save.set("io", null)
+	session.disconnect("new_game_failed", on_failed)
+
+	_expect(
+		not bool(report.get("ok", true)),
+		"%s: a new game committed although the player's confirm could not erase everything: %s"
+			% [_case_label, str(report)]
+	)
+	_expect(
+		String(report.get("reason", "")) == "strays_discard_failed",
+		"%s: the failure reason was '%s'." % [_case_label, report.get("reason")]
+	)
+	_expect(failures.size() == 1, "%s: new_game_failed was not emitted exactly once." % _case_label)
+	_expect(FileAccess.file_exists(SAVE_PATH), "%s: the previous save was not restored." % _case_label)
+	_expect(
+		FileAccess.get_file_as_bytes(SAVE_PATH) == before,
+		"%s: restored save bytes differ from the original." % _case_label
+	)
+	_expect(_game_state.get_snapshot() == flags_before, "%s: story flags were not restored." % _case_label)
+	_expect(_narrative.get_entries().size() == entries_before, "%s: the knowledge log was not restored." % _case_label)
+	_expect(
+		not FileAccess.file_exists(String(report.get("staged_path", ""))),
+		"%s: rollback left the staged copy %s behind." % [_case_label, report.get("staged_path")]
+	)
+	# The stuck backup is still there - nothing lied about removing it - and it is the only
+	# file beside the save.
+	_expect(
+		_save_strays() == PackedStringArray([stray_name]),
+		"%s: the refusal left %s beside the save." % [_case_label, str(_save_strays())]
+	)
+	await _frames(4)
+	_expect(
+		current_scene is TitleScreen,
+		"%s: rollback did not leave a usable title screen (%s)."
+			% [_case_label, current_scene.name if current_scene != null else "nothing"]
+	)
+	_expect(not bool(session.call("is_starting_new_game")), "%s: Session remained busy after rollback." % _case_label)
+	# The next boot: the run the player kept is the save, not a revived discard.
+	_expect(bool(save.call("has_save")), "%s: the save is gone after a refused new game." % _case_label)
+	_expect(
+		FileAccess.get_file_as_bytes(SAVE_PATH) == before,
+		"%s: the boot no longer sees the save the refusal restored." % _case_label
+	)
+	_erase(stray)
+	Harness.clear_session_state(self)
+
+
+## The stray cleanup refuses and then the rollback cannot put the staged copy back either.
+## The original must still be on disk under the name the report gives - the rollback may
+## not destroy it - and the recovery entry must find it once the disk accepts renames
+## again, so interrupted-swap recovery keeps working (#373: cover rollback failure).
+##
+## The blocking leftover is a `.tmp`: only `.bak`/`.staged` files are recovery candidates,
+## and this case is about the rollback, not about which candidate a recovery picks.
+func _check_new_game_keeps_the_original_when_rollback_fails() -> void:
+	_case_label = "a refused new game whose rollback also fails"
+	Harness.stage = _case_label
+	var world := await _make_saved_world()
+	var save := root.get_node_or_null(^"Save")
+	var session := root.get_node_or_null(^"Session")
+	if world == null or save == null or session == null:
+		_failures.append("%s: the fixture could not be built." % _case_label)
+		return
+	var stray := _seed_stray("stuck", ".tmp")
+	var before := FileAccess.get_file_as_bytes(SAVE_PATH)
+	var failures: Array = []
+	var on_failed := func(report: Dictionary) -> void: failures.append(report)
+	session.connect("new_game_failed", on_failed)
+	var faults := FaultyIO.new()
+	faults.fail_remove_paths = ["stuck"]
+	# Rename #0 moves the save aside; #1 is the rollback's put-back, which this case breaks.
+	# The recovery entry runs below with the faults cleared - a later boot, disk healed.
+	faults.fail_renames = [1]
+	save.set("io", faults)
+	var report: Dictionary = await session.call("start_new_game", world)
+	save.set("io", null)
+	session.disconnect("new_game_failed", on_failed)
+
+	_expect(not bool(report.get("ok", true)), "%s: the new game committed: %s" % [_case_label, str(report)])
+	_expect(
+		String(report.get("reason", "")) == "strays_discard_failed",
+		"%s: the failure reason was '%s'." % [_case_label, report.get("reason")]
+	)
+	_expect(failures.size() == 1, "%s: new_game_failed was not emitted exactly once." % _case_label)
+	var rollback := Array(report.get("rollback", PackedStringArray()))
+	_expect(
+		rollback.has("save_restore_failed"),
+		"%s: the failed put-back was not reported: %s" % [_case_label, str(rollback)]
+	)
+	var staged_path := String(report.get("staged_path", ""))
+	_expect(
+		not staged_path.is_empty() and String(report.get("recovery_path", "")) == staged_path,
+		"%s: the report does not name where the original is: %s" % [_case_label, str(report)]
+	)
+	# The original survives the failed rollback where the report says it is.
+	_expect(
+		FileAccess.file_exists(staged_path) and FileAccess.get_file_as_bytes(staged_path) == before,
+		"%s: the original did not survive the failed rollback at %s." % [_case_label, staged_path]
+	)
+	_expect(not FileAccess.file_exists(SAVE_PATH), "%s: a failed put-back half-restored anyway." % _case_label)
+	# The next boot, when the disk works again: the recovery entry puts the original back.
+	_expect(bool(save.call("has_save")), "%s: the recovery entry did not find the original." % _case_label)
+	_expect(
+		FileAccess.get_file_as_bytes(SAVE_PATH) == before,
+		"%s: the recovered bytes differ from the original." % _case_label
+	)
+	await _frames(4)
+	_expect(
+		current_scene is TitleScreen,
+		"%s: the player was left on %s."
+			% [_case_label, current_scene.name if current_scene != null else "nothing"]
+	)
+	_erase(stray)
+	Harness.clear_session_state(self)
+
+
 func _check_new_game_rolls_back_when_the_opening_cannot_load() -> void:
 	_case_label = "a new game whose opening cannot load"
 	Harness.stage = _case_label
@@ -1430,6 +1591,66 @@ func _check_new_game_ignores_a_second_click() -> void:
 	Harness.clear_session_state(self)
 
 
+## The other half of the promise: a new game that committed leaves nothing beside the save
+## path, so a run that quits before its first checkpoint cannot be "recovered" on the next
+## boot - not the staged copy, not a backup of the run the player chose to end (#373:
+## leaving before the first checkpoint).
+func _check_committed_new_game_leaves_nothing_to_recover() -> void:
+	_case_label = "a committed new game before the first checkpoint"
+	Harness.stage = _case_label
+	var world := await _make_saved_world()
+	var save := root.get_node_or_null(^"Save")
+	var session := root.get_node_or_null(^"Session")
+	if world == null or save == null or session == null:
+		_failures.append("%s: the fixture could not be built." % _case_label)
+		return
+	_seed_stray("oldcrash")
+	var report: Dictionary = await session.call("start_new_game", world, false)
+
+	_expect(
+		bool(report.get("ok", false)),
+		"%s: the new game did not commit: %s" % [_case_label, str(report)]
+	)
+	_expect(
+		bool(report.get("staged_removed", false)),
+		"%s: the staged copy was not removed." % _case_label
+	)
+	_expect(_save_strays().is_empty(), "%s: a committed new game left %s behind." % [
+		_case_label, str(_save_strays())
+	])
+	_expect(
+		not FileAccess.file_exists(SAVE_PATH),
+		"%s: a checkpoint appeared although the run never saved." % _case_label
+	)
+	# The next boot: no save at all - and nothing beside the path to resurrect one from.
+	_expect(
+		not bool(save.call("has_save")),
+		"%s: a discarded run was recovered for a new game that never saved." % _case_label
+	)
+	Harness.clear_session_state(self)
+
+
+## Writes a leftover of an earlier run beside the save, the kind `discard_strays` clears
+## (`kind` is `.bak`, or `.tmp` when a case must keep recovery out of the way). The label
+## makes the name unique, so FaultyIO can refuse this one file by name.
+func _seed_stray(label: String, kind: String = ".bak") -> String:
+	var path := "%s.%s%s" % [SAVE_PATH, label, kind]
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string("a leftover of a run that ended")
+		file.close()
+	_expect(FileAccess.file_exists(path), "%s: the leftover %s was not written." % [_case_label, path])
+	return path
+
+
+## Removes `path` with the real file layer, so one case's stuck file cannot become the
+## next case's surprise.
+func _erase(path: String) -> void:
+	var dir := DirAccess.open(USER_DIR)
+	if dir != null and FileAccess.file_exists(path):
+		dir.remove(path)
+
+
 ## Every file the save system may leave beside the save, by name.
 func _save_strays() -> PackedStringArray:
 	var found := PackedStringArray()
@@ -1459,7 +1680,7 @@ func _expect_fresh_boot(
 		expected += "state_cleared,verified,"
 		if session_enters_world:
 			expected += "scene_entered,"
-		expected += "staged_discarded,writes_released,committed"
+		expected += "strays_discarded,staged_discarded,writes_released,committed"
 		var steps := ",".join(report.get("steps", PackedStringArray()))
 		_expect(
 			steps == expected,
