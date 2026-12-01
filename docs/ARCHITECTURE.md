@@ -314,6 +314,10 @@ stand on the same floors and take the same steps. Three layers carry that:
   sit on layer 6 (value 32). Outside the navigation bake (mask 25), the occluder (9),
   the ground pick (1) and the companion avoidance query (1|4), so the landing does not
   change any of those answers. The player's mask is 37 (1|4|32) and Q's is 33 (1|32).
+- **The walkable top covers the navigation tread's footprint.** The mesh walks on the tread,
+  so the body must have a floor everywhere the tread is. A gap between the top and the ramp's
+  upper end (0.3 m on the residence and street stairs before this change) is a place the mesh
+  promises and the body cannot stand.
 - **Q's mask is the single source of truth** `walk_collision_mask` in
   `companion_controller.gd`; nothing else writes it at runtime (the old hardcoded `1`
   in `_refresh_visibility()` silently dropped the landing floor).

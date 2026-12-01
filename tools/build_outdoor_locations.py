@@ -599,7 +599,9 @@ def build_street():
     s.box("StairLanding", (10.5, 0.8, -35.8), (4.0, 1.6, 2.4), "concrete", body=False)
     # The player collider starts 30 cm behind the visible lip: the capsule reaches the
     # landing height before its radius finds this edge; the bake tread still reaches the lip.
-    _landing_surface(s, "StairLandingSurface", (8.5, 12.5), (-37.0, -34.9), 1.6)
+    # The physical top covers the tread's footprint (z to -34.6): the ramp's top edge is there,
+    # and a 0.3 m gap between it and the top made the mesh walkable where the body had no floor.
+    _landing_surface(s, "StairLandingSurface", (8.5, 12.5), (-37.0, -34.6), 1.6)
     _tread(s, "StairLandingTread", (8.5, 12.5), (-37.0, -34.6), 1.6)
     for step in range(0, flight["steps"], 3):
         s.box(f"StairPost_{step}",
@@ -1102,7 +1104,9 @@ def build_residential():
     _ramp(s, "StairRamp", flight["steps"], flight["rise"], flight["run"], (-11.0, -8.8), None,
           "z", -1, flight["start"], 0.0)
     s.box("StairLanding", (-9.9, 0.9, -13.55), (2.2, 1.8, 2.4), "concrete", body=False)
-    _landing_surface(s, "StairLandingSurface", (-11.0, -8.8), (-14.75, -12.65), 1.8)
+    # Covers the tread's footprint (z to -12.35), up to the top end of the ramp: the 0.3 m gap
+    # this used to leave is where a body walking down the residence stair stopped.
+    _landing_surface(s, "StairLandingSurface", (-11.0, -8.8), (-14.75, -12.35), 1.8)
     _tread(s, "StairLandingTread", (-11.0, -8.8), (-14.75, -12.35), 1.8)
     for step in range(0, flight["steps"], 3):
         s.box(f"StairPost_{step}",

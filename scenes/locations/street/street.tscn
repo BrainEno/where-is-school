@@ -1106,7 +1106,7 @@ size = Vector3(0.055, 0.9, 0.028)
 size = Vector3(4.0, 0.1, 4.7007)
 
 [sub_resource type="BoxShape3D" id="RampShape_1"]
-size = Vector3(4.0, 0.05, 2.1)
+size = Vector3(4.0, 0.05, 2.4)
 
 [sub_resource type="BoxShape3D" id="RampShape_2"]
 size = Vector3(4.0, 0.1, 2.4)
@@ -3049,7 +3049,7 @@ rotation = Vector3(0.347317, 0, 0)
 shape = SubResource("RampShape_0")
 
 [node name="StairLandingSurface" type="StaticBody3D" parent="."]
-position = Vector3(10.5, 1.575, -35.95)
+position = Vector3(10.5, 1.575, -35.8)
 rotation = Vector3(0, 0, 0)
 collision_layer = 32
 
