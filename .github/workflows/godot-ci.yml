@@ -702,7 +702,7 @@ jobs:
           measured () {
             local name="$1"; shift
             echo "=== ${name}"
-            timeout 420 "$@" > "ci-logs/${name}.log" 2>&1
+            timeout -k 15 420 "$@" > "ci-logs/${name}.log" 2>&1
             local code=$?
             cat "ci-logs/${name}.log"
             codes="${codes}${name}=${code} "

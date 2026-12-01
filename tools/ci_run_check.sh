@@ -46,7 +46,10 @@ run_check () {
   local log_path="${CI_LOG_DIR:-ci-logs}/${name}.log"
   mkdir -p "$(dirname "${log_path}")"
   echo "=== ${name}: $*"
-  timeout "${limit}" "$@" > "${log_path}" 2>&1
+  # `-k` escalates to SIGKILL if the check ignores SIGTERM. Without it a hung process that
+  # traps TERM never returns, and the job runs until its own limit cancels it: that is how
+  # one run of PR #468 ended.
+  timeout -k 15 "${limit}" "$@" > "${log_path}" 2>&1
   local code=$?
   tail -n 30 "${log_path}"
   echo "--- exit ${code}"

@@ -106,6 +106,17 @@ timeout_case () {
 timeout_case "a check that hangs is an explicit timeout" bash -c 'sleep 5'
 timeout_case "a check that prints PASS and then hangs is still a timeout" \
   bash -c 'printf "PASS: early\n"; sleep 5'
+# A check that ignores SIGTERM is still stopped: `timeout -k` escalates to SIGKILL. Without
+# it this case never returns, which is the failure mode that cancelled a CI job.
+SIGTERM_START=$(date +%s)
+timeout_case "a check that ignores SIGTERM is still stopped" \
+  bash -c 'trap "" TERM; sleep 30'
+# The child sleeps 30 s, so a stop that waited for it would still read as a timeout. The
+# bound is what shows that SIGKILL arrived: the grace period is 15 s.
+if [ $(( $(date +%s) - SIGTERM_START )) -ge 25 ]; then
+  echo "FAIL: a check that ignores SIGTERM was not killed within the grace period"
+  failures=$((failures + 1))
+fi
 
 CURRENT_NAME=import
 expect "the import pass keeps its exception even when it hits its limit" pass \
