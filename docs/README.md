@@ -19,7 +19,7 @@
 | [archive/full-code-review.md](archive/full-code-review.md) | 评审报告的历史仓库侧索引 | 历史/归档 | 文档 Agent | 2026-11-17 | 由 [README.md](README.md)、[MODULE_INDEX.md](MODULE_INDEX.md) 与 [ADR 0004](adr/0004-art-direction.md) 取代；基线 f027f35 |
 | [AGENT_EVALUATION.md](AGENT_EVALUATION.md) | 编码 Agent 的公平比较与选型协议 | 现行 | 仓库所有者 | 2026-11-17 | 与 [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md) 配套使用 |
 | [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md) | 强制协作、证据与合并边界规则 | 现行 | 仓库所有者 | 2026-11-17 | 唯一入口是 [AGENTS.md](../AGENTS.md)；文档状态入口是本页 |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | 运行时模块边界与交互规则 | 现行 | 工程 Agent | 2026-11-18 | 全局类型见 [MODULE_INDEX.md](MODULE_INDEX.md)，离线诊断见 §7c |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 运行时模块边界与交互规则 | 现行 | 工程 Agent | 2026-12-01 | 全局类型见 [MODULE_INDEX.md](MODULE_INDEX.md)，离线诊断见 §7c |
 | [ART_BIBLE.md](ART_BIBLE.md) | 英文美术方向源文档 | 现行 | 仓库所有者 | 2026-11-23 | 中文阅读副本为 [ART_BIBLE.zh-CN.md](ART_BIBLE.zh-CN.md) |
 | [ART_BIBLE.zh-CN.md](ART_BIBLE.zh-CN.md) | 美术方向中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-23 | 与 [ART_BIBLE.md](ART_BIBLE.md) 同步 |
 | [ASSET_LICENSE_AUDIT.md](ASSET_LICENSE_AUDIT.md) | 角色、肖像与第三方动画资产发行审计 | 证据/记录 | 仓库所有者 | 2026-11-17 | 含 #308 现用三张肖像的出处与发行边界；是证据台账而非许可证明，见 [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md) |
@@ -37,7 +37,7 @@
 | [CONCUSSION_VIEW.md](CONCUSSION_VIEW.md) | 序章摔伤后的“恍惚”画面：静止的后现代拼贴滤镜，落地最强、约四分钟内先快后慢淡出；再摔更重，水龙头可缓解或清除 | 实验 | 实现 PR 作者 | 2026-11-21 | 只做美术；检查见 `tests/concussion_view_test.gd` 与 `concussion-view-capture.yml` |
 | [CONCEPT_DIRECTION.md](CONCEPT_DIRECTION.md) | 英文概念方向源文档 | 现行 | 仓库所有者 | 2026-11-17 | 中文阅读副本为 [CONCEPT_DIRECTION.zh-CN.md](CONCEPT_DIRECTION.zh-CN.md) |
 | [CONCEPT_DIRECTION.zh-CN.md](CONCEPT_DIRECTION.zh-CN.md) | 概念方向中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-17 | 与 [CONCEPT_DIRECTION.md](CONCEPT_DIRECTION.md) 同步 |
-| [CORRIDOR_ART.md](CORRIDOR_ART.md) | 三层教学楼、走廊与两端房间的美术与路线 | 现行 | 实现 PR 作者 | 2026-11-20 | 共用舞台规则见 `tests/location_art_test.gd`；考试梦叠加层见 [EXAM_DREAM_ART.md](EXAM_DREAM_ART.md)；同类改造见 [PROLOGUE_ART_MIGRATION.md](PROLOGUE_ART_MIGRATION.md) |
+| [CORRIDOR_ART.md](CORRIDOR_ART.md) | 三层教学楼、走廊与两端房间的美术与路线 | 现行 | 实现 PR 作者 | 2026-12-01 | 共用舞台规则见 `tests/location_art_test.gd`；考试梦叠加层见 [EXAM_DREAM_ART.md](EXAM_DREAM_ART.md)；同类改造见 [PROLOGUE_ART_MIGRATION.md](PROLOGUE_ART_MIGRATION.md) |
 | [EXAM_DREAM_ART.md](EXAM_DREAM_ART.md) | 考试梦实验层：扶梯、售票处、03 考场/候考室与 01 后的马棚院子 | 实验 | 实现 PR 作者 | 2026-11-20 | 一楼进门右侧售票处；三人同步盖章，点脸可近看。检查见 `tests/dream_annex_test.gd`、`tests/ticket_counter_test.gd` |
 | [GLOSSARY.md](GLOSSARY.md) | 术语表：游戏文字用词、17 个地点 id ↔ 中英地名、人物与徽章、对话章节、10 个 autoload | 现行 | 文档 Agent | 2026-11-23 | 台词用词以本表为准（器材棚、居民楼、球场等）；规则本身见 [ARCHITECTURE.md](ARCHITECTURE.md) |
 | [IMAGINED_LESSON.md](IMAGINED_LESSON.md) | 序章想象场景：B 的变形模型、残影与蒙克波浪滤镜 | 实验 | 实现 PR 作者 | 2026-11-23 | 美术已做；第 7 轮加了审问骨架（每句 B 的问话三个方向、2–4 轮占位、臆想检定），文案待作者；检查见 `tests/imagined_lesson_test.gd` |
@@ -47,7 +47,7 @@
 | [IMPLEMENTATION_NOTES_FREE_PERIOD.md](IMPLEMENTATION_NOTES_FREE_PERIOD.md) | 自由活动与同伴路线实现笔记 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行叙事约束见 [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md) |
 | [IMPLEMENTATION_NOTES_IMPORTED_MODELS.md](IMPLEMENTATION_NOTES_IMPORTED_MODELS.md) | 导入生产模型实现笔记 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行合同见 [ASSET_PIPELINE.md](ASSET_PIPELINE.md) |
 | [IMPLEMENTATION_NOTES_LABORATORY.md](IMPLEMENTATION_NOTES_LABORATORY.md) | 实验室独立切片实现笔记 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行地图规划见 [MAP_PLAN.md](MAP_PLAN.md) |
-| [IMPLEMENTATION_NOTES_NAVIGATION.md](IMPLEMENTATION_NOTES_NAVIGATION.md) | 鼠标导航与自动交互实现笔记 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行规则见 [ARCHITECTURE.md](ARCHITECTURE.md) §5f |
+| [IMPLEMENTATION_NOTES_NAVIGATION.md](IMPLEMENTATION_NOTES_NAVIGATION.md) | 鼠标导航与自动交互实现笔记 | 历史记录 | 实现 PR 作者 | 2026-12-01 | 现行规则见 [ARCHITECTURE.md](ARCHITECTURE.md) §5f |
 | [IMPLEMENTATION_NOTES_OPENING.md](IMPLEMENTATION_NOTES_OPENING.md) | 生物课序章实现笔记 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行验收见 [PROTOTYPE_BRIEF.md](PROTOTYPE_BRIEF.md) |
 | [IMPLEMENTATION_NOTES_PLAYGROUND.md](IMPLEMENTATION_NOTES_PLAYGROUND.md) | 操场与内心声音实现笔记 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行叙事约束见 [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md) |
 | [IMPLEMENTATION_NOTES_PROPS.md](IMPLEMENTATION_NOTES_PROPS.md) | 长椅与书包道具实现笔记 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行来源台账见 [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md) |
@@ -55,7 +55,7 @@
 | [MAP_PLAN.zh-CN.md](MAP_PLAN.zh-CN.md) | 地图规划中文阅读副本 | 阅读副本 | 内容 Agent | 2026-11-23 | 与 [MAP_PLAN.md](MAP_PLAN.md) 同步 |
 | [MODEL_LIBRARY.md](MODEL_LIBRARY.md) | 可复用模型库与放置状态台账 | 现行 | 工程 Agent | 2026-11-18 | 导入合同见 [ASSET_PIPELINE.md](ASSET_PIPELINE.md)；记录当前角色几何计数，旧审计仍为历史记录 |
 | [MOBILE_BUILDS.md](MOBILE_BUILDS.md) | 原生移动构建、签名与设备验收 | 现行 | 工程 Agent | 2026-11-18 | 持久触控和紧凑菜单；独立 APK/IPA 工作流、Mac 模拟器与 Windows ADB 调试；桌面发布见 [RELEASE.md](RELEASE.md) |
-| [MODULE_INDEX.md](MODULE_INDEX.md) | 全局 class_name 公共类型索引 | 目录/索引 | 文档 Agent | 2026-11-23 | 开发前按 [AGENTS.md](../AGENTS.md) 要求读取 |
+| [MODULE_INDEX.md](MODULE_INDEX.md) | 全局 class_name 公共类型索引 | 目录/索引 | 文档 Agent | 2026-12-01 | 开发前按 [AGENTS.md](../AGENTS.md) 要求读取 |
 | [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md) | 游戏面向叙事约束 | 现行 | 仓库所有者 | 2026-11-23 | 产品范围见 [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md)；#280 六声部注册与旧检定兼容，不含成长与新增台词 |
 | [NARRATIVE_GAMEPLAY_REVIEW.zh-CN.md](NARRATIVE_GAMEPLAY_REVIEW.zh-CN.md) | 剧情玩法评审、双语小试与回访切片 | 提案/待所有者 | 仓库所有者 | 2026-11-18 | 原基线 `76c5e77`，审计补核 `b8524c6` / `e143990`；不取代 [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md) 或 [ARCHITECTURE.md](ARCHITECTURE.md) |
 | [OFFICE_ARCHIVE_ART.md](OFFICE_ARCHIVE_ART.md) | 环境美术实验第二轮：03 办公室后现代家具与档案室（学生档案、学校规章、检查卷宗的隐喻） | 实验 | 实现 PR 作者 | 2026-11-20 | 生成器 `tools/postmodern_office.py`、`tools/registry_archive.py`；检查见 `tests/office_archive_dressing_test.py`；第一轮见 [EXAM_DREAM_ART.md](EXAM_DREAM_ART.md) |
