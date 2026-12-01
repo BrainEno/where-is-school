@@ -6,7 +6,8 @@ extends Node
 ## `main.tscn`, whose `OpeningSequence` restores the save exactly as before (ADR 0005 §7).
 ##
 ## **A new game is a transaction, not a sequence of deletions.** The steps below run in this
-## order because each one protects the next, and the boundary is the last of them:
+## order because each one protects the next, and the boundary — the one irreversible step,
+## the discard of the staged copy — is at the end of the last of them:
 ##
 ## 1. **Writes stop.** `Save.suspend_writes(true)`, the old director's autosave switched off
 ##    and the save manager's world unbound. Nothing still running in the old scene can put a
@@ -26,9 +27,13 @@ extends Node
 ##    copy of an unreadable save, if there was one, is still exactly the bytes it was.
 ## 8. **The opening is entered**, and the hand-off is checked: `change_scene_to_file()`'s
 ##    return code *and* whether the current scene actually changed.
-## 9. **Commit**: the staged copy is discarded, verified gone, and writes are released.
+## 9. **Commit**: every other leftover of the old run beside the save (`.tmp`, `.bak`,
+##    `.staged`) is removed while the staged copy is still the way back — a leftover there
+##    is what `recover_pending_swap()` would restore as the run the player chose to end —
+##    then the staged copy itself is discarded, verified gone, and writes are released.
 ##
-## **If anything fails before 9, nothing is half-done.** Steps 1-3 are reversible, so a
+## **If anything fails before the staged copy is discarded, nothing is half-done.** Steps
+## 1-3 are reversible, so a
 ## failure at 4 puts the world and its autosave back and returns the player to the run they
 ## were in. A failure after 5 restores the session from the memory copy *and* puts the staged
 ## save back, and takes the player to the title screen rather than to a freed scene — the
@@ -424,10 +429,36 @@ func start_new_game(world: Node = null, enter_world: bool = true) -> Dictionary:
 			)
 		steps.append("scene_entered")
 
-	# 9. Commit. The staged copy goes before writes are released, because releasing them
-	#    while it is still on disk would let the very next `has_save()` recover it.
-	var discarded: Dictionary = {}
+	# 9. Commit. Everything the player's confirm meant to erase goes first - while the
+	#    staged copy is still the way back - and only then is that copy, the sole original,
+	#    discarded. Anything else beside the save belongs to the run that was just
+	#    discarded: a backup a crash left, a staged copy from an earlier attempt. Left
+	#    there, the first moment the save path is empty (this run quit before its first
+	#    checkpoint) would let `recover_pending_swap()` "recover" one of them, and the
+	#    title would offer to continue the run the player chose to end. So a leftover that
+	#    cannot be removed aborts here, before the irreversible step, and `restore_staged`
+	#    puts the save back from the copy that is still on disk. Writes stay suspended
+	#    until the staged copy is gone: releasing them while it is still on disk would let
+	#    the very next `has_save()` recover it.
 	var staged_path := String(report["staged_path"])
+	var strays: Dictionary = {}
+	if save != null and save.has_method("discard_strays"):
+		strays = save.call("discard_strays", [staged_path])
+	report["strays_removed"] = strays.get("removed", [])
+	var strays_left: Array = strays.get("leftovers", [])
+	if not strays_left.is_empty():
+		(report["leftovers"] as Array).append_array(strays_left)
+		push_warning("Session: %d leftover save file(s) could not be removed: %s"
+			% [strays_left.size(), str(strays_left)])
+	if not bool(strays.get("ok", true)):
+		return _abort(
+			report, steps, save, null, snapshot, "strays_discard_failed",
+			"leftover save file(s) %s could not be removed" % str(strays_left),
+			"the previous save and session were restored; the new game was not committed"
+		)
+	steps.append("strays_discarded")
+
+	var discarded: Dictionary = {}
 	if save != null and save.has_method("discard_staged") and not staged_path.is_empty():
 		discarded = save.call("discard_staged", staged_path)
 	report["staged_removed"] = bool(discarded.get("removed", false))
@@ -440,19 +471,6 @@ func start_new_game(world: Node = null, enter_world: bool = true) -> Dictionary:
 			"the previous save and session were restored; the new game was not committed"
 		)
 	steps.append("staged_discarded")
-
-	# Anything else beside the save belongs to the run that was just discarded: a backup a
-	# crash left, a staged copy from an earlier attempt. Left there, the first moment the
-	# save path is empty (this run quit before its first checkpoint) would "recover" one of
-	# them, and the title would offer to continue the run the player chose to end. Writes
-	# are still suspended, so nothing can be recovered while this runs.
-	if save != null and save.has_method("discard_strays"):
-		var strays: Dictionary = save.call("discard_strays")
-		report["strays_removed"] = strays.get("removed", [])
-		if not bool(strays.get("ok", true)):
-			push_warning("Session: %d leftover save file(s) could not be removed: %s"
-				% [(strays.get("leftovers", []) as Array).size(), str(strays.get("leftovers", []))])
-			(report["leftovers"] as Array).append_array(strays.get("leftovers", []))
 
 	if save != null and save.has_method("suspend_writes"):
 		save.call("suspend_writes", false)
