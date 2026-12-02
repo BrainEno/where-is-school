@@ -112,6 +112,15 @@ jobs:
           python3 tools/build_school_annexes.py --check
           python3 tools/build_teaching_block.py --check
 
+      - name: Check the entry walks have room to walk
+        shell: bash
+        run: |
+          # A doorway can ask the player to walk a few steps after they arrive, so the way
+          # back ends up behind them. The walk is refused outright if the player's capsule
+          # would hit anything on the line, so a line that runs into a wall is not a short
+          # walk - it is no walk at all, and the player stands in the doorway instead.
+          python3 tools/entry_walk_clearance.py
+
       - name: Check the CI verdict itself
         shell: bash
         run: |

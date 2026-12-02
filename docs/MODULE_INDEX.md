@@ -292,6 +292,7 @@ not the shipped `res://data/`. Headless assertions live in
 | Generated environments | [build_outdoor_locations.py](../tools/build_outdoor_locations.py), [build_laboratory.py](../tools/build_laboratory.py) | Regenerate scenes from their owner rather than editing generated locations. |
 | Font coverage | [subset_font.py](../tools/subset_font.py) | Rebuild/check subsets when game-visible text changes; keep source fonts out of exports. |
 | Arrival direction audit | [arrival_direction_audit.gd](../tools/arrival_direction_audit.gd) | Engine-side report of every connection's arrival heading read through the shipped camera; a report, not a gate, and it self-checks against the headings `tests/corridor_art_test.gd` pins. |
+| Entry walk clearance | [entry_walk_clearance.py](../tools/entry_walk_clearance.py) | How much room each doorway's entry walk has against the player's capsule; fails when a walk runs into something, and checks the table in `docs/ARRIVAL_DIRECTION.md`. |
 | External Action pins | [check_workflow_action_pins.py](../tools/check_workflow_action_pins.py) | Full commit pins with consistent version comments. |
 | Interface palette duplication | [check_ui_palette.py](../tools/check_ui_palette.py) | Refuse one RGB literal in two files; the palette must stay a leaf; report pairs between allowlisted writers. |
 | Classroom seat motion | [classroom_seat_motion.gd](../scripts/actors/player/classroom_seat_motion.gd) | Player-only hand and boot contacts, hip descent/rise and chair travel on a shared phase. |

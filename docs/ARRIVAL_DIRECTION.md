@@ -128,6 +128,49 @@ shortest case is `front_yard/FromCorridor`, whose 3.0 m walk goes down the three
 porch steps and 0.8 m past the last one, leaving the way back (the
 `BackInside` door) 2.8 m behind.
 
+**None of them turns round, and none of them stops at the door.** The walk
+follows the arrival heading, which is the heading into the room, so it cannot
+go back the way the player came.
+
+**One of them is too tight.** The walk is a straight line, and
+`StagedActorMotion.walk_down_to()` refuses the whole walk if the player's
+capsule would touch anything on it - a line that grazes a wall is not a short
+walk, it is no walk at all. `tools/entry_walk_clearance.py` measures the room
+each of the thirteen has, against the capsule the game actually uses
+(radius 0.35 m, `PhysicsBody3D.safe_margin` 0.08 m):
+
+| Location | Marker | Walk (m) | Clearance (m) | Nearest body |
+|---|---|---|---|---|
+| alley | FromPlayground | 2.0 | 2.657 | GatePostWest |
+| front_yard | FromCorridor | 3.0 | 2.800 | PorchRailNorthGap |
+| front_yard | FromStreet | 2.4 | 2.903 | GatePierSouth |
+| front_yard | FromGrove | 2.4 | 1.046 | GroveLaneRailWest |
+| **front_yard** | **FromBlockNorth** | **2.6** | **0.354** | **SchoolPlinth** |
+| gym | FromGrove | 2.8 | 1.280 | GymDoorWest |
+| north_grove | FromFrontYard | 1.6 | 0.660 | GroveRailPostCorner |
+| north_grove | FromPlayground | 2.6 | 0.926 | GroveTree14Trunk |
+| north_grove | FromGym | 2.6 | 0.540 | GroveTree5Trunk |
+| playground | FromAlley | 2.0 | 4.000 | AlleyThreshold |
+| playground | FromCorridor | 1.6 | 1.000 | ShedFootingWest |
+| playground | FromGrove | 2.6 | 4.332 | EstateBlockEast |
+| street | FromResidential | 5.8 | 0.781 | ShopBlock |
+
+Twelve of the thirteen have more than half a metre of room. The thirteenth,
+`front_yard/FromBlockNorth`, has **0.354 m**: the line passes the corner of the
+school's plinth that closely, which is inside the capsule's 0.35 m radius and
+inside the 0.43 m the engine tests with. The walk would very likely be
+refused, and the code's own answer to a refused walk is to skip it - so the
+player arrives in the yard north of the school and stands at the spawn
+marker instead of walking the 2.6 m. The way back is still behind them, so
+nothing is broken; the step the walk exists for is simply missing, and the
+player is left a little closer to the wall than the walk wanted.
+
+Whether the engine refuses that one line is a question only the engine can
+answer, and it is worth an owner look at the door: either nudge the marker's
+walk to 2.2 m, or move it off the plinth's diagonal. The tool exits 0 today,
+because 0.354 m is not an intersection; it fails only when a walk actually
+runs into something.
+
 ## 4. Root cause of the flips
 
 Each location scene is authored in its own world frame, and the camera never
@@ -234,7 +277,10 @@ The numbers come from reading the scenes, not from playing them:
   `PlayerController.teleport()` reads and what `LocationHost._place_player()`
   applies;
 * the screen direction as the heading's dot product with the shipped camera's
-  view axis `(-0.707, 0, -0.707)` and screen-right axis `(0.707, 0, -0.707)`.
+  view axis `(-0.707, 0, -0.707)` and screen-right axis `(0.707, 0, -0.707)`;
+* the room each entry walk has, measured against the player's own collision
+  capsule by `tools/entry_walk_clearance.py`, which also checks the table in
+  section 3 against the scenes.
 
 The rotation arithmetic is checked against the eight doorway headings that
 `tests/corridor_art_test.gd` already pins as world vectors; all eight agree.
