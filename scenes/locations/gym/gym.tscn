@@ -460,6 +460,7 @@ interact_id = &"gym_to_grove"
 prompt_key = "prompt.gym_to_grove"
 radius = 1.25
 outline_paths = PackedStringArray("../../GymDoorWest", "../../GymDoorEast")
+support_paths = PackedStringArray("../../GymDoorWest", "../../GymDoorEast")
 destination_scene = "res://scenes/locations/north_grove/north_grove.tscn"
 destination_spawn = &"FromGym"
 destination_id = &"north_grove"

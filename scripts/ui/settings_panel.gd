@@ -1098,7 +1098,10 @@ func _is_fullscreen() -> bool:
 func _display_mode() -> Node:
 	if not is_inside_tree():
 		return null
-	return get_tree().get_first_node_in_group(&"display_mode")
+	var tree := get_tree()
+	if tree == null:
+		return null
+	return tree.get_first_node_in_group(&"display_mode")
 
 
 func _settings() -> Node:

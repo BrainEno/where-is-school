@@ -1974,6 +1974,7 @@ interact_id = &"front_yard_to_grove"
 prompt_key = "prompt.to_grove"
 radius = 0.9
 outline_paths = PackedStringArray("../../SchoolWallNorthLaneDoor/MeshInstance3D")
+support_paths = PackedStringArray("../../SchoolWallNorthLaneDoor")
 destination_scene = "res://scenes/locations/north_grove/north_grove.tscn"
 destination_spawn = &"FromFrontYard"
 destination_id = &"north_grove"

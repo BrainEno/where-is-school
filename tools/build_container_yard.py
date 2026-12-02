@@ -938,6 +938,7 @@ def build() -> Scene:
     s.node("ToPort", "Interactables", instance=exit_scene, position=v3((TRUCK_TAIL_X + 0.8, 0.9, TRUCK_Z)),
            interact_id='&"cy_to_port"', prompt_key='"prompt.port"', radius="1.4",
            outline_paths='PackedStringArray("../../Truck/Box")',
+           support_paths='PackedStringArray("../../Truck")',
            destination_scene='"res://scenes/locations/port/port.tscn"',
            destination_spawn='&"FromContainerYard"', destination_id='&"port"')
     s.node("TyreLook", "Interactables", instance=look, position=v3((FLIGHT_A_X + 1.1, 0.6, face_a + 6.2)),

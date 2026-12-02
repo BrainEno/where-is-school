@@ -1346,6 +1346,7 @@ interact_id = &"cy_to_port"
 prompt_key = "prompt.port"
 radius = 1.4
 outline_paths = PackedStringArray("../../Truck/Box")
+support_paths = PackedStringArray("../../Truck")
 destination_scene = "res://scenes/locations/port/port.tscn"
 destination_spawn = &"FromContainerYard"
 destination_id = &"port"

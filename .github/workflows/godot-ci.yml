@@ -641,7 +641,7 @@ jobs:
           # The outline on shipped content: every interactable in the six locations and
           # the companion resolves meshes to trace and is pointable where they are drawn,
           # the overlay sits under the UI, and nothing authored uses its mask layer.
-          run_check interaction_outline_content 240 godot --headless --path . --script res://tests/interaction_outline_content_test.gd || status=1
+          run_check interaction_outline_content 420 godot --headless --path . --script res://tests/interaction_outline_content_test.gd || status=1
           # The same cues, in the ears: the four synthesised buffers, their levels, the
           # hover rate limit, and that the drawing code asks for the sound that matches.
           run_check interaction_audio 180 godot --headless --path . --script res://tests/interaction_audio_test.gd || status=1

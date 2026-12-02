@@ -23,16 +23,33 @@ extends SceneTree
 const Harness = preload("res://tests/test_harness.gd")
 const WORLD_FILTER_GROUP := &"world_filter"
 
+## Every location that carries a `LocationExit`: the doors of the rooms off the corridor,
+## the gates, the stair mouths. A way out nobody tests is the way out a player finds has
+## no outline, so the list is the whole set, not the rooms that were checked first.
 const LOCATIONS := [
+	"res://scenes/locations/alley/alley.tscn",
+	"res://scenes/locations/archive/archive.tscn",
 	"res://scenes/locations/classroom/classroom.tscn",
+	"res://scenes/locations/computer_room/computer_room.tscn",
+	"res://scenes/locations/container_yard/container_yard.tscn",
 	"res://scenes/locations/corridor/corridor.tscn",
 	"res://scenes/locations/front_yard/front_yard.tscn",
-	"res://scenes/locations/north_grove/north_grove.tscn",
 	"res://scenes/locations/gym/gym.tscn",
-	"res://scenes/locations/street/street.tscn",
-	"res://scenes/locations/residential/residential.tscn",
-	"res://scenes/locations/alley/alley.tscn",
+	"res://scenes/locations/laboratory/laboratory.tscn",
+	"res://scenes/locations/north_grove/north_grove.tscn",
+	"res://scenes/locations/plan_room/plan_room.tscn",
 	"res://scenes/locations/playground/playground.tscn",
+	"res://scenes/locations/port/port.tscn",
+	"res://scenes/locations/principal_office/principal_office.tscn",
+	"res://scenes/locations/projection_room/projection_room.tscn",
+	"res://scenes/locations/residential/residential.tscn",
+	"res://scenes/locations/restroom/restroom.tscn",
+	"res://scenes/locations/restroom_02/restroom_02.tscn",
+	"res://scenes/locations/restroom_03/restroom_03.tscn",
+	"res://scenes/locations/site_interior/site_interior.tscn",
+	"res://scenes/locations/staff_office/staff_office.tscn",
+	"res://scenes/locations/street/street.tscn",
+	"res://scenes/locations/vacant_office/vacant_office.tscn",
 ]
 
 var _failures: Array[String] = []
@@ -40,7 +57,7 @@ var _main: Node = null
 
 
 func _initialize() -> void:
-	Harness.arm_watchdog(self, 240.0, "interaction_outline_content_test.gd")
+	Harness.arm_watchdog(self, 420.0, "interaction_outline_content_test.gd")
 	call_deferred("_run")
 
 
@@ -142,6 +159,20 @@ func _check_interactable(interactable: Interactable, label: String) -> void:
 			% [label, id]
 		)
 		return
+	# A way out that is not a support of its own body is hidden by that body from the side
+	# it is not anchored on: the visibility probe ignores only declared supports, so the
+	# door leaf the outline traces blocks the pointer and the outline with it.
+	if interactable is LocationExit:
+		var supports := interactable.get_support_rids()
+		for mesh in meshes:
+			var shape_body := _solid_owner(mesh)
+			if shape_body == null or shape_body == interactable or interactable.is_ancestor_of(shape_body):
+				continue
+			if not supports.has(shape_body.get_rid()):
+				_failures.append(
+					"%s: '%s' outlines '%s', whose collision body '%s' is not in its support_paths, so it hides the way out from the side it is not anchored on."
+					% [label, id, String(mesh.get_path()), String(shape_body.get_path())]
+				)
 	var expected := 0
 	for mesh in meshes:
 		if interactable.gets_pick_box(mesh):
@@ -155,6 +186,25 @@ func _check_interactable(interactable: Interactable, label: String) -> void:
 		# Floor paint or something longer than a pick box: found by its anchor alone. Said
 		# out loud so the choice is visible in the log, not failed.
 		print("OUTLINE %s: '%s' is pointable by its anchor only." % [label, id])
+
+
+## The nearest collision object above an outline mesh that actually has a shape: the body a
+## ray can hit there. A mesh with no body above it has nothing to hide behind.
+func _solid_owner(mesh: Node) -> CollisionObject3D:
+	var node := mesh.get_parent()
+	while node != null:
+		var body := node as CollisionObject3D
+		if body != null and _has_shape(body):
+			return body
+		node = node.get_parent()
+	return null
+
+
+func _has_shape(body: Node) -> bool:
+	for child in body.get_children():
+		if child is CollisionShape3D or child is CollisionPolygon3D:
+			return true
+	return false
 
 
 func _check_no_mask_layer(scope: Node, label: String) -> void:

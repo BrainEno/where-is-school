@@ -64,7 +64,10 @@ var _time: float = 0.0
 static func for_node(node: Node) -> TalkBubble:
 	if node == null or not node.is_inside_tree():
 		return null
+	# A node can leave the tree during teardown between the check and the lookup.
 	var tree := node.get_tree()
+	if tree == null:
+		return null
 	var found := tree.get_first_node_in_group(GROUP) as TalkBubble
 	if found != null and not found.is_queued_for_deletion():
 		return found
