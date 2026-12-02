@@ -30,6 +30,18 @@ extends Node3D
 ## (`get_facing_direction`), or else from what the target itself follows through its
 ## `target_path` - in the game the fader's target is the `CameraRig`, which follows the
 ## player. With no facing there is no second ray. Both rays skip that actor's own body.
+##
+## **What counts as one obstruction (a seam).** The walls of a room are separate bodies,
+## so a ray that crosses the line where two of them meet hits one of them this tick and
+## the other one the next tick. Fading one and restoring the other is what made the seam
+## pulse: the player never moved, but the wall in front of them went from see-through to
+## opaque and back, once per handover - and with a slow handover, once per half second.
+##
+## The fix is to make the seam one obstruction, not to lengthen a timer. Two bodies that
+## share a flat face and touch along it are one wall (`_continues_box`), so the wall the
+## ray hit brings its neighbour with it: both fade, and both come back together. The
+## grace below still covers the other case: a ray that finds nothing at all for a tick,
+## because the player is standing in a doorway.
 
 @export var target_path: NodePath = ^"../.."
 @export var occluder_group: StringName = &"camera_occluder"
@@ -39,6 +51,10 @@ extends Node3D
 @export var target_eye_height: float = 1.1
 ## How far ahead of the target its facing ray aims. 0 turns the facing ray off.
 @export var facing_reach: float = 0.9
+## How far apart two wall bodies may be and still count as one wall. A room's wall is
+## often two bodies that meet at a seam, and the slop of authoring is not zero. The
+## seam is only a seam when the two bodies share a flat face and touch along it.
+@export_range(0.0, 0.2, 0.01) var seam_tolerance: float = 0.05
 
 @onready var _camera: Camera3D = get_parent() as Camera3D
 
@@ -46,11 +62,26 @@ var _target: Node3D = null
 ## Who the facing comes from: the target, or what it follows (resolved once, lazily).
 var _actor: Node = null
 var _actor_resolved := false
-## Stall restoration briefly at seams. Two rays grazing adjacent bays may alternate
-## hits while the player and camera settle; neither bay should pulse back to opaque.
+## Stall restoration briefly at seams. A ray that grazes the gap between two walls
+## finds nothing at all for a tick, and the walls around it must not restore in that
+## tick. A ray that alternates between two walls that meet is covered by the seam
+## grouping above, not by this.
 const CLEAR_GRACE_SECONDS := 0.10
+## The corners of a box, used to work out where a collision shape sits in the world.
+const _BOX_CORNERS := [
+	Vector3(-1, -1, -1),
+	Vector3(1, -1, -1),
+	Vector3(-1, 1, -1),
+	Vector3(1, 1, -1),
+	Vector3(-1, -1, 1),
+	Vector3(1, -1, 1),
+	Vector3(-1, 1, 1),
+	Vector3(1, 1, 1),
+]
 ## Occluder root -> seconds left before it can restore, kept only until fully opaque.
 var _release_in: Dictionary = {}
+## Occluder root -> the walls that continue it, worked out once per physics tick.
+var _partners_memo: Dictionary = {}
 ## Geometry -> {"override": its authored material_override, "surfaces": its authored
 ## surface override materials, "copies": the alpha-blended copies drawn instead}, for
 ## every piece whose materials are currently swapped.
@@ -78,27 +109,41 @@ func _physics_process(delta: float) -> void:
 	var space := _camera.get_world_3d().direct_space_state
 	if space == null:
 		return
+	_partners_memo.clear()
 	var eye := _target.global_position + Vector3(0.0, target_eye_height, 0.0)
-	var blockers: Array[Node] = [_first_occluder(space, eye)]
+	var own := _facing_actor() as CollisionObject3D
+	var blockers: Array[Node] = []
+	blockers.append_array(_occluders_along(space, eye, own))
 	var facing := _target_facing()
 	if facing != Vector3.ZERO:
-		blockers.append(_first_occluder(space, eye + facing * facing_reach))
+		blockers.append_array(_occluders_along(space, eye + facing * facing_reach, own))
 	# A camera focus (`CameraRig.focus_on`) centres the rig between the player and what
 	# they are using, so the rig is no longer where the player is: the player's own eye
 	# gets a ray too, or a wall behind them could hide them for the whole conversation.
 	var followed := _focused_body()
 	if followed != null:
-		blockers.append(_first_occluder(space, followed.global_position + Vector3(0.0, target_eye_height, 0.0)))
+		blockers.append_array(
+			_occluders_along(
+				space, followed.global_position + Vector3(0.0, target_eye_height, 0.0), own
+			)
+		)
 
 	# A close-up of a wall may still send the leading ray through it. That wall is
-	# the shot's background, not an obstruction. Other blockers fade as usual.
+	# the shot's background, not an obstruction. Other blockers fade as usual, and so
+	# does the rest of the wall the backdrop belongs to: fading half of a wall would
+	# draw the very seam this fader exists to hide.
 	var rig := _target as CameraRig
 	var backdrop := rig.get_insert_backdrop() if rig != null else null
+	var solid: Array[Node] = []
+	if backdrop != null:
+		solid.append(backdrop)
+		solid.append_array(_seam_partners(space, backdrop, own))
 	for blocker in blockers:
-		if blocker != null and blocker != backdrop:
+		if blocker != null and not solid.has(blocker):
 			_release_in[blocker] = CLEAR_GRACE_SECONDS
-	if backdrop != null and _release_in.has(backdrop):
-		_release_in[backdrop] = 0.0
+	for node in solid:
+		if _release_in.has(node):
+			_release_in[node] = 0.0
 	_update_materials(delta)
 
 
@@ -110,19 +155,174 @@ func _focused_body() -> Node3D:
 	return rig.get_target()
 
 
-## The occluder (group root) a ray from the camera to `to` meets first, or null. The
-## target's own body is skipped, so a ray that ends inside the player is not stopped by it.
-func _first_occluder(space: PhysicsDirectSpaceState3D, to: Vector3) -> Node:
+## The occluders between the camera and `to`: the wall the ray meets, and the walls
+## that continue it.
+##
+## The ray alone is not enough. Two walls that meet at a seam are separate bodies, so a
+## ray that crosses the seam jitters between them - one tick it hits the west one, the
+## next the east one. Fading one and restoring the other is what made the seam pulse,
+## so the wall that was hit brings its neighbour along.
+func _occluders_along(
+	space: PhysicsDirectSpaceState3D, to: Vector3, own: CollisionObject3D
+) -> Array[Node]:
+	var found: Array[Node] = []
 	var query := PhysicsRayQueryParameters3D.create(_camera.global_position, to)
 	query.collide_with_areas = false
 	query.collide_with_bodies = true
-	var own := _facing_actor() as CollisionObject3D
 	if own != null:
 		query.exclude = [own.get_rid()]
 	var hit := space.intersect_ray(query)
 	if hit.is_empty():
-		return null
-	return _find_occluder_root(hit.get("collider") as Node)
+		return found
+	var root := _find_occluder_root(hit.get("collider") as Node)
+	if root == null:
+		return found
+	found.append(root)
+	for partner in _seam_partners(space, root, own):
+		if not found.has(partner):
+			found.append(partner)
+	return found
+
+
+## The walls that continue `root`'s wall: separate bodies that share its flat face and
+## touch it, so the line between them is a seam and not an edge. Fading them one at a
+## time is what made the wall in front of the player pulse; together they are one wall
+## that fades and comes back as one piece.
+func _seam_partners(
+	space: PhysicsDirectSpaceState3D, root: Node, own: CollisionObject3D
+) -> Array[Node]:
+	if _partners_memo.has(root):
+		return _partners_memo[root]
+	var partners: Array[Node] = []
+	var shapes := _box_shapes(root)
+	var boxes := _world_boxes(shapes)
+	if not boxes.is_empty():
+		var candidates: Array[Node] = []
+		for shape in shapes:
+			for candidate in _bodies_touching(space, shape, own):
+				if candidate != root and not candidates.has(candidate):
+					candidates.append(candidate)
+		for candidate in candidates:
+			if _continues_wall(boxes, _world_boxes(_box_shapes(candidate))):
+				partners.append(candidate)
+	_partners_memo[root] = partners
+	return partners
+
+
+## The occluders whose bodies come within `seam_tolerance` of `shape`'s box. The probe
+## is the box grown by that tolerance, so a wall that only touches the hit wall's edge
+## is still found; whether it really continues that wall is decided by the boxes.
+func _bodies_touching(
+	space: PhysicsDirectSpaceState3D, shape: CollisionShape3D, own: CollisionObject3D
+) -> Array[Node]:
+	var found: Array[Node] = []
+	var box := shape.shape as BoxShape3D
+	if box == null:
+		return found
+	var probe := BoxShape3D.new()
+	probe.size = box.size + Vector3.ONE * (seam_tolerance * 2.0)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = probe
+	query.transform = shape.global_transform
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	if own != null:
+		query.exclude = [own.get_rid()]
+	for result: Dictionary in space.intersect_shape(query):
+		var root := _find_occluder_root(result.get("collider") as Node)
+		if root != null and not found.has(root):
+			found.append(root)
+	return found
+
+
+## The box shapes under `node`. A nested occluder is a root of its own and is skipped.
+func _box_shapes(node: Node) -> Array[CollisionShape3D]:
+	var result: Array[CollisionShape3D] = []
+	for child in node.get_children():
+		var shape := child as CollisionShape3D
+		if shape != null:
+			if shape.shape is BoxShape3D:
+				result.append(shape)
+		elif not child.is_in_group(occluder_group):
+			result.append_array(_box_shapes(child))
+	return result
+
+
+## The world boxes of `shapes`.
+func _world_boxes(shapes: Array[CollisionShape3D]) -> Array[AABB]:
+	var boxes: Array[AABB] = []
+	for shape in shapes:
+		boxes.append(_world_box(shape))
+	return boxes
+
+
+## The world box of a collision shape: the corners of the box, moved by the shape's
+## own transform.
+func _world_box(shape: CollisionShape3D) -> AABB:
+	var box := shape.shape as BoxShape3D
+	if box == null:
+		return AABB()
+	var half := box.size * 0.5
+	var xform := shape.global_transform
+	var low := Vector3(INF, INF, INF)
+	var high := Vector3(-INF, -INF, -INF)
+	for corner: Vector3 in _BOX_CORNERS:
+		var point := xform * (half * corner)
+		low = low.min(point)
+		high = high.max(point)
+	return AABB(low, high - low)
+
+
+## True when one of `other`'s boxes continues one of `own`'s boxes as the same wall.
+func _continues_wall(own: Array[AABB], other: Array[AABB]) -> bool:
+	for a in own:
+		for b in other:
+			if _continues_box(a, b):
+				return true
+	return false
+
+
+## True when `b` continues `a` as the same wall: the same flat slab of wall, touching
+## `a` along the wall's length and sharing length along the other side. A wall that
+## meets another at a corner does not qualify - the two are not one surface, and
+## fading one of them would draw a line that is really an edge.
+func _continues_box(a: AABB, b: AABB) -> bool:
+	var thin := _thin_axis(a)
+	if thin != _thin_axis(b):
+		return false
+	# The same slab: both boxes have the same two faces along the thin axis.
+	if absf(a.position[thin] - b.position[thin]) > seam_tolerance:
+		return false
+	if absf(a.end[thin] - b.end[thin]) > seam_tolerance:
+		return false
+	# Touching along one of the two long axes, sharing length along the other.
+	var contact := -1
+	var along := -1
+	for axis in 3:
+		if axis == thin:
+			continue
+		var gap := maxf(a.position[axis] - b.end[axis], b.position[axis] - a.end[axis])
+		if gap > seam_tolerance:
+			return false
+		if gap >= -seam_tolerance:
+			if contact != -1:
+				return false
+			contact = axis
+		else:
+			if along != -1:
+				return false
+			along = axis
+	return contact != -1 and along != -1
+
+
+## The axis a box is thinnest along: the direction the faces of a wall point.
+func _thin_axis(box: AABB) -> int:
+	var size := box.size
+	if size.x <= size.y and size.x <= size.z:
+		return 0
+	if size.y <= size.z:
+		return 1
+	return 2
 
 
 ## The target's flat facing, normalised, or zero when it reports none (or facing is off).
