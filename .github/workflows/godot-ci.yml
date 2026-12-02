@@ -112,6 +112,15 @@ jobs:
           python3 tools/build_school_annexes.py --check
           python3 tools/build_teaching_block.py --check
 
+      - name: Check the entry walks have room to walk
+        shell: bash
+        run: |
+          # A doorway can ask the player to walk a few steps after they arrive, so the way
+          # back ends up behind them. The walk is refused outright if the player's capsule
+          # would hit anything on the line, so a line that runs into a wall is not a short
+          # walk - it is no walk at all, and the player stands in the doorway instead.
+          python3 tools/entry_walk_clearance.py
+
       - name: Check the CI verdict itself
         shell: bash
         run: |
@@ -374,6 +383,15 @@ jobs:
           # One camera, one field of view, and a faded wall that comes back. The fader
           # half of this is the regression for the occluder bug in #58.
           run_check camera_rig 240 godot --headless --path . --script res://tests/camera_rig_test.gd || status=1
+          # A doorway changes the room. The framed point and the focus layers belong
+          # to the room they were taken in, so they must not follow the player into
+          # the next one.
+          run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
+          # What every connection's arrival heading reads like through the shipped
+          # camera. The table in `docs/ARRIVAL_DIRECTION.md` is written from the
+          # scenes; this re-derives it with the engine, and it fails if its own
+          # arithmetic disagrees with the doorway headings the tests already pin.
+          run_check arrival_direction 240 godot --headless --path . --script res://tools/arrival_direction_audit.gd || status=1
           run_check narrative_state 180 godot --headless --path . --script res://tests/narrative_state_test.gd || status=1
           # The notebook (journal): every recorded entry indexed in both languages, the log
           # filed and filtered in reading order, opened from its key and the pause menu,

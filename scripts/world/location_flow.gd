@@ -210,6 +210,13 @@ func transition_to(
 		_host.end_beat()
 		return false
 
+	# A shot belongs to the room it was taken in. An ordinary doorway poses no
+	# departure, so `_stand_player_up()` never ran for it and the rig kept the
+	# framed point and the focus layers of the room the player just left: a shot
+	# still gliding out would pull the new room's camera towards a point in the
+	# old one. Every location change starts on the default framing.
+	_reset_camera_framing()
+
 	var entered := _locations.get_current()
 	if entered != null:
 		destination_id = entered.location_id
@@ -290,13 +297,20 @@ func _stand_player_up() -> void:
 		_player.visual.position.x = 0.0
 		_player.visual.position.z = 0.0
 	_player.set_camera_roll(0.0)
-	if _player.camera_rig != null:
-		_player.camera_rig.release_frame(0.0)
-	# A shot belongs to the room it was taken in.
+	_reset_camera_framing()
+
+
+## Puts the view back on the player: the framed point goes, and every focus layer
+## with it. A shot belongs to the room it was taken in, and a location change is a
+## new room whatever else was on screen.
+func _reset_camera_framing() -> void:
+	if _player == null or _player.camera_rig == null:
+		return
+	_player.camera_rig.release_frame(0.0)
 	var focus: CameraFocusDirector = _host.get_camera_focus() if _host.has_method(&"get_camera_focus") else null
 	if focus != null:
 		focus.clear()
-	elif _player.camera_rig != null:
+	else:
 		_player.camera_rig.clear_focus()
 
 
