@@ -17,6 +17,7 @@ extends SceneTree
 
 const CATALOG_PATH := "res://data/story/locations.json"
 const MAIN_SCENE := "res://scenes/main/main.tscn"
+const REPORT_PATH := "res://docs/ARRIVAL_DIRECTION.md"
 
 ## The doorway headings `tests/corridor_art_test.gd` pins as world vectors. If
 ## the rotation arithmetic here disagrees with the shipped contract, the audit
@@ -81,6 +82,7 @@ func _initialize() -> void:
 	for row: Dictionary in _lateral(rows):
 		print("  %s/%s -> %s/%s" % [row["from"], row["exit"], row["to"], row["spawn"]])
 
+	failures.append_array(_check_report(rows, flips))
 	for failure: String in failures:
 		push_error("ARRIVAL_DIRECTION_AUDIT: %s" % failure)
 	quit(1 if not failures.is_empty() else 0)
@@ -165,7 +167,7 @@ func _read_rows(catalog: Dictionary, spawns: Dictionary) -> Array:
 					continue
 				out.append({
 					"from": location_id,
-					"exit": String(exit.interact_id) if not String(exit.interact_id).is_empty() else String(exit.name),
+					"exit": String(exit.name),
 					"to": String(exit.destination_id),
 					"spawn": String(exit.destination_spawn),
 					"heading": spawns[key]["heading"],
@@ -221,7 +223,9 @@ func _flips(rows: Array) -> Array:
 		var reverse_heading: Vector3 = reverse["heading"]
 		var arrival_heading: Vector3 = row["heading"]
 		if _screen_of(-reverse_heading) != _screen_of(arrival_heading):
-			out.append(row)
+			var flipped := row.duplicate()
+			flipped["walking_in"] = -reverse_heading
+			out.append(flipped)
 	return out
 
 
@@ -271,6 +275,114 @@ func _self_check(spawns: Dictionary) -> Array[String]:
 				% [key, str(heading), str(want)]
 			)
 	return failures
+
+
+# --- the report --------------------------------------------------------------
+
+
+## The report's own tables, checked against what the engine just measured.
+## `docs/ARRIVAL_DIRECTION.md` is written by hand, so it can drift from the
+## scenes; this is what stops it from being trusted on its own.
+func _check_report(rows: Array, flips: Array) -> Array[String]:
+	var failures: Array[String] = []
+	var file := FileAccess.open(REPORT_PATH, FileAccess.READ)
+	if file == null:
+		failures.append("the report %s could not be read." % REPORT_PATH)
+		return failures
+	var text := file.get_as_text()
+
+	var wanted: Dictionary = {}
+	for row: Dictionary in rows:
+		wanted[_row_key(row)] = [
+			_compass(row["heading"]), _screen_of(row["heading"]),
+			_hand_of(row["heading"]), "%.1f" % float(row["walk"]),
+		]
+	var written := _table(text, "## Appendix A", 8)
+	if written.size() != wanted.size():
+		failures.append(
+			"the report's appendix lists %d connection(s), the scenes have %d."
+			% [written.size(), wanted.size()]
+		)
+	for key: String in wanted:
+		if not written.has(key):
+			failures.append("the report's appendix is missing %s." % key)
+			continue
+		if written[key] != wanted[key]:
+			failures.append(
+				"the report's appendix disagrees with the engine for %s: it says %s, the engine says %s."
+				% [key, str(written[key]), str(wanted[key])]
+			)
+	for key: String in written:
+		if not wanted.has(key):
+			failures.append("the report's appendix lists %s, which no connection uses." % key)
+
+	var wanted_flips: Dictionary = {}
+	for row: Dictionary in flips:
+		var walking_in: Vector3 = row["walking_in"]
+		var arrival: Vector3 = row["heading"]
+		wanted_flips[_row_key(row)] = [
+			"%s %s/%s" % [_compass(walking_in), _screen_of(walking_in), _hand_of(walking_in)],
+			"%s %s/%s" % [_compass(arrival), _screen_of(arrival), _hand_of(arrival)],
+		]
+	var written_flips := _table(text, "### The ", 6)
+	if written_flips.size() != wanted_flips.size():
+		failures.append(
+			"the report lists %d screen flip(s), the engine finds %d."
+			% [written_flips.size(), wanted_flips.size()]
+		)
+	for key: String in wanted_flips:
+		if not written_flips.has(key):
+			failures.append("the report is missing the screen flip %s." % key)
+			continue
+		if written_flips[key] != wanted_flips[key]:
+			failures.append(
+				"the report disagrees with the engine about the screen flip %s: it says %s, the engine says %s."
+				% [key, str(written_flips[key]), str(wanted_flips[key])]
+			)
+	for key: String in written_flips:
+		if not wanted_flips.has(key):
+			failures.append("the report lists the screen flip %s, which the engine does not find." % key)
+
+	for row: Dictionary in _lateral(rows):
+		var mention := "%s/%s -> %s/%s" % [row["from"], row["exit"], row["to"], row["spawn"]]
+		if not text.contains(mention):
+			failures.append(
+				"the report does not mention the lateral difference %s." % mention
+			)
+	return failures
+
+
+## The key a row is filed under: the connection it describes.
+func _row_key(row: Dictionary) -> String:
+	return "%s/%s -> %s/%s" % [row["from"], row["exit"], row["to"], row["spawn"]]
+
+
+## The rows of the first markdown table at or after `marker`, keyed by the first
+## four columns and filed with the rest as an array of strings.
+func _table(text: String, marker: String, columns: int) -> Dictionary:
+	var out: Dictionary = {}
+	var start := text.find(marker)
+	if start < 0:
+		return out
+	var seen_header := false
+	for line in text.substr(start).split("\n"):
+		var trimmed := line.strip_edges()
+		if not trimmed.begins_with("|"):
+			if seen_header:
+				break
+			continue
+		var cells: Array[String] = []
+		for cell in trimmed.substr(1, trimmed.length() - 2).split("|"):
+			cells.append(cell.strip_edges())
+		if cells.size() != columns:
+			continue
+		if not seen_header:
+			seen_header = true
+			continue
+		if cells[0].begins_with("---"):
+			continue
+		out["%s/%s -> %s/%s" % [cells[0], cells[1], cells[2], cells[3]]] = cells.slice(4)
+	return out
 
 
 # --- helpers ------------------------------------------------------------------

@@ -241,7 +241,12 @@ The rotation arithmetic is checked against the eight doorway headings that
 
 `tools/arrival_direction_audit.gd` re-derives the table with the engine, so the
 numbers can be reproduced against the real scenes rather than read out of the
-text files.
+text files. It goes one step further and checks **this document against the
+engine**: every row of Appendix A, every row of the flip table above, and the
+three lateral differences are compared with what the engine just measured, and
+the check fails if any of them has drifted. It runs in CI
+(`godot-ci.yml`, `arrival_direction`), so the tables below cannot quietly go
+out of date.
 
 ## Appendix A - every shipped connection
 
