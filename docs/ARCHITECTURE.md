@@ -382,6 +382,13 @@ find the sheet while the outline, correctly, drew nothing.
   the outline's internal key twins are not touched. The faded wall is then see-through in
   the frame, in the outline mask, and for the pointer and facing alike. A piece drawn with a
   `ShaderMaterial` cannot be faded this way and stays opaque everywhere.
+- *One wall is one obstruction.* A room's wall is often two bodies that meet at a seam, and
+  the camera's ray crosses that seam, so it hits one body this tick and the other one the
+  next tick. The fader treats two bodies that share a flat face and touch along it as one
+  wall (`seam_tolerance`, 5 cm): both fade and both come back together, so the wall in
+  front of the player does not pulse when the ray changes sides. Two walls that meet at a
+  corner are two walls, and so are the two sides of a doorway; the short grace covers the
+  one tick where the ray finds nothing at all, because the player is standing in the gap.
 - *What is faded.* The fader casts two rays: camera to the player's eye, as before, and
   camera to the point the player faces (0.9 m ahead at eye height, `facing_reach`). The
   second ray exists because of the facing gate: standing in front of the timetable, the eye
