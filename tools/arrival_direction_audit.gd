@@ -83,9 +83,16 @@ func _initialize() -> void:
 		print("  %s/%s -> %s/%s" % [row["from"], row["exit"], row["to"], row["spawn"]])
 
 	failures.append_array(_check_report(rows, flips))
+	if failures.is_empty():
+		print(
+			"PASS: every connection's arrival heading, and the report's tables, agree with the scenes."
+		)
+		quit(0)
+		return
 	for failure: String in failures:
-		push_error("ARRIVAL_DIRECTION_AUDIT: %s" % failure)
-	quit(1 if not failures.is_empty() else 0)
+		push_error("TEST FAILURE: %s" % failure)
+	print("FAIL: %d problem(s) found." % failures.size())
+	quit(1)
 
 
 # --- the camera's own axes ----------------------------------------------------
