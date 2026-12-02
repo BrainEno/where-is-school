@@ -874,14 +874,17 @@ def build() -> Scene:
         s.node("Board", body, "MeshInstance3D", mesh=s.mesh(f"Plank{name}", plank_mesh(length, i + 3)),
                material_override=mat, extra_cull_margin="0.3")
 
-    # The edges: a back wall, chain-link fences, the gap in the front one.
+    # The edges: a back wall, chain-link fences, the gap in the front one. Issue #471:
+    # the fences stand between the follow camera and the player along their whole
+    # length, so they are camera occluders like the back wall is: without the group
+    # the fader never touched them and the player vanished behind a solid fence.
     s.node("Edges", root, "Node3D")
     edges = (
         ("BackWall", ((X_MIN + X_MAX) / 2, 1.6, Z_MIN), (X_MAX - X_MIN, 3.2, 0.3), None, True),
-        ("FenceLeft", (X_MIN, 1.0, (Z_MIN + Z_MAX) / 2), (0.08, 2.0, Z_MAX - Z_MIN), fence, False),
-        ("FenceRight", (X_MAX, 1.0, (Z_MIN + Z_MAX) / 2), (0.08, 2.0, Z_MAX - Z_MIN), fence, False),
-        ("FenceFrontWest", ((X_MIN + GAP_X - 0.8) / 2, 1.0, Z_MAX), (GAP_X - 0.8 - X_MIN, 2.0, 0.08), fence, False),
-        ("FenceFrontEast", ((GAP_X + 0.8 + X_MAX) / 2, 1.0, Z_MAX), (X_MAX - GAP_X - 0.8, 2.0, 0.08), fence, False),
+        ("FenceLeft", (X_MIN, 1.0, (Z_MIN + Z_MAX) / 2), (0.08, 2.0, Z_MAX - Z_MIN), fence, True),
+        ("FenceRight", (X_MAX, 1.0, (Z_MIN + Z_MAX) / 2), (0.08, 2.0, Z_MAX - Z_MIN), fence, True),
+        ("FenceFrontWest", ((X_MIN + GAP_X - 0.8) / 2, 1.0, Z_MAX), (GAP_X - 0.8 - X_MIN, 2.0, 0.08), fence, True),
+        ("FenceFrontEast", ((GAP_X + 0.8 + X_MAX) / 2, 1.0, Z_MAX), (X_MAX - GAP_X - 0.8, 2.0, 0.08), fence, True),
     )
     for name, pos, size, mat, occludes in edges:
         body = s.node(name, "Edges", "StaticBody3D", groups=["camera_occluder"] if occludes else None,

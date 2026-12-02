@@ -688,7 +688,11 @@ def build_annex(lab: Lab) -> None:
         prop(lab, name, (x, 2.44, -7.067), (0.16, 0.14, 2.506), "annex_wall")
     # The end of the corridor: an unshaded black wall, so what the player walks into is the
     # surface they can see. There is no invisible blocker anywhere in this room.
-    slab(lab, "FarCorridorEnd", (4.3, 1.2, -8.42), (1.9, 2.6, 0.2), "void_black")
+    # Issue #471: this is the black wall the owner saw. It stands between the follow
+    # camera and the player at the corridor's end, so it is in the camera_occluder group
+    # and the fader fades it; without the group it stayed solid and hid the player.
+    slab(lab, "FarCorridorEnd", (4.3, 1.2, -8.42), (1.9, 2.6, 0.2), "void_black",
+         group="camera_occluder")
     lab.light("FarCorridorGlow", (4.3, 1.5, -7.6), 0.3, 3.2, color=(0.62, 0.74, 0.72))
 
     # 4. The floor hatch the bundle ends in.

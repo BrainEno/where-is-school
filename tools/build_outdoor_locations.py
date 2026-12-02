@@ -1129,16 +1129,23 @@ def build_residential():
                           -17.0, -1.8)
     _ramp(s, "StreetStairRamp", 13, -1.6 / 13, 0.32, None, (11.0, 14.6), "x", -1, -17.0, -1.8)
     s.box("StreetStairFoot", (-21.8, -1.7, 12.8), (3.2, 0.2, 3.6), "concrete")
-    s.box("StairwellWallSouth", (-20.2, -0.9, 14.8), (6.4, 1.8, 0.4), "concrete")
+    # The stairwell's walls stand between the follow camera and the player on the
+    # courtyard side (issue #471), so they are in the camera_occluder group: without it
+    # the fader never touches them and the player walks behind a wall that stays solid.
+    s.box("StairwellWallSouth", (-20.2, -0.9, 14.8), (6.4, 1.8, 0.4), "concrete",
+          ["camera_occluder"])
     s.box("StairwellBalustrade", (-20.2, 0.5, 14.8), (6.4, 1.0, 0.05), "metal")
-    s.box("StairwellWallNorth", (-22.2, 0.6, 10.8), (2.4, 4.8, 0.4), "brick")
+    s.box("StairwellWallNorth", (-22.2, 0.6, 10.8), (2.4, 4.8, 0.4), "brick",
+          ["camera_occluder"])
     # under the west block's south end: the flight is cut into the ground, so its north
     # side is a retaining wall up to courtyard level, not an open drop under the block
     s.box("StairwellRetainingNorth", (-19.0, -0.9, 10.8), (4.0, 1.8, 0.4), "concrete")
     # and the courtyard's own west edge south of the stairwell gets a rail, not a drop
     s.box("CourtyardWestRail", (-16.95, 0.5, 16.5), (0.1, 1.0, 3.0), "metal")
-    s.box("StairwellWallWestNorth", (-23.2, -0.4, 11.1), (0.4, 2.8, 1.0), "brick")
-    s.box("StairwellWallWestSouth", (-23.2, -0.4, 14.5), (0.4, 2.8, 1.0), "brick")
+    s.box("StairwellWallWestNorth", (-23.2, -0.4, 11.1), (0.4, 2.8, 1.0), "brick",
+          ["camera_occluder"])
+    s.box("StairwellWallWestSouth", (-23.2, -0.4, 14.5), (0.4, 2.8, 1.0), "brick",
+          ["camera_occluder"])
     s.box("StreetDoorHeader", (-23.2, 0.8, 12.8), (0.4, 0.4, 2.4), "brick", None, False)
     s.box("StreetDoorGlow", (-23.5, -0.5, 12.8), (0.2, 2.2, 2.4), "dusk")
     s.box("StreetGatePostNorth", (-16.9, 1.3, 11.15), (0.3, 2.6, 0.3), "concrete")
@@ -1178,8 +1185,11 @@ def build_residential():
     s.box("AlleyBackPierEast", (8.2, 2.0, -35.8), (2.0, 4.0, 0.4), "brick", ["camera_occluder"])
     s.box("AlleyBackLintel", (6.0, 3.5, -35.8), (2.4, 1.0, 0.4), "brick", None, False)
     s.box("AlleyBeyondGround", (6.0, -0.05, -37.6), (2.4, 0.1, 3.2), "asphalt")
-    s.box("AlleyBeyondWallWest", (4.7, 1.5, -37.6), (0.2, 3.0, 3.2), "brick")
-    s.box("AlleyBeyondWallEast", (7.3, 1.5, -37.6), (0.2, 3.0, 3.2), "brick")
+    # The lane's end walls stand between the camera and the player (issue #471).
+    s.box("AlleyBeyondWallWest", (4.7, 1.5, -37.6), (0.2, 3.0, 3.2), "brick",
+          ["camera_occluder"])
+    s.box("AlleyBeyondWallEast", (7.3, 1.5, -37.6), (0.2, 3.0, 3.2), "brick",
+          ["camera_occluder"])
     s.box("AlleyBeyondLight", (6.0, 1.4, -39.15), (2.4, 2.8, 0.1), "dusk")
     # Real ground, flush with the courtyard's top face (y = 0) and butted against its
     # north edge at z = -22, so there is no step to fall off and nothing to fall through:
@@ -1282,8 +1292,8 @@ def build_alley():
     s.box("WallCopingEast", (3.9, 4.1, -4), (0.7, 0.2, 38), "concrete", None, False)
     # one bay on the west side: wider than the lane, so the space opens once
     s.box("BayBackWall", (-8.4, 2.0, -12), (0.5, 4.0, 8), "brick", ["camera_occluder"])
-    s.box("BayNorthWall", (-6.2, 2.0, -16.2), (5.0, 4.0, 0.5), "brick")
-    s.box("BaySouthWall", (-6.2, 2.0, -7.8), (5.0, 4.0, 0.5), "brick")
+    s.box("BayNorthWall", (-6.2, 2.0, -16.2), (5.0, 4.0, 0.5), "brick", ["camera_occluder"])
+    s.box("BaySouthWall", (-6.2, 2.0, -7.8), (5.0, 4.0, 0.5), "brick", ["camera_occluder"])
     s.box("BayGround", (-6.2, -0.09, -12), (5.0, 0.2, 8.4), "concrete")
     # service door and its plaque
     s.box("ServiceDoor", (-8.1, 1.2, -12), (0.15, 2.4, 1.2), "metal", None, False)
@@ -1454,10 +1464,18 @@ def build_playground(for_courtyard_view: bool = False):
     # stands on each. The art pass hangs the posts, mesh and coils on these bodies and hides
     # their boxes; the body is as deep as the foot coil. The estate gate keeps its way out
     # (the alley exit), but a threshold stops a body walking through it off the ground.
-    s.box("RazorWireWest", RAZOR_WIRE_WEST[0], RAZOR_WIRE_WEST[1], "metal")
-    s.box("RazorWireEast", RAZOR_WIRE_EAST[0], RAZOR_WIRE_EAST[1], "metal")
-    s.box("SiteEdgeWest", SITE_EDGE_WEST[0], SITE_EDGE_WEST[1], "metal")
-    s.box("AlleyThreshold", (0.0, 1.1, 19.6), (3.8, 2.2, 0.16), "metal")
+    # The yard's fences are walls as far as the camera is concerned: the follow camera
+    # sits south-east of the player, so the west and east fences stand between it and
+    # the player whenever the player walks their length (issue #471). Without the
+    # camera_occluder group the fader never touches them and the player disappears
+    # behind a chain-link fence that stays solid.
+    s.box("RazorWireWest", RAZOR_WIRE_WEST[0], RAZOR_WIRE_WEST[1], "metal",
+          ["camera_occluder"])
+    s.box("RazorWireEast", RAZOR_WIRE_EAST[0], RAZOR_WIRE_EAST[1], "metal",
+          ["camera_occluder"])
+    s.box("SiteEdgeWest", SITE_EDGE_WEST[0], SITE_EDGE_WEST[1], "metal",
+          ["camera_occluder"])
+    s.box("AlleyThreshold", (0.0, 1.1, 19.6), (3.8, 2.2, 0.16), "metal", ["camera_occluder"])
 
     # the two hoops
     for name, x in (("HoopNear", -8.0), ("HoopFar", 8.0)):

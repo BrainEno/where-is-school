@@ -1594,7 +1594,7 @@ shape = SubResource("BoxShape3D_117")
 mesh = SubResource("BoxMesh_117")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StairwellWallSouth" type="StaticBody3D" parent="."]
+[node name="StairwellWallSouth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-20.2, -0.9, 14.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairwellWallSouth"]
@@ -1614,7 +1614,7 @@ shape = SubResource("BoxShape3D_119")
 mesh = SubResource("BoxMesh_119")
 material_override = ExtResource("art_metal_ink")
 
-[node name="StairwellWallNorth" type="StaticBody3D" parent="."]
+[node name="StairwellWallNorth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-22.2, 0.6, 10.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairwellWallNorth"]
@@ -1644,7 +1644,7 @@ shape = SubResource("BoxShape3D_122")
 mesh = SubResource("BoxMesh_122")
 material_override = ExtResource("art_metal_ink")
 
-[node name="StairwellWallWestNorth" type="StaticBody3D" parent="."]
+[node name="StairwellWallWestNorth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-23.2, -0.4, 11.1)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairwellWallWestNorth"]
@@ -1654,7 +1654,7 @@ shape = SubResource("BoxShape3D_123")
 mesh = SubResource("BoxMesh_123")
 material_override = ExtResource("art_housing_yellow")
 
-[node name="StairwellWallWestSouth" type="StaticBody3D" parent="."]
+[node name="StairwellWallWestSouth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-23.2, -0.4, 14.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairwellWallWestSouth"]
@@ -1864,7 +1864,7 @@ shape = SubResource("BoxShape3D_152")
 mesh = SubResource("BoxMesh_152")
 material_override = ExtResource("art_street_asphalt")
 
-[node name="AlleyBeyondWallWest" type="StaticBody3D" parent="."]
+[node name="AlleyBeyondWallWest" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(4.7, 1.5, -37.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="AlleyBeyondWallWest"]
@@ -1874,7 +1874,7 @@ shape = SubResource("BoxShape3D_153")
 mesh = SubResource("BoxMesh_153")
 material_override = ExtResource("art_housing_yellow")
 
-[node name="AlleyBeyondWallEast" type="StaticBody3D" parent="."]
+[node name="AlleyBeyondWallEast" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(7.3, 1.5, -37.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="AlleyBeyondWallEast"]

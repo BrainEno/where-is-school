@@ -389,6 +389,28 @@ find the sheet while the outline, correctly, drew nothing.
   front of the player does not pulse when the ray changes sides. Two walls that meet at a
   corner are two walls, and so are the two sides of a doorway; the short grace covers the
   one tick where the ray finds nothing at all, because the player is standing in the gap.
+- *A wall that hides the player has to fade (issue #471).* The fader can only fade what
+  the ray finds: a body in the `camera_occluder` group, found from the collider the ray
+  meets. So the contract for content is that **the drawn wall and its collider are one
+  body in that group**: a wall drawn somewhere else, a wall whose body has no collider on
+  the sight line, and a wall that was never put in the group all stand there for good, and
+  the player is lost behind them. `tests/camera_occluder_audit_test.gd` checks this in
+  every shipped location, from every standing spot on the navigation mesh: nothing drawn
+  may meet the camera's ray to the player's head unless it hangs under a
+  `camera_occluder` body whose own collider is on that same ray. The surfaces that stay
+  solid are listed in the test with their reason (a door leaf, a ramp, a tree trunk, a
+  lamp): those are not walls, and the player is meant to walk behind them.
+- *A wall that cannot be faded is said out loud (issue #471).* On Compatibility and
+  Mobile the fade is drawn by copying the material and following its alpha, so a piece
+  drawn with a `ShaderMaterial`, or with no material at all, cannot be faded there and
+  stays opaque. Forward+ fades any material through the instance transparency. The copy
+  path covers every material a piece is drawn with, not only `material_override`: a mesh
+  whose material lives in its mesh resource, or a mesh with several surfaces, is copied
+  now and was not before. What is left - a `ShaderMaterial` - is named in a warning the
+  first time it stands in the way, and counted in `CameraOccluderFader.unfadeable_count`,
+  so the limitation is never a silent one. `OccluderMaterialFade`
+  (`scripts/world/occluder_material_fade.gd`) owns that material path; the fader owns
+  the ray.
 - *What is faded.* The fader casts two rays: camera to the player's eye, as before, and
   camera to the point the player faces (0.9 m ahead at eye height, `facing_reach`). The
   second ray exists because of the facing gate: standing in front of the timetable, the eye
