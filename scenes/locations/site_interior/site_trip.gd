@@ -44,7 +44,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group(player_group) as Node3D
+		# Out of the tree during a room's teardown there is no group to ask.
+		var tree := get_tree()
+		_player = tree.get_first_node_in_group(player_group) as Node3D if tree != null else null
 	var room := get_parent() as Node3D
 	var target := FLOOR
 	if _player != null and _player.is_inside_tree() and room != null:

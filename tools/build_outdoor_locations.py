@@ -1019,6 +1019,7 @@ def build_front_yard():
         {"name": "ToNorthGrove", "pos": (-0.1, 0.9, -19.9), "id": "front_yard_to_grove",
          "prompt_key": "prompt.to_grove", "radius": 0.9,
          "outline": ("SchoolWallNorthLaneDoor/MeshInstance3D",),
+         "support": ("../../SchoolWallNorthLaneDoor",),
          "scene": "res://scenes/locations/north_grove/north_grove.tscn", "spawn": "FromFrontYard",
          "id_dest": "north_grove"},
         # Round 27, phase 3: back inside through the block's north door (北门), from its
@@ -1777,6 +1778,7 @@ def build_north_grove():
         {"name": "ToFrontYard", "pos": (-0.6, 0.9, -19.6), "id": "north_grove_to_front_yard",
          "prompt_key": "prompt.grove_to_yard", "radius": 0.8,
          "outline": ("GroveLaneDoors/MeshInstance3D",),
+         "support": ("../../GroveLaneDoors",),
          "scene": "res://scenes/locations/front_yard/front_yard.tscn", "spawn": "FromGrove",
          "id_dest": "front_yard"},
         # Out to the court, at the strip's west end: the wall stops here (the one gap) and
@@ -1785,6 +1787,7 @@ def build_north_grove():
          "id": "north_grove_to_playground",
          "prompt_key": "prompt.grove_to_court", "radius": 1.3,
          "outline": ("GroveRailPostWest",),
+         "support": ("../../GroveRailPostWest",),
          "scene": "res://scenes/locations/playground/playground.tscn", "spawn": "FromGrove",
          "id_dest": "playground"},
         # Round 28: through the gym's door (体育馆的门) into the porch it opens on - the
@@ -1792,6 +1795,7 @@ def build_north_grove():
         {"name": "ToGym", "pos": (1.8, 0.9, -20.05), "id": "north_grove_to_gym",
          "prompt_key": "prompt.to_gym", "radius": 1.2,
          "outline": ("GroveWallDoor",),
+         "support": ("../../GroveWallDoor",),
          "scene": "res://scenes/locations/gym/gym.tscn", "spawn": "FromGrove",
          "id_dest": "gym"},
     ]
@@ -2036,6 +2040,7 @@ def build_gym():
         {"name": "ToGrove", "pos": (6.5, 2.1, -24.2), "id": "gym_to_grove",
          "prompt_key": "prompt.gym_to_grove", "radius": 1.25,
          "outline": ("GymDoorWest", "GymDoorEast"),
+         "support": ("../../GymDoorWest", "../../GymDoorEast"),
          "scene": "res://scenes/locations/north_grove/north_grove.tscn", "spawn": "FromGym",
          "id_dest": "north_grove"},
     ]

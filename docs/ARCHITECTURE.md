@@ -399,6 +399,11 @@ find the sheet while the outline, correctly, drew nothing.
   renderer does not know about them, and a wall drawn between the camera and a notice hides
   it whoever declared what.
 - An object with no outline meshes has no outline to disagree with and is not tested.
+- *A way out lists its own body as a support.* The visibility probe looks through only the
+  declared `support_paths`. A door leaf, a rail post or a truck that the outline traces but
+  does not declare blocks the probe from the side the anchor is not on, so the way out gets
+  no hover, no outline and no prompt from there. `tests/interaction_outline_content_test.gd`
+  fails any `LocationExit` whose outline mesh sits on an undeclared body.
 - A hotspot that fails this test is looked past, like a switched-off one, so something
   drawn in front of the wall can still answer the pixel.
 - *Consequence for content:* an object the fixed camera sees only through an opaque wall is
