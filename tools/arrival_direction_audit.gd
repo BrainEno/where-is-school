@@ -137,7 +137,7 @@ func _read_spawns(catalog: Dictionary) -> Dictionary:
 				if marker == null or not marker.is_in_group("spawn_point"):
 					continue
 				out["%s/%s" % [location_id, marker.name]] = {
-					"heading": _flat(-marker.global_transform.basis.z),
+					"heading": _flat(-_scene_transform(marker).basis.z),
 					"facing": bool(marker.get_meta("entry_facing", false)),
 					"walk": float(marker.get_meta("entry_walk", 0.0)),
 				}
@@ -182,6 +182,23 @@ func _instantiate(scene_path: String) -> Node:
 	return packed.instantiate()
 
 
+## A node's place in the scene it was loaded from. The scenes are read without
+## being put in the tree - a location scene runs its navigation bake and its
+## ambience on `_ready`, and an audit has no business starting either - so the
+## transform is composed from the parents instead of read from the engine.
+##
+## Every location scene's root carries an identity transform and `LocationHost`
+## adds the scene to the tree as it is, so this is the world transform the
+## player is placed at.
+func _scene_transform(node: Node3D) -> Transform3D:
+	var xform := node.transform
+	var parent := node.get_parent()
+	while parent is Node3D:
+		xform = (parent as Node3D).transform * xform
+		parent = parent.get_parent()
+	return xform
+
+
 # --- the report ---------------------------------------------------------------
 
 
@@ -201,7 +218,9 @@ func _flips(rows: Array) -> Array:
 		var reverse: Dictionary = _reverse_of(row, rows)
 		if reverse.is_empty():
 			continue
-		if _screen_of(-reverse["heading"]) != _screen_of(row["heading"]):
+		var reverse_heading: Vector3 = reverse["heading"]
+		var arrival_heading: Vector3 = row["heading"]
+		if _screen_of(-reverse_heading) != _screen_of(arrival_heading):
 			out.append(row)
 	return out
 
@@ -213,10 +232,12 @@ func _lateral(rows: Array) -> Array:
 		var reverse: Dictionary = _reverse_of(row, rows)
 		if reverse.is_empty():
 			continue
-		var walking_in := -reverse["heading"]
+		var reverse_heading: Vector3 = reverse["heading"]
+		var arrival_heading: Vector3 = row["heading"]
+		var walking_in := -reverse_heading
 		if (
-			_screen_of(walking_in) == _screen_of(row["heading"])
-			and _hand_of(walking_in) != _hand_of(row["heading"])
+			_screen_of(walking_in) == _screen_of(arrival_heading)
+			and _hand_of(walking_in) != _hand_of(arrival_heading)
 		):
 			out.append(row)
 	return out
