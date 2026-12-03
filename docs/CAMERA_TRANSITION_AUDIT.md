@@ -340,6 +340,19 @@ to need before measuring anything: #481 made the doorway do it, so the workaroun
 claim, and reverting #481's two scripts makes it fail with *"The view still held the
 prologue's 3.50 degree wake roll (3.50) after arriving in the next room"*.
 
+**CI on PR #483 at `17b0d7f`, after merging `main` (which brought #481 and #482):** every
+workflow green. The two that matter for this report:
+
+| Workflow | Run | Result |
+|---|---|---|
+| Godot CI - `Import, smoke test, and gameplay tests` (runs every suite above) | [47084933578](https://github.com/BrainEno/where-is-school/actions/runs/47084933578) | **success** |
+| Playthrough capture - `Drive the game under Xvfb and save the frames` (the rendered-frame suite this machine cannot run) | [47084933643](https://github.com/BrainEno/where-is-school/actions/runs/47084933643) | **success** |
+
+`Test tooling` (47084933701), `Release build`, `Mobile input regression`, `Agent
+documentation`, `Exploration evidence capture` and `Computer room playtest` are green in the
+same commit; `Publish the release`, the two Relay jobs and the tag-only steps are skipped by
+design on a pull request.
+
 **CI on PR #483**, first run (pre-merge): `Import, smoke test, and gameplay tests` **pass**
 (27m54s) — the job that runs every suite above including the three new ones. Every other
 check passed except two, both of which are recorded because they were the audit's own
