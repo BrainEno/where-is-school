@@ -575,6 +575,13 @@ jobs:
           # material that lives in the mesh resource, a mesh with several surfaces, a
           # ShaderMaterial and a piece with no material at all, each on its own.
           run_check occluder_material 90 godot --headless --path . --script res://tests/camera_occluder_material_test.gd || status=1
+          # Every script in the project compiles. `gdparse` reads the syntax; the
+          # analyzer is a separate thing, and it is where the type errors live: a
+          # script that calls a method the engine does not have parses perfectly and
+          # does not compile. Nothing loads a script no scene references, so the
+          # failure waits for the one thing that does - and a helper that does not
+          # compile takes every workflow that loads the game down with it (#471).
+          run_check script_compile 300 godot --headless --path . --script res://tests/script_compile_test.gd || status=1
           # The four clips in `CharacterAnimation`, on both rigged characters: every track
           # has to point at a bone that exists on that rig, every clip has to actually move
           # the bone it is about, and the loop has to come back to where it started. The two

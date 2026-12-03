@@ -17,10 +17,10 @@ extends SceneTree
 ##    is only ever a part of another one - `teaching_block`, `dream_annex` - is not a
 ##    location, has no navigation of its own, and is not audited on its own.
 ## 2. **What stands in the way.** The camera's sight of the player is measured
-##    against the mesh's own triangles (`Mesh.intersect_ray`), not against a bounding
-##    box. A merged art mesh - one node holding a yard's worth of crates - has a
-##    bounding box the size of the yard, and a box would call it a wall in front of
-##    every player in the yard.
+##    against the mesh's own triangles (`TriangleMesh.intersect_segment`), not against
+##    a bounding box. A merged art mesh - one node holding a yard's worth of crates -
+##    has a bounding box the size of the yard, and a box would call it a wall in
+##    front of every player in the yard.
 ## 3. **Whether the fader would fade it.** The fader is the one that decides, so the
 ##    fader is the one that is asked: a camera and a `CameraOccluderFader` are put
 ##    where the game's would be, one physics frame is run, and the walls the fader
@@ -137,12 +137,14 @@ func _check_location(id: String, scene_path: String) -> void:
 		await physics_frame
 
 
-## One drawn surface: the mesh, the transform that brings the world into it, and the
-## `camera_occluder` body it hangs under (null when it hangs under none).
+## One drawn surface: the mesh, the transform that brings the world into it, the
+## triangles to test the sight line against, and the `camera_occluder` body it hangs
+## under (null when it hangs under none).
 class Piece extends RefCounted:
 	var path: String = ""
 	var node: MeshInstance3D = null
 	var mesh: Mesh = null
+	var triangles: TriangleMesh = null
 	var to_local: Transform3D = Transform3D()
 	var root: Node = null
 	var fadeable: bool = true
@@ -156,15 +158,42 @@ func _pieces(location: Node) -> Array[Piece]:
 			continue
 		if not mesh.is_visible_in_tree():
 			continue
+		var triangles := _triangles(mesh.mesh)
+		if triangles == null:
+			continue
 		var piece := Piece.new()
 		piece.path = str(location.get_path_to(mesh))
 		piece.node = mesh
 		piece.mesh = mesh.mesh
+		piece.triangles = triangles
 		piece.to_local = mesh.global_transform.affine_inverse()
 		piece.root = _occluder_root(mesh)
 		piece.fadeable = _can_fade(mesh)
 		found.append(piece)
 	return found
+
+
+## The mesh's own triangles, as the `TriangleMesh` the sight line is tested against.
+## A `TriangleMesh` is the engine's own triangle index, with a bounding volume
+## hierarchy over it, so the test asks the geometry exactly - and asks it quickly
+## enough to ask it from every standing spot in every location.
+func _triangles(mesh: Mesh) -> TriangleMesh:
+	var raw: Variant = mesh.get_faces()
+	var faces: Array = []
+	if raw is PackedVector3Array:
+		var packed: PackedVector3Array = raw
+		for index in range(0, packed.size(), 3):
+			faces.append(packed[index])
+			faces.append(packed[index + 1])
+			faces.append(packed[index + 2])
+	elif raw is Array:
+		faces = raw as Array
+	if faces.size() < 3:
+		return null
+	var triangles := TriangleMesh.new()
+	if not triangles.create_from_faces(faces):
+		return null
+	return triangles
 
 
 ## The nearest ancestor of `node` in the `camera_occluder` group, or null. This is
@@ -337,7 +366,7 @@ func _crossed(piece: Piece, from: Vector3, to: Vector3) -> bool:
 	var local_to := piece.to_local * to
 	if not piece.mesh.get_aabb().intersects_segment(local_from, local_to):
 		return false
-	return not piece.mesh.intersect_ray(local_from, local_to).is_empty()
+	return not piece.triangles.intersect_segment(local_from, local_to).is_empty()
 
 
 ## Whether the piece is wide enough, across the sight line, to hide the player. The
