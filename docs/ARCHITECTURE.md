@@ -856,6 +856,28 @@ must match a marker exactly. There is no fallback — `LocationRoot.get_spawn()`
 A typo therefore fails the transition instead of quietly putting the player somewhere
 else (issue #19).
 
+**A shot belongs to the room it was taken in.** `LocationFlow` resets the camera on
+*every* location change, before the arrival bookkeeping (`_reset_camera_framing()`):
+the framed point (`CameraRig.frame_point`, which `ExitWatch` borrows at a blocked door),
+every focus layer (`CameraRig.focus_on`, engaged by `CameraFocusDirector` for an
+interactable's `CameraShot` and for a dialogue glance), and the roll
+(`CameraRig.set_roll`, used by the wake beat and the staged falls). All three are world
+positions or angles that only mean something in the room that produced them.
+`CameraRig.clear_framing()` does the rig's half in one call and
+`CameraFocusDirector.clear()` drops the director's record of which subject was framed,
+so nothing names an interactable that was freed with the old room. The roll is part of
+this rule and used not to be: it was unwound only by `_stand_player_up()`, which runs
+only for a transition that poses a `departure` (one exit in the shipped game), so a
+doorway taken inside a roll - a fall, the wake, any staged departure whose beat ends by
+leaving - faded the new room in on a tilted camera. `tests/camera_continuity_test.gd`
+holds the doorway to all three, and to the rig's own two lifetimes: one roll has one
+owner (`set_roll()` and the room change take it back from a settle tween that is still
+gliding), and superseding a glide no longer leaves the call awaiting it suspended
+(`Tween.kill()` emits no `finished`, so a beat awaiting `frame_point()` across a change
+would hold the player's lock for the rest of the session).
+`tests/camera_transition_framing_test.gd` covers the framed point and the focus layers
+alone.
+
 **What a failure leaves behind.** The old scene remains loaded and current,
 `_current_path` is unchanged, the player keeps their position and facing,
 `CURRENT_LOCATION` still describes the room they are in, `location_entered` is not

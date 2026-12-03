@@ -387,6 +387,11 @@ jobs:
           # to the room they were taken in, so they must not follow the player into
           # the next one.
           run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
+          # The rest of "a shot belongs to the room it was taken in": the doorway also
+          # unwinds the roll, one roll has one owner (a settle tween cannot keep writing
+          # it), and superseding a glide releases the call awaiting it instead of leaving
+          # a beat suspended with the player's lock still held.
+          run_check camera_continuity 300 godot --headless --path . --script res://tests/camera_continuity_test.gd || status=1
           # What every connection's arrival heading reads like through the shipped
           # camera. The table in `docs/ARRIVAL_DIRECTION.md` is written from the
           # scenes; this re-derives it with the engine, and it fails if its own

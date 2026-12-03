@@ -215,6 +215,12 @@ func transition_to(
 	# framed point and the focus layers of the room the player just left: a shot
 	# still gliding out would pull the new room's camera towards a point in the
 	# old one. Every location change starts on the default framing.
+	#
+	# This runs *before* the arrival bookkeeping for a reason: a room's own hook on
+	# `LocationHost.location_entered` (the yard's resident standing in his doorway)
+	# runs inside the swap, and those hooks may deliberately set a roll or a framing
+	# for the place being entered. They are the room asking for a shot; only the
+	# shot of the room just left is removed here.
 	_reset_camera_framing()
 
 	var entered := _locations.get_current()
@@ -287,8 +293,9 @@ func _recover_from_refusal(on_failure: Callable, label: String) -> void:
 		await _host.get_tree().process_frame
 
 
-## Undoes whatever a departure did to the body and the view: upright, unrolled, the
-## camera back on the player.
+## Undoes whatever a departure did to the body and the view: upright, the camera back on
+## the player. The roll itself is the room change's business (`_reset_camera_framing`),
+## which runs on every doorway and not only on a posed departure.
 func _stand_player_up() -> void:
 	if _player == null:
 		return
@@ -296,22 +303,30 @@ func _stand_player_up() -> void:
 	if _player.visual != null:
 		_player.visual.position.x = 0.0
 		_player.visual.position.z = 0.0
-	_player.set_camera_roll(0.0)
 	_reset_camera_framing()
 
 
-## Puts the view back on the player: the framed point goes, and every focus layer
-## with it. A shot belongs to the room it was taken in, and a location change is a
-## new room whatever else was on screen.
+## Puts the view back on the player: the framed point goes, every focus layer with it,
+## and the roll is unwound. A shot belongs to the room it was taken in, and a location
+## change is a new room whatever else was on screen.
+##
+## The roll used to be reset only by `_stand_player_up()`, which runs only when a
+## transition poses a `departure` - one exit in the shipped game (the curtain fall). The
+## other fifty-ish doorways therefore carried the old room's roll into the new one: the
+## camera arrived visibly tilted, and it stayed tilted for as long as nothing else wrote
+## a roll. In practice that is every doorway taken while a beat that rolls the view is
+## still running - a fall, a wake, any staged departure whose beat ends by leaving the
+## room - and the tilt then reads as the camera having "turned" on arrival.
+##
+## The focus director is cleared first so it forgets the interactables the freed room
+## owned; its own record would otherwise hold a subject that no longer exists.
 func _reset_camera_framing() -> void:
 	if _player == null or _player.camera_rig == null:
 		return
-	_player.camera_rig.release_frame(0.0)
 	var focus: CameraFocusDirector = _host.get_camera_focus() if _host.has_method(&"get_camera_focus") else null
 	if focus != null:
 		focus.clear()
-	else:
-		_player.camera_rig.clear_focus()
+	_player.camera_rig.clear_framing(0.0)
 
 
 ## The part of arriving that is data: the objective line, the flags this room sets,
