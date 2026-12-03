@@ -480,6 +480,9 @@ func _warn_opaque(geometry: GeometryInstance3D, material: Material) -> void:
 	if _warned_opaque.has(geometry):
 		return
 	_warned_opaque[geometry] = true
+	# Counted as well as warned: a test reads `unfaded_count` to prove the wall was
+	# reported, not passed over in silence (#471).
+	unfaded_count += 1
 	var kind := "no material" if material == null else material.get_class()
 	push_warning(
 		(
