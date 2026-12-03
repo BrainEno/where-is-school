@@ -109,6 +109,26 @@ func _run() -> void:
 	_check.expect(after_cycles["editor_connections"] <= before_cycles["editor_connections"],
 		"Line-control signal connections grew: %d -> %d"
 		% [before_cycles["editor_connections"], after_cycles["editor_connections"]])
+	Harness.stage = "a room change while the mode is on keeps one editor and no stale node"
+	var host := _world.get_node(^"LocationHost") as LocationHost
+	if _check.expect(host.load_location(
+			"res://scenes/locations/corridor/corridor.tscn", &"FromClassroom",
+			_world.get_node(^"Player"), &"corridor"
+		), "Could not leave the classroom with the mode on"):
+		var arrived := await Harness.wait_until(func() -> bool:
+			return host.get_current() != null and host.get_current().location_id == &"corridor" \
+				and not (_world.get_node(^"GameUI") as GameUI).fade.visible
+		, 6.0)
+		_check.expect(arrived, "The corridor did not load")
+		await _one_editor()
+		# The room change must not leave a second bootstrap or a dead one behind, and the
+		# released state after it must still be exactly the switch's.
+		if await _press_f9():
+			_check.expect(await _wait_installed(false), "F9 did not release the editor after a room change")
+			_check.expect(_world.get_node_or_null("LiveStoryEditor") == null,
+				"LiveStoryEditor survived a room change and a close")
+			_check.expect(await _press_f9(), "F9 did not come back after a room change")
+			_check.expect(await _wait_installed(true), "The editor did not reinstall after a room change")
 	Harness.stage = "the dialogue still advances after the cycles"
 	var line_before := String(_controller.get_current_line().get("node_id", ""))
 	_controller.select_choice(0)
