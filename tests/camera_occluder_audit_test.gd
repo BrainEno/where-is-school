@@ -9,67 +9,47 @@ extends SceneTree
 ##
 ##   godot --headless --path . --script res://tests/camera_occluder_audit_test.gd
 ##
-## Three things are checked, in every shipped location:
+## The test asks the fader's own question, in the fader's own terms, because a
+## question asked any other way is answered wrongly:
 ##
-## 1. **Nothing hides the player.** From every standing spot on the navigation mesh,
-##    the ray from the follow camera to the player's head (1.6 m) must not meet a drawn
-##    surface that will not fade. The ray to the chest (0.9 m) is measured too, and
-##    reported: a surface that only reaches the chest hides the legs, not the player.
-## 2. **The collider and the drawn wall are the same thing.** A surface that hangs
-##    under a `camera_occluder` body is only faded when the fader's own ray also meets
-##    that body's collider. A drawn wall whose body has no collider on the sight line,
-##    or no group at all, stands there for good.
-## 3. **The material can be faded.** On Compatibility and Mobile the fader fades a
-##    piece by copying its material; a `ShaderMaterial` (or no material at all) cannot
-##    be copied, and the piece stays opaque there. That is a silent failure unless it
-##    is said out loud, so the pieces that cannot be copied are named here.
+## 1. **Where the locations are.** The list is `data/story/locations.json`, read
+##    through `LocationCatalog`: the twenty-three rooms the game ships. A scene that
+##    is only ever a part of another one - `teaching_block`, `dream_annex` - is not a
+##    location, has no navigation of its own, and is not audited on its own.
+## 2. **What stands in the way.** The camera's sight of the player is measured
+##    against the mesh's own triangles (`Mesh.intersect_ray`), not against a bounding
+##    box. A merged art mesh - one node holding a yard's worth of crates - has a
+##    bounding box the size of the yard, and a box would call it a wall in front of
+##    every player in the yard.
+## 3. **Whether the fader would fade it.** The fader is the one that decides, so the
+##    fader is the one that is asked: a camera and a `CameraOccluderFader` are put
+##    where the game's would be, one physics frame is run, and the walls the fader
+##    put on its fade list are the walls the player sees through. Everything else in
+##    the way stays opaque.
 ##
 ## The surfaces that stay solid are listed in `STAYS_SOLID`, with the reason: a door
-## leaf, a ramp, a tree trunk or a lamp is not a wall, and the player is meant to walk
-## behind it.
+## leaf, a lamp or a tree trunk is not a wall, and the player is meant to walk behind
+## it.
 
 const Harness = preload("res://tests/test_harness.gd")
 
-## The follow camera (`scripts/world/camera_rig.gd`): the rig sits on the player.
+## The follow camera (`scripts/world/camera_rig.gd`): the rig sits on the player, and
+## the camera is this far from it.
 const CAMERA_OFFSET := Vector3(3.4, 6.4, 3.4)
-## The player's head, and the chest below it.
-const HEAD_HEIGHT := 1.6
+## The height the fader aims at (`target_eye_height` in `camera_occluder_fader.gd`).
+const FADER_EYE_HEIGHT := 1.1
+## The chest, below it: a surface that reaches only this high hides the legs, not
+## the player, and the fader's own ray does not meet it.
 const CHEST_HEIGHT := 0.9
 ## How far apart the standing spots are on the navigation mesh.
 const STAND_GRID_STEP := 1.0
-## How wide a surface has to be, across the sight line, before it can hide the player.
-const MIN_SHADOW := 0.5
-
-## Every shipped location, by scene.
-const LOCATIONS := {
-	"classroom": "res://scenes/locations/classroom/classroom.tscn",
-	"corridor": "res://scenes/locations/corridor/corridor.tscn",
-	"teaching_block": "res://scenes/locations/corridor/teaching_block.tscn",
-	"dream_annex": "res://scenes/locations/corridor/dream_annex.tscn",
-	"playground": "res://scenes/locations/playground/playground.tscn",
-	"front_yard": "res://scenes/locations/front_yard/front_yard.tscn",
-	"north_grove": "res://scenes/locations/north_grove/north_grove.tscn",
-	"street": "res://scenes/locations/street/street.tscn",
-	"residential": "res://scenes/locations/residential/residential.tscn",
-	"container_yard": "res://scenes/locations/container_yard/container_yard.tscn",
-	"site_interior": "res://scenes/locations/site_interior/site_interior.tscn",
-	"port": "res://scenes/locations/port/port.tscn",
-	"alley": "res://scenes/locations/alley/alley.tscn",
-	"laboratory": "res://scenes/locations/laboratory/laboratory.tscn",
-	"archive": "res://scenes/locations/archive/archive.tscn",
-	"restroom": "res://scenes/locations/restroom/restroom.tscn",
-	"restroom_02": "res://scenes/locations/restroom_02/restroom_02.tscn",
-	"restroom_03": "res://scenes/locations/restroom_03/restroom_03.tscn",
-	"staff_office": "res://scenes/locations/staff_office/staff_office.tscn",
-	"computer_room": "res://scenes/locations/computer_room/computer_room.tscn",
-	"projection_room": "res://scenes/locations/projection_room/projection_room.tscn",
-	"vacant_office": "res://scenes/locations/vacant_office/vacant_office.tscn",
-	"plan_room": "res://scenes/locations/plan_room/plan_room.tscn",
-	"gym": "res://scenes/locations/gym/gym.tscn",
-}
+## How far to either side of the player the sight line is probed, to find out whether
+## the surface in the way is wide enough to hide them. A lamp post is not.
+const WIDTH_PROBE := 0.2
 
 ## The surfaces that stay solid, and why (issue #471). Everything else that stands
 ## between the camera and the player has to fade, or the player is lost behind it.
+## The name is the end of the node's path.
 const STAYS_SOLID := {
 	"archive": [
 		"Registry/InspectionDesk", "MapCase0", "MapCase1", "MapCase2", "MapCase3",
@@ -77,8 +57,6 @@ const STAYS_SOLID := {
 	],
 	"front_yard": [
 		"EquipmentRoomDoor", "ChangingRoomDoor", "EquipmentRoomLintel", "ChangingRoomLintel",
-		"DeadTree0Trunk", "DeadTree1Trunk", "DeadTree2Trunk", "DeadTree3Trunk",
-		"DeadTree4Trunk", "DeadTree5Trunk", "DeadTree6Trunk", "GroveHintTreeTrunk",
 	],
 	"laboratory": ["MixerDrum", "CabinetSideLeft"],
 	"north_grove": [
@@ -88,7 +66,6 @@ const STAYS_SOLID := {
 		"GroveTree12Trunk", "GroveTree13Trunk", "GroveTree14Trunk",
 	],
 	"plan_room": ["PlanFile0", "PlanFile1", "PlanFile2"],
-	"playground": ["TreeTrunk"],
 	"residential": ["StreetDoorGlow", "AlleyBeyondLight"],
 	"site_interior": ["Door"],
 	"street": [
@@ -111,8 +88,15 @@ func _initialize() -> void:
 
 func _run() -> void:
 	Harness.ensure_state_autoloads(self)
-	for id: String in LOCATIONS:
-		await _check_location(id, LOCATIONS[id])
+	var catalog := LocationCatalog.load_all()
+	if not catalog.is_valid():
+		_failures.append("The location catalogue is not valid: %s" % catalog.describe_errors())
+		return
+	for id: StringName in catalog.get_ids():
+		var entry := catalog.get_entry(id)
+		if entry == null:
+			continue
+		await _check_location(String(id), entry.scene)
 	for note in _notes:
 		print("  ", note)
 	# One line with every location's numbers: a CI step keeps only a handful of
@@ -153,162 +137,117 @@ func _check_location(id: String, scene_path: String) -> void:
 		await physics_frame
 
 
-## One drawn surface: its local box, the transform that brings the world into it, and
-## the `camera_occluder` body it hangs under (null when it hangs under none).
-class Surface extends RefCounted:
+## One drawn surface: the mesh, the transform that brings the world into it, and the
+## `camera_occluder` body it hangs under (null when it hangs under none).
+class Piece extends RefCounted:
 	var path: String = ""
-	var box: AABB = AABB()
+	var node: MeshInstance3D = null
+	var mesh: Mesh = null
 	var to_local: Transform3D = Transform3D()
-	var world_size: Vector3 = Vector3.ZERO
 	var root: Node = null
-	var colliders: Array[AABB] = []
 	var fadeable: bool = true
 
 
-func _pieces(location: Node) -> Array[Surface]:
-	var found: Array[Surface] = []
+func _pieces(location: Node) -> Array[Piece]:
+	var found: Array[Piece] = []
 	for node in _descendants(location):
 		var mesh := node as MeshInstance3D
 		if mesh == null or mesh.mesh == null:
 			continue
 		if not mesh.is_visible_in_tree():
 			continue
-		var surface := Surface.new()
-		surface.path = str(location.get_path_to(mesh))
-		surface.box = mesh.get_aabb()
-		surface.to_local = mesh.global_transform.affine_inverse()
-		surface.world_size = _world_size(mesh)
-		surface.root = _occluder_root(mesh)
-		if surface.root != null:
-			surface.colliders = _collider_boxes(surface.root)
-		surface.fadeable = _can_fade(mesh)
-		found.append(surface)
+		var piece := Piece.new()
+		piece.path = str(location.get_path_to(mesh))
+		piece.node = mesh
+		piece.mesh = mesh.mesh
+		piece.to_local = mesh.global_transform.affine_inverse()
+		piece.root = _occluder_root(mesh)
+		piece.fadeable = _can_fade(mesh)
+		found.append(piece)
 	return found
 
 
-## The size of the piece in the world, for the width test.
-func _world_size(mesh: MeshInstance3D) -> Vector3:
-	var box := mesh.get_aabb()
-	var basis := mesh.global_transform.basis
-	var scaled := Vector3(
-		absf(basis.x.x) * box.size.x + absf(basis.y.x) * box.size.y + absf(basis.z.x) * box.size.z,
-		absf(basis.x.y) * box.size.x + absf(basis.y.y) * box.size.y + absf(basis.z.y) * box.size.z,
-		absf(basis.x.z) * box.size.x + absf(basis.y.z) * box.size.y + absf(basis.z.z) * box.size.z
-	)
-	return scaled
-
-
-## The world boxes of the colliders under an occluder body: the fader's ray meets one
-## of them, and then the whole body fades.
-func _collider_boxes(root: Node) -> Array[AABB]:
-	var boxes: Array[AABB] = []
-	for child in _descendants(root):
-		var shape := child as CollisionShape3D
-		if shape == null or not (shape.shape is BoxShape3D):
-			continue
-		var half := (shape.shape as BoxShape3D).size * 0.5
-		var xform := shape.global_transform
-		var low := Vector3(INF, INF, INF)
-		var high := Vector3(-INF, -INF, -INF)
-		for corner: Vector3 in [
-			Vector3(-1, -1, -1), Vector3(1, -1, -1), Vector3(-1, 1, -1), Vector3(1, 1, -1),
-			Vector3(-1, -1, 1), Vector3(1, -1, 1), Vector3(-1, 1, 1), Vector3(1, 1, 1)
-		]:
-			var point := xform * (half * corner)
-			low = low.min(point)
-			high = high.max(point)
-		boxes.append(AABB(low, high - low))
-	return boxes
-
-
-## The nearest ancestor of `node` in the `camera_occluder` group, or null.
+## The nearest ancestor of `node` in the `camera_occluder` group, or null. This is
+## the fader's own rule (`_find_occluder_root`), so the two agree on what a wall
+## belongs to.
 func _occluder_root(node: Node) -> Node:
 	var current := node
 	while current != null:
-		if current is CollisionObject3D and current.is_in_group(&"camera_occluder"):
+		if current.is_in_group(&"camera_occluder"):
 			return current
 		current = current.get_parent()
 	return null
 
 
-## Whether the piece's material can be copied for the alpha fade. Forward+ fades any
-## material through the instance transparency; the other two renderers need a
-## `BaseMaterial3D` to copy.
+## Whether the piece's material can be copied for the alpha fade. The copy path is
+## the one that can fail: Forward+ draws the transparency itself and fades any
+## material, but Compatibility and Mobile need a material they can copy. The audit
+## asks about the copy path, so the list it produces is the same on every renderer.
 func _can_fade(mesh: MeshInstance3D) -> bool:
-	if RenderingServer.get_current_rendering_method() == "forward_plus":
-		return true
-	var material := mesh.material_override
-	if material != null:
-		return material is BaseMaterial3D
-	for index in mesh.mesh.get_surface_count():
-		var surface := mesh.get_surface_override_material(index)
-		if surface == null:
-			surface = mesh.mesh.surface_get_material(index)
-		if surface != null and not (surface is BaseMaterial3D):
-			return false
-	return true
+	var fade := OccluderMaterialFade.new()
+	fade.uses_instance_fade = false
+	return fade.can_fade(mesh)
 
 
 ## The pieces whose material cannot be copied: they stay opaque on Compatibility and
 ## Mobile, so the player is hidden behind them there.
-func _check_materials(id: String, pieces: Array[Surface]) -> void:
+func _check_materials(id: String, pieces: Array[Piece]) -> void:
 	var names: Array[String] = []
-	for surface in pieces:
-		if surface.root == null or surface.fadeable:
+	for piece in pieces:
+		if piece.root == null or piece.fadeable:
 			continue
-		names.append(surface.path)
+		names.append(piece.path)
 	_checks += 1
 	if names.is_empty():
 		return
 	_notes.append(
 		(
-			"%s: %d camera occluder pieces cannot be faded on %s: %s"
-			% [
-				id,
-				names.size(),
-				RenderingServer.get_current_rendering_method(),
-				", ".join(names.slice(0, 4))
-			]
+			"%s: %d camera occluder pieces cannot be faded on Compatibility or Mobile: %s"
+			% [id, names.size(), ", ".join(names.slice(0, 4))]
 		)
 	)
 
 
-## The camera's sight line to the player, from every standing spot.
-func _check_sight_lines(id: String, location: Node, nav: LocationNavigation, pieces: Array[Surface]) -> void:
+## The camera's sight of the player, from every standing spot.
+func _check_sight_lines(
+	id: String, location: Node, nav: LocationNavigation, pieces: Array[Piece]
+) -> void:
 	var spots := _standing_spots(nav, nav.get_navigation_map())
 	_checks += 1
 	if spots.size() < 20:
 		_failures.append("%s: only %d standing spots were found." % [id, spots.size()])
 	var solid: Array = STAYS_SOLID.get(id, [])
-	var head_blocked: Dictionary = {}
+	var rig := _rig()
+	var blocked: Dictionary = {}
 	var chest_blocked: Dictionary = {}
 	for spot in spots:
-		var eye := spot + CAMERA_OFFSET
-		for surface in pieces:
-			if not surface.box.intersects_segment(
-				surface.to_local * eye, surface.to_local * (spot + Vector3(0.0, HEAD_HEIGHT, 0.0))
-			):
+		var faded := await _faded_roots(rig, spot, pieces)
+		var cam := spot + CAMERA_OFFSET
+		var eye := spot + Vector3(0.0, FADER_EYE_HEIGHT, 0.0)
+		var side := _side(cam, eye)
+		for piece in pieces:
+			if _fades(piece, faded):
 				continue
-			if _shadow_width(surface, eye, spot) < MIN_SHADOW:
+			if not _crossed(piece, cam, eye):
 				continue
-			if _fades(surface, eye, spot + Vector3(0.0, HEAD_HEIGHT, 0.0)):
+			if not _wide_enough(piece, cam, eye, side):
 				continue
-			head_blocked[surface.path] = int(head_blocked.get(surface.path, 0)) + 1
-		for surface in pieces:
-			if not surface.box.intersects_segment(
-				surface.to_local * eye, surface.to_local * (spot + Vector3(0.0, CHEST_HEIGHT, 0.0))
-			):
+			blocked[piece.path] = int(blocked.get(piece.path, 0)) + 1
+		var chest := spot + Vector3(0.0, CHEST_HEIGHT, 0.0)
+		for piece in pieces:
+			if _fades(piece, faded):
 				continue
-			if _shadow_width(surface, eye, spot) < MIN_SHADOW:
+			if not _crossed(piece, cam, chest):
 				continue
-			if _fades(surface, eye, spot + Vector3(0.0, CHEST_HEIGHT, 0.0)):
+			if not _wide_enough(piece, cam, chest, side):
 				continue
-			chest_blocked[surface.path] = int(chest_blocked.get(surface.path, 0)) + 1
+			chest_blocked[piece.path] = int(chest_blocked.get(piece.path, 0)) + 1
+	rig.queue_free()
 	var names: Array[String] = []
-	for key: String in head_blocked:
+	for key: String in blocked:
 		if _stays_solid(key, solid):
 			continue
-		names.append("%s x%d" % [key, head_blocked[key]])
+		names.append("%s x%d" % [key, blocked[key]])
 	names.sort()
 	if not names.is_empty():
 		_failures.append(
@@ -317,46 +256,107 @@ func _check_sight_lines(id: String, location: Node, nav: LocationNavigation, pie
 				% [id, names.size(), ", ".join(names.slice(0, 8))]
 			)
 		)
-	var chest: Array[String] = []
+	var chest_names: Array[String] = []
 	for key: String in chest_blocked:
 		if _stays_solid(key, solid):
 			continue
-		chest.append("%s x%d" % [key, chest_blocked[key]])
-	chest.sort()
+		chest_names.append("%s x%d" % [key, chest_blocked[key]])
+	chest_names.sort()
 	_notes.append(
 		(
 			"%s: %d spots, %d pieces, %d walls never fade, %d reach the chest only"
-			% [id, spots.size(), pieces.size(), names.size(), chest.size()]
+			% [id, spots.size(), pieces.size(), names.size(), chest_names.size()]
 		)
 	)
 	_summaries.append(
-		(
-			"%s: %d spots, %d walls, %d chest"
-			% [id, spots.size(), names.size(), chest.size()]
-		)
+		("%s: %d spots, %d walls, %d chest" % [id, spots.size(), names.size(), chest_names.size()])
 	)
-	for line in chest.slice(0, 6):
+	for line in chest_names.slice(0, 6):
 		_notes.append("%s: reaches the chest only: %s" % [id, line])
 
 
-## Whether the surface is wide enough, across the sight line, to hide the player.
-func _shadow_width(surface: Surface, eye: Vector3, spot: Vector3) -> float:
-	var flat := Vector2(eye.x - spot.x, eye.z - spot.z)
-	if flat.length_squared() <= 0.0001:
-		return maxf(surface.world_size.x, surface.world_size.z)
-	flat = flat.normalized()
-	return absf(flat.x) * surface.world_size.x + absf(flat.y) * surface.world_size.z
+## The camera and the fader the audit drives: a rig on the player, a camera at the
+## rig's offset, and the game's own fader under the camera.
+func _rig() -> Node3D:
+	var rig := Node3D.new()
+	rig.name = "AuditRig"
+	root.add_child(rig)
+	var camera := Camera3D.new()
+	camera.name = "AuditCamera"
+	rig.add_child(camera)
+	camera.position = CAMERA_OFFSET
+	var fader := CameraOccluderFader.new()
+	fader.name = "AuditFader"
+	camera.add_child(fader)
+	return rig
 
 
-## Whether the fader would fade the surface: it hangs under a `camera_occluder` body,
-## and that body's own collider is on the sight line, so the fader's ray meets it.
-func _fades(surface: Surface, eye: Vector3, target: Vector3) -> bool:
-	if surface.root == null:
+## Whether the piece is one the fader fades: the fader fades everything drawn under
+## the wall it found, so a piece is faded when one of its ancestors is a wall the
+## fader put on its list.
+func _fades(piece: Piece, faded: Dictionary) -> bool:
+	var current := piece.node.get_parent()
+	while current != null:
+		if faded.has(current):
+			return true
+		current = current.get_parent()
+	return false
+
+
+## The walls the fader puts on its fade list for this standing spot: the ones the
+## player would see through. The fader's own list is read, not its pixels, so the
+## answer is the one the game gives rather than the one this test would like.
+func _faded_roots(rig: Node3D, spot: Vector3, pieces: Array[Piece]) -> Dictionary:
+	var camera := rig.get_node_or_null(^"AuditCamera") as Camera3D
+	var occluder: Node = null
+	if camera != null:
+		occluder = camera.get_node_or_null(^"AuditFader")
+	if occluder == null:
+		return {}
+	# The fader remembers the walls it is fading, and the walls it is fading back.
+	# Only the walls it fades for *this* spot are of interest, so the list is emptied
+	# first and read again after the frame.
+	var release: Variant = occluder.get(&"_release_in")
+	if release is Dictionary:
+		(release as Dictionary).clear()
+	for piece in pieces:
+		piece.node.transparency = 0.0
+	rig.global_position = spot
+	await physics_frame
+	await physics_frame
+	var faded: Dictionary = {}
+	if release is Dictionary:
+		for key: Variant in (release as Dictionary).keys():
+			faded[key] = true
+	return faded
+
+
+## Whether the piece's own triangles are crossed by the line from `from` to `to`.
+func _crossed(piece: Piece, from: Vector3, to: Vector3) -> bool:
+	var local_from := piece.to_local * from
+	var local_to := piece.to_local * to
+	if not piece.mesh.get_aabb().intersects_segment(local_from, local_to):
 		return false
-	for box in surface.colliders:
-		if box.intersects_segment(eye, target):
+	return not piece.mesh.intersect_ray(local_from, local_to).is_empty()
+
+
+## Whether the piece is wide enough, across the sight line, to hide the player. The
+## line is probed to either side of them: a surface that is only met by the line to
+## the player's middle is narrower than the player and does not hide them.
+func _wide_enough(piece: Piece, cam: Vector3, target: Vector3, side: Vector3) -> bool:
+	for step: float in [1.0, -1.0]:
+		if _crossed(piece, cam, target + side * (WIDTH_PROBE * step)):
 			return true
 	return false
+
+
+## The direction across the sight line, flat on the ground.
+func _side(cam: Vector3, target: Vector3) -> Vector3:
+	var flat := Vector2(target.x - cam.x, target.z - cam.z)
+	if flat.length_squared() <= 0.0001:
+		return Vector3.RIGHT
+	flat = flat.normalized()
+	return Vector3(-flat.y, 0.0, flat.x)
 
 
 ## Whether the surface is one of the listed solids.
