@@ -1,7 +1,7 @@
 # Arrival direction: what the camera does when the player walks through a door
 
 > **状态：** 提案/待所有者
-> **最后核对：** 2026-12-01
+> **最后核对：** 2026-12-03
 > **负责人：** 工程 Agent
 > **取代者：** 无
 
@@ -232,6 +232,36 @@ change (`scripts/world/location_flow.gd`, `_reset_camera_framing()`), which is
 what the rule already said. `tests/camera_transition_framing_test.gd` drives a
 real doorway with the rig in that state and checks the new room starts on the
 default framing.
+
+## 6b. What this change adds: the roll, and a glide that lets go
+
+Two more defects of the same family - state that belongs to one moment and was allowed to
+outlive it - were found while measuring section 6, and are fixed here. Both are measured
+on the real `main.tscn` by `tests/camera_continuity_test.gd`; both failed before the fix.
+
+**The roll survived an ordinary doorway.** `PlayerController.set_camera_roll()` is what the
+wake beat and the staged falls roll the view with. The only place that unwound it was
+`LocationFlow._stand_player_up()`, which runs only when a transition poses a `departure` -
+one exit in the shipped game, the classroom's curtain fall. The fifty other doorways carried
+the old room's roll into the new one: measured with the rig rolled 6.0 degrees, a doorway to
+the corridor arrived with `get_roll() == 6.0` and a drawn camera basis rolled 3.94 degrees.
+Nothing in the new room asked for either, and the offset is in world axes, so the tilt reads
+as the camera having moved or turned on arrival. Only a beat that rolls the view and ends by
+changing the room shows it, which is why it did not show up in routine walking.
+
+**A superseded glide never released its caller.** `CameraRig._glide_frame()` killed the
+previous tween before starting the next one. A killed `Tween` emits no `finished`, so the
+coroutine awaiting the old `frame_point()` / `release_frame()` stayed suspended for the rest
+of the session. `ExitWatch`, the staged falls and any beat that frames a point await that
+call; a beat that never resumes never runs `end_beat()`, so the player's control stays locked
+and nothing else can start. Measured: after a second glide took the framing, the first
+call's awaiter had still not run six seconds later.
+
+Both are fixed inside the rig rather than at each caller: the room change goes through one
+`CameraRig.clear_framing()` (framed point, focus layers, roll), the roll has one owner
+(`set_roll()` and the room change take it back from a settle tween that is still gliding),
+and a glide that is superseded keeps running to its own end so its caller is released, it
+just stops writing the framing.
 
 ## 7. Options for the owner
 
