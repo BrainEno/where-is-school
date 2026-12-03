@@ -8,10 +8,13 @@ extends SceneTree
 ##   1. Material matrix - four walls a sightline can meet: StandardMaterial3D, a
 ##      spatial ShaderMaterial (the restroom/site-interior ink walls), a body drawing
 ##      two meshes with two different materials, and a mesh with no material at all.
-##      The first three must fade to the same 18% the fader asks for on every
-##      renderer. The no-material wall fades only where instance transparency exists
-##      (Forward+); on Compatibility/Mobile it must stay opaque AND the fader's
-##      `unfaded_count` must have counted it - "cannot fade" reported, never silent.
+##      The first three must match an 18%-alpha reference wall of the same shape,
+##      rendered under the same renderer: blending and readback differ per renderer
+##      (Forward+ blends in linear space, Compatibility does not), so a hard-coded
+##      0.18 is only true on one of them. The no-material wall fades only where
+##      instance transparency exists (Forward+); on Compatibility/Mobile it must
+##      stay opaque AND the fader's `unfaded_count` must have counted it -
+##      "cannot fade" reported, never silent.
 ##
 ##   2. Real locations - the two routes the owner's black walls came from: the
 ##      residential stairwell wall between camera and player, and the street passage
@@ -90,7 +93,7 @@ func _run() -> void:
 	)
 
 
-## Section 1: the material matrix, one control/fader pair per case.
+## Section 1: the material matrix, one control/reference/fader trio per case.
 func _material_matrix() -> void:
 	var cases: Array[Dictionary] = [
 		{"name": "standard", "kind": "base"},
@@ -101,13 +104,18 @@ func _material_matrix() -> void:
 	for case in cases:
 		Harness.stage = "material matrix " + String(case["name"])
 		var control := _fixture(false, String(case["kind"]))
+		# The same wall authored at 18% opacity: what a real fade must look like
+		# under this renderer, whatever space it blends and reads back in (#471).
+		var reference := _fixture(false, String(case["kind"]), EXPECTED_OPACITY)
 		var faded := _fixture(true, String(case["kind"]))
 		for _index in 35:
 			await physics_frame
 		await RenderingServer.frame_post_draw
 		var control_image := control.get_texture().get_image()
+		var reference_image := reference.get_texture().get_image()
 		var faded_image := faded.get_texture().get_image()
 		var control_mean := _centre_mean(control_image)
+		var reference_mean := _centre_mean(reference_image)
 		var faded_mean := _centre_mean(faded_image)
 		for pair: Array in [["control", control_image], ["fader", faded_image]]:
 			var spread := _brightness_range(pair[1] as Image)
@@ -119,12 +127,11 @@ func _material_matrix() -> void:
 		var instance_fade := RenderingServer.get_current_rendering_method() == "forward_plus"
 		var must_fade := String(case["kind"]) != "none" or instance_fade
 		if must_fade:
-			var expected := EXPECTED_OPACITY * control_mean
-			var error := absf(faded_mean - expected)
+			var error := absf(faded_mean - reference_mean)
 			_facts.append(
 				(
-					"%s_control=%.5f faded=%.5f error=%.5f"
-					% [case["name"], control_mean, faded_mean, error]
+					"%s_control=%.5f reference=%.5f faded=%.5f error=%.5f"
+					% [case["name"], control_mean, reference_mean, faded_mean, error]
 				)
 			)
 			if control_mean < 0.1 or control_mean > 1.05:
@@ -139,8 +146,8 @@ func _material_matrix() -> void:
 					_failures
 					. append(
 						(
-							"The %s wall did not fade to 18%% (control %.5f, faded %.5f, expected %.5f)."
-							% [case["name"], control_mean, faded_mean, expected]
+							"The %s wall did not fade to 18%% (control %.5f, reference %.5f, faded %.5f)."
+							% [case["name"], control_mean, reference_mean, faded_mean]
 						)
 					)
 				)
@@ -169,6 +176,7 @@ func _material_matrix() -> void:
 					)
 				)
 		control.queue_free()
+		reference.queue_free()
 		faded.queue_free()
 		await process_frame
 		await process_frame
@@ -187,6 +195,7 @@ func _route(
 	Harness.stage = "route " + label
 	var viewports: Array[SubViewport] = []
 	var images: Array[Image] = []
+	var marker_screen := Vector2.ZERO
 	for use_fader in [false, true]:
 		var viewport := _route_viewport("RouteControl" if not use_fader else "RouteFader")
 		viewports.append(viewport)
@@ -207,11 +216,18 @@ func _route(
 		if use_fader:
 			var fader := FaderScript.new() as CameraOccluderFader
 			fader.name = "Fader"
-			fader.target_path = NodePath("../Marker")
+			# The fader is a child of the camera, so the marker is two levels up
+			# from it - "../Marker" would look for a child of the camera and never
+			# resolve, silently disabling the fade this route exists to prove.
+			fader.target_path = NodePath("../../Marker")
 			camera.add_child(fader)
 		for _index in 35:
 			await physics_frame
 		await RenderingServer.frame_post_draw
+		# Where the marker really lands in this frame: the cyan verdict samples the
+		# marker's own footprint, not the image centre, so aiming beside it (or a
+		# roll from a steep look_at) cannot pass on background pixels.
+		marker_screen = camera.unproject_position(marker_at)
 		# The ray this issue is about: camera to the marker's eye. Its first body has
 		# to be the wall this route is named for, or the pixels would prove another.
 		var space := camera.get_world_3d().direct_space_state
@@ -241,10 +257,10 @@ func _route(
 			image.save_png(ProjectSettings.globalize_path(_out.path_join(tag + ".png")))
 	var control_image := images[0]
 	var fader_image := images[1]
-	var control_cyan := _cyan_share(_centre_rgb(control_image))
-	var fader_cyan := _cyan_share(_centre_rgb(fader_image))
-	var control_rgb := _centre_rgb(control_image)
-	var fader_rgb := _centre_rgb(fader_image)
+	var control_rgb := _rgb_at(control_image, marker_screen)
+	var fader_rgb := _rgb_at(fader_image, marker_screen)
+	var control_cyan := _cyan_share(control_rgb)
+	var fader_cyan := _cyan_share(fader_rgb)
 	(
 		_facts
 		. append(
@@ -305,11 +321,17 @@ func _marker() -> MeshInstance3D:
 	return marker
 
 
-## One control/fader pair: a white wall across the sightline of an orthographic camera,
-## drawn with `kind` material(s), and (when asked) the real fader on the camera.
-func _fixture(use_fader: bool, kind: String) -> SubViewport:
+## One control/reference/fader piece: a white wall across the sightline of an
+## orthographic camera, drawn with `kind` material(s), at `opacity` when a reference
+## frame is asked for, and (when asked) the real fader on the camera.
+func _fixture(use_fader: bool, kind: String, opacity: float = 1.0) -> SubViewport:
 	var viewport := SubViewport.new()
-	viewport.name = ("Faded_" if use_fader else "Control_") + kind
+	var tag := "Control_"
+	if use_fader:
+		tag = "Faded_"
+	elif opacity < 1.0:
+		tag = "Reference_"
+	viewport.name = tag + kind
 	viewport.size = Vector2i(256, 256)
 	viewport.own_world_3d = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -354,25 +376,30 @@ func _fixture(use_fader: bool, kind: String) -> SubViewport:
 				piece.mesh = half_box
 				piece.position = Vector3(half, 0.0, 0.0)
 				piece.material_override = (
-					_white_base() if half < 0.0 else _white_shader_material()
+					_white_base(opacity) if half < 0.0 else _white_shader_material(opacity)
 				)
 				wall.add_child(piece)
 		"shader":
 			var mesh := MeshInstance3D.new()
 			mesh.name = "Mesh"
 			mesh.mesh = box
-			mesh.material_override = _white_shader_material()
+			mesh.material_override = _white_shader_material(opacity)
 			wall.add_child(mesh)
 		"none":
 			var bare := MeshInstance3D.new()
 			bare.name = "Mesh"
 			bare.mesh = box
+			# The control keeps the bare mesh - that is the case under test. The
+			# reference needs a material to *be* 18%, so it wears the engine's
+			# default look (lit white) at that opacity.
+			if opacity < 1.0:
+				bare.material_override = _lit_alpha(opacity)
 			wall.add_child(bare)
 		_:
 			var base_mesh := MeshInstance3D.new()
 			base_mesh.name = "Mesh"
 			base_mesh.mesh = box
-			base_mesh.material_override = _white_base()
+			base_mesh.material_override = _white_base(opacity)
 			wall.add_child(base_mesh)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -387,25 +414,33 @@ func _fixture(use_fader: bool, kind: String) -> SubViewport:
 	return viewport
 
 
-func _white_base() -> StandardMaterial3D:
+func _white_base(opacity: float = 1.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color.WHITE
+	material.albedo_color = Color(1.0, 1.0, 1.0, opacity)
+	if opacity < 1.0:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return material
+
+
+## The bare mesh's engine-default look (lit white), at `opacity` - the reference
+## frame of the no-material case.
+func _lit_alpha(opacity: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 1.0, 1.0, opacity)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return material
 
 
 ## The ink-wall shape: a spatial shader that never writes ALPHA - exactly what the
-## injected wis_fade_alpha copy has to reach on Compatibility (#471).
-func _white_shader_material() -> ShaderMaterial:
+## injected wis_fade_alpha copy has to reach on Compatibility (#471). A reference
+## frame writes a constant ALPHA instead, so it *is* an 18% wall.
+func _white_shader_material(opacity: float = 1.0) -> ShaderMaterial:
 	var shader := Shader.new()
-	shader.code = """
-shader_type spatial;
-render_mode unshaded;
-
-void fragment() {
-	ALBEDO = vec3(1.0);
-}
-"""
+	var fragment := "void fragment() {\n\tALBEDO = vec3(1.0);\n}\n"
+	if opacity < 1.0:
+		fragment = ("void fragment() {\n\tALBEDO = vec3(1.0);\n\tALPHA = %.4f;\n}\n" % opacity)
+	shader.code = "shader_type spatial;\nrender_mode unshaded;\n\n" + fragment
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	return material
@@ -423,6 +458,25 @@ func _centre_rgb(image: Image) -> Color:
 			value.g += pixel.g
 			value.b += pixel.b
 	return Color(value.r / 1024.0, value.g / 1024.0, value.b / 1024.0)
+
+
+## Mean colour of a 16 x 16 window around `centre` - the marker's own footprint
+## when sampled at its projected position - clamped into the image.
+func _rgb_at(image: Image, centre: Vector2) -> Color:
+	if image == null or image.is_empty():
+		_failures.append("The viewport did not produce an image.")
+		return Color.BLACK
+	var half := 8
+	var cx := clampi(int(round(centre.x)), half, image.get_width() - half - 1)
+	var cy := clampi(int(round(centre.y)), half, image.get_height() - half - 1)
+	var value := Color(0, 0, 0)
+	for y in range(cy - half, cy + half):
+		for x in range(cx - half, cx + half):
+			var pixel := image.get_pixel(x, y)
+			value.r += pixel.r
+			value.g += pixel.g
+			value.b += pixel.b
+	return Color(value.r / 256.0, value.g / 256.0, value.b / 256.0)
 
 
 func _centre_mean(image: Image) -> float:
