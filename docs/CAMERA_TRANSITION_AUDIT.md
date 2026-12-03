@@ -326,7 +326,7 @@ The `!is_inside_tree()` count is the #475 verdict: six engine errors before, non
 | Suite | Covers | Result |
 |---|---|---|
 | `tests/camera_transition_sequence_test.gd` | ordinary doorway both ways, the pose in the teleport frame, a transition during a releasing shot, a transition holding an unreleased `frame_point`, a door clicked three times with two physics frames between clicks, the entry walk | **PASS** |
-| `tests/outline_swap_test.gd` | a cue that outlives its room (#475, the case proven to fail on the old code below), and a smoke check of a real room swap under a live outline | **PASS** |
+| `tests/outline_swap_test.gd` | a cue that outlives its room (#475, the case proven to fail on the old code below); three detaches in a row, so a mark that *accumulates* is caught; and a smoke check of a real room swap under a live outline | **PASS** |
 | `tests/arrival_heading_test.gd` | all 51 connections: the arrival heading points away from the way back, measured from the stance the arrival ends on; every arrival declares a heading; no location root carries a transform | **PASS** |
 
 All three are registered in `.github/workflows/godot-ci.yml` (`camera_transition_sequence`,
@@ -360,6 +360,14 @@ ERROR: TEST FAILURE: The overlay kept 1 mesh(es) that had left the tree (#475).
 ERROR: TEST FAILURE: The overlay was still drawing an outline for a room that had been detached.
 FAIL: 2 problem(s) found.
 ```
+
+The repeated case fails there three times over, once per detach (`Round 1/2/3 of three left
+the overlay claiming 1 mesh(es)` and `left a detached mesh on the mask layer`) — eight
+findings in total, against zero on the fixed code. That case runs on a private scene root
+with its own overlay: the main scene's overlay is shared with the running game, whose own
+cues keep claiming and releasing it, and counting its total instead measured the game. That
+mistake made this suite fail on *fixed* code while the branch was being reviewed, and it is
+recorded here because it is the same trap as the two false starts below.
 
 File: `tests/outline_swap_test.gd`, case _a cue that outlives its room_. The same suite
 passes on the fixed code (`PASS: an outline never outlives the room it was drawn in ...`).
