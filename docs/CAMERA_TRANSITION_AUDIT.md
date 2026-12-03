@@ -25,7 +25,7 @@ fixes. Each is answered separately below, with the evidence that decides it.
 
 | | Candidate cause | Verdict | Evidence |
 |---|---|---|---|
-| **A** | The camera controller turns, drifts or keeps a pose it should have dropped | **One real defect** (framing residue, §4.1) and **one real crash-class defect** (#475, §4.2). No orientation defect | §3, §4 |
+| **A** | The camera controller turns, drifts or keeps a pose it should have dropped | **One real defect this branch fixes** (#475, §4.2). The two pose-residue defects found here were fixed by **#481**, which merged after this audit; §4.1 records them as history and does not re-fix them. No orientation defect | §3, §4 |
 | **B** | The player's world heading on arrival is wrong | **No defect.** All 51 travelled connections face into their room and away from the door they came through | §5 |
 | **C** | The coordinate system / screen direction changes between locations | **No defect, by construction.** No location root carries a transform, so every room is authored in one world frame; the camera's world orientation is identical in all of them | §5.3 |
 | **D** | Focus / framing state is not cleared on a location change | **Real defect, already fixed once, and now covered in the orders that were missing** | §4.1 |
@@ -55,15 +55,24 @@ Measured on the real main scene through eight real transitions and a burst of th
 | Camera position relative to the player after each transition | exactly the offset `(3.4, 6.4, 3.4)` | A camera that lags a frame or keeps an old room's anchor |
 | `fov` after every transition | `60.0` | A shot's narrower lens surviving the door |
 | `get_frame_weight()` / `get_focus_weight()` after every transition | `0.00` / `0.00` | Residue of a `frame_point` or a focus layer |
-| Roll after every transition | `0.0` after the flow's `_stand_player_up()`/`_reset_camera_framing()` path | The wake beat's 3.5° tilt leaking into the next room¹ |
+| Roll after every transition | `0.0`, on every doorway, through `CameraRig.clear_framing()` (#481) | The wake beat's 3.5° tilt leaking into the next room (fixed in #481; see below) |
 | Location scenes alive after a three-transition burst | `1` | A leak, or two rooms on screen at once |
 | Player distance from the spawn marker after the burst | `0.000 m` | A body that missed its marker |
 
-¹ `PlayerController.wake_camera_roll = 3.5` is set by the prologue's wake beat
-(`PrologueBeats.wake()` and `OpeningSequence` `_prepare_resume`). It is cleared by the same
-`_stand_player_up()` that every location change now runs. A test that samples the rig
-*before* the prologue has run will legitimately see 3.5; the new suite asserts `0.0` only
-after a doorway, which is the contract.
+¹ **This row used to be a defect, and #481 fixed it.** When this audit was written the roll
+was unwound only by `LocationFlow._stand_player_up()`, which runs for a transition that poses
+a `departure` - one exit in the shipped game. Every other doorway carried the old room's
+roll into the new one, so an arrival taken while a beat that rolls the view was still running
+faded in visibly tilted. `CameraRig.clear_framing()` now unwinds the roll, the framed point
+and the focus layers on *every* location change, and `tests/camera_continuity_test.gd`
+measures that on the real `main.tscn`. The fix is not duplicated here: this audit only
+re-measures the result, and the suite in this branch does not call `set_roll()` by hand.
+
+`PlayerController.wake_camera_roll = 3.5` is still *armed* at boot by the prologue
+(`OpeningSequence._prepare_resume` is what clears it, and that runs only when the wake is no
+longer the next step). A test that boots `main.tscn` with `autostart = false` therefore
+legitimately starts holding 3.5 degrees before it takes any door; the suite asserts exactly
+that, and then asserts the first doorway sheds it.
 
 ---
 
@@ -96,9 +105,17 @@ kept the previous room's `frame_point` and focus layers, so a shot still gliding
 (`release_seconds`, 0.8 s) pulled the new room's camera towards a *world position in the room
 the player had just left*.
 
-`LocationFlow._reset_camera_framing()` (`scripts/world/location_flow.gd:306`) now runs on
-every successful location change, and `tests/camera_transition_framing_test.gd` covers one
-doorway from a dirty state.
+`LocationFlow._reset_camera_framing()` now runs on every successful location change, and
+`tests/camera_transition_framing_test.gd` covers one doorway from a dirty state.
+
+**#481 has since widened this same call.** `_reset_camera_framing()` now delegates to
+`CameraRig.clear_framing()`, which also unwinds the roll; and a glide that is superseded
+finishes on its own instead of being `kill()`ed, so the call awaiting it is released. That is
+a separate PR's fix and is recorded in `docs/ARRIVAL_DIRECTION.md` §6b, not repeated here.
+What stays this branch's business is one thing #481's suite does not measure: the same
+contract in the *order* a player produces it - a door taken while a shot is mid-release,
+while a `frame_point` is unreleased, three doors with no wait, and the pose in the teleport
+frame itself.
 
 **What that test does not cover, and this audit adds** (`tests/camera_transition_sequence_test.gd`):
 the return direction, three transitions with no wait between them, a transition taken while
@@ -278,20 +295,22 @@ build, which reports `is_debug_build = true`, the same mode CI runs the suite in
 The import pass is the one CI uses (`--headless --path . --import`); it leaves the project's
 own `.import` sidecars untouched in a clean tree.
 
-### 8.2 Existing suites — after the fix
+### 8.2 Existing suites — after the fix, and after merging #481/#482
 
 Run as `godot --headless --path . --script res://tests/<name>.gd` on the debug editor build,
-all on this branch with the fix in place:
+all on this branch with the fix in place and `main` merged in:
 
 | Suite | Result | Note |
 |---|---|---|
 | `camera_rig_test` | **PASS** | |
+| `camera_continuity_test` | **PASS** | #481's own suite, kept through the merge |
+| `camera_occluder_audit_test` | **PASS** | #482's own suite, kept through the merge |
 | `camera_transition_framing_test` | **PASS** | |
 | `entry_facing_test` | **PASS** | |
 | `interaction_hover_test` | **PASS** | the #475 fix is in the cue's tree lifetime |
 | `interaction_outline_content_test` | **PASS** | 173 shipped interactables |
 | `interaction_visibility_sweep` | **PASS** | |
-| `interaction_occlusion` | **PASS** | |
+| `interaction_occlusion` | **PASS** | now passes headless as well; runs under `xvfb` in CI |
 | `destination_cue_lifecycle` | **PASS** | |
 | `automatic_interaction` | **PASS** | |
 | `location_transition_test` | **PASS**, **0** `!is_inside_tree()` | was 6 before the fix |
@@ -315,9 +334,16 @@ All three are registered in `.github/workflows/godot-ci.yml` (`camera_transition
 They are three files rather than one because `gdlintrc` caps a script at 600 lines, and
 because they are three different owners: the rig, the cue, and the catalog.
 
-**CI on PR #483**: `Import, smoke test, and gameplay tests` **pass** (27m54s) — the job that
-runs every suite above including the three new ones. Every other check passes except two,
-both of which are recorded because they were the audit's own mistakes first:
+`camera_transition_sequence_test` also asserts the roll the prologue arms at boot and the
+first doorway shedding it. That replaced a hand-written `set_camera_roll(0.0)` the suite used
+to need before measuring anything: #481 made the doorway do it, so the workaround became a
+claim, and reverting #481's two scripts makes it fail with *"The view still held the
+prologue's 3.50 degree wake roll (3.50) after arriving in the next room"*.
+
+**CI on PR #483**, first run (pre-merge): `Import, smoke test, and gameplay tests` **pass**
+(27m54s) — the job that runs every suite above including the three new ones. Every other
+check passed except two, both of which are recorded because they were the audit's own
+mistakes first:
 
 * `Test registration and Python tool reproducibility` failed its first run on
   `tools/check_flaky_waits.py`: the new suites set `Engine.time_scale = 3.0` and then waited a
