@@ -10,6 +10,13 @@ const LiveEditor := preload("res://scripts/story_editor/live_editor.gd")
 const Entry := preload("res://scripts/ui/story_editor_entry.gd")
 const Patch := preload("res://scripts/story_editor/dialogue_patch.gd")
 
+## The draft store belongs to the run, not to the install (#395). Building it means re-reading
+## and re-parsing every chapter in both languages plus the journal - measured at 15.8 ms - and
+## the switch can be flipped as often as the author likes. The shipped chapter files do not
+## change while the game runs, so the store outlives the node that happened to create it; the
+## journal is still read once per run, which is when it can differ.
+static var _shared_store: Store
+
 var _store: Store
 var _overlay: Overlay
 var _live: LiveEditor
@@ -183,8 +190,10 @@ func _attach() -> void:
 	# button while live can answer for the pause entry.
 	var live := Entry.isolated_author(get_tree().root) == self or Entry.live_editing_allowed()
 	if _store == null:
-		_store = Store.new("", live)
-		_store.load_workspace()
+		if _shared_store == null or _shared_store.is_live() != live:
+			_shared_store = Store.new("", live)
+			_shared_store.load_workspace()
+		_store = _shared_store
 	_overlay = Overlay.new()
 	_overlay.store = _store
 	_overlay.show_launcher = not live

@@ -35,6 +35,12 @@ func _init(directory: String = "", live: bool = false) -> void:
 	_live = live
 
 
+## Whether this store edits the native chapters or the imported JSON. Read by the bootstrap,
+## which keeps one store per run and must not hand a drawer's store to a live session.
+func is_live() -> bool:
+	return _live
+
+
 func load_workspace() -> void:
 	for chapter: String in DialogueLibrary.CHAPTERS:
 		var path := DialogueLibrary.chapter_path(Patch.LOCALE, chapter)
