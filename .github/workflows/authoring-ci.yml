@@ -94,6 +94,20 @@ jobs:
               while IFS= read -r failure; do printf '::error title=Story editor switch::%s\n' "$failure"; done || true
             exit 1
           fi
+      - name: Test the live runtime - human-timing clicks, F9 cycles, every conversation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/story-editor-live-profile"
+          log="$RUNNER_TEMP/story-editor-live.log"
+          result=0
+          timeout 360 godot --headless --path . --script res://tests/story_editor_live_runtime_test.gd \
+            -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:|PERF |SWEEP ' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Story editor live runtime::%s\n' "$failure"; done || true
+            exit 1
+          fi
       - name: Test rendered desktop, landscape touch and desktop review
         shell: bash
         run: |
