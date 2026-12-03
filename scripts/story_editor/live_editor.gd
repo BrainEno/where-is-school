@@ -8,8 +8,8 @@ const Store := preload("res://scripts/story_editor/draft_store.gd")
 const Exchange := preload("res://scripts/story_editor/author_exchange.gd")
 const RoundForm := preload("res://scripts/story_editor/live_round_form.gd")
 const Form := preload("res://scripts/story_editor/author_form.gd")
-const KeyboardArea := preload("res://scripts/story_editor/keyboard_area.gd")
 const Affordance := preload("res://scripts/story_editor/line_affordance.gd")
+const InlineLayout := preload("res://scripts/story_editor/inline_layout.gd")
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 
 ## Emitted whenever this editor really stops editing - a successful close, or the world
@@ -498,32 +498,23 @@ func _button(row: Container, id: String, text: String, action: Callable) -> void
 		MobileLayout.enlarge(button)
 
 
+## Placement of the paused toolbar, inline text and round form (#395): on-demand
+## through `inline_layout.gd` - a frame where nothing moved writes nothing.
+var _layout := InlineLayout.new()
+
+
 func _fit() -> void:
-	var area := KeyboardArea.usable_rect(_root, true)
-	_toolbar.position = area.position
-	_toolbar.size = Vector2(area.size.x, 0.0)
-	if _body.visible:
-		var body := _panel.get_body_label()
-		var bounds := body.get_global_rect().intersection(area)
-		_body.position = bounds.position
-		_body.size = bounds.size
-		_body.add_theme_font_size_override(
-			&"font_size", body.get_theme_font_size(&"normal_font_size")
-		)
-	if _round.visible:
-		var top := _toolbar.position.y + _toolbar.size.y + 8.0
-		var width := minf(
-			area.size.x, maxf(400.0, area.size.x * (0.61 if MobileLayout.enabled else 0.39))
-		)
-		_round.position = Vector2(area.end.x - width, top)
-		_round.size = Vector2(width, maxf(0.0, area.end.y - top))
+	_layout.fit(_root, _toolbar, _body, _round, _panel)
 
 
 func _process(_delta: float) -> void:
 	if _open:
 		_fit()
 	else:
-		_affordance.refresh(_panel, _affordance_state())
+		# On-demand (#395): `sync` only touches the layer when the line, the options,
+		# the state or the screen really changed - a per-frame hide/show here dropped
+		# every press that spanned a frame.
+		_affordance.sync(_panel, _affordance_state())
 
 
 ## What the layer may show: hidden while the editor or pause menu owns the screen,
