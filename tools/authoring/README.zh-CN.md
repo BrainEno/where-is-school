@@ -22,6 +22,17 @@
 4. 开发运行每次启动都是开的，文件里存什么不再决定它的起点；想验证玩家路径（存档为关时启动即关），用发行包或让测试模拟玩家副本。设置行仍照常工作：改动会写入文件，写不进时按上一节的规则只对本次生效并如实报「设置未保存」。
 5. 打包发布不需要拆东西：Windows／Linux／Android 三个**玩家**预设本来就把 `scripts/story_editor/*`、`scripts/dev/*`、`addons/*` 排除在外，留在包里的只有那一行设置和 F9 的判断，脚本不在就什么都不做。例外只有一个：`Windows Dev` 开发者预设（见下节）**刻意带上**编辑器。这两条方向都由测试盯着（`tests/story_editor_setting_test.gd` 里的「what a player's export leaves out, and what the developer build carries」）。
 
+### 对白上的「编辑」和「+」在手机上也要站在自己那一行
+
+两个控件的位置读自对白面板报告的选项矩形，而容器要在一轮末尾才给孩子排序。桌面行高比控件矮不了多少，排错也看不出来；手机上「+」是手指大小（88 px），比它那一行还高，排序前读到的是上一轮的矩形，控件就会站在**上面那个选项**旁——点下去打开的也是上面那个。控件会在下一次轮询里自己追上（`sync` 只在矩形变了才动），所以这一条用 `tests/story_editor_affordance_test.gd` 的 `--mobile-preview` 那一跑盯着：它按画出来的矩形去点，并确认落点绑定的就是那个选项本身。
+
+```sh
+godot --headless --path . --script res://tests/story_editor_affordance_test.gd -- --dev-run --mobile-preview
+godot --headless --path . --script res://tests/story_editor_hotkey_test.gd -- --dev-run
+```
+
+两个都在 authoring-ci 里。
+
 ## 桌面启动
 
 
