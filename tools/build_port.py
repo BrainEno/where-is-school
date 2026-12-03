@@ -878,7 +878,8 @@ def build() -> Scene:
     s.node("Fences", root, "Node3D")
     for name, pos, size in (("FenceBack", ((X_MIN + X_MAX) / 2, 1.0, Z_MAX), (X_MAX - X_MIN, 2.0, 0.08)),
                             ("FenceEast", (X_MAX, 1.0, (Z_EDGE + 0.6 + Z_MAX) / 2), (0.08, 2.0, Z_MAX - Z_EDGE - 0.6))):
-        body = s.node(name, "Fences", "StaticBody3D", position=v3(pos), collision_layer="1", collision_mask="0")
+        body = s.node(name, "Fences", "StaticBody3D", groups=["camera_occluder"], position=v3(pos),
+                      collision_layer="1", collision_mask="0")
         s.node("CollisionShape3D", body, "CollisionShape3D", shape=s.sub("BoxShape3D", f"Shape_{name}", size=v3(size)))
         s.node("MeshInstance3D", body, "MeshInstance3D", mesh=s.sub("BoxMesh", f"Box_{name}", size=v3(size)),
                material_override=fence)
