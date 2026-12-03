@@ -12,13 +12,18 @@ extends Node3D
 ## multiplying a material's alpha by the same fade made a requested 18% wall only 3.24%
 ## opaque (confirmed by tests/classroom_wall_render_test.gd on real frames). Forward+
 ## therefore leaves all authored materials alone. Mobile and Compatibility ignore instance
-## transparency, so they still need alpha-blended BaseMaterial3D copies whose albedo alpha
-## follows the fade (`_apply_fade`), restored to the exact resources when the wall clears.
-## Their alpha pass writes no depth, and InteractionController/outline masks see the same
-## relief. On those two renderers only StandardMaterial3D/ORMMaterial3D can be copied;
-## a ShaderMaterial (or no material) stays opaque and is counted as opaque. Forward+
-## can instance-fade those too. `material_overlay`, ray selection, fade speed and collision
-## are unchanged. Do not replace this renderer distinction with unconditional alpha copies.
+## transparency, so they still need alpha-blended copies whose alpha follows the fade
+## (`_apply_fade`), restored to the exact resources when the wall clears. Standard and ORM
+## materials duplicate with an alpha-blended copy; a spatial ShaderMaterial duplicates with
+## the same shader plus an injected `wis_fade_alpha` uniform multiplied into ALPHA at the
+## end of `fragment()` (issue #471: the restroom wear, site interior and other ink walls
+## are ShaderMaterials and must not stay black on those renderers). A material that is
+## neither - no material, a canvas shader - cannot fade, and the fader says so with a
+## `push_warning` naming the node, the material and the renderer instead of passing over
+## it in silence. The copies' alpha pass writes no depth, and InteractionController/outline
+## masks see the same relief. On those two renderers Forward+ can instance-fade those too.
+## `material_overlay`, ray selection, fade speed and collision are unchanged. Do not
+## replace this renderer distinction with unconditional alpha copies.
 ##
 ## **What is faded (issue #115).** Two rays: camera to the target's eye, and camera to the
 ## point the target faces, `facing_reach` ahead at the same height. The second one is there
@@ -86,6 +91,12 @@ var _partners_memo: Dictionary = {}
 ## surface override materials, "copies": the alpha-blended copies drawn instead}, for
 ## every piece whose materials are currently swapped.
 var _swapped: Dictionary = {}
+## Geometry already told it cannot fade (once each, so a route of opaque walls is loud
+## but not a flood).
+var _warned_opaque: Dictionary = {}
+## How many pieces this fader could not copy for fading. A test reads it to prove an
+## unfadeable wall is reported, not passed over in silence (#471).
+var unfaded_count := 0
 ## Rendering method is fixed for the lifetime of the process.
 var _uses_instance_fade := false
 
@@ -155,32 +166,54 @@ func _focused_body() -> Node3D:
 	return rig.get_target()
 
 
-## The occluders between the camera and `to`: the wall the ray meets, and the walls
-## that continue it.
+## The occluders between the camera and `to`: every wall the ray meets on the way, and
+## the walls that continue each of them.
 ##
-## The ray alone is not enough. Two walls that meet at a seam are separate bodies, so a
-## ray that crosses the seam jitters between them - one tick it hits the west one, the
-## next the east one. Fading one and restoring the other is what made the seam pulse,
-## so the wall that was hit brings its neighbour along.
+## The ray alone is not enough, in two ways. Two walls that meet at a seam are separate
+## bodies, so a ray that crosses the seam jitters between them - one tick it hits the
+## west one, the next the east one. Fading one and restoring the other is what made the
+## seam pulse, so the wall that was hit brings its neighbour along.
+##
+## And one hit is not the whole sightline: a stair flight or a stack of slabs is several
+## bodies, and stopping at the first one leaves the rest of the mass on screen (#471).
+## The ray therefore walks on from each hit, skipping colliders that have no occluder
+## root (furniture, floors) instead of giving up on them, until it reaches its end.
+const MAX_SIGHTLINE_PIECES := 8
+
+
 func _occluders_along(
 	space: PhysicsDirectSpaceState3D, to: Vector3, own: CollisionObject3D
 ) -> Array[Node]:
 	var found: Array[Node] = []
-	var query := PhysicsRayQueryParameters3D.create(_camera.global_position, to)
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
+	var from: Vector3 = _camera.global_position
+	var step: Vector3 = to - from
+	if step.length_squared() < 0.000001:
+		return found
+	var direction := step.normalized()
+	var exclude: Array[RID] = []
 	if own != null:
-		query.exclude = [own.get_rid()]
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return found
-	var root := _find_occluder_root(hit.get("collider") as Node)
-	if root == null:
-		return found
-	found.append(root)
-	for partner in _seam_partners(space, root, own):
-		if not found.has(partner):
-			found.append(partner)
+		exclude.append(own.get_rid())
+	for piece in range(MAX_SIGHTLINE_PIECES):
+		var query := PhysicsRayQueryParameters3D.create(from, to)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		var collider := hit.get("collider") as Node
+		var root := _find_occluder_root(collider)
+		if root != null and not found.has(root):
+			found.append(root)
+			for partner in _seam_partners(space, root, own):
+				if not found.has(partner):
+					found.append(partner)
+		if collider is CollisionObject3D:
+			exclude.append((collider as CollisionObject3D).get_rid())
+		var next: Vector3 = hit["position"] + direction * 0.02
+		if next.distance_squared_to(from) < 0.00000001:
+			break
+		from = next
 	return found
 
 
@@ -409,27 +442,51 @@ func _apply_fade(geometry: GeometryInstance3D) -> void:
 			var colour := material.albedo_color
 			colour.a = alpha * float(material.get_meta(&"authored_alpha", 1.0))
 			material.albedo_color = colour
+			continue
+		var shaded := copy as ShaderMaterial
+		if shaded != null:
+			shaded.set_shader_parameter(&"wis_fade_alpha", alpha)
 
 
 func _swap(geometry: GeometryInstance3D) -> void:
 	var entry := {"override": geometry.material_override, "surfaces": [], "copies": []}
 	var copies: Array = entry["copies"]
 	if geometry.material_override != null:
-		var copy := _faded_copy(geometry.material_override)
+		var copy := OccluderFadeCopies.capable_copy(geometry.material_override)
 		if copy != null:
 			geometry.material_override = copy
 			copies.append(copy)
+		else:
+			_warn_opaque(geometry, geometry.material_override)
 	else:
 		var mesh := geometry as MeshInstance3D
 		if mesh != null and mesh.mesh != null:
 			var surfaces: Array = entry["surfaces"]
 			for index in mesh.get_surface_override_material_count():
 				surfaces.append(mesh.get_surface_override_material(index))
-				var copy := _faded_copy(mesh.get_active_material(index))
+				var active := mesh.get_active_material(index)
+				var copy := OccluderFadeCopies.capable_copy(active)
 				if copy != null:
 					mesh.set_surface_override_material(index, copy)
 					copies.append(copy)
+				else:
+					_warn_opaque(geometry, active)
 	_swapped[geometry] = entry
+
+
+## Say out loud that `geometry` will not fade under this renderer, once. A wall that
+## stays opaque is the failure the owner reported; it must not also be silent (#471).
+func _warn_opaque(geometry: GeometryInstance3D, material: Material) -> void:
+	if _warned_opaque.has(geometry):
+		return
+	_warned_opaque[geometry] = true
+	var kind := "no material" if material == null else material.get_class()
+	push_warning(
+		(
+			"CameraOccluderFader: %s between the camera and the player stays opaque: %s cannot fade under %s (#471)."
+			% [str(geometry.get_path()), kind, RenderingServer.get_current_rendering_method()]
+		)
+	)
 
 
 func _restore(geometry: GeometryInstance3D) -> void:
@@ -445,23 +502,6 @@ func _restore(geometry: GeometryInstance3D) -> void:
 	if mesh != null:
 		for index in mini(surfaces.size(), mesh.get_surface_override_material_count()):
 			mesh.set_surface_override_material(index, surfaces[index] as Material)
-
-
-## An alpha-blended copy of `material`, or null when it cannot be faded this way (not a
-## `BaseMaterial3D`). Depth is left at the default, opaque-only, so the copy writes none.
-func _faded_copy(material: Material) -> BaseMaterial3D:
-	var base := material as BaseMaterial3D
-	if base == null:
-		return null
-	var copy := base.duplicate() as BaseMaterial3D
-	copy.set_meta(&"authored_alpha", base.albedo_color.a)
-	if copy.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
-			or copy.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR \
-			or copy.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH:
-		copy.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if copy.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_ALWAYS:
-		copy.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
-	return copy
 
 
 ## Every piece drawn under `node`, internal children excluded: the outline overlay's key
