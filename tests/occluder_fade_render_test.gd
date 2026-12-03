@@ -8,13 +8,15 @@ extends SceneTree
 ##   1. Material matrix - four walls a sightline can meet: StandardMaterial3D, a
 ##      spatial ShaderMaterial (the restroom/site-interior ink walls), a body drawing
 ##      two meshes with two different materials, and a mesh with no material at all.
-##      The first three must match an 18%-alpha reference wall of the same shape,
-##      rendered under the same renderer: blending and readback differ per renderer
-##      (Forward+ blends in linear space, Compatibility does not), so a hard-coded
-##      0.18 is only true on one of them. The no-material wall fades only where
-##      instance transparency exists (Forward+); on Compatibility/Mobile it must
-##      stay opaque AND the fader's `unfaded_count` must have counted it -
-##      "cannot fade" reported, never silent.
+##      The first three must match an authored 18% twin of the same wall,
+##      rendered under the same renderer: blending and readback differ per
+##      renderer (Forward+ blends in linear space, Compatibility does not), so a
+##      hard-coded 0.18 is only true on one of them. The no-material wall fades
+##      only where instance transparency exists (Forward+) - its reference is the
+##      bare mesh at that transparency, because an authored twin draws a
+##      different BRDF than the engine's default material; on Compatibility/
+##      Mobile it must stay opaque AND the fader's `unfaded_count` must have
+##      counted it - "cannot fade" reported, never silent.
 ##
 ##   2. Real locations - the two routes the owner's black walls came from: the
 ##      residential stairwell wall between camera and player, and the street passage
@@ -79,7 +81,9 @@ func _run() -> void:
 		"res://scenes/locations/street/street.tscn",
 		Vector3(10.5, 8.0, -38.6),
 		Vector3(10.5, 1.6, -39.3),
-		Vector3(10.5, 0.5, -39.3),
+		# Feet on the passage floor (its box top is y=1.6): at y=0.5 the marker
+		# sat *inside* the floor slab and no fade could ever reveal it.
+		Vector3(10.5, 1.6, -39.3),
 		"PassageCeiling"
 	)
 	_write_result()
@@ -390,10 +394,11 @@ func _fixture(use_fader: bool, kind: String, opacity: float = 1.0) -> SubViewpor
 			bare.name = "Mesh"
 			bare.mesh = box
 			# The control keeps the bare mesh - that is the case under test. The
-			# reference needs a material to *be* 18%, so it wears the engine's
-			# default look (lit white) at that opacity.
+			# reference is that same bare mesh at the instance transparency the
+			# fader sets: an authored-material twin would draw a different BRDF
+			# than the engine's default material (#471).
 			if opacity < 1.0:
-				bare.material_override = _lit_alpha(opacity)
+				bare.transparency = 1.0 - opacity
 			wall.add_child(bare)
 		_:
 			var base_mesh := MeshInstance3D.new()
@@ -420,15 +425,6 @@ func _white_base(opacity: float = 1.0) -> StandardMaterial3D:
 	material.albedo_color = Color(1.0, 1.0, 1.0, opacity)
 	if opacity < 1.0:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	return material
-
-
-## The bare mesh's engine-default look (lit white), at `opacity` - the reference
-## frame of the no-material case.
-func _lit_alpha(opacity: float) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 1.0, 1.0, opacity)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return material
 
 
