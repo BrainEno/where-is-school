@@ -250,21 +250,32 @@ func _check_sight_lines(
 	var blocked: Dictionary = {}
 	var chest_blocked: Dictionary = {}
 	for spot in spots:
-		var faded := await _faded_roots(rig, spot, pieces)
+		var fade := await _faded_roots(rig, spot, pieces)
 		var cam := spot + CAMERA_OFFSET
 		var eye := spot + Vector3(0.0, FADER_EYE_HEIGHT, 0.0)
 		var side := _side(cam, eye)
 		for piece in pieces:
-			if _fades(piece, faded):
+			if _fades(piece, fade.roots):
 				continue
 			if not _crossed(piece, cam, eye):
 				continue
 			if not _wide_enough(piece, cam, eye, side):
 				continue
-			blocked[piece.path] = int(blocked.get(piece.path, 0)) + 1
+			var entry: Dictionary = blocked.get(piece.path, {})
+			if entry.is_empty():
+				entry = {
+					"count": 0,
+					"root": _root_name(piece),
+					"met": fade.met,
+					"met_is_wall": fade.met_is_wall,
+					"spot": spot,
+					"fadeable": piece.fadeable,
+				}
+				blocked[piece.path] = entry
+			entry["count"] = int(entry["count"]) + 1
 		var chest := spot + Vector3(0.0, CHEST_HEIGHT, 0.0)
 		for piece in pieces:
-			if _fades(piece, faded):
+			if _fades(piece, fade.roots):
 				continue
 			if not _crossed(piece, cam, chest):
 				continue
@@ -272,17 +283,40 @@ func _check_sight_lines(
 				continue
 			chest_blocked[piece.path] = int(chest_blocked.get(piece.path, 0)) + 1
 	rig.queue_free()
-	var names: Array[String] = []
+	var paths: Array[String] = []
 	for key: String in blocked:
 		if _stays_solid(key, solid):
 			continue
-		names.append("%s x%d" % [key, blocked[key]])
-	names.sort()
+		paths.append(key)
+	paths.sort()
+	var names: Array[String] = []
+	for key: String in paths:
+		names.append("%s x%d" % [key, int((blocked[key] as Dictionary)["count"])])
 	if not names.is_empty():
 		_failures.append(
 			(
 				"%s: %d wall(s) stand between the camera and the player and never fade: %s"
 				% [id, names.size(), ", ".join(names.slice(0, 8))]
+			)
+		)
+	# The record the issue asks for: where it stands, what the ray met, what the
+	# mesh hangs under, and where the player and the camera were.
+	for key: String in paths.slice(0, 12):
+		var entry: Dictionary = blocked[key]
+		var spot: Vector3 = entry["spot"]
+		_notes.append(
+			(
+				"%s: %s - the fader's ray met %s (%s); the mesh hangs under %s; %s; the player at %s, the camera at %s"
+				% [
+					id,
+					key,
+					entry["met"],
+					"a wall that fades" if bool(entry["met_is_wall"]) else "NOT a wall, so nothing faded",
+					entry["root"],
+					"the material can be copied" if bool(entry["fadeable"]) else "the material cannot be copied",
+					spot,
+					spot + CAMERA_OFFSET,
+				]
 			)
 		)
 	var chest_names: Array[String] = []
@@ -332,16 +366,34 @@ func _fades(piece: Piece, faded: Dictionary) -> bool:
 	return false
 
 
+## The name of the group the piece hangs under, or the fact that it hangs under none.
+func _root_name(piece: Piece) -> String:
+	if piece.root == null:
+		return "no camera_occluder group"
+	return str(piece.root.get_path())
+
+
+## What the fader decided for one standing spot: the walls it put on its fade list,
+## and the body its own ray met first. The fader fades the first body its ray meets,
+## and only if that body is in the `camera_occluder` group - so what the ray met is
+## the reason a wall in the way does not fade.
+class Fade extends RefCounted:
+	var roots: Dictionary = {}
+	var met: String = ""
+	var met_is_wall: bool = false
+
+
 ## The walls the fader puts on its fade list for this standing spot: the ones the
 ## player would see through. The fader's own list is read, not its pixels, so the
 ## answer is the one the game gives rather than the one this test would like.
-func _faded_roots(rig: Node3D, spot: Vector3, pieces: Array[Piece]) -> Dictionary:
+func _faded_roots(rig: Node3D, spot: Vector3, pieces: Array[Piece]) -> Fade:
+	var fade := Fade.new()
 	var camera := rig.get_node_or_null(^"AuditCamera") as Camera3D
 	var occluder: Node = null
 	if camera != null:
 		occluder = camera.get_node_or_null(^"AuditFader")
 	if occluder == null:
-		return {}
+		return fade
 	# The fader remembers the walls it is fading, and the walls it is fading back.
 	# Only the walls it fades for *this* spot are of interest, so the list is emptied
 	# first and read again after the frame.
@@ -353,20 +405,39 @@ func _faded_roots(rig: Node3D, spot: Vector3, pieces: Array[Piece]) -> Dictionar
 	rig.global_position = spot
 	await physics_frame
 	await physics_frame
-	var faded: Dictionary = {}
 	if release is Dictionary:
 		for key: Variant in (release as Dictionary).keys():
-			faded[key] = true
-	return faded
+			fade.roots[key] = true
+	# What the fader's own ray met, which is the reason a wall in the way does not
+	# fade: the fader fades the first body it meets, and only if that body is a wall.
+	var space := camera.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(spot + CAMERA_OFFSET, spot + Vector3(0.0, FADER_EYE_HEIGHT, 0.0))
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	var hit := space.intersect_ray(query)
+	if not hit.is_empty():
+		var collider := hit.get("collider") as Node
+		if collider != null:
+			fade.met = str(collider.get_path())
+			fade.met_is_wall = _occluder_root(collider) != null
+	return fade
 
 
-## Whether the piece's own triangles are crossed by the line from `from` to `to`.
+## Whether the piece's own triangles are crossed by the line from the camera to
+## `to`, and the camera can see the face it meets. A piece the camera is inside of
+## shows its back faces, and back faces are not drawn: the player is seen through
+## them, so such a piece is not in the way.
 func _crossed(piece: Piece, from: Vector3, to: Vector3) -> bool:
 	var local_from := piece.to_local * from
 	var local_to := piece.to_local * to
 	if not piece.mesh.get_aabb().intersects_segment(local_from, local_to):
 		return false
-	return not piece.triangles.intersect_segment(local_from, local_to).is_empty()
+	var hit: Dictionary = piece.triangles.intersect_segment(local_from, local_to)
+	if hit.is_empty():
+		return false
+	var normal: Vector3 = hit.get("normal", Vector3.ZERO)
+	var position: Vector3 = hit.get("position", Vector3.ZERO)
+	return normal.dot(piece.to_local * from - position) > 0.0
 
 
 ## Whether the piece is wide enough, across the sight line, to hide the player. The
