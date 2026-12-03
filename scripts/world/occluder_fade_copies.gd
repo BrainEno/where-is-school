@@ -54,6 +54,11 @@ static func base_copy(material: Material) -> BaseMaterial3D:
 		copy.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if copy.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_ALWAYS:
 		copy.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	# The ink outline rides as `next_pass` and draws its own material at full
+	# strength; kept as the original it painted the faded wall black on
+	# Compatibility - the owner's symptom (#471). The copy chain gets faded
+	# twins instead, or nothing when one cannot fade.
+	copy.next_pass = capable_copy(base.next_pass)
 	return copy
 
 
@@ -67,6 +72,10 @@ static func shader_copy(source: ShaderMaterial) -> ShaderMaterial:
 	if copy == null:
 		return null
 	copy.shader = faded_shader
+	# Marks the copy so the fade drive can tell it from an authored resource;
+	# its `next_pass` chain is replaced with faded twins like base_copy's (#471).
+	copy.set_meta(&"wis_fade_copy", true)
+	copy.next_pass = capable_copy(source.next_pass)
 	return copy
 
 

@@ -437,15 +437,30 @@ func _apply_fade(geometry: GeometryInstance3D) -> void:
 		_swap(geometry)
 	var entry: Dictionary = _swapped.get(geometry, {})
 	for copy: Variant in entry.get("copies", []):
-		var material := copy as BaseMaterial3D
-		if material != null:
-			var colour := material.albedo_color
-			colour.a = alpha * float(material.get_meta(&"authored_alpha", 1.0))
-			material.albedo_color = colour
-			continue
-		var shaded := copy as ShaderMaterial
-		if shaded != null:
+		_drive_fade(copy as Material, alpha)
+
+
+## The fade on `material` and on every faded `next_pass` behind it. The ink
+## outline rides the wall's own copy chain: left at full strength it painted the
+## faded wall black on Compatibility - the owner's symptom (#471). A material
+## that is not one of this fader's copies stops the walk, so an authored
+## resource can never be mutated past its restore.
+func _drive_fade(material: Material, alpha: float) -> void:
+	var current := material
+	while current != null:
+		var base := current as BaseMaterial3D
+		if base != null:
+			if not base.has_meta(&"authored_alpha"):
+				return
+			var colour := base.albedo_color
+			colour.a = alpha * float(base.get_meta(&"authored_alpha", 1.0))
+			base.albedo_color = colour
+		else:
+			var shaded := current as ShaderMaterial
+			if shaded == null or not shaded.has_meta(&"wis_fade_copy"):
+				return
 			shaded.set_shader_parameter(&"wis_fade_alpha", alpha)
+		current = current.next_pass
 
 
 func _swap(geometry: GeometryInstance3D) -> void:
