@@ -30,6 +30,9 @@ SCRIPTS = frozenset(AUTHOR_DIR + name + ".gd" for name in (
     # The unpaused line controls (#395): preloaded by live_editor, so a pack that
     # omitted them would carry an editor with no way onto the dialogue itself.
     "line_affordance",
+    # Placement gate for the paused inline text (#395): preloaded by live_editor the
+    # same way, so it travels with the pack or the editor cannot lay out its form.
+    "inline_layout",
 ))
 PACK_PATHS = frozenset("res://" + path.removesuffix(".gd") + suffix for path in SCRIPTS
                        for suffix in (".gd", ".gdc", ".gd.remap"))
