@@ -470,7 +470,17 @@ func _far_plane(source: Camera3D) -> float:
 	return clampf(farthest + FAR_MARGIN, source.near + FAR_MARGIN, source.far)
 
 
+## The marked meshes that are still drawable: valid **and** in the SceneTree.
+##
+## A `GeometryInstance3D` stays a valid `Object` for a while after its room is detached,
+## so `is_instance_valid()` alone is not enough (issue #475). `_far_plane()` reads each
+## mesh's `global_transform`, and Godot refuses that read for a node outside the tree: it
+## logs `!is_inside_tree()` and returns an identity transform, so the mask's far plane was
+## computed from a pose the mesh never had. Detached meshes are also dropped from `_marked`
+## here, so the frame after a room swap outlines nothing from the room that just left
+## instead of drawing a silhouette at the world origin.
 func _live_meshes() -> Array[GeometryInstance3D]:
+	_prune_detached()
 	var live: Array[GeometryInstance3D] = []
 	for key: Variant in _marked.keys():
 		if is_instance_valid(key):
@@ -478,20 +488,45 @@ func _live_meshes() -> Array[GeometryInstance3D]:
 	return live
 
 
-func _clear_marks() -> void:
+## Forgets every marked mesh that has left the SceneTree, undoing its mark on the way out.
+##
+## The undo is the same one `_clear_marks()` does, and it is safe on a detached mesh:
+## `layers` and `material_overlay` are plain properties, so no global transform is read.
+## Skipping it would leave the outgoing room's mesh carrying `MASK_LAYER` and a keyed
+## overlay if it is ever re-parented, which is a residue the player would see as a
+## permanently lit surface.
+func _prune_detached() -> void:
+	var gone: Array = []
 	for key: Variant in _marked.keys():
-		if is_instance_valid(key):
-			var mesh := key as GeometryInstance3D
-			var authored: Dictionary = _marked[key]
-			mesh.layers = int(authored["layers"])
-			var twin: Variant = authored["twin"]
-			if twin == null:
-				mesh.material_overlay = authored["overlay"] as Material
-			elif is_instance_valid(twin):
-				var node := twin as Node
-				node.get_parent().remove_child(node)
-				node.queue_free()
-	_marked.clear()
+		if not is_instance_valid(key) or not (key as Node).is_inside_tree():
+			gone.append(key)
+	for key: Variant in gone:
+		_unmark(key)
+
+
+## Undoes one mark: the mesh's own layers and overlay come back, and the twin it had
+## while marked goes. Every property touched here is local to the node, so a mesh that
+## has already left the SceneTree can be unmarked as well as one still in it.
+func _unmark(key: Variant) -> void:
+	var authored: Dictionary = _marked[key]
+	var twin: Variant = authored["twin"]
+	if is_instance_valid(key):
+		var mesh := key as GeometryInstance3D
+		mesh.layers = int(authored["layers"])
+		if twin == null:
+			mesh.material_overlay = authored["overlay"] as Material
+	if is_instance_valid(twin):
+		var node := twin as Node
+		var parent := node.get_parent()
+		if parent != null:
+			parent.remove_child(node)
+		node.queue_free()
+	_marked.erase(key)
+
+
+func _clear_marks() -> void:
+	for key: Variant in _marked.keys().duplicate():
+		_unmark(key)
 
 
 func _exit_tree() -> void:

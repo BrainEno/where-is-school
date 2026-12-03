@@ -387,11 +387,22 @@ jobs:
           # to the room they were taken in, so they must not follow the player into
           # the next one.
           run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
+          # The same contract in the orders a real player produces: both ways over a
+          # door, a shot still gliding, an unreleased frame point, three transitions
+          # fired with no wait, the entry walk, and a room swap under a live outline.
+          run_check camera_transition_sequence 420 godot --headless --path . --script res://tests/camera_transition_sequence_test.gd || status=1
+          # The outline's half of "nothing from the old room survives the new one": a cue
+          # must let go of the overlay on the frame its room leaves, or `_far_plane()` reads
+          # a detached mesh's transform (#475).
+          run_check outline_swap 300 godot --headless --path . --script res://tests/outline_swap_test.gd || status=1
           # What every connection's arrival heading reads like through the shipped
           # camera. The table in `docs/ARRIVAL_DIRECTION.md` is written from the
           # scenes; this re-derives it with the engine, and it fails if its own
           # arithmetic disagrees with the doorway headings the tests already pin.
           run_check arrival_direction 240 godot --headless --path . --script res://tools/arrival_direction_audit.gd || status=1
+          # The property that report assumes: every arrival faces into its room and away
+          # from the door it came through, on all 51 connections, re-derived in the engine.
+          run_check arrival_heading 240 godot --headless --path . --script res://tests/arrival_heading_test.gd || status=1
           run_check narrative_state 180 godot --headless --path . --script res://tests/narrative_state_test.gd || status=1
           # The notebook (journal): every recorded entry indexed in both languages, the log
           # filed and filtered in reading order, opened from its key and the pause menu,
