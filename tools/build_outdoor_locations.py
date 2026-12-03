@@ -178,11 +178,11 @@ class Scene:
 
 
     def box(self, name, pos, size, mat, group=None, body=True, collision_layer=1,
-            rotation=None, shadow=True):
+            rotation=None, shadow=True, parent="."):
         """One box, square to the scene. `rotation` (degrees) turns the node for a staged
         piece that must face the fixed camera; `shadow` False keeps a glow card from
         shading the ground (emits `cast_shadow = 0`)."""
-        self.boxes.append((name, pos, size, mat, group, body, collision_layer, rotation, shadow))
+        self.boxes.append((name, pos, size, mat, group, body, collision_layer, rotation, shadow, parent))
 
     def shape(self, name, body, pos, size):
         """An extra collider on a body `box()` already declared, with no mesh of its own.
@@ -252,7 +252,7 @@ class Scene:
         # sub resources: one shape + one mesh per box
         subs = []
         sub_ids = []
-        for index, (name, pos, size, mat, group, body, collision_layer, _rotation, _shadow) in enumerate(self.boxes):
+        for index, (name, pos, size, mat, group, body, collision_layer, _rotation, _shadow, _parent) in enumerate(self.boxes):
             shape_id = f'BoxShape3D_{index}' if body else None
             mesh_id = f'BoxMesh_{index}'
             if body:
@@ -314,11 +314,11 @@ class Scene:
         for index, (name, body, pos, size) in enumerate(self.shapes):
             shapes_of_body.setdefault(body, []).append((name, pos, shape_subs[index]))
 
-        for index, (name, pos, size, mat, group, body, collision_layer, rotation, shadow) in enumerate(self.boxes):
+        for index, (name, pos, size, mat, group, body, collision_layer, rotation, shadow, parent) in enumerate(self.boxes):
             shape_id, mesh_id = sub_ids[index]
             group_text = f' groups=[{", ".join(chr(34) + g + chr(34) for g in group)}]' if group else ''
             if body:
-                lines.append(f'[node name="{name}" type="StaticBody3D" parent="."{group_text}]')
+                lines.append(f'[node name="{name}" type="StaticBody3D" parent="{parent}"{group_text}]')
                 lines.append('position = %s' % v3(pos))
                 if rotation is not None:
                     lines.append('rotation_degrees = %s' % v3(rotation))
@@ -339,7 +339,7 @@ class Scene:
                 if not shadow:
                     lines.append('cast_shadow = 0')
             else:
-                lines.append(f'[node name="{name}" type="MeshInstance3D" parent="."{group_text}]')
+                lines.append(f'[node name="{name}" type="MeshInstance3D" parent="{parent}"{group_text}]')
                 lines.append('position = %s' % v3(pos))
                 if rotation is not None:
                     lines.append('rotation_degrees = %s' % v3(rotation))
@@ -483,7 +483,7 @@ def build_street():
     s.box("FlatBlockA", (17, 5.5, 6), (10, 11, 16), "brick", ["camera_occluder"])
     s.box("FlatBlockB", (16, 7.0, -12), (8, 14, 14), "brick", ["camera_occluder"])
     s.box("ShopBlock", (14, 3.6, -24), (8, 7.2, 10), "concrete", ["camera_occluder"])
-    s.box("ShopShutter", (9.85, 1.6, -24), (0.2, 3.2, 6), "shutter")
+    s.box("ShopShutter", (9.85, 1.6, -24), (0.2, 3.2, 6), "shutter", ["camera_occluder"])
     # windows (dark glass) on the west faces of the blocks
     for i, z in enumerate((12.5, 9.5, 6.5, 3.5, 0.5)):
         for j, y in enumerate((4.2, 7.4)):
@@ -614,7 +614,7 @@ def build_street():
     s.box("FlatsFrontWest", (6.3, 3.75, -37.2), (4.6, 7.5, 0.4), "brick", ["camera_occluder"])
     s.box("FlatsFrontEast", (14.7, 3.75, -37.2), (4.6, 7.5, 0.4), "brick", ["camera_occluder"])
     s.box("FlatsFrontHeader", (10.5, 5.95, -37.2), (3.8, 3.1, 0.4), "brick", ["camera_occluder"])
-    s.box("FlatsFrontPlinth", (10.5, 0.8, -37.2), (3.8, 1.6, 0.4), "concrete")
+    s.box("FlatsFrontPlinth", (10.5, 0.8, -37.2), (3.8, 1.6, 0.4), "concrete", ["camera_occluder"])
     s.box("DoorwayLintel", (10.5, 4.5, -36.96), (4.2, 0.2, 0.1), "concrete", None, False)
     s.box("DoorwayJambWest", (8.5, 3.0, -36.96), (0.2, 2.8, 0.1), "concrete", None, False)
     s.box("DoorwayJambEast", (12.5, 3.0, -36.96), (0.2, 2.8, 0.1), "concrete", None, False)
@@ -628,7 +628,7 @@ def build_street():
     s.box("PassageFloor", (10.5, 0.8, -39.3), (3.8, 1.6, 4.2), "concrete")
     s.box("PassageWallWest", (8.5, 3.0, -39.3), (0.2, 2.8, 4.2), "brick", ["camera_occluder"])
     s.box("PassageWallEast", (12.5, 3.0, -39.3), (0.2, 2.8, 4.2), "brick", ["camera_occluder"])
-    s.box("PassageCeiling", (10.5, 4.5, -39.3), (4.2, 0.2, 4.2), "concrete", ["camera_occluder"], False)
+    s.box("PassageCeiling", (10.5, 4.5, -39.3), (4.2, 0.2, 4.2), "concrete", ["camera_occluder"], True)
     s.box("PassageBack", (10.5, 3.0, -41.5), (4.2, 2.8, 0.2), "metal", ["camera_occluder"])
     s.box("PassageLight", (10.5, 2.7, -41.38), (1.4, 2.2, 0.04), "dusk", None, False)
     # Round 34: the flats' mass behind their front (居民楼) - the front wall stood alone
@@ -649,8 +649,8 @@ def build_street():
     # and all), a stack of three truck tyres beside it, and pull-up bars on the west
     # pavement against the school wall.
     s.box("Container", (15.5, 1.45, -33.2), (2.4, 2.6, 5.6), "metal", ["camera_occluder"])
-    s.box("ContainerDoorL", (14.27, 1.45, -32.9), (0.06, 2.1, 1.0), "metal")
-    s.box("ContainerDoorR", (14.27, 1.45, -31.9), (0.06, 2.1, 1.0), "metal")
+    s.box("ContainerDoorL", (14.27, 1.45, -32.9), (0.06, 2.1, 1.0), "metal", ["camera_occluder"])
+    s.box("ContainerDoorR", (14.27, 1.45, -31.9), (0.06, 2.1, 1.0), "metal", ["camera_occluder"])
     s.box("TyreStack0", (13.5, 0.46, -32.0), (1.1, 0.62, 1.1), "metal")
     s.box("TyreStack1", (13.5, 1.08, -32.0), (1.1, 0.62, 1.1), "metal")
     s.box("TyreStack2", (13.5, 1.7, -32.0), (1.1, 0.62, 1.1), "metal")
@@ -938,7 +938,7 @@ def build_front_yard():
     # (build_stage_art.py, FRONT_YARD).
     s.box("EquipmentRoom", (10.5, 1.9, -5.9), (4.2, 3.8, 3.4), "wall", occ)
     s.box("EquipmentRoomPlinth", (10.5, 0.6, -5.9), (4.4, 1.2, 3.6), "concrete", occ)
-    s.box("EquipmentRoomDoor", (10.5, 2.35, -4.16), (1.3, 2.3, 0.08), "metal")
+    s.box("EquipmentRoomDoor", (10.5, 2.35, -4.16), (1.3, 2.3, 0.08), "metal", ["camera_occluder"])
     s.box("EquipmentRoomLintel", (10.5, 3.65, -4.14), (1.6, 0.3, 0.14), "concrete")
     # Round 29: the sketch's changing room (更衣室) directly south of it, the same shell:
     # teal room on an ivory plinth, a shut iron door on the south face under a lintel, the
@@ -946,7 +946,7 @@ def build_front_yard():
     # text is the owner's to write (data/inspections/*/front_yard.json).
     s.box("ChangingRoom", (10.5, 1.9, -2.5), (4.2, 3.8, 3.4), "wall", occ)
     s.box("ChangingRoomPlinth", (10.5, 0.6, -2.5), (4.4, 1.2, 3.6), "concrete", occ)
-    s.box("ChangingRoomDoor", (10.5, 2.35, -0.76), (1.3, 2.3, 0.08), "metal")
+    s.box("ChangingRoomDoor", (10.5, 2.35, -0.76), (1.3, 2.3, 0.08), "metal", ["camera_occluder"])
     s.box("ChangingRoomLintel", (10.5, 3.65, -0.74), (1.6, 0.3, 0.14), "concrete")
     s.box("HoopBoard0", (8.15, 0.08, -5.3), (1.8, 0.16, 1.1), "concrete")
     s.box("HoopBoard1", (8.15, 0.24, -5.3), (1.8, 0.16, 1.1), "concrete")
@@ -1129,18 +1129,18 @@ def build_residential():
                           -17.0, -1.8)
     _ramp(s, "StreetStairRamp", 13, -1.6 / 13, 0.32, None, (11.0, 14.6), "x", -1, -17.0, -1.8)
     s.box("StreetStairFoot", (-21.8, -1.7, 12.8), (3.2, 0.2, 3.6), "concrete")
-    s.box("StairwellWallSouth", (-20.2, -0.9, 14.8), (6.4, 1.8, 0.4), "concrete")
+    s.box("StairwellWallSouth", (-20.2, -0.9, 14.8), (6.4, 1.8, 0.4), "concrete", ["camera_occluder"])
     s.box("StairwellBalustrade", (-20.2, 0.5, 14.8), (6.4, 1.0, 0.05), "metal")
-    s.box("StairwellWallNorth", (-22.2, 0.6, 10.8), (2.4, 4.8, 0.4), "brick")
+    s.box("StairwellWallNorth", (-22.2, 0.6, 10.8), (2.4, 4.8, 0.4), "brick", ["camera_occluder"])
     # under the west block's south end: the flight is cut into the ground, so its north
     # side is a retaining wall up to courtyard level, not an open drop under the block
-    s.box("StairwellRetainingNorth", (-19.0, -0.9, 10.8), (4.0, 1.8, 0.4), "concrete")
+    s.box("StairwellRetainingNorth", (-19.0, -0.9, 10.8), (4.0, 1.8, 0.4), "concrete", ["camera_occluder"])
     # and the courtyard's own west edge south of the stairwell gets a rail, not a drop
     s.box("CourtyardWestRail", (-16.95, 0.5, 16.5), (0.1, 1.0, 3.0), "metal")
-    s.box("StairwellWallWestNorth", (-23.2, -0.4, 11.1), (0.4, 2.8, 1.0), "brick")
-    s.box("StairwellWallWestSouth", (-23.2, -0.4, 14.5), (0.4, 2.8, 1.0), "brick")
+    s.box("StairwellWallWestNorth", (-23.2, -0.4, 11.1), (0.4, 2.8, 1.0), "brick", ["camera_occluder"])
+    s.box("StairwellWallWestSouth", (-23.2, -0.4, 14.5), (0.4, 2.8, 1.0), "brick", ["camera_occluder"])
     s.box("StreetDoorHeader", (-23.2, 0.8, 12.8), (0.4, 0.4, 2.4), "brick", None, False)
-    s.box("StreetDoorGlow", (-23.5, -0.5, 12.8), (0.2, 2.2, 2.4), "dusk")
+    s.box("StreetDoorGlow", (-23.5, -0.5, 12.8), (0.2, 2.2, 2.4), "dusk", ["camera_occluder"])
     s.box("StreetGatePostNorth", (-16.9, 1.3, 11.15), (0.3, 2.6, 0.3), "concrete")
     s.box("StreetGatePostSouth", (-16.9, 1.3, 14.45), (0.3, 2.6, 0.3), "concrete")
     s.box("StreetGateLintel", (-16.9, 2.7, 12.8), (0.3, 0.2, 3.6), "concrete", None, False)
@@ -1178,9 +1178,9 @@ def build_residential():
     s.box("AlleyBackPierEast", (8.2, 2.0, -35.8), (2.0, 4.0, 0.4), "brick", ["camera_occluder"])
     s.box("AlleyBackLintel", (6.0, 3.5, -35.8), (2.4, 1.0, 0.4), "brick", None, False)
     s.box("AlleyBeyondGround", (6.0, -0.05, -37.6), (2.4, 0.1, 3.2), "asphalt")
-    s.box("AlleyBeyondWallWest", (4.7, 1.5, -37.6), (0.2, 3.0, 3.2), "brick")
-    s.box("AlleyBeyondWallEast", (7.3, 1.5, -37.6), (0.2, 3.0, 3.2), "brick")
-    s.box("AlleyBeyondLight", (6.0, 1.4, -39.15), (2.4, 2.8, 0.1), "dusk")
+    s.box("AlleyBeyondWallWest", (4.7, 1.5, -37.6), (0.2, 3.0, 3.2), "brick", ["camera_occluder"])
+    s.box("AlleyBeyondWallEast", (7.3, 1.5, -37.6), (0.2, 3.0, 3.2), "brick", ["camera_occluder"])
+    s.box("AlleyBeyondLight", (6.0, 1.4, -39.15), (2.4, 2.8, 0.1), "dusk", ["camera_occluder"])
     # Real ground, flush with the courtyard's top face (y = 0) and butted against its
     # north edge at z = -22, so there is no step to fall off and nothing to fall through:
     # the lane is walkable, and the navmesh can bake it (issue #33).
@@ -1282,8 +1282,8 @@ def build_alley():
     s.box("WallCopingEast", (3.9, 4.1, -4), (0.7, 0.2, 38), "concrete", None, False)
     # one bay on the west side: wider than the lane, so the space opens once
     s.box("BayBackWall", (-8.4, 2.0, -12), (0.5, 4.0, 8), "brick", ["camera_occluder"])
-    s.box("BayNorthWall", (-6.2, 2.0, -16.2), (5.0, 4.0, 0.5), "brick")
-    s.box("BaySouthWall", (-6.2, 2.0, -7.8), (5.0, 4.0, 0.5), "brick")
+    s.box("BayNorthWall", (-6.2, 2.0, -16.2), (5.0, 4.0, 0.5), "brick", ["camera_occluder"])
+    s.box("BaySouthWall", (-6.2, 2.0, -7.8), (5.0, 4.0, 0.5), "brick", ["camera_occluder"])
     s.box("BayGround", (-6.2, -0.09, -12), (5.0, 0.2, 8.4), "concrete")
     # service door and its plaque
     s.box("ServiceDoor", (-8.1, 1.2, -12), (0.15, 2.4, 1.2), "metal", None, False)
@@ -1312,7 +1312,7 @@ def build_alley():
     s.box("MouthPierEast", (3.2, 2.0, 14.8), (1.6, 4.0, 0.5), "brick", ["camera_occluder"])
     s.box("MouthLintel", (0.0, 3.7, 14.8), (4.8, 0.6, 0.5), "brick", None, False)
     s.box("MouthThreshold", (0.0, 0.02, 14.6), (4.8, 0.04, 0.3), "concrete", None, False)
-    s.box("MouthCourtyardLight", (0.0, 1.7, 15.3), (4.8, 3.4, 0.1), "dusk")
+    s.box("MouthCourtyardLight", (0.0, 1.7, 15.3), (4.8, 3.4, 0.1), "dusk", ["camera_occluder"])
 
     s.interactables = [
         {"name": "NoticesLook", "pos": (3.2, 1.6, -1.9), "id": "alley_notice_wall",
@@ -1454,10 +1454,10 @@ def build_playground(for_courtyard_view: bool = False):
     # stands on each. The art pass hangs the posts, mesh and coils on these bodies and hides
     # their boxes; the body is as deep as the foot coil. The estate gate keeps its way out
     # (the alley exit), but a threshold stops a body walking through it off the ground.
-    s.box("RazorWireWest", RAZOR_WIRE_WEST[0], RAZOR_WIRE_WEST[1], "metal")
-    s.box("RazorWireEast", RAZOR_WIRE_EAST[0], RAZOR_WIRE_EAST[1], "metal")
-    s.box("SiteEdgeWest", SITE_EDGE_WEST[0], SITE_EDGE_WEST[1], "metal")
-    s.box("AlleyThreshold", (0.0, 1.1, 19.6), (3.8, 2.2, 0.16), "metal")
+    s.box("RazorWireWest", RAZOR_WIRE_WEST[0], RAZOR_WIRE_WEST[1], "metal", ["camera_occluder"])
+    s.box("RazorWireEast", RAZOR_WIRE_EAST[0], RAZOR_WIRE_EAST[1], "metal", ["camera_occluder"])
+    s.box("SiteEdgeWest", SITE_EDGE_WEST[0], SITE_EDGE_WEST[1], "metal", ["camera_occluder"])
+    s.box("AlleyThreshold", (0.0, 1.1, 19.6), (3.8, 2.2, 0.16), "metal", ["camera_occluder"])
 
     # the two hoops
     for name, x in (("HoopNear", -8.0), ("HoopFar", 8.0)):
@@ -1873,7 +1873,7 @@ def _stair(s, prefix, steps, rise, run, x_range, z_range, axis, direction, start
             pos = (round((x_range[0] + x_range[1]) / 2.0, 3), round(y, 3), round(centre, 3))
             size = (round(x_range[1] - x_range[0], 3), round(height, 3), run)
         name = f"{prefix}_{step}"
-        s.box(name, pos, size, mat, collision_layer=NAVIGATION_ONLY_LAYER)
+        s.box(name, pos, size, mat, ["camera_occluder"], collision_layer=NAVIGATION_ONLY_LAYER)
         names.append(name)
         if edge:
             # A pale strip along the nosing of every tread, as on real outdoor steps. Seen
@@ -1888,7 +1888,10 @@ def _stair(s, prefix, steps, rise, run, x_range, z_range, axis, direction, start
             else:
                 strip_pos = (pos[0], round(top + 0.006, 3), round(inset, 3))
                 strip_size = (size[0], 0.012, 0.06)
-            s.box(f"{prefix}Edge_{step}", strip_pos, strip_size, "paper", None, False)
+            # The strip rides its step: a fading step that leaves its pale nosing
+            # behind is a row of floating lines (#471).
+            local = tuple(round(strip_pos[i] - pos[i], 3) for i in range(3))
+            s.box(f"{prefix}Edge_{step}", local, strip_size, "paper", None, False, parent=name)
     return names
 
 

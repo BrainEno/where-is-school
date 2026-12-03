@@ -99,11 +99,12 @@ func _run() -> void:
 		voice.set_process(false)
 	# The prologue *arms* the wake roll at boot (`wake_camera_roll`, 3.5 degrees) and the
 	# wake beat is what unwinds it. This test starts `main.tscn` with `autostart = false`,
-	# so that beat never runs; without this the rig would carry the prologue's pending pose
-	# at every door and the numbers would be about the wake, not about the doorway. A player
-	# past the prologue is in exactly this state (`OpeningSequence._prepare_resume()`).
-	_player.set_camera_roll(0.0)
-	await _physics_frames(2)
+	# so that beat never runs, and the rig therefore carries the prologue's pending pose
+	# into the first room - which is a fact about the wake, not about the doorway, and is
+	# asserted as such below. A player past the prologue is in exactly the other state
+	# (`OpeningSequence._prepare_resume()`), which is why the doorway numbers start level.
+	Harness.stage = "the prologue's armed wake roll, and the doorway that sheds it"
+	await _check_armed_roll_does_not_survive_a_doorway()
 
 	Harness.stage = "an ordinary doorway, both ways"
 	await _check_both_ways()
@@ -334,6 +335,34 @@ func _check_entry_walk() -> void:
 ## The door's own flag gate is opened first. A shipped door is closed until the story
 ## opens it, and this test is about what the camera does at the threshold, not about when
 ## the door unlocks (that is `entry_facing_test` and `doorway_watch_test`).
+## The prologue arms the wake roll at boot and the wake beat unwinds it. A test that boots
+## `main.tscn` with `autostart = false` never runs that beat, so the rig starts holding a
+## pending 3.5 degrees - a real state, and the reason this suite used to zero the roll by
+## hand before measuring anything. It no longer does, because the doorway sheds it now
+## (#481) and asserting that is worth more than hiding it: this is the arrival that used to
+## fade in visibly tilted whenever the beat that rolled the view had not finished.
+##
+## The camera is level only *after* the first doorway - the armed pose is the prologue's own
+## and nothing in this suite may claim otherwise - so the check is a before/after, and the
+## rest of the suite then measures doorways from a level start without touching the rig.
+func _check_armed_roll_does_not_survive_a_doorway() -> void:
+	var armed := _rig.get_roll()
+	if is_zero_approx(armed):
+		_failures.append(
+			"The prologue did not arm its wake roll at boot (roll %.2f), so this check would "
+			% armed + "pass on a rig that never had one to shed."
+		)
+		return
+	if not await _enter(&"corridor", "the doorway that should shed the armed roll"):
+		return
+	var carried := _rig.get_roll()
+	if not is_zero_approx(carried):
+		_failures.append(
+			"The view still held the prologue's %.2f degree wake roll (%.2f) after arriving in "
+			% [armed, carried] + "the next room, so an arrival under a running beat fades in tilted."
+		)
+
+
 func _enter(id: StringName, label: String) -> bool:
 	var room := _host.get_current()
 	if room == null:

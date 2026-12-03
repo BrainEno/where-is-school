@@ -54,11 +54,20 @@ extends Node3D
 
 var _target: Node3D = null
 var _roll_degrees: float = 0.0
+## How many times the roll has been taken over. A `settle_roll()` tween captures this and
+## stops writing once it changes, which is how `set_roll()` and `clear_framing()` take the
+## roll back from a glide that is still running - without killing the tween, because a
+## killed tween never emits `finished` and the call awaiting it would hang.
+var _roll_generation := 0
 ## Where a beat wants the view centred, and how far the view has moved there from the
 ## target (0 = on the target, the normal state; 1 = on the point).
 var _frame_point := Vector3.ZERO
 var _frame_weight := 0.0
+## The newest glide's tween, or null once it has arrived or been cut. Older glides keep
+## running to their own end so the call awaiting them is released, but they stop writing
+## (`_frame_generation`), which is why a superseded glide cannot fight the new one.
 var _frame_tween: Tween = null
+var _frame_generation := 0
 ## Each layer holds a subject, shot, last look point and spring state. Inserts also keep
 ## their resolved anchor, optional bone binding and last eye offset, so a removed subject
 ## fades from the last pose instead of snapping to the interaction sphere.
@@ -132,6 +141,10 @@ func _physics_process(delta: float) -> void:
 
 ## Roll in degrees around the view axis, used by the wake beat.
 func set_roll(degrees: float) -> void:
+	# Whoever sets the roll owns it: a settle still gliding towards the old angle must not
+	# keep pushing the view back towards it, which is what left a doorway taken during a
+	# staged fall visibly tilted for the rest of the minute.
+	_roll_generation += 1
 	_roll_degrees = degrees
 	snap()
 
@@ -142,11 +155,20 @@ func get_roll() -> float:
 
 ## Unwinds the roll over `duration` seconds.
 func settle_roll(duration: float) -> void:
-	if duration <= 0.0 or is_zero_approx(_roll_degrees):
+	if duration <= 0.0 or is_zero_approx(_roll_degrees) or not is_inside_tree():
 		set_roll(0.0)
 		return
+	_roll_generation += 1
+	var generation := _roll_generation
 	var tween := create_tween()
-	tween.tween_method(set_roll, _roll_degrees, 0.0, duration)
+	tween.tween_method(func(degrees: float) -> void:
+		# A roll somebody else took over mid-glide is not written again: the tween still
+		# runs to its end (so this coroutine is released), it just stops being the owner.
+		if generation != _roll_generation:
+			return
+		_roll_degrees = degrees
+		snap()
+	, _roll_degrees, 0.0, duration)
 	await tween.finished
 
 
@@ -168,17 +190,49 @@ func get_frame_weight() -> float:
 	return _frame_weight
 
 
+## True while a glide between the target and a framed point is running (`frame_point` or
+## `release_frame` still on its way). A framed point that has arrived reads false.
+func is_frame_gliding() -> bool:
+	return _frame_tween != null and _frame_tween.is_valid()
+
+
+## Everything a room change owns, put back at once: the framed point, every focus layer
+## and the roll, which are all shots taken in the room the player is leaving. `duration`
+## is 0 for the cut a doorway deserves; a beat that is still inside the old room can ask
+## for a glide. Callers holding the focus layers (`CameraFocusDirector`) clear their own
+## record first; this only touches the rig's half.
+func clear_framing(duration: float = 0.0) -> void:
+	_focus_layers.clear()
+	_roll_generation += 1
+	_roll_degrees = 0.0
+	await _glide_frame(0.0, duration)
+
+
 func _glide_frame(weight: float, duration: float) -> void:
-	if _frame_tween != null and _frame_tween.is_valid():
-		_frame_tween.kill()
-	_frame_tween = null
+	# Superseding a glide is a generation bump, not a `Tween.kill()`. A killed tween never
+	# emits `finished`, so the call awaiting the superseded glide - `ExitWatch`, a staged
+	# fall, any beat that framed a point - would stay suspended for the rest of the
+	# session, and a beat that never resumes never releases the player's lock. The old
+	# tween is therefore left to finish on its own and merely stops writing.
+	_frame_generation += 1
+	var generation := _frame_generation
 	if duration <= 0.0 or not is_inside_tree():
+		_frame_tween = null
 		_set_frame_weight(weight)
 		return
-	_frame_tween = create_tween()
-	_frame_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_frame_tween.tween_method(_set_frame_weight, _frame_weight, weight, duration)
-	await _frame_tween.finished
+	var tween := create_tween()
+	_frame_tween = tween
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(func(value: float) -> void:
+		if generation != _frame_generation:
+			return
+		_set_frame_weight(value)
+	, _frame_weight, weight, duration)
+	await tween.finished
+	# Only the newest glide clears the handle; an older one finishing later must not hide
+	# a glide that is still running.
+	if _frame_tween == tween:
+		_frame_tween = null
 
 
 func _set_frame_weight(weight: float) -> void:

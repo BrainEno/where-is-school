@@ -1185,7 +1185,7 @@ shape = SubResource("Shape_BackWall")
 mesh = ExtResource("mesh_back_wall")
 material_override = SubResource("precast")
 
-[node name="FenceLeft" type="StaticBody3D" parent="Edges"]
+[node name="FenceLeft" type="StaticBody3D" parent="Edges" groups=["camera_occluder"]]
 position = Vector3(-22.4, 1, -0.15)
 collision_layer = 1
 collision_mask = 0
@@ -1197,7 +1197,7 @@ shape = SubResource("Shape_FenceLeft")
 mesh = SubResource("Box_FenceLeft")
 material_override = ExtResource("fence")
 
-[node name="FenceRight" type="StaticBody3D" parent="Edges"]
+[node name="FenceRight" type="StaticBody3D" parent="Edges" groups=["camera_occluder"]]
 position = Vector3(19.9, 1, -0.15)
 collision_layer = 1
 collision_mask = 0
@@ -1209,7 +1209,7 @@ shape = SubResource("Shape_FenceRight")
 mesh = SubResource("Box_FenceRight")
 material_override = ExtResource("fence")
 
-[node name="FenceFrontWest" type="StaticBody3D" parent="Edges"]
+[node name="FenceFrontWest" type="StaticBody3D" parent="Edges" groups=["camera_occluder"]]
 position = Vector3(-4.6, 1, 17.2)
 collision_layer = 1
 collision_mask = 0
@@ -1221,7 +1221,7 @@ shape = SubResource("Shape_FenceFrontWest")
 mesh = SubResource("Box_FenceFrontWest")
 material_override = ExtResource("fence")
 
-[node name="FenceFrontEast" type="StaticBody3D" parent="Edges"]
+[node name="FenceFrontEast" type="StaticBody3D" parent="Edges" groups=["camera_occluder"]]
 position = Vector3(17.35, 1, 17.2)
 collision_layer = 1
 collision_mask = 0

@@ -99,6 +99,13 @@ if [ "${render}" -eq 1 ]; then
       --script res://tests/classroom_wall_render_test.gd \
       -- "--output=${CI_LOG_DIR}/pixels-${method}" \
       "--expect-renderer=${method}" "--expect-driver=${driver}" || status=1
+    # The occluder matrix and the two located routes (#471): same renderer rules,
+    # same evidence layout, its own verdict per renderer.
+    run_check "occluder_fade_${method}" "${pixel_limit}" "${godot}" --path . \
+      --audio-driver Dummy --rendering-method "${method}" --rendering-driver "${driver}" \
+      --script res://tests/occluder_fade_render_test.gd \
+      -- "--output=${CI_LOG_DIR}/occluder-fade-${method}" \
+      "--expect-renderer=${method}" "--expect-driver=${driver}" || status=1
     preview_args=()
     if [ "${GITHUB_ACTIONS:-}" = true ]; then preview_args+=(--prop-previews); fi
     run_check "classroom_capture_${method}" "${capture_limit}" "${godot}" --path . \
