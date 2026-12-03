@@ -58,7 +58,12 @@ var _roll_degrees: float = 0.0
 ## target (0 = on the target, the normal state; 1 = on the point).
 var _frame_point := Vector3.ZERO
 var _frame_weight := 0.0
-var _frame_tween: Tween = null
+## The glides in flight, by what they animate (`&"frame"`, `&"roll"`): at most one each.
+## A glide that is replaced or cut ends at once; see `_glide()`.
+var _glides: Dictionary = {}
+## Emitted whenever a glide ends, by finishing or by being replaced. An awaiting caller
+## checks its own tween against `_glides` and goes on waiting only while it is still running.
+signal glide_settled
 ## Each layer holds a subject, shot, last look point and spring state. Inserts also keep
 ## their resolved anchor, optional bone binding and last eye offset, so a removed subject
 ## fades from the last pose instead of snapping to the interaction sphere.
@@ -145,22 +150,33 @@ func settle_roll(duration: float) -> void:
 	if duration <= 0.0 or is_zero_approx(_roll_degrees):
 		set_roll(0.0)
 		return
-	var tween := create_tween()
-	tween.tween_method(set_roll, _roll_degrees, 0.0, duration)
-	await tween.finished
+	await _glide(&"roll", set_roll, _roll_degrees, 0.0, duration)
 
 
 ## Glides the view off the target until it is centred on `point` (a floor point; the
-## usual `target_height` is added), over `duration` seconds. Awaitable. The target is
+## usual `target_height` is added), over `duration` seconds. Awaitable: it returns when the
+## glide has landed, or at once if a cut or a location change ends it first. The target is
 ## still followed underneath, so the view comes back to wherever it is now.
 func frame_point(point: Vector3, duration: float) -> void:
 	_frame_point = point
 	await _glide_frame(1.0, duration)
 
 
-## Gives the view back to the target. Awaitable; 0 seconds is a cut.
+## Gives the view back to the target. Awaitable, like `frame_point`; 0 seconds is a cut.
 func release_frame(duration: float) -> void:
 	await _glide_frame(0.0, duration)
+
+
+## Back to the default view at once, for a location change: no framed point, no focus
+## layer, no roll, and no glide still in flight (a glide that was running ends now, and
+## whoever awaits it resumes). Nothing of the old room may survive into the new one.
+func reset_framing() -> void:
+	_end_glide(&"frame")
+	_end_glide(&"roll")
+	_frame_weight = 0.0
+	_roll_degrees = 0.0
+	_focus_layers.clear()
+	snap()
 
 
 ## 0 while the camera is on its target, 1 while a beat holds it on a point.
@@ -169,16 +185,41 @@ func get_frame_weight() -> float:
 
 
 func _glide_frame(weight: float, duration: float) -> void:
-	if _frame_tween != null and _frame_tween.is_valid():
-		_frame_tween.kill()
-	_frame_tween = null
+	await _glide(&"frame", _set_frame_weight, _frame_weight, weight, duration)
+
+
+## Animates one value (`setter` from `from` to `to`) over `duration`, and waits for it.
+##
+## The wait is not `await tween.finished`: a tween that is killed - replaced by the next
+## glide, or cut by a location change - never emits `finished`, so an awaiting beat would
+## hold the player's lock forever. Here a glide that is replaced or cut ends at once and
+## the caller resumes; a glide that runs to the end resumes it when it lands.
+func _glide(key: StringName, setter: Callable, from: float, to: float, duration: float) -> void:
+	_end_glide(key)
 	if duration <= 0.0 or not is_inside_tree():
-		_set_frame_weight(weight)
+		setter.call(to)
 		return
-	_frame_tween = create_tween()
-	_frame_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_frame_tween.tween_method(_set_frame_weight, _frame_weight, weight, duration)
-	await _frame_tween.finished
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(setter, from, to, duration)
+	# Bound to the key, not the tween: a replaced glide is killed first, so it never reports
+	# `finished`, and whatever reports it is the glide now registered under `key`.
+	tween.finished.connect(_end_glide.bind(key), CONNECT_ONE_SHOT)
+	_glides[key] = tween
+	while _glides.get(key) == tween:
+		await glide_settled
+
+
+## Ends the glide running under `key`: its tween is killed if it is still running, and
+## everyone waiting on glides is told. A glide that has landed is simply forgotten.
+func _end_glide(key: StringName) -> void:
+	var tween := _glides.get(key) as Tween
+	if tween == null:
+		return
+	_glides.erase(key)
+	if tween.is_valid() and tween.is_running():
+		tween.kill()
+	glide_settled.emit()
 
 
 func _set_frame_weight(weight: float) -> void:

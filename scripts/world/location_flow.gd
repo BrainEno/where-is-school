@@ -306,12 +306,12 @@ func _stand_player_up() -> void:
 func _reset_camera_framing() -> void:
 	if _player == null or _player.camera_rig == null:
 		return
-	_player.camera_rig.release_frame(0.0)
+	# The rig drops its framed point, focus layers, roll and any glide still running (a
+	# beat awaiting one resumes). The director then forgets which shot it was holding.
+	_player.camera_rig.reset_framing()
 	var focus: CameraFocusDirector = _host.get_camera_focus() if _host.has_method(&"get_camera_focus") else null
 	if focus != null:
 		focus.clear()
-	else:
-		_player.camera_rig.clear_focus()
 
 
 ## The part of arriving that is data: the objective line, the flags this room sets,

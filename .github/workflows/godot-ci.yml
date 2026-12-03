@@ -387,6 +387,10 @@ jobs:
           # to the room they were taken in, so they must not follow the player into
           # the next one.
           run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
+          # The camera's state through real doorways: a doorway mid-glide, a roll that does
+          # not survive a doorway, awaited glides that return on a cut, round trips, and the
+          # entry walk. Each check reads the rig, the camera and the body after the frames.
+          run_check camera_transition_state 300 godot --headless --path . --script res://tests/camera_transition_state_test.gd || status=1
           # What every connection's arrival heading reads like through the shipped
           # camera. The table in `docs/ARRIVAL_DIRECTION.md` is written from the
           # scenes; this re-derives it with the engine, and it fails if its own

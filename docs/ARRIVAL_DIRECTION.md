@@ -12,8 +12,9 @@ The short answer is *no for the camera, yes for the player's facing*. The camera
 never turns at all; what reads as a camera that moved oddly is the arrival
 heading of the player, read through a camera whose world orientation is the same
 in every room. One real defect was found on the way and is fixed in this change:
-the camera rig's framed point and focus layers were not reset when an ordinary
-doorway changed the room.
+the camera rig's framed point, focus layers and roll were not reset when an ordinary
+doorway changed the room, and an awaited framed-point glide could hang when a cut
+ended it. `tests/camera_transition_state_test.gd` reproduces both at runtime.
 
 Everything below is measured from the repository as it stands; §7 says how.
 
@@ -228,10 +229,13 @@ last point, and that point is a world position in the room the player just
 left. The same applied to `ExitWatch`'s framed point.
 
 The fix moves that reset out of the departure path and onto every location
-change (`scripts/world/location_flow.gd`, `_reset_camera_framing()`), which is
-what the rule already said. `tests/camera_transition_framing_test.gd` drives a
-real doorway with the rig in that state and checks the new room starts on the
-default framing.
+change (`scripts/world/location_flow.gd`, `_reset_camera_framing()`, which now calls
+`CameraRig.reset_framing()`: framed point, focus layers, roll and any glide in flight).
+The rig's glides no longer `await tween.finished`, because a killed tween never emits
+it; a glide that is replaced or cut ends at once and wakes its awaiter.
+`tests/camera_transition_framing_test.gd` drives a real doorway with the rig in that
+state, and `tests/camera_transition_state_test.gd` drives the real flow through
+doorways, round trips and a mid-glide change, reading the rig's state at runtime.
 
 ## 7. Options for the owner
 
