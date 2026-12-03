@@ -408,7 +408,8 @@ def build() -> Scene:
 
     # The porch door, from inside: the way back out.
     frame, leaf = door()
-    s.node("Door", root, "StaticBody3D", position=v3((AX, 0, 0)), collision_layer="1", collision_mask="0")
+    s.node("Door", root, "StaticBody3D", groups=["camera_occluder"], position=v3((AX, 0, 0)),
+           collision_layer="1", collision_mask="0")
     s.node("Solid", "Door", "CollisionShape3D", position=v3((0.08, 1.2, 0)),
            shape=s.sub("BoxShape3D", "Shape_door", size=v3((0.32, 2.4, 1.44))))
     s.node("Frame", "Door", "MeshInstance3D", mesh=s.mesh("DoorFrame", frame), material_override=plain_mat)
