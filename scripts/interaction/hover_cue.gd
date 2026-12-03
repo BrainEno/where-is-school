@@ -273,6 +273,20 @@ func _kill_tween() -> void:
 func _exit_tree() -> void:
 	# A room being freed takes its interactables with it; the overlay lives in the main
 	# scene and must not keep marking meshes that are about to disappear.
+	#
+	# `_exit_tree` and `_notification(NOTIFICATION_PREDELETE)` are not the same moment. A
+	# room the host swaps out is detached whole (`remove_child`, then `queue_free`), so
+	# every cue in it leaves the tree on the swap and is freed later. Releasing only on
+	# predelete left the overlay holding the outgoing room's meshes for those frames, and
+	# a fade tween that was already running still called back into it: that is the
+	# `!is_inside_tree()` error in `OutlineOverlay._far_plane()` (issue #475). Letting go
+	# here ends the claim on the frame the room leaves, which is also the frame the
+	# player stops seeing it.
+	_let_go()
+
+
+## Drops everything this cue holds on the shared overlay and the bubble.
+func _let_go() -> void:
 	_kill_tween()
 	if _overlay != null and is_instance_valid(_overlay):
 		_overlay.release(self)
