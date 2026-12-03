@@ -82,10 +82,24 @@ func _ready() -> void:
 	_affordance.line_edit_requested.connect(_hint_line_pressed)
 	_affordance.round_edit_requested.connect(_hint_round_pressed)
 	_root.hide()
-	# Process stays on for the node's whole life: while the editor is closed it is what
-	# keeps the unpaused controls on the presented line (a player's package never loads
-	# this file for that work to worry about).
-	set_process(true)
+	# The unpaused controls follow the world, not a frame loop (#395): every fact they
+	# depend on is announced by the node that owns it - the controller presents a line,
+	# the panel ends a layout pass, the window resizes - and `_mark_dirty()` re-places
+	# them once. Nothing here is polled, so a running game pays nothing for the editor
+	# being installed, and no button is hidden and re-shown under the player's hand.
+	_panel.layout_settled.connect(_mark_dirty)
+	_panel.visibility_changed.connect(_mark_dirty)
+	_panel.choices_presented.connect(_mark_dirty)
+	controller.line_presented.connect(func(_line: Dictionary) -> void: _mark_dirty())
+	controller.author_line_refreshed.connect(_mark_dirty)
+	get_viewport().size_changed.connect(_mark_dirty)
+	# The editing form fills the window, so a resize has to re-fit it; the unpaused
+	# controls take their placement from the panel, which announces its own layout.
+	get_viewport().size_changed.connect(_fit)
+	# The line (or the pause entry) already on screen when the mode is switched on is the
+	# first thing the controls have to stand on: nothing will announce it, because
+	# nothing about it changed. One placement now, then only on the next announcement.
+	_mark_dirty()
 
 
 func can_open() -> bool:
@@ -115,7 +129,9 @@ func open_editor() -> bool:
 	_affordance.refresh(_panel, Affordance.HIDDEN)
 	_root.show()
 	_notice(store.blocked)
-	set_process(true)
+	# The paused form follows the window, not a frame loop: placed now, and then only
+	# when something announces a change (`_mark_dirty`), never by polling.
+	set_process(false)
 	_fit()
 	return true
 
@@ -150,6 +166,9 @@ func close_editor() -> bool:
 		_panel,
 		Affordance.HIDDEN if releasing else _affordance_state()
 	)
+	# The paused form is gone and the unpaused one is back on the line (placed just
+	# above). Nothing polls from here.
+	set_process(false)
 	closed.emit()
 	return true
 
@@ -217,6 +236,15 @@ func _begin(choice: String = "") -> void:
 		return
 	var address := _address(choice)
 	if address.is_empty():
+		# The address is read from the controller's own cursor and the panel's line; a
+		# press can arrive on a frame where the panel is between two layout passes or the
+		# controller has already presented a newer line (an auto-advance, a finished
+		# reveal). Those settle without adding frames to the widget the press just went
+		# through, so settle, reload, and read the address again before reporting that
+		# there is nothing to edit (#395).
+		_settle_panel()
+		address = _address(choice)
+	if address.is_empty():
 		_notice("现在没有这个可编辑的对白或选项。")
 		return
 	if not _form.is_empty():
@@ -252,6 +280,13 @@ func _begin_body(address: Dictionary, saved: Dictionary) -> void:
 		_native_edit(_body, "修改当前对白")
 	else:
 		_body.grab_focus()
+
+
+## Run a panel layout pass now instead of waiting for the next frame. Used only on the
+## path where the address could not be read, so the common press pays nothing.
+func _settle_panel() -> void:
+	if is_instance_valid(_panel) and _panel.is_inside_tree():
+		_panel.settle_now()
 
 
 func _begin_round(address: Dictionary, saved: Dictionary) -> void:
@@ -519,11 +554,26 @@ func _fit() -> void:
 		_round.size = Vector2(width, maxf(0.0, area.end.y - top))
 
 
+## Runs only when something told this editor the world changed (`_mark_dirty`): one
+## placement pass for the paused form, or for the unpaused controls, and then nothing
+## until the next announcement (#395). A closed editor in a running game does no work
+## per frame at all.
 func _process(_delta: float) -> void:
+	set_process(false)
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
 	if _open:
 		_fit()
 	else:
 		_affordance.refresh(_panel, _affordance_state())
+
+
+## The world changed in a way the unpaused controls care about. Coalesced to one pass per
+## frame, so a line, its layout and its options settling on the same frame cost one.
+func _mark_dirty() -> void:
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	set_process(true)
 
 
 ## What the layer may show: hidden while the editor or pause menu owns the screen,
@@ -588,7 +638,10 @@ func _exit_tree() -> void:
 	_finish_form()
 	if is_instance_valid(_panel) and _panel.is_inside_tree():
 		_panel.set_author_controls()
-	if is_instance_valid(controller):
+	# `controller` is the world's, and the world can be the very node being freed right
+	# now (a scene change, or an F9 pressed from inside a line callback): only hand it
+	# back while it is still in a tree of its own.
+	if is_instance_valid(controller) and controller.is_inside_tree() and get_tree() != null:
 		controller.set_author_editing(false)
 	if get_tree() != null:
 		get_tree().paused = false

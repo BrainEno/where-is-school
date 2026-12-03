@@ -14,6 +14,18 @@ var _store: Store
 var _overlay: Overlay
 var _live: LiveEditor
 var _releasing := false
+## The author workspace this process is working on. `load_workspace()` parses every
+## shipped chapter, counts its bytes and recovers the journal - measured at 19-28 ms per
+## install on this machine - and an F9 cycle has no reason to pay that again: the same run
+## is still working on the same files, and the store it already has is the one holding any
+## applied edit and any kept input. Nineteen of those per twenty switches was most of what
+## a re-open cost (#395). While the editor is on, its own store is the live one here; when
+## the mode goes off, what the editor did is taken over as a snapshot - graphs, operation
+## log and the kept input included - so reopening presents exactly the session the author
+## left, without re-reading or re-validating any of it. A new process starts empty, and
+## every test builds its own `Store`.
+static var _workspace_store: Store
+static var _workspace_live := false
 
 
 func _ready() -> void:
@@ -89,12 +101,22 @@ func release_overlay() -> bool:
 	# The live editor is a sibling under the world, not a child of this node: freeing the
 	# bootstrap alone would leave it on the tree after the switch goes off.
 	if is_instance_valid(_live) and not _live.is_queued_for_deletion():
-		if _live.is_editing() and not _live.begin_release():
-			_releasing = true
-			return false
+		if _live.is_editing():
+			# This store becomes the process's workspace whether the close goes through
+			# now or waits for a blocker: the same object stays the live editor's, so a
+			# cancelled release finds its edit and its kept input untouched.
+			_store = _live.store
+			_keep_workspace()
+			if not _live.begin_release():
+				_releasing = true
+				return false
+		_keep_workspace()
 		_free_live()
 	_releasing = false
 	_release_drawer()
+	# This world's store is done: the next install takes the workspace kept above, not a
+	# freed node's leftover reference.
+	_store = null
 	return true
 
 
@@ -121,6 +143,10 @@ func _free_live() -> void:
 func _release_drawer() -> void:
 	if not is_instance_valid(_overlay) or _overlay.is_queued_for_deletion():
 		return
+	if is_instance_valid(_overlay.store) and _overlay.store != _store:
+		# The drawer wrote its own draft; what it has is what the next open should see.
+		_workspace_store = _overlay.store
+		_workspace_live = false
 	# Disabling the mode releases the pause even if a final draft write fails.
 	_overlay.close_editor(true)
 	_overlay.hide()
@@ -152,6 +178,40 @@ func _finish_release() -> void:
 	window.remove_child(self)
 
 
+## Whether this world already carries the editor this bootstrap installed: a second
+## `_attach` for the same world (a scene signal fired twice, a deferred install landing
+## after a re-entry) must not add a second overlay or live editor (#395).
+func _on_this_world(world: Node) -> bool:
+	if world.has_node(^"AuthorOverlay"):
+		return true
+	return is_instance_valid(_live) and not _live.is_queued_for_deletion() \
+		and _live.get_parent() == world
+
+
+## The store this install edits. A workspace already handed to this bootstrap - the
+## staged author app's, or a test's isolated copy - is never swapped for the process
+## default: the editor must edit what it was pointed at. Otherwise the process default
+## is reused, so an F9 cycle in one run does not re-parse and re-read the story.
+func _workspace(live: bool) -> Store:
+	if is_instance_valid(_store):
+		return _store
+	if _workspace_store == null or _workspace_live != live:
+		var built := Store.new("", live)
+		built.load_workspace()
+		_workspace_store = built
+		_workspace_live = live
+	return _workspace_store
+
+
+## Take the workspace the editor was working on, so closing the mode keeps its edits and
+## its unsaved input for the next open of the same run. Called while the editor is still
+## valid, before anything frees it.
+func _keep_workspace() -> void:
+	if is_instance_valid(_store):
+		_workspace_store = _store
+		_workspace_live = _store.is_live()
+
+
 func _attach() -> void:
 	# While a release waits for the live editor to close, a scene change must not
 	# install a fresh editor into the new world behind the switch that is already off;
@@ -162,10 +222,14 @@ func _attach() -> void:
 	if world == null:
 		print("StoryEditor: attach deferred; SceneTree has no current scene yet")
 		return
+	# A second deferred attach from the same install, or a scene boundary announced twice
+	# for one world, must not put a second drawer or a second line editor on it: the first
+	# ones are the session's. A node the world already carries from an earlier install is
+	# replaced only when the world itself is new, which is the branch above.
 	if (
 		not world.has_node(^"DialogueController")
 		or not world.has_node(^"GameUI")
-		or world.has_node(^"AuthorOverlay")
+		or _on_this_world(world)
 	):
 		print(
 			"StoryEditor: attach deferred; scene=%s dialogue=%s game_ui=%s author_overlay=%s"
@@ -182,9 +246,7 @@ func _attach() -> void:
 	# is what opens when no line is on screen - and `show_launcher` only hides the world
 	# button while live can answer for the pause entry.
 	var live := Entry.isolated_author(get_tree().root) == self or Entry.live_editing_allowed()
-	if _store == null:
-		_store = Store.new("", live)
-		_store.load_workspace()
+	_store = _workspace(live)
 	_overlay = Overlay.new()
 	_overlay.store = _store
 	_overlay.show_launcher = not live

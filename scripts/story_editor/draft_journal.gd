@@ -53,6 +53,28 @@ func recover() -> Dictionary:
 	return latest
 
 
+## Where this journal is in its own two-slot history. A workspace handed to the next
+## install of the editor continues from here instead of replaying a generation, which is
+## what a fresh journal with the same files would otherwise do (#395).
+func sequence() -> int:
+	return _sequence
+
+
+func digest() -> String:
+	return _digest
+
+
+## Continues from another workspace's history. The next `save()` writes generation
+## `sequence + 1` unless the body is byte-identical to `digest`, exactly as if this
+## journal had written those slots itself.
+func restore(known_digest: String, known_sequence: int) -> void:
+	_digest = known_digest
+	_sequence = maxi(known_sequence, 0)
+	problem = ""
+	last_error = OK
+	recovery_notice = ""
+
+
 func save(payload: Dictionary) -> bool:
 	if not problem.is_empty():
 		last_error = ERR_FILE_CORRUPT
