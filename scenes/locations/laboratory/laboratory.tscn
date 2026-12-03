@@ -2480,7 +2480,7 @@ position = Vector3(5.1, 2.44, -7.067)
 mesh = SubResource("BoxMesh_230")
 material_override = ExtResource("m18_annex_wall")
 
-[node name="FarCorridorEnd" type="StaticBody3D" parent="."]
+[node name="FarCorridorEnd" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(4.3, 1.2, -8.42)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FarCorridorEnd"]

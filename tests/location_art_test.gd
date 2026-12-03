@@ -186,8 +186,9 @@ const LOCATIONS := {
 		# them (1), the ground under it all catches a fall plus the sliver at the front's
 		# foot (2), and the new furniture adds the container, its two door leaves, three
 		# tyres and the pull-up bars with their two posts (8); the three looks add a
-		# sphere each and four pick boxes (7).
-		"shapes": 122,
+		# sphere each and four pick boxes (7). #471: the passage ceiling gains its own
+		# collider so the fader's ray can find the group it has always carried (1).
+		"shapes": 123,
 		"interactables": 13,
 		"spawns": ["FromCorridor", "FromResidential"],
 		"exits": {
@@ -198,7 +199,10 @@ const LOCATIONS := {
 	"residential": {
 		"scene": "res://scenes/locations/residential/residential.tscn",
 		"stage": true,
-		"shapes": 125,
+		# #471: every tread strip now rides its own step, so the stair look and the
+		# street exit outline four and eight more of the meshes they already outlined
+		# (their pick boxes only grow over the same targets).
+		"shapes": 137,
 		"interactables": 9,
 		"spawns": ["FromStreet", "FromStair", "FromAlley"],
 		"exits": {
