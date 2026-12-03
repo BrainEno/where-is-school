@@ -21,7 +21,7 @@
 | [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md) | 强制协作、证据与合并边界规则 | 现行 | 仓库所有者 | 2026-11-17 | 唯一入口是 [AGENTS.md](../AGENTS.md)；文档状态入口是本页 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 运行时模块边界与交互规则 | 现行 | 工程 Agent | 2026-12-01 | 全局类型见 [MODULE_INDEX.md](MODULE_INDEX.md)，离线诊断见 §7c |
 | [ARRIVAL_DIRECTION.md](ARRIVAL_DIRECTION.md) | 穿门到达朝向与固定相机的实测审计：51 条连接的到达朝向、16 处屏幕反向门、根因与所有者选项 | 提案/待所有者 | 工程 Agent | 2026-12-01 | 相机投影仍是 [ADR 0004](adr/0004-art-direction.md) 的开放问题；数字可用 [arrival_direction_audit.gd](../tools/arrival_direction_audit.gd) 复核 |
-| [CAMERA_TRANSITION_AUDIT.md](CAMERA_TRANSITION_AUDIT.md) | 换房间时的相机、朝向与构图审计：五个候选原因的逐项判定、#475 描边错误的最小复现与修复、两份新的回归测试 | 提案/待所有者 | 工程 Agent | 2026-12-03 | 相机投影与 16 处屏幕反向仍是 [ADR 0004](adr/0004-art-direction.md) 的开放问题；数字由 `tests/arrival_heading_test.gd` 与 `camera_transition_sequence_test.gd` 守住 |
+| [CAMERA_TRANSITION_AUDIT.md](CAMERA_TRANSITION_AUDIT.md) | 换房间时的相机、朝向与构图审计：五个候选原因的逐项判定、#475 描边错误的最小复现与修复、三份新的回归测试 | 提案/待所有者 | 工程 Agent | 2026-12-03 | 相机投影与 16 处屏幕反向仍是 [ADR 0004](adr/0004-art-direction.md) 的开放问题；Roll 与 Tween 生命周期由已合并的 #481 负责，此处只复核结果；数字由 `arrival_heading_test`、`camera_transition_sequence_test`、`outline_swap_test` 守住 |
 | [ART_BIBLE.md](ART_BIBLE.md) | 英文美术方向源文档 | 现行 | 仓库所有者 | 2026-11-23 | 中文阅读副本为 [ART_BIBLE.zh-CN.md](ART_BIBLE.zh-CN.md) |
 | [ART_BIBLE.zh-CN.md](ART_BIBLE.zh-CN.md) | 美术方向中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-23 | 与 [ART_BIBLE.md](ART_BIBLE.md) 同步 |
 | [ASSET_LICENSE_AUDIT.md](ASSET_LICENSE_AUDIT.md) | 角色、肖像与第三方动画资产发行审计 | 证据/记录 | 仓库所有者 | 2026-11-17 | 含 #308 现用三张肖像的出处与发行边界；是证据台账而非许可证明，见 [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md) |
