@@ -387,6 +387,11 @@ jobs:
           # to the room they were taken in, so they must not follow the player into
           # the next one.
           run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
+          # The rest of "a shot belongs to the room it was taken in": the doorway also
+          # unwinds the roll, one roll has one owner (a settle tween cannot keep writing
+          # it), and superseding a glide releases the call awaiting it instead of leaving
+          # a beat suspended with the player's lock still held.
+          run_check camera_continuity 300 godot --headless --path . --script res://tests/camera_continuity_test.gd || status=1
           # The same contract in the orders a real player produces: both ways over a
           # door, a shot still gliding, an unreleased frame point, three transitions
           # fired with no wait, the entry walk, and a room swap under a live outline.
@@ -582,6 +587,9 @@ jobs:
           run_check school_facilities 160 godot --headless --resolution 1600x900 --path . --script res://tests/school_facilities_test.gd || status=1
           run_check fall_recovery 80 godot --headless --path . --script res://tests/fall_recovery_test.gd || status=1
           run_check occluder_seam 30 godot --headless --path . --script res://tests/occluder_seam_test.gd || status=1
+          # Every camera occluder in every location and prop scene: collider root, walls
+          # under the group, materials each shipping renderer can fade (#471).
+          run_check camera_occluder_audit 180 godot --headless --path . --script res://tests/camera_occluder_audit_test.gd || status=1
           # The four clips in `CharacterAnimation`, on both rigged characters: every track
           # has to point at a bone that exists on that rig, every clip has to actually move
           # the bone it is about, and the loop has to come back to where it started. The two

@@ -104,15 +104,22 @@ func _run() -> void:
 	for _step in int(round(FINAL_HOLD * FPS)):
 		await _frames(1)
 		recorded += 1
-	# Movie Maker mixes on rendered frames, not on the audio thread. Stop the
-	# room and autoload players (including Music), then let the mix and audio
-	# update run before tearing down the tree.
+	# Movie Maker mixes on rendered frames, not on the audio thread, so a stop is
+	# only gone once one more frame is written - and ScoreDirector replays the
+	# location track from its next _process. Silence the director first, stop the
+	# room and autoload players (including Music), then write two more frames so
+	# those stops are mixed off before the tree is torn down: a track still held
+	# at exit is the engine's "resources still in use" error, which this job's
+	# log scan treats as a failure.
+	for node in root.find_children("*", "", true, false):
+		if node.name == "ScoreDirector":
+			node.set_process(false)
 	var players: Array[Node] = []
 	for type: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
 		players.append_array(root.find_children("*", type, true, false))
-	if AudioRelease.stop_all(players) > 0:
-		await _frames(2)
-		recorded += 2
+	AudioRelease.stop_all(players)
+	await _frames(2)
+	recorded += 2
 	print("LABORATORY_WALKTHROUGH %d frame(s) at %.0f fps" % [recorded, FPS])
 	Harness.finish(self, [], "the walkthrough was rendered")
 

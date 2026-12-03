@@ -353,7 +353,7 @@ shape = SubResource("Shape_PierEnd")
 
 [node name="Fences" type="Node3D" parent="."]
 
-[node name="FenceBack" type="StaticBody3D" parent="Fences"]
+[node name="FenceBack" type="StaticBody3D" parent="Fences" groups=["camera_occluder"]]
 position = Vector3(-1, 1, 18)
 collision_layer = 1
 collision_mask = 0
@@ -365,7 +365,7 @@ shape = SubResource("Shape_FenceBack")
 mesh = SubResource("Box_FenceBack")
 material_override = ExtResource("fence")
 
-[node name="FenceEast" type="StaticBody3D" parent="Fences"]
+[node name="FenceEast" type="StaticBody3D" parent="Fences" groups=["camera_occluder"]]
 position = Vector3(22, 1, 5.3)
 collision_layer = 1
 collision_mask = 0

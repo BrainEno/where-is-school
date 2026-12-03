@@ -991,7 +991,7 @@ shape = SubResource("BoxShape3D_3")
 mesh = SubResource("BoxMesh_3")
 material_override = ExtResource("art_pavement")
 
-[node name="PorchStep_0" type="StaticBody3D" parent="."]
+[node name="PorchStep_0" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-7.775, 0.075, 15.8)
 collision_layer = 8
 
@@ -1002,12 +1002,12 @@ shape = SubResource("BoxShape3D_4")
 mesh = SubResource("BoxMesh_4")
 material_override = ExtResource("art_pavement")
 
-[node name="PorchStepEdge_0" type="MeshInstance3D" parent="."]
-position = Vector3(-7.63, 0.156, 15.8)
+[node name="PorchStepEdge_0" type="MeshInstance3D" parent="PorchStep_0"]
+position = Vector3(0.145, 0.081, 0.0)
 mesh = SubResource("BoxMesh_5")
 material_override = ExtResource("4_paper")
 
-[node name="PorchStep_1" type="StaticBody3D" parent="."]
+[node name="PorchStep_1" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-8.125, 0.15, 15.8)
 collision_layer = 8
 
@@ -1018,12 +1018,12 @@ shape = SubResource("BoxShape3D_6")
 mesh = SubResource("BoxMesh_6")
 material_override = ExtResource("art_pavement")
 
-[node name="PorchStepEdge_1" type="MeshInstance3D" parent="."]
-position = Vector3(-7.98, 0.306, 15.8)
+[node name="PorchStepEdge_1" type="MeshInstance3D" parent="PorchStep_1"]
+position = Vector3(0.145, 0.156, 0.0)
 mesh = SubResource("BoxMesh_7")
 material_override = ExtResource("4_paper")
 
-[node name="PorchStep_2" type="StaticBody3D" parent="."]
+[node name="PorchStep_2" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-8.475, 0.225, 15.8)
 collision_layer = 8
 
@@ -1034,8 +1034,8 @@ shape = SubResource("BoxShape3D_8")
 mesh = SubResource("BoxMesh_8")
 material_override = ExtResource("art_pavement")
 
-[node name="PorchStepEdge_2" type="MeshInstance3D" parent="."]
-position = Vector3(-8.33, 0.456, 15.8)
+[node name="PorchStepEdge_2" type="MeshInstance3D" parent="PorchStep_2"]
+position = Vector3(0.145, 0.231, 0.0)
 mesh = SubResource("BoxMesh_9")
 material_override = ExtResource("4_paper")
 
@@ -1705,7 +1705,7 @@ shape = SubResource("BoxShape3D_71")
 mesh = SubResource("BoxMesh_71")
 material_override = ExtResource("art_pavement")
 
-[node name="EquipmentRoomDoor" type="StaticBody3D" parent="."]
+[node name="EquipmentRoomDoor" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(10.5, 2.35, -4.16)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EquipmentRoomDoor"]
@@ -1745,7 +1745,7 @@ shape = SubResource("BoxShape3D_75")
 mesh = SubResource("BoxMesh_75")
 material_override = ExtResource("art_pavement")
 
-[node name="ChangingRoomDoor" type="StaticBody3D" parent="."]
+[node name="ChangingRoomDoor" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(10.5, 2.35, -0.76)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ChangingRoomDoor"]

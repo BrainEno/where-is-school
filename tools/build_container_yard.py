@@ -878,10 +878,10 @@ def build() -> Scene:
     s.node("Edges", root, "Node3D")
     edges = (
         ("BackWall", ((X_MIN + X_MAX) / 2, 1.6, Z_MIN), (X_MAX - X_MIN, 3.2, 0.3), None, True),
-        ("FenceLeft", (X_MIN, 1.0, (Z_MIN + Z_MAX) / 2), (0.08, 2.0, Z_MAX - Z_MIN), fence, False),
-        ("FenceRight", (X_MAX, 1.0, (Z_MIN + Z_MAX) / 2), (0.08, 2.0, Z_MAX - Z_MIN), fence, False),
-        ("FenceFrontWest", ((X_MIN + GAP_X - 0.8) / 2, 1.0, Z_MAX), (GAP_X - 0.8 - X_MIN, 2.0, 0.08), fence, False),
-        ("FenceFrontEast", ((GAP_X + 0.8 + X_MAX) / 2, 1.0, Z_MAX), (X_MAX - GAP_X - 0.8, 2.0, 0.08), fence, False),
+        ("FenceLeft", (X_MIN, 1.0, (Z_MIN + Z_MAX) / 2), (0.08, 2.0, Z_MAX - Z_MIN), fence, True),
+        ("FenceRight", (X_MAX, 1.0, (Z_MIN + Z_MAX) / 2), (0.08, 2.0, Z_MAX - Z_MIN), fence, True),
+        ("FenceFrontWest", ((X_MIN + GAP_X - 0.8) / 2, 1.0, Z_MAX), (GAP_X - 0.8 - X_MIN, 2.0, 0.08), fence, True),
+        ("FenceFrontEast", ((GAP_X + 0.8 + X_MAX) / 2, 1.0, Z_MAX), (X_MAX - GAP_X - 0.8, 2.0, 0.08), fence, True),
     )
     for name, pos, size, mat, occludes in edges:
         body = s.node(name, "Edges", "StaticBody3D", groups=["camera_occluder"] if occludes else None,

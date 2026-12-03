@@ -1107,7 +1107,7 @@ position = Vector3(1.0, 6.5, -16.85)
 mesh = SubResource("BoxMesh_53")
 material_override = ExtResource("5_dusk")
 
-[node name="Step_0" type="StaticBody3D" parent="."]
+[node name="Step_0" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.06, -8.03)
 collision_layer = 8
 
@@ -1118,12 +1118,12 @@ shape = SubResource("BoxShape3D_54")
 mesh = SubResource("BoxMesh_54")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_0" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 0.126, -7.9)
+[node name="StepEdge_0" type="MeshInstance3D" parent="Step_0"]
+position = Vector3(0.0, 0.066, 0.13)
 mesh = SubResource("BoxMesh_55")
 material_override = ExtResource("6_paper")
 
-[node name="Step_1" type="StaticBody3D" parent="."]
+[node name="Step_1" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.12, -8.35)
 collision_layer = 8
 
@@ -1134,12 +1134,12 @@ shape = SubResource("BoxShape3D_56")
 mesh = SubResource("BoxMesh_56")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_1" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 0.246, -8.22)
+[node name="StepEdge_1" type="MeshInstance3D" parent="Step_1"]
+position = Vector3(0.0, 0.126, 0.13)
 mesh = SubResource("BoxMesh_57")
 material_override = ExtResource("6_paper")
 
-[node name="Step_2" type="StaticBody3D" parent="."]
+[node name="Step_2" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.18, -8.67)
 collision_layer = 8
 
@@ -1150,12 +1150,12 @@ shape = SubResource("BoxShape3D_58")
 mesh = SubResource("BoxMesh_58")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_2" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 0.366, -8.54)
+[node name="StepEdge_2" type="MeshInstance3D" parent="Step_2"]
+position = Vector3(0.0, 0.186, 0.13)
 mesh = SubResource("BoxMesh_59")
 material_override = ExtResource("6_paper")
 
-[node name="Step_3" type="StaticBody3D" parent="."]
+[node name="Step_3" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.24, -8.99)
 collision_layer = 8
 
@@ -1166,12 +1166,12 @@ shape = SubResource("BoxShape3D_60")
 mesh = SubResource("BoxMesh_60")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_3" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 0.486, -8.86)
+[node name="StepEdge_3" type="MeshInstance3D" parent="Step_3"]
+position = Vector3(0.0, 0.246, 0.13)
 mesh = SubResource("BoxMesh_61")
 material_override = ExtResource("6_paper")
 
-[node name="Step_4" type="StaticBody3D" parent="."]
+[node name="Step_4" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.3, -9.31)
 collision_layer = 8
 
@@ -1182,12 +1182,12 @@ shape = SubResource("BoxShape3D_62")
 mesh = SubResource("BoxMesh_62")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_4" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 0.606, -9.18)
+[node name="StepEdge_4" type="MeshInstance3D" parent="Step_4"]
+position = Vector3(0.0, 0.306, 0.13)
 mesh = SubResource("BoxMesh_63")
 material_override = ExtResource("6_paper")
 
-[node name="Step_5" type="StaticBody3D" parent="."]
+[node name="Step_5" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.36, -9.63)
 collision_layer = 8
 
@@ -1198,12 +1198,12 @@ shape = SubResource("BoxShape3D_64")
 mesh = SubResource("BoxMesh_64")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_5" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 0.726, -9.5)
+[node name="StepEdge_5" type="MeshInstance3D" parent="Step_5"]
+position = Vector3(0.0, 0.366, 0.13)
 mesh = SubResource("BoxMesh_65")
 material_override = ExtResource("6_paper")
 
-[node name="Step_6" type="StaticBody3D" parent="."]
+[node name="Step_6" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.42, -9.95)
 collision_layer = 8
 
@@ -1214,12 +1214,12 @@ shape = SubResource("BoxShape3D_66")
 mesh = SubResource("BoxMesh_66")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_6" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 0.846, -9.82)
+[node name="StepEdge_6" type="MeshInstance3D" parent="Step_6"]
+position = Vector3(0.0, 0.426, 0.13)
 mesh = SubResource("BoxMesh_67")
 material_override = ExtResource("6_paper")
 
-[node name="Step_7" type="StaticBody3D" parent="."]
+[node name="Step_7" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.48, -10.27)
 collision_layer = 8
 
@@ -1230,12 +1230,12 @@ shape = SubResource("BoxShape3D_68")
 mesh = SubResource("BoxMesh_68")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_7" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 0.966, -10.14)
+[node name="StepEdge_7" type="MeshInstance3D" parent="Step_7"]
+position = Vector3(0.0, 0.486, 0.13)
 mesh = SubResource("BoxMesh_69")
 material_override = ExtResource("6_paper")
 
-[node name="Step_8" type="StaticBody3D" parent="."]
+[node name="Step_8" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.54, -10.59)
 collision_layer = 8
 
@@ -1246,12 +1246,12 @@ shape = SubResource("BoxShape3D_70")
 mesh = SubResource("BoxMesh_70")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_8" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 1.086, -10.46)
+[node name="StepEdge_8" type="MeshInstance3D" parent="Step_8"]
+position = Vector3(0.0, 0.546, 0.13)
 mesh = SubResource("BoxMesh_71")
 material_override = ExtResource("6_paper")
 
-[node name="Step_9" type="StaticBody3D" parent="."]
+[node name="Step_9" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.6, -10.91)
 collision_layer = 8
 
@@ -1262,12 +1262,12 @@ shape = SubResource("BoxShape3D_72")
 mesh = SubResource("BoxMesh_72")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_9" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 1.206, -10.78)
+[node name="StepEdge_9" type="MeshInstance3D" parent="Step_9"]
+position = Vector3(0.0, 0.606, 0.13)
 mesh = SubResource("BoxMesh_73")
 material_override = ExtResource("6_paper")
 
-[node name="Step_10" type="StaticBody3D" parent="."]
+[node name="Step_10" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.66, -11.23)
 collision_layer = 8
 
@@ -1278,12 +1278,12 @@ shape = SubResource("BoxShape3D_74")
 mesh = SubResource("BoxMesh_74")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_10" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 1.326, -11.1)
+[node name="StepEdge_10" type="MeshInstance3D" parent="Step_10"]
+position = Vector3(0.0, 0.666, 0.13)
 mesh = SubResource("BoxMesh_75")
 material_override = ExtResource("6_paper")
 
-[node name="Step_11" type="StaticBody3D" parent="."]
+[node name="Step_11" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.72, -11.55)
 collision_layer = 8
 
@@ -1294,12 +1294,12 @@ shape = SubResource("BoxShape3D_76")
 mesh = SubResource("BoxMesh_76")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_11" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 1.446, -11.42)
+[node name="StepEdge_11" type="MeshInstance3D" parent="Step_11"]
+position = Vector3(0.0, 0.726, 0.13)
 mesh = SubResource("BoxMesh_77")
 material_override = ExtResource("6_paper")
 
-[node name="Step_12" type="StaticBody3D" parent="."]
+[node name="Step_12" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.78, -11.87)
 collision_layer = 8
 
@@ -1310,12 +1310,12 @@ shape = SubResource("BoxShape3D_78")
 mesh = SubResource("BoxMesh_78")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_12" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 1.566, -11.74)
+[node name="StepEdge_12" type="MeshInstance3D" parent="Step_12"]
+position = Vector3(0.0, 0.786, 0.13)
 mesh = SubResource("BoxMesh_79")
 material_override = ExtResource("6_paper")
 
-[node name="Step_13" type="StaticBody3D" parent="."]
+[node name="Step_13" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-9.9, 0.84, -12.19)
 collision_layer = 8
 
@@ -1326,8 +1326,8 @@ shape = SubResource("BoxShape3D_80")
 mesh = SubResource("BoxMesh_80")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StepEdge_13" type="MeshInstance3D" parent="."]
-position = Vector3(-9.9, 1.686, -12.06)
+[node name="StepEdge_13" type="MeshInstance3D" parent="Step_13"]
+position = Vector3(0.0, 0.846, 0.13)
 mesh = SubResource("BoxMesh_81")
 material_override = ExtResource("6_paper")
 
@@ -1376,7 +1376,7 @@ position = Vector3(-10.9, 4.1, -13.55)
 mesh = SubResource("BoxMesh_90")
 material_override = ExtResource("8_lamp")
 
-[node name="StreetStep_0" type="StaticBody3D" parent="."]
+[node name="StreetStep_0" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-17.16, -0.962, 12.8)
 collision_layer = 8
 
@@ -1387,12 +1387,12 @@ shape = SubResource("BoxShape3D_91")
 mesh = SubResource("BoxMesh_91")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_0" type="MeshInstance3D" parent="."]
-position = Vector3(-17.29, -0.117, 12.8)
+[node name="StreetStepEdge_0" type="MeshInstance3D" parent="StreetStep_0"]
+position = Vector3(-0.13, 0.845, 0.0)
 mesh = SubResource("BoxMesh_92")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_1" type="StaticBody3D" parent="."]
+[node name="StreetStep_1" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-17.48, -1.023, 12.8)
 collision_layer = 8
 
@@ -1403,12 +1403,12 @@ shape = SubResource("BoxShape3D_93")
 mesh = SubResource("BoxMesh_93")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_1" type="MeshInstance3D" parent="."]
-position = Vector3(-17.61, -0.24, 12.8)
+[node name="StreetStepEdge_1" type="MeshInstance3D" parent="StreetStep_1"]
+position = Vector3(-0.13, 0.783, 0.0)
 mesh = SubResource("BoxMesh_94")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_2" type="StaticBody3D" parent="."]
+[node name="StreetStep_2" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-17.8, -1.085, 12.8)
 collision_layer = 8
 
@@ -1419,12 +1419,12 @@ shape = SubResource("BoxShape3D_95")
 mesh = SubResource("BoxMesh_95")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_2" type="MeshInstance3D" parent="."]
-position = Vector3(-17.93, -0.363, 12.8)
+[node name="StreetStepEdge_2" type="MeshInstance3D" parent="StreetStep_2"]
+position = Vector3(-0.13, 0.722, 0.0)
 mesh = SubResource("BoxMesh_96")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_3" type="StaticBody3D" parent="."]
+[node name="StreetStep_3" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-18.12, -1.146, 12.8)
 collision_layer = 8
 
@@ -1435,12 +1435,12 @@ shape = SubResource("BoxShape3D_97")
 mesh = SubResource("BoxMesh_97")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_3" type="MeshInstance3D" parent="."]
-position = Vector3(-18.25, -0.486, 12.8)
+[node name="StreetStepEdge_3" type="MeshInstance3D" parent="StreetStep_3"]
+position = Vector3(-0.13, 0.66, 0.0)
 mesh = SubResource("BoxMesh_98")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_4" type="StaticBody3D" parent="."]
+[node name="StreetStep_4" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-18.44, -1.208, 12.8)
 collision_layer = 8
 
@@ -1451,12 +1451,12 @@ shape = SubResource("BoxShape3D_99")
 mesh = SubResource("BoxMesh_99")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_4" type="MeshInstance3D" parent="."]
-position = Vector3(-18.57, -0.609, 12.8)
+[node name="StreetStepEdge_4" type="MeshInstance3D" parent="StreetStep_4"]
+position = Vector3(-0.13, 0.599, 0.0)
 mesh = SubResource("BoxMesh_100")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_5" type="StaticBody3D" parent="."]
+[node name="StreetStep_5" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-18.76, -1.269, 12.8)
 collision_layer = 8
 
@@ -1467,12 +1467,12 @@ shape = SubResource("BoxShape3D_101")
 mesh = SubResource("BoxMesh_101")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_5" type="MeshInstance3D" parent="."]
-position = Vector3(-18.89, -0.732, 12.8)
+[node name="StreetStepEdge_5" type="MeshInstance3D" parent="StreetStep_5"]
+position = Vector3(-0.13, 0.537, 0.0)
 mesh = SubResource("BoxMesh_102")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_6" type="StaticBody3D" parent="."]
+[node name="StreetStep_6" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-19.08, -1.331, 12.8)
 collision_layer = 8
 
@@ -1483,12 +1483,12 @@ shape = SubResource("BoxShape3D_103")
 mesh = SubResource("BoxMesh_103")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_6" type="MeshInstance3D" parent="."]
-position = Vector3(-19.21, -0.856, 12.8)
+[node name="StreetStepEdge_6" type="MeshInstance3D" parent="StreetStep_6"]
+position = Vector3(-0.13, 0.475, 0.0)
 mesh = SubResource("BoxMesh_104")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_7" type="StaticBody3D" parent="."]
+[node name="StreetStep_7" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-19.4, -1.392, 12.8)
 collision_layer = 8
 
@@ -1499,12 +1499,12 @@ shape = SubResource("BoxShape3D_105")
 mesh = SubResource("BoxMesh_105")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_7" type="MeshInstance3D" parent="."]
-position = Vector3(-19.53, -0.979, 12.8)
+[node name="StreetStepEdge_7" type="MeshInstance3D" parent="StreetStep_7"]
+position = Vector3(-0.13, 0.413, 0.0)
 mesh = SubResource("BoxMesh_106")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_8" type="StaticBody3D" parent="."]
+[node name="StreetStep_8" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-19.72, -1.454, 12.8)
 collision_layer = 8
 
@@ -1515,12 +1515,12 @@ shape = SubResource("BoxShape3D_107")
 mesh = SubResource("BoxMesh_107")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_8" type="MeshInstance3D" parent="."]
-position = Vector3(-19.85, -1.102, 12.8)
+[node name="StreetStepEdge_8" type="MeshInstance3D" parent="StreetStep_8"]
+position = Vector3(-0.13, 0.352, 0.0)
 mesh = SubResource("BoxMesh_108")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_9" type="StaticBody3D" parent="."]
+[node name="StreetStep_9" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-20.04, -1.515, 12.8)
 collision_layer = 8
 
@@ -1531,12 +1531,12 @@ shape = SubResource("BoxShape3D_109")
 mesh = SubResource("BoxMesh_109")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_9" type="MeshInstance3D" parent="."]
-position = Vector3(-20.17, -1.225, 12.8)
+[node name="StreetStepEdge_9" type="MeshInstance3D" parent="StreetStep_9"]
+position = Vector3(-0.13, 0.29, 0.0)
 mesh = SubResource("BoxMesh_110")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_10" type="StaticBody3D" parent="."]
+[node name="StreetStep_10" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-20.36, -1.577, 12.8)
 collision_layer = 8
 
@@ -1547,12 +1547,12 @@ shape = SubResource("BoxShape3D_111")
 mesh = SubResource("BoxMesh_111")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_10" type="MeshInstance3D" parent="."]
-position = Vector3(-20.49, -1.348, 12.8)
+[node name="StreetStepEdge_10" type="MeshInstance3D" parent="StreetStep_10"]
+position = Vector3(-0.13, 0.229, 0.0)
 mesh = SubResource("BoxMesh_112")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_11" type="StaticBody3D" parent="."]
+[node name="StreetStep_11" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-20.68, -1.638, 12.8)
 collision_layer = 8
 
@@ -1563,12 +1563,12 @@ shape = SubResource("BoxShape3D_113")
 mesh = SubResource("BoxMesh_113")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_11" type="MeshInstance3D" parent="."]
-position = Vector3(-20.81, -1.471, 12.8)
+[node name="StreetStepEdge_11" type="MeshInstance3D" parent="StreetStep_11"]
+position = Vector3(-0.13, 0.167, 0.0)
 mesh = SubResource("BoxMesh_114")
 material_override = ExtResource("6_paper")
 
-[node name="StreetStep_12" type="StaticBody3D" parent="."]
+[node name="StreetStep_12" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-21.0, -1.7, 12.8)
 collision_layer = 8
 
@@ -1579,8 +1579,8 @@ shape = SubResource("BoxShape3D_115")
 mesh = SubResource("BoxMesh_115")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StreetStepEdge_12" type="MeshInstance3D" parent="."]
-position = Vector3(-21.13, -1.594, 12.8)
+[node name="StreetStepEdge_12" type="MeshInstance3D" parent="StreetStep_12"]
+position = Vector3(-0.13, 0.106, 0.0)
 mesh = SubResource("BoxMesh_116")
 material_override = ExtResource("6_paper")
 
@@ -1594,7 +1594,7 @@ shape = SubResource("BoxShape3D_117")
 mesh = SubResource("BoxMesh_117")
 material_override = ExtResource("art_court_concrete")
 
-[node name="StairwellWallSouth" type="StaticBody3D" parent="."]
+[node name="StairwellWallSouth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-20.2, -0.9, 14.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairwellWallSouth"]
@@ -1614,7 +1614,7 @@ shape = SubResource("BoxShape3D_119")
 mesh = SubResource("BoxMesh_119")
 material_override = ExtResource("art_metal_ink")
 
-[node name="StairwellWallNorth" type="StaticBody3D" parent="."]
+[node name="StairwellWallNorth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-22.2, 0.6, 10.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairwellWallNorth"]
@@ -1624,7 +1624,7 @@ shape = SubResource("BoxShape3D_120")
 mesh = SubResource("BoxMesh_120")
 material_override = ExtResource("art_housing_yellow")
 
-[node name="StairwellRetainingNorth" type="StaticBody3D" parent="."]
+[node name="StairwellRetainingNorth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-19.0, -0.9, 10.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairwellRetainingNorth"]
@@ -1644,7 +1644,7 @@ shape = SubResource("BoxShape3D_122")
 mesh = SubResource("BoxMesh_122")
 material_override = ExtResource("art_metal_ink")
 
-[node name="StairwellWallWestNorth" type="StaticBody3D" parent="."]
+[node name="StairwellWallWestNorth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-23.2, -0.4, 11.1)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairwellWallWestNorth"]
@@ -1654,7 +1654,7 @@ shape = SubResource("BoxShape3D_123")
 mesh = SubResource("BoxMesh_123")
 material_override = ExtResource("art_housing_yellow")
 
-[node name="StairwellWallWestSouth" type="StaticBody3D" parent="."]
+[node name="StairwellWallWestSouth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-23.2, -0.4, 14.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StairwellWallWestSouth"]
@@ -1669,7 +1669,7 @@ position = Vector3(-23.2, 0.8, 12.8)
 mesh = SubResource("BoxMesh_125")
 material_override = ExtResource("art_housing_yellow")
 
-[node name="StreetDoorGlow" type="StaticBody3D" parent="."]
+[node name="StreetDoorGlow" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-23.5, -0.5, 12.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="StreetDoorGlow"]
@@ -1864,7 +1864,7 @@ shape = SubResource("BoxShape3D_152")
 mesh = SubResource("BoxMesh_152")
 material_override = ExtResource("art_street_asphalt")
 
-[node name="AlleyBeyondWallWest" type="StaticBody3D" parent="."]
+[node name="AlleyBeyondWallWest" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(4.7, 1.5, -37.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="AlleyBeyondWallWest"]
@@ -1874,7 +1874,7 @@ shape = SubResource("BoxShape3D_153")
 mesh = SubResource("BoxMesh_153")
 material_override = ExtResource("art_housing_yellow")
 
-[node name="AlleyBeyondWallEast" type="StaticBody3D" parent="."]
+[node name="AlleyBeyondWallEast" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(7.3, 1.5, -37.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="AlleyBeyondWallEast"]
@@ -1884,7 +1884,7 @@ shape = SubResource("BoxShape3D_154")
 mesh = SubResource("BoxMesh_154")
 material_override = ExtResource("art_housing_yellow")
 
-[node name="AlleyBeyondLight" type="StaticBody3D" parent="."]
+[node name="AlleyBeyondLight" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(6.0, 1.4, -39.15)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="AlleyBeyondLight"]
