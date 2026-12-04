@@ -129,6 +129,14 @@ func _run() -> void:
 		detail.text.count("interact_id（业务 ID）") == 1,
 		"The business id appears more than once - fields are conflated"
 	)
+	_check.expect(
+		detail.text.contains("提示来源（source）"),
+		"The detail does not identify the real source of the displayed prompt"
+	)
+	_check.expect(
+		detail.text.contains("提示诊断（problems）"),
+		"The detail does not report prompt-key or interact-id problems"
+	)
 
 	Harness.stage = "world labels exist only while the switch is on"
 	var labels := _find_node(inspector, "WorldLabels")
