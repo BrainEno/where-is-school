@@ -95,6 +95,11 @@ static func followup_edge(nodes: Array, option: Dictionary, tail: String) -> Dic
 	return option if tail.is_empty() else find_record(nodes, tail)
 
 
+## What a published edit pins about the option it attached to: every field except the
+## words. Text is the one field an edit is allowed to replace (that is what editing an
+## option's line means); `next`, `check`, `requires` and the rest are the shape the
+## draft was written against, and a later round that changed them is no longer the edge
+## this edit was proved on. `note` is author commentary and is not part of the shape.
 static func option_signature(option: Dictionary) -> String:
 	var shape := option.duplicate()
 	shape.erase("text")
