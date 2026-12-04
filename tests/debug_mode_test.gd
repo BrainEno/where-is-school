@@ -54,11 +54,17 @@ func _check(condition: bool, message: String) -> void:
 		_failures.append(message)
 
 
+## Leaves nothing installed for the next check. `queue_free()` alone is not enough: it defers
+## the removal to the end of the frame, so the very next `install()` still finds the node on the
+## root, returns it as the existing mode, and every following assertion talks to an instance
+## that has already been freed by the time the frame turns over. Detaching it now makes the
+## next install see an empty root, which is what the check says it is testing.
 func _disable_then_clean() -> void:
-	# Leave nothing installed for the next check in the job: the mode is a node on the root.
 	var mode := root.get_node_or_null(DebugMode.NODE_NAME)
-	if mode != null:
-		mode.queue_free()
+	if mode == null:
+		return
+	root.remove_child(mode)
+	mode.queue_free()
 
 
 func _case_gate() -> void:
