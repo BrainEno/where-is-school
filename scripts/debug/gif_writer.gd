@@ -91,7 +91,7 @@ class Encoder extends RefCounted:
 			return "有一帧是空的。"
 		if image.get_width() != _width or image.get_height() != _height:
 			return "第 %d 帧尺寸不同（%dx%d）。" % [frames + 1, image.get_width(), image.get_height()]
-		return add_indices(quantise(image))
+		return add_indices(_quantise(image))
 
 	## Adds one already-quantised frame. The recorder quantises each frame as it is captured -
 	## one byte per pixel instead of four - so a two-minute take costs megabytes of memory
@@ -106,7 +106,7 @@ class Encoder extends RefCounted:
 			return "帧数超过上限 %d。" % MAX_FRAMES
 		if _width * _height * (frames + 1) > MAX_PIXELS:
 			return "这一条的像素总量超过编码预算。"
-		write_frame(_out, indices, _width, _height, _delay)
+		_frame(indices)
 		frames += 1
 		if _out.get_size() > MAX_BYTES:
 			return "录制超过 %d MB，没有写出文件。" % (MAX_BYTES / (1024 * 1024))
@@ -140,6 +140,125 @@ class Encoder extends RefCounted:
 				_out.put_u8(0)
 				_out.put_u8(0)
 
+	## A 6-level ramp's sample: level 0 is black, level 5 is white.
+	static func _level(value: int) -> int:
+		return int(round(float(value) * 255.0 / float(LEVELS - 1)))
+
+	## One palette index per pixel, from the image's own bytes. Same rule as the file-level
+	## `quantise()`, kept here so the encoder is callable without the outer script.
+	static func _quantise(image: Image) -> PackedByteArray:
+		var source := image
+		if image.get_format() != Image.FORMAT_RGBA8:
+			source = image.duplicate()
+			source.convert(Image.FORMAT_RGBA8)
+		var data := source.get_data()
+		var count := source.get_width() * source.get_height()
+		var out := PackedByteArray()
+		out.resize(count)
+		var top := LEVELS - 1
+		for index in count:
+			var offset := index * 4
+			var r := (int(data[offset]) * top + 127) / 255
+			var g := (int(data[offset + 1]) * top + 127) / 255
+			var b := (int(data[offset + 2]) * top + 127) / 255
+			out[index] = (r * LEVELS + g) * LEVELS + b
+		return out
+
+	func _frame(indices: PackedByteArray) -> void:
+		_out.put_u8(0x21)
+		_out.put_u8(0xF9)
+		_out.put_u8(0x04)
+		_out.put_u8(0x04)
+		_out.put_u16(_delay)
+		_out.put_u8(0)
+		_out.put_u8(0)
+		_out.put_u8(0x2C)
+		_out.put_u16(0)
+		_out.put_u16(0)
+		_out.put_u16(_width)
+		_out.put_u16(_height)
+		_out.put_u8(0)
+		_out.put_u8(8)
+		_lzw(indices)
+
+	func _lzw(indices: PackedByteArray) -> void:
+		var clear_code := 1 << 8
+		var end_code := clear_code + 1
+		var next_code := end_code + 1
+		var code_size := 9
+		var dictionary := {}
+		var prefix := -1
+		# The codes are collected first and packed afterwards. Packing needs a bit buffer that
+		# spans codes, and GDScript has no local function that could own it; two arrays are
+		# cheaper to read than a helper class, and the second pass is one linear walk.
+		var codes: Array[int] = []
+		var sizes: Array[int] = []
+		# The format says an encoder "should" start each image with a Clear code. Some decoders
+		# (browsers included) tolerate a stream without one, but a strict one is entitled to expect
+		# it, so it is written. It resets exactly the state that is initialised above.
+		codes.append(clear_code)
+		sizes.append(code_size)
+		for slot in indices.size():
+			var value := int(indices[slot])
+			if prefix < 0:
+				prefix = value
+				continue
+			var key := (prefix << 8) | value
+			var found: Variant = dictionary.get(key)
+			if found != null:
+				prefix = int(found)
+				continue
+			codes.append(prefix)
+			sizes.append(code_size)
+			if next_code < 0x1000:
+				dictionary[key] = next_code
+				next_code += 1
+				# The width grows when the *next* code no longer fits, i.e. when the count has
+				# passed 2^width (not reached it): the decoder adds its entry for the code it just
+				# read, and therefore always trails the encoder by one. Growing on `==` reads the
+				# next code one bit short and corrupts long streams - the case a flat frame, where
+				# the dictionary stops growing early, cannot show. The test covers a noise frame for
+				# exactly this reason, and PIL decoding of the same bytes agrees.
+				if next_code > (1 << code_size) and code_size < 12:
+					code_size += 1
+			else:
+				codes.append(clear_code)
+				sizes.append(code_size)
+				dictionary.clear()
+				next_code = end_code + 1
+				code_size = 9
+			prefix = value
+		if prefix >= 0:
+			codes.append(prefix)
+			sizes.append(code_size)
+		codes.append(end_code)
+		sizes.append(code_size)
+		_pack(codes, sizes)
+
+	## Packs codes least-significant-bit first and writes the format's 255-byte sub-block chain.
+	## Local state only, one pass per frame, so nothing leaks from one frame into the next.
+	func _pack(codes: Array[int], sizes: Array[int]) -> void:
+		var block := PackedByteArray()
+		var buffer := 0
+		var bits := 0
+		for index in codes.size():
+			buffer |= codes[index] << bits
+			bits += sizes[index]
+			while bits >= 8:
+				block.append(buffer & 0xFF)
+				buffer >>= 8
+				bits -= 8
+				if block.size() == 255:
+					_out.put_u8(255)
+					_out.put_data(block)
+					block = PackedByteArray()
+		if bits > 0:
+			block.append(buffer & 0xFF)
+		if not block.is_empty():
+			_out.put_u8(block.size())
+			_out.put_data(block)
+		_out.put_u8(0) # block terminator
+
 	func _write_loop() -> void:
 		_out.put_u8(0x21)
 		_out.put_u8(0xFF)
@@ -150,28 +269,10 @@ class Encoder extends RefCounted:
 		_out.put_u16(0) # loop forever
 		_out.put_u8(0x00)
 
-## One palette index per pixel, straight from the image's bytes.
-##
-## `Image.get_pixel()` allocates a `Color` per call; `get_data()` is one buffer and each channel
-## is a byte, read without allocating. A frame that is not RGBA8 is converted on a copy, because
-## the caller's image must not be mutated by a debug encoder.
+## One palette index per pixel, straight from the image's bytes. Lives on `Encoder` because an
+## inner class cannot call its outer script's functions; this is the file-level name callers use.
 static func quantise(image: Image) -> PackedByteArray:
-	var source := image
-	if image.get_format() != Image.FORMAT_RGBA8:
-		source = image.duplicate()
-		source.convert(Image.FORMAT_RGBA8)
-	var data := source.get_data()
-	var count := source.get_width() * source.get_height()
-	var out := PackedByteArray()
-	out.resize(count)
-	var top := LEVELS - 1
-	for index in count:
-		var offset := index * 4
-		var r := (int(data[offset]) * top + 127) / 255
-		var g := (int(data[offset + 1]) * top + 127) / 255
-		var b := (int(data[offset + 2]) * top + 127) / 255
-		out[index] = (r * LEVELS + g) * LEVELS + b
-	return out
+	return Encoder._quantise(image)
 
 
 ## Rebuilds an image from palette indices, for a PNG still of a recorded frame. The colours are
@@ -188,9 +289,9 @@ static func indices_to_image(indices: PackedByteArray, width: int, height: int) 
 		var r := (value / (LEVELS * LEVELS)) % LEVELS
 		var g := (value / LEVELS) % LEVELS
 		var b := value % LEVELS
-		data[offset] = _level(r)
-		data[offset + 1] = _level(g)
-		data[offset + 2] = _level(b)
+		data[offset] = Encoder._level(r)
+		data[offset + 1] = Encoder._level(g)
+		data[offset + 2] = Encoder._level(b)
 		data[offset + 3] = 255
 	image.set_data(width, height, false, Image.FORMAT_RGBA8, data)
 	return image
@@ -199,117 +300,3 @@ static func indices_to_image(indices: PackedByteArray, width: int, height: int) 
 ## Bytes one quantised frame of a given size costs in memory, for the recorder's budget check.
 static func frame_bytes(width: int, height: int) -> int:
 	return width * height
-
-
-## Maps a level to its sample: 0..5 to 0..255, evenly spaced.
-static func _level(value: int) -> int:
-	return int(round(float(value) * 255.0 / float(LEVELS - 1)))
-
-
-## One full-canvas image with the shared palette and the LZW block the format needs.
-static func write_frame(
-	out: StreamPeerBuffer, indices: PackedByteArray, width: int, height: int, delay: int
-) -> void:
-	# Graphic control extension: delay, no transparency. Disposal 1 (leave in place) is correct
-	# because every frame covers the whole canvas.
-	out.put_u8(0x21)
-	out.put_u8(0xF9)
-	out.put_u8(0x04)
-	out.put_u8(0x04)
-	out.put_u16(delay)
-	out.put_u8(0)
-	out.put_u8(0)
-	# Image descriptor: full canvas, no local colour table, not interlaced.
-	out.put_u8(0x2C)
-	out.put_u16(0)
-	out.put_u16(0)
-	out.put_u16(width)
-	out.put_u16(height)
-	out.put_u8(0)
-	write_lzw(out, indices)
-
-
-## The GIF LZW stream: minimum code size 8, variable-width codes, cleared when the table fills,
-## packed least-significant-bit first into sub-blocks of at most 255 bytes.
-static func write_lzw(out: StreamPeerBuffer, indices: PackedByteArray) -> void:
-	out.put_u8(8) # minimum code size, immediately before the first sub-block
-	var packer := BitPacker.new(out)
-	var clear_code := 1 << 8
-	var end_code := clear_code + 1
-	var next_code := end_code + 1
-	var code_size := 9
-	var dictionary := {}
-	var prefix := -1
-	# The format says an encoder "should" start each image with a Clear code. Some decoders
-	# (browsers included) tolerate a stream without one, but a strict one is entitled to expect
-	# it, so it is written. It resets exactly the state that is initialised above.
-	packer.put(clear_code, code_size)
-	for slot in indices.size():
-		var value := int(indices[slot])
-		if prefix < 0:
-			prefix = value
-			continue
-		var key := (prefix << 8) | value
-		var found: Variant = dictionary.get(key)
-		if found != null:
-			prefix = int(found)
-			continue
-		packer.put(prefix, code_size)
-		if next_code < 0x1000:
-			dictionary[key] = next_code
-			next_code += 1
-			# The width grows when the *next* code no longer fits, i.e. when the count has
-			# passed 2^width (not reached it): the decoder adds its entry for the code it just
-			# read, and therefore always trails the encoder by one. Growing on `==` reads the
-			# next code one bit short and corrupts long streams - the case a flat frame, where
-			# the dictionary stops growing early, cannot show. The test covers a noise frame for
-			# exactly this reason.
-			if next_code > (1 << code_size) and code_size < 12:
-				code_size += 1
-		else:
-			packer.put(clear_code, code_size)
-			dictionary.clear()
-			next_code = end_code + 1
-			code_size = 9
-		prefix = value
-	if prefix >= 0:
-		packer.put(prefix, code_size)
-	packer.put(end_code, code_size)
-	packer.finish()
-
-
-## Packs codes and writes the format's 255-byte sub-block chain. One instance per frame, so no
-## state can leak from one frame (or one encode) into the next.
-class BitPacker extends RefCounted:
-	var _out: StreamPeerBuffer
-	var _block := PackedByteArray()
-	var _buffer := 0
-	var _bits := 0
-
-	func _init(out: StreamPeerBuffer) -> void:
-		_out = out
-
-	func put(code: int, size: int) -> void:
-		_buffer |= code << _bits
-		_bits += size
-		while _bits >= 8:
-			_block.append(_buffer & 0xFF)
-			_buffer >>= 8
-			_bits -= 8
-			if _block.size() == 255:
-				_flush_block()
-
-	func finish() -> void:
-		if _bits > 0:
-			_block.append(_buffer & 0xFF)
-			_buffer = 0
-			_bits = 0
-		_flush_block()
-		_out.put_u8(0) # block terminator
-
-	func _flush_block() -> void:
-		if _block.is_empty():
-			return
-		_out.put_u8(_block.size())
-		_out.put_data(_block)
-		_block = PackedByteArray()

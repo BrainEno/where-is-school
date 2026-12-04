@@ -112,6 +112,14 @@ static func allowed(scripts_present: bool, developer_run: bool, developer_window
 
 
 ## This process's own reading of those facts.
+##
+## The third fact is read through `development_default()` rather than `development_window()`:
+## it is the project's one answer to "may this run attach author tooling", it already composes
+## exactly the window rows above, and it is the only one of the two a harness can open by
+## setting `StoryEditorEntry.window_forced` - which is itself refused unless the process is a
+## debug build launched as a `--script` with `--dev-run`. Reading the ruler instead of a
+## component of it also means a future row added to `development_default()` cannot leave the
+## debug tools behind.
 static func _allowed() -> bool:
 	var entry := load("res://scripts/ui/story_editor_entry.gd")
 	if entry == null:
@@ -119,7 +127,7 @@ static func _allowed() -> bool:
 	return allowed(
 		bool(entry.call("scripts_present")),
 		bool(entry.call("development_run")),
-		bool(entry.call("development_window")),
+		bool(entry.call("development_default")),
 	)
 
 

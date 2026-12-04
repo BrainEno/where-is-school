@@ -117,7 +117,10 @@ jobs:
           debug_verdict glossary "$log" "$result"
           log="$RUNNER_TEMP/debug-mode.log"
           result=0
-          timeout 240 godot --headless --path . --script res://tests/debug_mode_test.gd |& tee "$log" || result=$?
+          # `--dev-run` is the seam `StoryEditorEntry` requires before a `--script` harness may
+          # speak as a desktop development run; the gate case still asserts the refusal, and the
+          # install case opens the window explicitly for this file only.
+          timeout 240 godot --headless --path . --script res://tests/debug_mode_test.gd -- --dev-run |& tee "$log" || result=$?
           debug_verdict mode "$log" "$result"
       - name: Test the Settings switch and the pause entry
         shell: bash
