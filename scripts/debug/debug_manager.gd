@@ -7,20 +7,147 @@ extends Node
 
 const PanelScript := preload("res://scripts/debug/debug_panel.gd")
 const OverlayScript := preload("res://scripts/debug/debug_overlay.gd")
+const EvidenceScript := preload("res://scripts/debug/debug_evidence.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
 var _panel: CanvasLayer
 var _overlay: CanvasLayer
+var _evidence: Node
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_overlay = OverlayScript.new()
 	add_child(_overlay)
+	_evidence = EvidenceScript.new()
+	add_child(_evidence)
 	_panel = PanelScript.new()
 	_panel.shutdown_requested.connect(_shutdown)
 	_panel.overlay_toggled.connect(func(shown: bool) -> void: _overlay.visible = shown)
+	_panel.screenshot_requested.connect(_take_screenshot)
+	_panel.mark_requested.connect(_mark_issue)
 	add_child(_panel)
+
+
+## A phase key the panel does not handle itself (F12 screenshot, F7 mark, ...).
+## Returns true when the press was taken. The phase keys act only while the mode is
+## installed - F10 is the door - and every write lands in `user://debug_evidence/`.
+func handle_hotkey(action: StringName) -> bool:
+	match action:
+		&"screenshot":
+			_take_screenshot()
+			return true
+		&"mark":
+			_mark_issue()
+			return true
+		&"perf":
+			# Phase D wires the performance overlay here.
+			return false
+		&"record":
+			# Phase G wires the recorder here.
+			return false
+	return false
+
+
+func _take_screenshot() -> void:
+	var image: Image = await _evidence.call(
+		"capture_frame", bool(_panel.call("wants_overlay_in_shot")), _overlay
+	)
+	var path: String = _evidence.call("save_frame", image, "shot")
+	_panel.call(
+		"show_result",
+		path if not String(path).is_empty() else "截图失败：这一帧没有画面"
+	)
+
+
+func _mark_issue() -> void:
+	var image: Image = await _evidence.call(
+		"capture_frame", bool(_panel.call("wants_overlay_in_shot")), _overlay
+	)
+	var meta := _collect_scene_meta()
+	var dir: String = _evidence.call(
+		"mark_issue", image, meta, String(_panel.call("issue_description"))
+	)
+	_panel.call(
+		"show_result",
+		("已标记：%s" % dir) if not String(dir).is_empty() else "标记失败：这一帧没有画面"
+	)
+
+
+## The facts an issue report carries, read from the nodes that own them - never
+## guessed, never a value the engine cannot provide. `null` where the game has no such
+## fact (no active conversation has no chapter) rather than a plausible fiction.
+func _collect_scene_meta() -> Dictionary:
+	var tree := get_tree()
+	var scene := tree.current_scene if tree != null else null
+	var meta: Dictionary = {
+		"scene": String(scene.name) if scene != null else "",
+		"fps": Engine.get_frames_per_second(),
+	}
+	if scene != null:
+		var host := scene.get_node_or_null(^"LocationHost")
+		if host != null and host.has_method("get_current"):
+			var location: Variant = host.call("get_current")
+			if location != null:
+				meta["room"] = str(location.get("location_id"))
+		var player := scene.get_node_or_null(^"Player")
+		if player != null:
+			meta["player_position"] = _vec3(player.global_position)
+			var interaction := scene.get_node_or_null(^"Player/InteractionController")
+			if interaction != null and interaction.has_method("get_current_target"):
+				var target: Variant = interaction.call("get_current_target")
+				meta["focused_interactable"] = (
+					str(target.get("interact_id")) if target != null else ""
+				)
+		var camera := scene.get_node_or_null(^"CameraRig/Camera3D")
+		if camera != null:
+			meta["camera_position"] = _vec3(camera.global_position)
+		var dialogue := scene.get_node_or_null(^"DialogueController")
+		if dialogue != null:
+			meta["dialogue"] = _dialogue_state(dialogue)
+			meta["chapter"] = _active_chapter(dialogue)
+	var game_state := tree.root.get_node_or_null(^"GameState") if tree != null else null
+	if game_state != null and game_state.has_method("get_snapshot"):
+		var flags: Variant = game_state.call("get_snapshot")
+		if flags is Dictionary:
+			meta["state"] = flags
+	return meta
+
+
+func _dialogue_state(dialogue: Node) -> Dictionary:
+	var state := {"busy": false, "node_id": "", "speaker_id": "", "text": ""}
+	if dialogue.has_method("is_busy"):
+		state["busy"] = bool(dialogue.call("is_busy"))
+	if not dialogue.has_method("get_current_line"):
+		return state
+	var line: Variant = dialogue.call("get_current_line")
+	if line is Dictionary and not (line as Dictionary).is_empty():
+		state["node_id"] = str((line as Dictionary).get("node_id", ""))
+		state["speaker_id"] = str((line as Dictionary).get("speaker_id", ""))
+		state["text"] = String((line as Dictionary).get("text", "")).left(160)
+	return state
+
+
+func _active_chapter(dialogue: Node) -> Variant:
+	if not dialogue.has_method("get_runtime") or not dialogue.has_method("get_dialogue_library"):
+		return null
+	var runtime: Variant = dialogue.call("get_runtime")
+	if runtime == null or not runtime.has_method("get_active_conversation_id"):
+		return null
+	var conversation: StringName = runtime.call("get_active_conversation_id")
+	if conversation == &"":
+		return null
+	var library: Variant = dialogue.call("get_dialogue_library")
+	if library == null or not library.has_method("get_graph"):
+		return null
+	var graph: Variant = library.call("get_graph", conversation)
+	if graph == null:
+		return null
+	return str(graph.get("chapter"))
+
+
+func _vec3(value: Vector3) -> Array:
+	return [snappedf(value.x, 0.01), snappedf(value.y, 0.01), snappedf(value.z, 0.01)]
 
 
 func show_panel() -> void:
