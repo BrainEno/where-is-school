@@ -13,6 +13,7 @@ signal mark_requested
 signal inspector_requested
 signal glossary_requested
 signal navigator_requested
+signal recording_toggled(shown: bool)
 
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
@@ -45,9 +46,9 @@ func _ready() -> void:
 	_overlay_section(column)
 	_perf_section(column)
 	_world_section(column)
+	_recording_section(column)
 	_evidence_section(column)
 	_hotkey_section(column)
-	_todo_section(column)
 	_shutdown_row(column)
 	visibility_changed.connect(_refresh_editor_status)
 
@@ -152,6 +153,37 @@ func _world_section(column: VBoxContainer) -> void:
 	column.add_child(HSeparator.new())
 
 
+var _recording_switch: CheckButton
+var _recording_status: Label
+
+
+func _recording_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("游戏录制（MJPEG AVI）"))
+	_recording_switch = CheckButton.new()
+	_recording_switch.name = "RecordingSwitch"
+	_recording_switch.text = "录制游戏画面（%s）" % Entry._key_name(Entry.key_for(&"record"))
+	_recording_switch.toggled.connect(func(shown: bool) -> void: recording_toggled.emit(shown))
+	column.add_child(_recording_switch)
+	_recording_status = Label.new()
+	_recording_status.name = "RecordingStatus"
+	_recording_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_recording_status.add_theme_font_size_override(&"font_size", 13)
+	_recording_status.text = "未录制"
+	column.add_child(_recording_status)
+	column.add_child(HSeparator.new())
+
+
+## Keeps the switch in step when F5 is the thing that moved it.
+func sync_recording_switch(shown: bool) -> void:
+	if _recording_switch != null and _recording_switch.button_pressed != shown:
+		_recording_switch.button_pressed = shown
+
+
+func set_recording_status(text: String) -> void:
+	if _recording_status != null:
+		_recording_status.text = text
+
+
 func _evidence_section(column: VBoxContainer) -> void:
 	column.add_child(_section_title("截图与问题标记"))
 	var include := CheckButton.new()
@@ -187,7 +219,7 @@ func _hotkey_section(column: VBoxContainer) -> void:
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.text = (
 		"面板 F10 · 剧情编辑 F9 · 全屏/语言 F11\n"
-		+ "截图 %s · 标记 %s · 性能 %s · 录制 %s（录制未实现；均需调试模式已开启）"
+		+ "截图 %s · 标记 %s · 性能 %s · 录制 %s（开始/停止；均需调试模式已开启）"
 		% [
 			Entry._key_name(Entry.key_for(&"screenshot")),
 			Entry._key_name(Entry.key_for(&"mark")),
@@ -197,15 +229,6 @@ func _hotkey_section(column: VBoxContainer) -> void:
 	)
 	column.add_child(keys)
 	column.add_child(HSeparator.new())
-
-
-func _todo_section(column: VBoxContainer) -> void:
-	column.add_child(_section_title("尚未实现（按阶段交付）"))
-	var todo := Label.new()
-	todo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	todo.add_theme_font_size_override(&"font_size", 13)
-	todo.text = "游戏录制（Phase G）。按键位与分区已预留，实现随后续 PR。"
-	column.add_child(todo)
 
 
 func _shutdown_row(column: VBoxContainer) -> void:
