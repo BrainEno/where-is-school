@@ -77,8 +77,64 @@ func load_workspace() -> void:
 		exported_digest = saved["exported"]
 
 
+## Whether this workspace validates bilingual candidate chapters (the live editor's) or
+## only the Chinese master (the drawer's). The bootstrap keeps the workspace across an
+## F9 cycle and has to know it is still handing out the right shape (#395).
+func is_live() -> bool:
+	return _live
+
+
 func chapter_for(conversation: String) -> String:
 	return _chapters_by_conversation.get(conversation, "")
+
+
+## Everything this workspace holds, as values: the base chapters it loaded, the operation
+## log it published, the graphs it validated, the chapters it left un-applied and the one
+## kept input. A load that ended in `blocked` still carries its base chapters, which is
+## how the blocked state survives being carried into the next install (#395).
+func snapshot() -> Dictionary:
+	return {
+		"base": _base.duplicate(true),
+		"by_conversation": _chapters_by_conversation.duplicate(true),
+		"graphs": _graphs.duplicate(true),
+		"original": _original_graphs.duplicate(true),
+		"entries": _entries.duplicate(true),
+		"data": _data.duplicate(true),
+		"followups": _followups.duplicate(true),
+		"sources": _sources.duplicate(true),
+		"mirrors": _mirrors.duplicate(true),
+		"unapplied": _unapplied.duplicate(true),
+		"buffer": buffer.duplicate(true),
+		"live_buffer": live_buffer.duplicate(true),
+		"exported": exported_digest,
+		"blocked": blocked,
+		"error": error,
+		"journal_sequence": _journal.sequence(),
+		"journal_digest": _journal.digest(),
+	}
+
+
+## Adopts `snapshot()` from another workspace without re-reading or re-validating
+## anything: the graphs in it were already proved when they were built. Used to hand the
+## running session's author workspace to the next install of the live editor, so an F9
+## cycle neither reloads every chapter nor forgets an applied edit or a kept input.
+func restore(held: Dictionary) -> void:
+	_base = held.get("base", {}).duplicate(true)
+	_chapters_by_conversation = held.get("by_conversation", {}).duplicate(true)
+	_graphs = held.get("graphs", {}).duplicate(true)
+	_original_graphs = held.get("original", {}).duplicate(true)
+	_entries = held.get("entries", {}).duplicate(true)
+	_data = held.get("data", {}).duplicate(true)
+	_followups = held.get("followups", {}).duplicate(true)
+	_sources = held.get("sources", {}).duplicate(true)
+	_mirrors = held.get("mirrors", {}).duplicate(true)
+	_unapplied = held.get("unapplied", {}).duplicate(true)
+	buffer = held.get("buffer", {}).duplicate(true)
+	live_buffer = held.get("live_buffer", {}).duplicate(true)
+	exported_digest = String(held.get("exported", ""))
+	blocked = String(held.get("blocked", ""))
+	error = String(held.get("error", ""))
+	_journal.restore(String(held.get("journal_digest", "")), int(held.get("journal_sequence", 0)))
 
 
 func chapter_ids() -> Array:

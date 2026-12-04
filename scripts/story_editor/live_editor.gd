@@ -10,6 +10,7 @@ const RoundForm := preload("res://scripts/story_editor/live_round_form.gd")
 const Form := preload("res://scripts/story_editor/author_form.gd")
 const Affordance := preload("res://scripts/story_editor/line_affordance.gd")
 const InlineLayout := preload("res://scripts/story_editor/inline_layout.gd")
+const Chrome := preload("res://scripts/story_editor/live_editor_chrome.gd")
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 
 ## Emitted whenever this editor really stops editing - a successful close, or the world
@@ -55,8 +56,21 @@ func _ready() -> void:
 	theme.default_font = Form.make_font(_root.get_theme_default_font())
 	theme.default_font_size = 18
 	_root.theme = theme
-	_build_toolbar()
-	_build_body()
+	var chrome := Chrome.build_toolbar(_root, {
+		"EditLine": _begin,
+		"SimplifiedChinese": _chinese,
+		"NativeInput": func() -> void: _native_edit(_body, "修改当前对白"),
+		"ApplyLine": _apply,
+		"KeepLine": _keep,
+		"ResumeInput": _restore_input,
+		"DiscardInput": _discard,
+		"ExportChapter": _export,
+		"ContinueGame": func() -> void: close_editor(),
+	})
+	_toolbar = chrome["toolbar"]
+	_status = chrome["status"]
+	_buttons = chrome["buttons"]
+	_body = Chrome.build_body(_root, _changed)
 	_round = RoundForm.new()
 	_root.add_child(_round)
 	_round.apply_requested.connect(_apply)
@@ -82,10 +96,34 @@ func _ready() -> void:
 	_affordance.line_edit_requested.connect(_hint_line_pressed)
 	_affordance.round_edit_requested.connect(_hint_round_pressed)
 	_root.hide()
-	# Process stays on for the node's whole life: while the editor is closed it is what
-	# keeps the unpaused controls on the presented line (a player's package never loads
-	# this file for that work to worry about).
-	set_process(true)
+	# The unpaused controls follow the world, not a frame loop (#395): every fact they
+	# depend on is announced by the node that owns it, and `_mark_dirty()` re-places
+	# them once - nothing is polled while the game runs, so no button is hidden and
+	# re-shown under the player's hand. The paused editing form still runs `_fit` from
+	# `_process` (open_editor switches process on): the world is stopped while it is
+	# up, so that per-frame placement costs nothing and cannot go stale.
+	_panel.layout_settled.connect(_mark_dirty)
+	_panel.visibility_changed.connect(_mark_dirty)
+	_panel.line_shown.connect(_mark_dirty)
+	_panel.choices_presented.connect(_mark_dirty)
+	controller.line_presented.connect(func(_line: Dictionary) -> void: _mark_dirty())
+	controller.author_line_refreshed.connect(_mark_dirty)
+	controller.conversation_finished.connect(func(_id: StringName) -> void: _mark_dirty())
+	# Every overlay `can_open` and `_affordance_state` reads stands the layer down by
+	# becoming visible: the fade, the backlog, the end card, the check overlay, and the
+	# pause menu by opening (which is also the `paused` fact read below).
+	ui.fade.visibility_changed.connect(_mark_dirty)
+	ui.backlog.visibility_changed.connect(_mark_dirty)
+	ui.end_card.visibility_changed.connect(_mark_dirty)
+	ui.check_overlay.visibility_changed.connect(_mark_dirty)
+	var pause := get_node_or_null(^"../PauseMenu")
+	if pause != null and pause.has_signal("opened"):
+		pause.opened.connect(_mark_dirty)
+		pause.closed.connect(_mark_dirty)
+	get_viewport().size_changed.connect(_mark_dirty)
+	# The line already on screen when the mode switches on announces nothing - place
+	# the controls once now, then only when the world announces a change.
+	_mark_dirty()
 
 
 func can_open() -> bool:
@@ -150,6 +188,9 @@ func close_editor() -> bool:
 		_panel,
 		Affordance.HIDDEN if releasing else _affordance_state()
 	)
+	# Nothing polls from here: the unpaused controls were placed above, and later
+	# announcements flush themselves through `_mark_dirty`.
+	set_process(false)
 	closed.emit()
 	return true
 
@@ -217,6 +258,12 @@ func _begin(choice: String = "") -> void:
 		return
 	var address := _address(choice)
 	if address.is_empty():
+		# A press can arrive between two layout passes or after an auto-advance moved
+		# the cursor; settle the panel and read once more before reporting that there
+		# is nothing to edit (#395). The common press pays nothing.
+		_settle_panel()
+		address = _address(choice)
+	if address.is_empty():
 		_notice("现在没有这个可编辑的对白或选项。")
 		return
 	if not _form.is_empty():
@@ -252,6 +299,13 @@ func _begin_body(address: Dictionary, saved: Dictionary) -> void:
 		_native_edit(_body, "修改当前对白")
 	else:
 		_body.grab_focus()
+
+
+## Run a panel layout pass now instead of waiting for the next frame. Used only on the
+## path where the address could not be read, so the common press pays nothing.
+func _settle_panel() -> void:
+	if is_instance_valid(_panel) and _panel.is_inside_tree():
+		_panel.settle_now()
 
 
 func _begin_round(address: Dictionary, saved: Dictionary) -> void:
@@ -432,72 +486,6 @@ func _notice(note: String) -> void:
 	_status.tooltip_text = note
 
 
-func _build_toolbar() -> void:
-	_toolbar = PanelContainer.new()
-	_toolbar.name = "AuthorBar"
-	var style := MenuStyle.panel_style()
-	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
-		style.set_content_margin(side, 8.0)
-	_toolbar.add_theme_stylebox_override(&"panel", style)
-	_root.add_child(_toolbar)
-	var column := VBoxContainer.new()
-	_toolbar.add_child(column)
-	var row := HFlowContainer.new()
-	column.add_child(row)
-	var mark := Label.new()
-	mark.text = "现场编辑 · 作者进度"
-	mark.add_theme_color_override(&"font_color", MenuStyle.ACCENT)
-	row.add_child(mark)
-	_button(row, "EditLine", "改当前句", _begin)
-	_button(row, "SimplifiedChinese", "切到简中", _chinese)
-	_button(row, "NativeInput", "系统输入法", func() -> void: _native_edit(_body, "修改当前对白"))
-	_button(row, "ApplyLine", "应用改字", _apply)
-	_button(row, "KeepLine", "保留输入", _keep)
-	_button(row, "ResumeInput", "继续未应用输入", _restore_input)
-	_button(row, "DiscardInput", "放弃输入", _discard)
-	_button(row, "ExportChapter", "导出整章", _export)
-	_button(row, "ContinueGame", "继续游戏", func() -> void: close_editor())
-	_status = Label.new()
-	_status.name = "Status"
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_status.max_lines_visible = 3
-	_status.add_theme_color_override(&"font_color", MenuStyle.PAGE_TEXT)
-	column.add_child(_status)
-
-
-func _build_body() -> void:
-	_body = TextEdit.new()
-	_body.name = "InlineBody"
-	_body.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_body.editable = not OS.has_feature("ios")
-	_body.placeholder_text = "在原对白框内输入正文"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("fff8e8")
-	style.border_color = MenuStyle.EMBER
-	style.set_border_width_all(1)
-	style.set_content_margin_all(5.0)
-	for state in [&"normal", &"focus", &"read_only"]:
-		_body.add_theme_stylebox_override(state, style)
-	for state in [&"font_color", &"font_readonly_color", &"caret_color"]:
-		_body.add_theme_color_override(state, Color("211c2c"))
-	_body.text_changed.connect(_changed)
-	_root.add_child(_body)
-	_body.hide()
-
-
-func _button(row: Container, id: String, text: String, action: Callable) -> void:
-	var button := Button.new()
-	button.name = id
-	button.text = text
-	button.custom_minimum_size.y = 34.0
-	button.pressed.connect(action)
-	row.add_child(button)
-	_buttons[id] = button
-	if MobileLayout.enabled:
-		MobileLayout.enlarge(button)
-
-
 ## Placement of the paused toolbar, inline text and round form (#395): on-demand
 ## through `inline_layout.gd` - a frame where nothing moved writes nothing.
 var _layout := InlineLayout.new()
@@ -508,13 +496,30 @@ func _fit() -> void:
 
 
 func _process(_delta: float) -> void:
+	if not is_inside_tree() or is_queued_for_deletion():
+		set_process(false)
+		return
 	if _open:
+		# The paused editing form: placed every frame while it is up (the world is
+		# stopped, so this costs nothing and cannot leave a stale layout behind).
 		_fit()
 	else:
-		# On-demand (#395): `sync` only touches the layer when the line, the options,
-		# the state or the screen really changed - a per-frame hide/show here dropped
-		# every press that spanned a frame.
+		# Safety net for a stray enable; announcements normally flush through `_mark_dirty`.
+		set_process(false)
 		_affordance.sync(_panel, _affordance_state())
+
+
+## The world changed in a way the unpaused controls care about. Coalesced to one pass per
+## frame, so a line, its layout and its options settling on the same frame cost one.
+func _mark_dirty() -> void:
+	if not is_inside_tree() or is_queued_for_deletion() or _open:
+		return
+	# Flush now rather than on this node's next `_process` slot: the panel settles
+	# inside its own `_process`, and waiting a frame would leave the controls a frame
+	# behind the line they stand on (the steady-frame contract in the runtime test).
+	# `sync` applies only differences, so a running game pays one cheap snapshot
+	# compare per announced change - never a frame loop.
+	_affordance.sync(_panel, _affordance_state())
 
 
 ## What the layer may show: hidden while the editor or pause menu owns the screen,
@@ -579,7 +584,10 @@ func _exit_tree() -> void:
 	_finish_form()
 	if is_instance_valid(_panel) and _panel.is_inside_tree():
 		_panel.set_author_controls()
-	if is_instance_valid(controller):
+	# `controller` is the world's, and the world can be the very node being freed right
+	# now (a scene change, or an F9 pressed from inside a line callback): only hand it
+	# back while it is still in a tree of its own.
+	if is_instance_valid(controller) and controller.is_inside_tree() and get_tree() != null:
 		controller.set_author_editing(false)
 	if get_tree() != null:
 		get_tree().paused = false
