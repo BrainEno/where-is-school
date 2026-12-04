@@ -314,18 +314,18 @@ func _recording_rows(rec: Dictionary) -> Array[Dictionary]:
 
 
 func _refresh_panel() -> void:
-	var lines: Array[String] = ["开发者调试模式　（%s）" % _all_keys(), ""]
+	var lines: Array[String] = ["开发者调试模式（%s）" % _all_keys(), ""]
 	for section: String in ["perf", "hotkeys", "world", "recording", "files"]:
-		lines.append("── %s ──" % _section_title(section))
+		lines.append("[%s]" % _section_title(section))
 		for row: Dictionary in panel_model()[section]:
-			lines.append("%s：%s%s" % [
+			lines.append("%s: %s%s" % [
 				String(row["label"]),
 				String(row["value"]) if not String(row["value"]).is_empty() else "—",
 				"  [%s]" % String(row.get("source", "")),
 			])
 		lines.append("")
 	if _glossary_open:
-		lines.append("── 术语（当前语言 %s）──" % L10n.current)
+		lines.append("[术语 · 当前语言 %s]" % L10n.current)
 		for row: Dictionary in inspector.glossary_entries():
 			lines.append("%s = %s  /  %s: %s" % [
 				row["key"], row["current"], row["other_locale"], row["other"]

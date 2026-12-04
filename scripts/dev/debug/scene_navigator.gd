@@ -166,7 +166,7 @@ func describe(row: Dictionary) -> String:
 		String(row["id"]),
 		row["scene"].get_file(),
 		spawn_text,
-		"" if bool(row.get("scene_exists", false)) else "  ·  ⚠ 场景不存在",
+		"" if bool(row.get("scene_exists", false)) else "  ·  [缺失] 场景不存在",
 	]
 
 
