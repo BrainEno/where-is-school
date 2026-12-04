@@ -8,6 +8,8 @@ on:
     paths:
       - '.github/workflows/authoring-ci.yml'
       - 'scripts/story_editor/**'
+      - 'scripts/debug/**'
+      - 'scripts/ui/debug_entry.gd'
       - 'scripts/save/settings_store.gd'
       - 'scripts/autoload/settings_manager.gd'
       - 'scripts/i18n/loc.gd'
@@ -17,6 +19,7 @@ on:
       - 'tools/macos/ios/authoring/**'
       - 'tests/authoring_*'
       - 'tests/story_editor_*'
+      - 'tests/debug_*'
       - 'tests/mobile_pack_boot.gd'
   pull_request:
     paths:
@@ -24,6 +27,8 @@ on:
       - '.github/actions/setup-godot/**'
       - '.godot-version'
       - 'scripts/story_editor/**'
+      - 'scripts/debug/**'
+      - 'scripts/ui/debug_entry.gd'
       - 'scripts/save/settings_store.gd'
       - 'scripts/autoload/settings_manager.gd'
       - 'scripts/i18n/loc.gd'
@@ -42,6 +47,7 @@ on:
       - 'tools/macos/ios/**'
       - 'tests/authoring_*'
       - 'tests/story_editor_*'
+      - 'tests/debug_*'
       - 'tests/mobile_pack_boot.gd'
 
 permissions:
@@ -105,6 +111,19 @@ jobs:
           if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
             grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
               while IFS= read -r failure; do printf '::error title=Story editor toggle::%s\n' "$failure"; done || true
+            exit 1
+          fi
+      - name: Test the debug mode entry, lifecycle and hotkeys
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-mode-profile"
+          log="$RUNNER_TEMP/debug-mode.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/debug_mode_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Debug mode::%s\n' "$failure"; done || true
             exit 1
           fi
       - name: Test the live runtime - human-timing clicks, F9 cycles, every conversation
