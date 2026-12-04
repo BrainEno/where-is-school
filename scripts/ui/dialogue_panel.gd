@@ -81,6 +81,13 @@ signal backlog_requested
 signal auto_toggle_requested
 ## The skip input went down, or the "Skip" word was clicked.
 signal skip_requested
+## A layout pass finished: the band's geometry is final for this frame. The live line
+## editor (#395) places its 「编辑」 control from it, so it does not have to poll.
+signal layout_settled
+## A line was placed on the panel, before its layout settles.
+signal line_shown
+## The option window was (re)built, or emptied.
+signal choices_presented
 
 ## Characters revealed per second. Raising it also raises the "instant" feel.
 @export var characters_per_second: float = 55.0
@@ -442,6 +449,7 @@ func show_line(line: Dictionary, keep_state: bool = false) -> void:
 	_line = line
 	show()
 	_move_to_front()
+	line_shown.emit()
 
 	_speaker_label.text = _speaker_text(line)
 	_speaker_label.add_theme_color_override("font_color", _speaker_color(line))
@@ -603,6 +611,7 @@ func set_choices(choices: Array) -> void:
 	refresh_static_text()
 	_update_hint_visibility()
 	_queue_fit()
+	choices_presented.emit()
 
 
 func _choice_row(button: Button, choice_id: String) -> Control:
@@ -996,6 +1005,17 @@ func _queue_fit() -> void:
 	_layout_dirty = true
 
 
+## Runs the pending layout pass now, for a caller that has to read the band's geometry
+## before the next frame (the live line editor opening on the words the author just
+## pressed). It is the same pass `_process` would run, so nothing is applied twice; a
+## panel with no pending pass pays nothing.
+func settle_now() -> void:
+	if not _layout_dirty or not visible:
+		return
+	_settle_layout()
+	_fit_mode_bar()
+
+
 # --- Reading modes ---------------------------------------------------------------
 
 
@@ -1247,6 +1267,7 @@ func _settle_layout() -> void:
 	_fit_mode_bar()
 	_refresh_touch_footer()
 	_rule_paper()
+	layout_settled.emit()
 
 
 ## Puts the paper's rules under the body's lines: the first on the first line's baseline,
