@@ -141,10 +141,16 @@ func _case_locale_edit() -> void:
 ## inspection, not just rename it.
 func _case_inspection_edit() -> void:
 	var entries := _editor.entries(LOCALE)
+	# A **title** specifically: `entries()` lists inspection fields in table order, so the first
+	# inspection key can be a `prompt`. The assertions below read `.title`, and a prompt edit
+	# would leave it untouched - a test that failed for its own reason, not the code's.
 	var key := ""
 	for entry: Dictionary in entries:
-		if String(entry.get("kind", "")) == "inspection" and not String(entry.get("shipped", "")).is_empty():
-			key = String(entry.get("key", ""))
+		var candidate := String(entry.get("key", ""))
+		if String(entry.get("kind", "")) == "inspection" \
+				and candidate.ends_with(":title") \
+				and not String(entry.get("shipped", "")).is_empty():
+			key = candidate
 			break
 	_check(not key.is_empty(), "no inspection title to edit")
 	if key.is_empty():
@@ -159,6 +165,11 @@ func _case_inspection_edit() -> void:
 	_check(before != null, "the library has no inspection %s" % id)
 	var error := _editor.set_text(key, LOCALE, "被改过的检视标题")
 	_check(error == OK, "saving an inspection title failed: %d (%s)" % [error, _editor.draft_error])
+	# What the library is actually holding, so a mismatch names itself instead of surfacing as
+	# "does not show the new title" with no cause.
+	_check(_library.override_count() > 0,
+		"the library holds no published override (locale=%s, key=%s)" % [
+			_library.get_locale(), key])
 	var after := _library.get_inspection(StringName(id))
 	_check(after != null, "the inspection disappeared after the edit")
 	if after != null and before != null:
