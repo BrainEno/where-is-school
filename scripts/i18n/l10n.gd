@@ -27,6 +27,8 @@ static var _names: Dictionary = {}
 static var _errors: Array[String] = []
 static var _loaded: bool = false
 static var _missing_reported: Dictionary = {}
+## Installed only while the development Debug Mode is alive. It never changes shipped tables.
+static var _overlay: RefCounted = null
 
 
 static func table_path(locale: String) -> String:
@@ -197,6 +199,13 @@ static func t_for(key: String, locale: String) -> String:
 	return _lookup(normalize(locale), key)
 
 
+## Reads the shipped value without applying the development-only overlay.
+static func base_t_for(key: String, locale: String) -> String:
+	load_tables()
+	var table: Dictionary = _tables.get(normalize(locale), {})
+	return String(table.get(key, ""))
+
+
 ## Convenience for objective keys: an objective is stored as a key in GameState,
 ## and this resolves it for display. An unknown objective shows as [[key]].
 static func objective_text(objective_key: String) -> String:
@@ -205,13 +214,23 @@ static func objective_text(objective_key: String) -> String:
 	return t(objective_key)
 
 
+static func set_overlay(overlay: RefCounted) -> void:
+	_overlay = overlay
+	_missing_reported.clear()
+
+
 static func _lookup(locale: String, key: String) -> String:
+	if _overlay != null and _overlay.has_method("text_for"):
+		var replacement := String(_overlay.call("text_for", key, normalize(locale)))
+		if not replacement.is_empty():
+			return replacement
 	var table: Dictionary = _tables.get(normalize(locale), {})
 	return String(table.get(key, ""))
 
 
 ## Test hook: forget every loaded table so a test can reload from disk.
 static func reset_for_tests() -> void:
+	_overlay = null
 	_tables.clear()
 	_names.clear()
 	_errors.clear()
