@@ -1,15 +1,12 @@
 extends CanvasLayer
 
 const OverlayScript := preload("res://scripts/debug/debug_glossary_overlay.gd")
-## The glossary (Phase E): a runtime editor for the localization string table that
-## the game actually ships with - data/locale/<locale>.json - never a player save.
-## One key is shown with its value in every language at once, each value edited on
-## its own line, saved by a surgical single-line rewrite that keeps the file's
-## order and formatting, staged through temp files so a failed write leaves every
-## file untouched, with an honest on-screen error when the write fails and one-step
-## undo that restores the previous values. The default data root is the real
-## res://data/locale; tests inject their own root so the repository's files are
-## never touched by a mutating test.
+## The glossary (Phase E): edits the localization keys used by the shipped game.
+## In a development run, changes are a live in-memory overlay and are exported to a
+## per-session patch in user://; the game never tries to rewrite its packed res:// data.
+## A separate repository tool validates and applies that patch. Tests may inject a
+## private writable data root to exercise the legacy file-backed test adapter without
+## ever mutating the repository's own locale tables.
 
 const STATUS_HINT := "选一个键编辑；改动立即用于本次运行，保存会导出补丁，不会改写游戏包。"
 
@@ -31,7 +28,7 @@ var _overlay_undo_snapshot: Dictionary = {}
 var _has_overlay_undo := false
 
 
-## Tests point this at a private copy; production leaves it empty for res://data/locale.
+## Tests point this at a private writable copy; production leaves it empty to use the patch overlay.
 func set_data_root(path: String) -> void:
 	_root = path
 	if _root.is_empty():
