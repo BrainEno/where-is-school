@@ -33,6 +33,11 @@ SCRIPTS = frozenset(AUTHOR_DIR + name + ".gd" for name in (
     # Placement gate for the paused inline text (#395): preloaded by live_editor the
     # same way, so it travels with the pack or the editor cannot lay out its form.
     "inline_layout",
+    # The workspace's directory rules (#497): the evidence and recording folders, the
+    # project-relative path, the atomic write. Preloaded by the debug tools, and the pack
+    # verifier allows nothing it cannot name - so an unlisted file here is a failed build,
+    # which is how this one was found.
+    "author_workspace",
 ))
 PACK_PATHS = frozenset("res://" + path.removesuffix(".gd") + suffix for path in SCRIPTS
                        for suffix in (".gd", ".gdc", ".gd.remap"))
