@@ -10,6 +10,7 @@ path="res://.godot/imported/corridor_fire_extinguisher.glb-03b8174a64e2fc9cfee33
 
 source_file="res://assets/models/corridor/corridor_fire_extinguisher.glb"
 dest_files=["res://.godot/imported/corridor_fire_extinguisher.glb-03b8174a64e2fc9cfee33d9de296a2b1.scn"]
+
 [params]
 
 nodes/root_type=""

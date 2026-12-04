@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_window_curtains.glb-1f88492357985952d9e498
 
 source_file="res://assets/models/classroom/classroom_window_curtains.glb"
 dest_files=["res://.godot/imported/classroom_window_curtains.glb-1f88492357985952d9e49831fd36e8fe.scn"]
+
 [params]
 
 nodes/root_type=""

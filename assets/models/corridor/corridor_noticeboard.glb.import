@@ -10,6 +10,7 @@ path="res://.godot/imported/corridor_noticeboard.glb-b5a2044526ba12755205b4b75b6
 
 source_file="res://assets/models/corridor/corridor_noticeboard.glb"
 dest_files=["res://.godot/imported/corridor_noticeboard.glb-b5a2044526ba12755205b4b75b628ad5.scn"]
+
 [params]
 
 nodes/root_type=""

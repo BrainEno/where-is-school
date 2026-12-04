@@ -59,6 +59,7 @@ const OfflineDiagnostics := preload("res://scripts/autoload/diagnostics.gd")
 # settings row reach it. Preloading only this file is safe for an export, because it loads the
 # editor's scripts by path at runtime, and only while it is allowed to.
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
+const DebugEntry := preload("res://scripts/ui/debug_entry.gd")
 
 ## Emitted once a new game has actually started: everything cleared, the opening entered.
 signal new_game_started(report: Dictionary)
@@ -108,18 +109,35 @@ func _ready() -> void:
 ## run, hands the press straight back to the game.
 func _shortcut_input(event: InputEvent) -> void:
 	StoryEditorEntry.handle_shortcut_input(self, event)
+	# Developer Debug Mode's own keys (F10...) live in their boundary file and stay
+	# inert in a player's package - one line here is the whole footprint (#395 follow-up).
+	DebugEntry.handle_shortcut_input(self, event)
 
 
-## Developer Debug Mode (#395): the panel's script lives in `scripts/dev/`, which every export
-## preset drops, so a player's package does not carry it and this refuses on its contents rather
-## than on a flag. Not an autoload, because one is created before a test can say what kind of run it
-## is, and this tool has to be able to refuse the shapes the editor's gate refuses.
-const DEBUG_ENTRY := "res://scripts/dev/debug/entry.gd"
+## The second Developer Debug Mode (#395, `scripts/dev/debug/`): kept beside the shipped one
+## (`scripts/debug/`, installed by `DebugEntry`) for comparison, and **never installed at the same
+## time**. Both own F10 and the F-key row, so two installs would take one press twice and leave two
+## panels on screen. The shipped mode is the default; `--debug-mode-alt` (after `--`) or
+## `WHERE_IS_SCHOOL_DEBUG_MODE_ALT=1` asks for this one instead, for one run, and the shipped one
+## then stays off. The script lives in `scripts/dev/`, which every export preset drops, so a
+## player's package does not carry it and this refuses on its contents rather than on a flag.
+const DEBUG_ENTRY_ALT := "res://scripts/dev/debug/entry.gd"
+const DEBUG_ALT_ARGUMENT := "--debug-mode-alt"
+const DEBUG_ALT_ENVIRONMENT := "WHERE_IS_SCHOOL_DEBUG_MODE_ALT"
+
+
+## True when this run asked for the alternative implementation, which also means the shipped one
+## must not install itself.
+static func _debug_alt_requested() -> bool:
+	return (
+		OS.get_cmdline_user_args().has(DEBUG_ALT_ARGUMENT)
+		or OS.get_environment(DEBUG_ALT_ENVIRONMENT) == "1"
+	)
 
 
 func _debug_mode_start() -> void:
-	if ResourceLoader.exists(DEBUG_ENTRY, "GDScript"):
-		(load(DEBUG_ENTRY) as GDScript).call("attach", get_tree().root)
+	if _debug_alt_requested() and ResourceLoader.exists(DEBUG_ENTRY_ALT, "GDScript"):
+		(load(DEBUG_ENTRY_ALT) as GDScript).call("attach", get_tree().root)
 
 
 ## What the save file looks like, without applying anything: `{state, detail,

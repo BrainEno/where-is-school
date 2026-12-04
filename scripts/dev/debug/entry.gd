@@ -14,6 +14,13 @@ extends RefCounted
 ## drift: desktop, not CI's player view, not headless, not a mobile pack, not a `--script` harness -
 ## except the harness that says `--dev-run`, which is the same seam the authoring suites use.
 ##
+## **This mode is never installed beside the shipped one.** `scripts/debug/` +
+## `scripts/ui/debug_entry.gd` (main's #489) own the same F10 and the same F-key row; both at once
+## would take one press twice and put two panels on screen. `Session._debug_mode_start()` installs
+## this one only when a run asks for it (`--debug-mode-alt` / `WHERE_IS_SCHOOL_DEBUG_MODE_ALT=1`),
+## and `DebugEntry.handle_shortcut_input()` stands down on the same two. `should_start()` therefore
+## requires the request: a plain development window gets the shipped mode, not this one.
+##
 ## Submodules of Debug Mode (each one a file beside this one):
 ## - `panel.gd` - the main panel, the F10 window, and the F9 shortcut it owns for the editor;
 ## - `overlay.gd` - the in-game overlay: FPS strip, hotkey legend, the note being typed;
@@ -32,6 +39,12 @@ const NODE_NAME := &"DebugMode"
 ## writing anything, the same shape as the editor's own override.
 const ARGUMENT := "--debug-mode"
 const ENVIRONMENT := "WHERE_IS_SCHOOL_DEBUG_MODE"
+## The switch that keeps this mode and the shipped one apart (`scripts/ui/game_session.gd`).
+## It names an implementation, not a run, so it implies this one: a run that asks for the
+## alternative has already asked for Debug Mode. `Session` installs this mode on exactly these
+## two, so `attach()` must accept them or the install would always be a no-op.
+const ALT_ARGUMENT := "--debug-mode-alt"
+const ALT_ENVIRONMENT := "WHERE_IS_SCHOOL_DEBUG_MODE_ALT"
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
 
 
@@ -66,17 +79,21 @@ static func _harness_window() -> bool:
 static func requested() -> bool:
 	return (
 		scripts_present()
-		and (OS.get_cmdline_user_args().has(ARGUMENT) or OS.get_environment(ENVIRONMENT) == "1")
+		and (
+			OS.get_cmdline_user_args().has(ARGUMENT)
+			or OS.get_environment(ENVIRONMENT) == "1"
+			or OS.get_cmdline_user_args().has(ALT_ARGUMENT)
+			or OS.get_environment(ALT_ENVIRONMENT) == "1"
+		)
 	)
 
 
-## Whether it should be up: a development window always may, and the argument/environment forces it
-## where the window rules would otherwise refuse a harness. Never for a player package - the first
-## line of `allowed()` has already said no.
+## Whether it should be up: the window must allow it **and** the author must have asked for this
+## implementation by name. Deliberately not `StoryEditorEntry.development_default()`: that default
+## belongs to the shipped mode, and inheriting it here is how two modes end up installed at once.
+## Never for a player package - the first line of `allowed()` has already said no.
 static func should_start(root: Window) -> bool:
-	if not allowed(root):
-		return false
-	return requested() or StoryEditorEntry.development_default()
+	return requested() and allowed(root)
 
 
 ## Attaches the panel to `root` (once), and returns the node - or `null` when this run may not have

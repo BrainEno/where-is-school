@@ -10,6 +10,7 @@ path="res://.godot/imported/corridor_cleaning_trolley.glb-003ca814f5ad6cbac79102
 
 source_file="res://assets/models/corridor/corridor_cleaning_trolley.glb"
 dest_files=["res://.godot/imported/corridor_cleaning_trolley.glb-003ca814f5ad6cbac7910211041c1b3a.scn"]
+
 [params]
 
 nodes/root_type=""

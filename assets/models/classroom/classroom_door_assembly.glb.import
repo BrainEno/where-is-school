@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_door_assembly.glb-345b51d00a13fe59e96f68e4
 
 source_file="res://assets/models/classroom/classroom_door_assembly.glb"
 dest_files=["res://.godot/imported/classroom_door_assembly.glb-345b51d00a13fe59e96f68e4c7e66001.scn"]
+
 [params]
 
 nodes/root_type=""

@@ -14,7 +14,7 @@ extends SceneTree
 ## All three are measured on the engine that produced the evidence (`4.7.2.stable.custom_build`,
 ## headless, so the numbers are about script and allocation cost, not about drawing).
 ##
-## Run: godot --headless --path . --script res://tests/debug_mode_cost_test.gd -- --dev-run
+## Run: godot --headless --path . --script res://tests/debug_mode_cost_test.gd -- --dev-run --debug-mode-alt
 
 const Harness := preload("res://tests/test_harness.gd")
 const Main := preload("res://scenes/main/main.tscn")
@@ -34,6 +34,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if not _check.expect("--debug-mode-alt" in OS.get_cmdline_user_args(),
+			"This suite measures the alternative mode; run it with -- --dev-run --debug-mode-alt"):
+		Harness.finish(self, _check.failures, "")
+		return
 	StoryEditorEntry.window_forced = 1
 	Harness.ensure_state_autoloads(self)
 	Harness.clear_session_state(self)
@@ -58,7 +62,8 @@ func _run() -> void:
 	await process_frame
 	_world.queue_free()
 	StoryEditorEntry.window_forced = -1
-	Harness.finish(self, _check.failures, "")
+	Harness.finish(self, _check.failures, "debug mode cost: an idle panel and one sample stay "
+		+ "inside the budget printed above")
 
 
 ## The average wall time of `FRAMES` process frames, measured on the engine's own clock: this is

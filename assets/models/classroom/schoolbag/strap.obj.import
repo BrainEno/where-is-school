@@ -1,14 +1,17 @@
 [remap]
 
 importer="wavefront_obj"
+importer_version=1
 type="Mesh"
 uid="uid://b0j07hcimev2l"
 path="res://.godot/imported/strap.obj-27451c80f7eae8e608f8147b2b5404aa.mesh"
 
 [deps]
 
+files=["res://.godot/imported/strap.obj-27451c80f7eae8e608f8147b2b5404aa.mesh"]
+
 source_file="res://assets/models/classroom/schoolbag/strap.obj"
-dest_files=["res://.godot/imported/strap.obj-27451c80f7eae8e608f8147b2b5404aa.mesh"]
+dest_files=["res://.godot/imported/strap.obj-27451c80f7eae8e608f8147b2b5404aa.mesh", "res://.godot/imported/strap.obj-27451c80f7eae8e608f8147b2b5404aa.mesh"]
 
 [params]
 

@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_teacher_chair.glb-442f938569a31d86698b8235
 
 source_file="res://assets/models/classroom/classroom_teacher_chair.glb"
 dest_files=["res://.godot/imported/classroom_teacher_chair.glb-442f938569a31d86698b823512efd566.scn"]
+
 [params]
 
 nodes/root_type=""

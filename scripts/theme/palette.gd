@@ -46,6 +46,10 @@ const WARN := Color(0.82, 0.553, 0.349, 1.0)
 ## The green of the look ring and the talk bubble: the mark the pointer draws on a thing or a
 ## person to look at or talk to. Read by name by `HoverCue` and `TalkBubble`.
 const LOOK_GREEN := Color(0.55, 0.92, 0.5, 1.0)
+## The bright fact text of the debug strips - the information line and the performance
+## monitor - near-white over the live scene, with each strip's own shadow for contrast.
+const DEBUG_STRIP := Color(0.95, 0.95, 0.9, 0.95)
+const DEBUG_TITLE := Color(1.0, 0.85, 0.4)
 
 ## Entry text on a page, and the brighter, warmer white it turns when selected.
 const PAGE_TEXT := Color(0.86, 0.835, 0.776, 0.94)

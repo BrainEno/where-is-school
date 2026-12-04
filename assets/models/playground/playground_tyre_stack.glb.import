@@ -10,6 +10,7 @@ path="res://.godot/imported/playground_tyre_stack.glb-d103a477f40d080797e38b5dff
 
 source_file="res://assets/models/playground/playground_tyre_stack.glb"
 dest_files=["res://.godot/imported/playground_tyre_stack.glb-d103a477f40d080797e38b5dff7d6d1e.scn"]
+
 [params]
 
 nodes/root_type=""

@@ -8,6 +8,8 @@ on:
     paths:
       - '.github/workflows/authoring-ci.yml'
       - 'scripts/story_editor/**'
+      - 'scripts/debug/**'
+      - 'scripts/ui/debug_entry.gd'
       - 'scripts/save/settings_store.gd'
       - 'scripts/autoload/settings_manager.gd'
       - 'scripts/i18n/loc.gd'
@@ -17,6 +19,7 @@ on:
       - 'tools/macos/ios/authoring/**'
       - 'tests/authoring_*'
       - 'tests/story_editor_*'
+      - 'tests/debug_*'
       - 'tests/mobile_pack_boot.gd'
   pull_request:
     paths:
@@ -24,6 +27,8 @@ on:
       - '.github/actions/setup-godot/**'
       - '.godot-version'
       - 'scripts/story_editor/**'
+      - 'scripts/debug/**'
+      - 'scripts/ui/debug_entry.gd'
       - 'scripts/save/settings_store.gd'
       - 'scripts/autoload/settings_manager.gd'
       - 'scripts/i18n/loc.gd'
@@ -42,6 +47,7 @@ on:
       - 'tools/macos/ios/**'
       - 'tests/authoring_*'
       - 'tests/story_editor_*'
+      - 'tests/debug_*'
       - 'tests/mobile_pack_boot.gd'
 
 permissions:
@@ -92,6 +98,113 @@ jobs:
           if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
             grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
               while IFS= read -r failure; do printf '::error title=Story editor switch::%s\n' "$failure"; done || true
+            exit 1
+          fi
+      - name: Test the F9 toggle over twenty cycles
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/story-editor-toggle-profile"
+          log="$RUNNER_TEMP/story-editor-toggle.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/story_editor_toggle_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Story editor toggle::%s\n' "$failure"; done || true
+            exit 1
+          fi
+      - name: Test the debug mode entry, lifecycle and hotkeys
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-mode-profile"
+          log="$RUNNER_TEMP/debug-mode.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/debug_mode_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Debug mode::%s\n' "$failure"; done || true
+            exit 1
+          fi
+      - name: Test debug evidence files and issue reports
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-evidence-profile"
+          log="$RUNNER_TEMP/debug-evidence.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/debug_evidence_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Debug evidence::%s\n' "$failure"; done || true
+            exit 1
+          fi
+      - name: Test evidence capture in a real window
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-evidence-render-profile"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          log="$RUNNER_TEMP/debug-evidence-render.log"
+          result=0
+          timeout 300 xvfb-run -a --server-args="-screen 0 1600x900x24" \
+            godot --rendering-driver opengl3 --path . \
+            --script res://tests/debug_evidence_render_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Debug evidence render::%s\n' "$failure"; done || true
+            exit 1
+          fi
+      - name: Test the performance monitor sampling and fold
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-perf-profile"
+          log="$RUNNER_TEMP/debug-perf.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/debug_perf_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Debug perf::%s\n' "$failure"; done || true
+            exit 1
+          fi
+      - name: Test the world inspector - on-demand scan, separated ids, world labels
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-inspector-profile"
+          log="$RUNNER_TEMP/debug-inspector.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/debug_inspector_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Debug inspector::%s\n' "$failure"; done || true
+            exit 1
+          fi
+      - name: Test the glossary - surgical saves, undo, honest write failures
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-glossary-profile"
+          log="$RUNNER_TEMP/debug-glossary.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/debug_glossary_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Debug glossary::%s\n' "$failure"; done || true
+            exit 1
+          fi
+      - name: Test the scene navigator - confirmed jumps that never write the save
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-navigator-profile"
+          log="$RUNNER_TEMP/debug-navigator.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/debug_navigator_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Debug navigator::%s\n' "$failure"; done || true
             exit 1
           fi
       - name: Test the live runtime - human-timing clicks, F9 cycles, every conversation
@@ -233,17 +346,19 @@ jobs:
       - name: Edit in place and load the native chapter with authoring off
         shell: bash
         run: bash tools/authoring/test_live_classroom.sh "$RUNNER_TEMP/author-live" --render
-      - name: Developer debug mode - behaviour, release isolation, and its cost
+      - name: The alternative debug mode - behaviour, release isolation, and its cost
         shell: bash
         run: |
           set -euo pipefail
-          export XDG_DATA_HOME="$RUNNER_TEMP/debug-mode-profile"
-          log="$RUNNER_TEMP/debug-mode.log"
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-mode-alt-profile"
+          log="$RUNNER_TEMP/debug-mode-alt.log"
           result=0
-          # The engine numbers in this suite are real ones: sample() reads what the engine
-          # measures, and the overlay's rows are checked to keep unavailable rows blank.
-          timeout 300 godot --headless --path . --script res://tests/debug_mode_test.gd \
-            -- --dev-run |& tee "$log" || result=$?
+          # This mode is the second implementation (scripts/dev/debug/); the one that ships is
+          # covered by its own suites above. Its keys are the ones it owns, so it runs with
+          # `--debug-mode-alt` - the same switch `Session` uses to install it instead of the
+          # shipped mode, so the two never take one F10 between them.
+          timeout 300 godot --headless --path . --script res://tests/debug_mode_alt_test.gd \
+            -- --dev-run --debug-mode-alt |& tee "$log" || result=$?
           # A retail build carries none of this; that is asserted about the presets and the
           # files, not about a flag.
           XDG_DATA_HOME="$XDG_DATA_HOME-rel" timeout 120 godot --headless --path . \
@@ -251,18 +366,18 @@ jobs:
           # The tool must not change what it measures: frame cost with an idle panel against
           # no panel, one performance sample, one screenshot - printed as COST.
           XDG_DATA_HOME="$XDG_DATA_HOME-cost" timeout 300 godot --headless --path . \
-            --script res://tests/debug_mode_cost_test.gd -- --dev-run |& tee -a "$log" || result=$?
+            --script res://tests/debug_mode_cost_test.gd -- --dev-run --debug-mode-alt |& tee -a "$log" || result=$?
           python3 tests/locale_patch_test.py |& tee -a "$log" || result=$?
           python3 tests/debug_capture_tool_test.py |& tee -a "$log" || result=$?
           if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
             grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:|REFUSED' "$log" | cut -c1-600 |
-              while IFS= read -r failure; do printf '::error title=Developer debug mode::%s\n' "$failure"; done || true
+              while IFS= read -r failure; do printf '::error title=Alternative debug mode::%s\n' "$failure"; done || true
             exit 1
           fi
           grep -E '^COST ' "$log" || true
           if ! grep -q '^PASS: developer debug mode' "$log" || ! grep -q '^PASS: release isolation' "$log" \
               || ! grep -q '^PASS: debug mode cost' "$log"; then
-            printf '::error title=Developer debug mode::a suite did not reach its PASS line\n'
+            printf '::error title=Alternative debug mode::a suite did not reach its PASS line\n'
             exit 1
           fi
   windows-dev:

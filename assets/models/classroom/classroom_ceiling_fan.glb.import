@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_ceiling_fan.glb-d35356879419cdad80ea914cb9
 
 source_file="res://assets/models/classroom/classroom_ceiling_fan.glb"
 dest_files=["res://.godot/imported/classroom_ceiling_fan.glb-d35356879419cdad80ea914cb9c103df.scn"]
+
 [params]
 
 nodes/root_type=""

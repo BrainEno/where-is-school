@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_window_module.glb-de0370e0b499403172f2114c
 
 source_file="res://assets/models/classroom/classroom_window_module.glb"
 dest_files=["res://.godot/imported/classroom_window_module.glb-de0370e0b499403172f2114ca0b7b4f7.scn"]
+
 [params]
 
 nodes/root_type=""

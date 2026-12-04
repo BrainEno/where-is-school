@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_student_chair.glb-1c9ff8adb1a8ea0449667169
 
 source_file="res://assets/models/classroom/classroom_student_chair.glb"
 dest_files=["res://.godot/imported/classroom_student_chair.glb-1c9ff8adb1a8ea0449667169515f841b.scn"]
+
 [params]
 
 nodes/root_type=""
