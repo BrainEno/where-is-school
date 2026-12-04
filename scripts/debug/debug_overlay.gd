@@ -23,6 +23,7 @@ func _ready() -> void:
 	_label.add_theme_constant_override(&"shadow_offset_y", 1)
 	add_child(_label)
 	_timer = Timer.new()
+	_timer.name = "StripTimer"
 	_timer.wait_time = 1.0
 	add_child(_timer)
 	_timer.timeout.connect(_refresh)
