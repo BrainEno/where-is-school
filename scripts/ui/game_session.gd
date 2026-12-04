@@ -59,6 +59,7 @@ const OfflineDiagnostics := preload("res://scripts/autoload/diagnostics.gd")
 # settings row reach it. Preloading only this file is safe for an export, because it loads the
 # editor's scripts by path at runtime, and only while it is allowed to.
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
+const DebugModeEntry := preload("res://scripts/debug/debug_entry.gd")
 
 ## Emitted once a new game has actually started: everything cleared, the opening entered.
 signal new_game_started(report: Dictionary)
@@ -107,6 +108,9 @@ func _ready() -> void:
 ## run, hands the press straight back to the game.
 func _shortcut_input(event: InputEvent) -> void:
 	StoryEditorEntry.handle_shortcut_input(self, event)
+	# The Developer Debug Mode key (#397). A build without `scripts/debug/`, or a run
+	# that is not a developer run, hands the press straight back to the game.
+	DebugModeEntry.handle_shortcut_input(self, event)
 
 
 ## What the save file looks like, without applying anything: `{state, detail,

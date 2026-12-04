@@ -230,6 +230,22 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 | `ClassroomChairControl` | [`scenes/locations/classroom/classroom_chair_control.gd`](../scenes/locations/classroom/classroom_chair_control.gd) | Classroom-specific staged sit/stand on the chair the protagonist wakes in; keeps the prompt in step with the body and leaves story/save state unchanged. |
 | `ImaginedLesson` | [`scenes/locations/classroom/imagined_lesson.gd`](../scenes/locations/classroom/imagined_lesson.gd) | Classroom-only presentation of the imagined teacher B during `expected_b` (distorted figure, after-images, Munch screen filter); switched by `ClassroomPresentation`, never an actor and never saved. See [IMAGINED_LESSON.md](IMAGINED_LESSON.md). |
 
+### Developer Debug Mode
+
+| Public type | Source | Responsibility / reuse boundary |
+|---|---|---|
+| `DebugMode` | [`scripts/debug/debug_mode.gd`](../scripts/debug/debug_mode.gd) | Debug Mode Manager: the lifecycle, overlay and module registry for the Developer Debug Mode toolset; never writes the player's save. |
+| `DebugPanel` | [`scripts/debug/modules/debug_panel.gd`](../scripts/debug/modules/debug_panel.gd) | The tabbed Debug Mode surface: story editor, screenshot, recording, performance, world inspector, glossary, scene navigator and evidence. |
+| `ScreenshotCapture` | [`scripts/debug/modules/screenshot_capture.gd`](../scripts/debug/modules/screenshot_capture.gd) | One-shot viewport capture to `user://debug/screenshots/` with unique timestamped names and optional overlay inclusion. |
+| `GameplayRecorder` | [`scripts/debug/modules/gameplay_recorder.gd`](../scripts/debug/modules/gameplay_recorder.gd) | Throttled frame-sequence recording plus a `manifest.json`; Godot 4.7 has no native runtime video encoder, so output is assembled externally. |
+| `PerformanceMonitor` | [`scripts/debug/modules/performance_monitor.gd`](../scripts/debug/modules/performance_monitor.gd) | FPS, average/min/max FPS and frame time sampled from engine APIs; collapsible overlay. |
+| `WorldInspector` | [`scripts/debug/modules/world_inspector.gd`](../scripts/debug/modules/world_inspector.gd) | Current location's interactables and spawns: node name, object id, glossary key, display name; debug labels above objects. |
+| `GlossaryEditor` | [`scripts/debug/modules/glossary_editor.gd`](../scripts/debug/modules/glossary_editor.gd) | Glossary key viewing and runtime display-name editing; overrides written to `user://debug/`, never to `res://` or the save. |
+| `SceneNavigator` | [`scripts/debug/modules/scene_navigator.gd`](../scripts/debug/modules/scene_navigator.gd) | Declared locations, entry conditions from `locations.json`, and developer teleport through the normal `LocationHost` transaction. |
+| `DebugEvidence` | [`scripts/debug/modules/debug_evidence.gd`](../scripts/debug/modules/debug_evidence.gd) | Unified index of screenshots, recordings, issues and artefacts under `user://debug/evidence/`. |
+| `StoryEditorPanel` | [`scripts/debug/modules/story_editor_panel.gd`](../scripts/debug/modules/story_editor_panel.gd) | Exposes the existing Live Story Editor as a Debug Mode module; all editing logic is reused unchanged. |
+| `DebugModeEntry` | [`scripts/debug/debug_entry.gd`](../scripts/debug/debug_entry.gd) | Gate for Debug Mode: `OS.is_debug_build()`, the configurable hotkey (default `KEY_F10`, never `KEY_F9`), launch-context rules and release reconciliation. |
+
 <!-- class-name-index:end -->
 
 ## Shared entry points without `class_name`

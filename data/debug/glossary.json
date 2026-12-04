@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "comment": "Developer glossary: internal keys and their display names per language. Editable at runtime through Debug Mode > Glossary; overrides are written to user://debug/glossary_overrides.json, never to res:// or to the player's save.",
+  "terms": {
+    "classroom": { "zh-CN": "教室", "en": "Classroom" },
+    "corridor": { "zh-CN": "走廊", "en": "Corridor" },
+    "front_yard": { "zh-CN": "前操场", "en": "Front Yard" },
+    "north_grove": { "zh-CN": "枯树小道", "en": "North Grove" },
+    "gym": { "zh-CN": "体育馆", "en": "Gym" },
+    "street": { "zh-CN": "街上", "en": "Street" },
+    "residential": { "zh-CN": "居民楼", "en": "The Flats" },
+    "alley": { "zh-CN": "小巷", "en": "Alley" },
+    "playground": { "zh-CN": "操场", "en": "Playground" },
+    "laboratory": { "zh-CN": "实验室", "en": "Laboratory" },
+    "staff_office": { "zh-CN": "办公室", "en": "Staff Office" },
+    "restroom": { "zh-CN": "厕所", "en": "Restroom" },
+    "archive": { "zh-CN": "档案室", "en": "Archive" },
+    "plan_room": { "zh-CN": "图纸室", "en": "Plan Room" },
+    "projection_room": { "zh-CN": "投影教室", "en": "Projection Room" },
+    "computer_room": { "zh-CN": "计算机教室", "en": "Computer Lab" },
+    "vacant_office": { "zh-CN": "空办公室", "en": "Empty Staff Room" },
+    "principal_office": { "zh-CN": "校长室", "en": "Principal's Office" },
+    "restroom_02": { "zh-CN": "厕所（二楼）", "en": "Restroom (02)" },
+    "restroom_03": { "zh-CN": "厕所（三楼）", "en": "Restroom (03)" },
+    "site_interior": { "zh-CN": "工地内部", "en": "Site Interior" },
+    "container_yard": { "zh-CN": "集装箱堆场", "en": "Container Yard" },
+    "port": { "zh-CN": "港口", "en": "Port" },
+    "protagonist": { "zh-CN": "你", "en": "You" },
+    "q": { "zh-CN": "Q", "en": "Q" },
+    "b": { "zh-CN": "B", "en": "B" },
+    "n": { "zh-CN": "N", "en": "N" }
+  }
+}

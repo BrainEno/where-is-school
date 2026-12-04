@@ -29,6 +29,7 @@ extends Node
 
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
+const DebugModeEntry := preload("res://scripts/debug/debug_entry.gd")
 const InputSettings := preload("res://scripts/save/input_settings.gd")
 signal setting_changed(key: StringName)
 signal bindings_changed
@@ -108,6 +109,7 @@ var _skip_scope: StringName = DEFAULT_SKIP_SCOPE
 var _sprint_mode: StringName = DEFAULT_SPRINT_MODE
 var _ui_scale: StringName = DEFAULT_UI_SCALE
 var _story_editor := false
+var _debug_mode := false
 var _volumes: Dictionary = {}
 ## The bus levels `default_bus_layout.tres` sets, read once: 100 % means "as mixed".
 var _bus_trim: Dictionary = {}
@@ -246,6 +248,30 @@ func set_story_editor_enabled(value: bool) -> bool:
 	setting_changed.emit(&"story_editor")
 	return stored
 
+
+## The Developer Debug Mode switch. Off is the player's game: no Debug Mode panel,
+## overlay, screenshot, recorder or inspector. On, the world offers Debug Mode;
+## screenshots, recordings and glossary drafts live in `user://debug/`, apart from
+## the save file. `DebugModeEntry` keeps this out of any build that does not carry
+## the debug scripts.
+func is_debug_mode_enabled() -> bool:
+	return _debug_mode
+
+func set_debug_mode_enabled(value: bool) -> bool:
+	if value == _debug_mode:
+		return true
+	var stored := _store(SECTION_AUTHORING, "debug_mode", value) == OK
+	if not stored and not DebugModeEntry.development_run():
+		return false
+	_debug_mode = value
+	_sync_debug_mode.call_deferred()
+	setting_changed.emit(&"debug_mode")
+	return stored
+
+
+func _sync_debug_mode() -> void:
+	if is_inside_tree() and get_tree().root.get_node_or_null(^"Settings") == self:
+		DebugModeEntry.reconcile(get_tree().root, _debug_mode)
 
 func _sync_story_editor() -> void:
 	if is_inside_tree() and get_tree().root.get_node_or_null(^"Settings") == self:
@@ -498,6 +524,7 @@ func load_settings() -> void:
 	_sprint_mode = DEFAULT_SPRINT_MODE
 	_ui_scale = DEFAULT_UI_SCALE
 	_story_editor = false
+	_debug_mode = false
 	for key: StringName in VOLUME_KEYS:
 		_volumes[key] = DEFAULT_VOLUME
 	for action: StringName in REBINDABLE_ACTIONS:
@@ -519,6 +546,14 @@ func load_settings() -> void:
 				_load_problems.append(
 					"[%s] story_editor = %s is not true or false" % [SECTION_AUTHORING, str(stored)]
 				)
+		if config.has_section_key(SECTION_AUTHORING, "debug_mode"):
+			var stored: Variant = config.get_value(SECTION_AUTHORING, "debug_mode")
+			if stored is bool:
+				_debug_mode = stored
+			else:
+				_load_problems.append(
+					"[%s] debug_mode = %s is not true or false" % [SECTION_AUTHORING, str(stored)]
+				)
 		for key: StringName in VOLUME_KEYS:
 			_volumes[key] = _read_volume(config, String(key))
 		_load_bindings(config)
@@ -526,9 +561,12 @@ func load_settings() -> void:
 		# An author's launch (#394), or a development run's boot default (#395), turns the
 		# switch on for this run whatever the file says - `development_default()` says who.
 		_story_editor = true
+	if DebugModeEntry.development_override() or DebugModeEntry.development_default():
+		_debug_mode = true
 	_apply_all_volumes()
 	_apply_ui_scale()
 	_sync_story_editor.call_deferred()
+	_sync_debug_mode.call_deferred()
 	setting_changed.emit(&"all")
 	bindings_changed.emit()
 
