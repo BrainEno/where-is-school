@@ -195,12 +195,94 @@ func _detail_for(node: Node) -> String:
 		lines.append("speaker_id（说话人 ID）: %s" % String(item.speaker_id))
 		lines.append("inspection_id（检视条目 ID）: %s" % String(item.inspection_id))
 		lines.append("conversation_route（对话路由 ID）: %s" % String(item.conversation_route))
+		lines.append_array(_prompt_provenance(item))
 	elif node is LocationRoot:
 		lines.append("location_id（地点 ID）: %s" % String((node as LocationRoot).location_id))
 	if node is Timer:
 		var timer := node as Timer
 		lines.append("Timer: wait=%.2fs autostart=%s" % [timer.wait_time, str(timer.autostart)])
 	return "\n".join(lines)
+
+
+
+
+## The prompt's source is not always the locale table: an interaction can prefer
+## a runtime override, then an inspection record, then its localization key, and
+## finally its literal prompt_text. The winner below mirrors
+## DialogueController.get_interact_prompt() step for step - a key that does not
+## resolve falls through exactly as the game falls through - so the detail names
+## what the player is actually reading instead of telling the author to edit a
+## key no screen ever looks at.
+func _prompt_provenance(item: Interactable) -> Array[String]:
+	var lines: Array[String] = []
+	var problems: Array[String] = []
+	var current := L10n.current
+	var other := L10n.other_locale()
+	var override_key := String(item.get_prompt_override())
+	var prompt_key := String(item.prompt_key)
+	var inspection_id := String(item.inspection_id)
+
+	var source := "prompt_text（固定字面量，不来自术语表）"
+	var source_key := ""
+	if not override_key.is_empty() and L10n.has_key(override_key, current):
+		source = "get_prompt_override() → L10n"
+		source_key = override_key
+	elif not inspection_id.is_empty() and not _inspection_prompt(inspection_id).is_empty():
+		source = "InspectionLibrary.prompt（检视条目文本；后备 prompt_key → prompt_text）"
+	elif not prompt_key.is_empty() and L10n.has_key(prompt_key, current):
+		source = "prompt_key → L10n"
+		source_key = prompt_key
+	lines.append("提示来源（source）: %s" % source)
+	if not source_key.is_empty():
+		lines.append("实际读取的本地化键: %s" % source_key)
+		lines.append(
+			"该键可用语言: %s=%s · %s=%s"
+				% [
+					current,
+					"有" if L10n.has_key(source_key, current) else "缺",
+					other,
+					"有" if L10n.has_key(source_key, other) else "缺",
+				]
+		)
+		if not L10n.has_key(source_key, other):
+			problems.append("%s 中找不到键「%s」；切到该语言会落到后备。" % [other, source_key])
+	# Diagnostics for keys that exist but do not resolve in the current language:
+	# they are the ones that silently fall through at runtime.
+	if not override_key.is_empty() and source_key != override_key:
+		if not L10n.has_key(override_key, current):
+			problems.append("%s 中找不到覆盖键「%s」，运行时会落到后备。" % [current, override_key])
+	if not prompt_key.is_empty() and source_key != prompt_key:
+		if not L10n.has_key(prompt_key, current):
+			problems.append("%s 中找不到提示键「%s」。" % [current, prompt_key])
+	if source.begins_with("prompt_text"):
+		problems.append("提示文本是固定字面量；切换语言不会自动翻译它。")
+	if String(item.interact_id).is_empty():
+		problems.append("缺少 interact_id；问题报告只能依赖可能变化的节点名。")
+	lines.append(
+		"提示诊断（problems）: %s"
+			% ("；".join(problems) if not problems.is_empty() else "未发现来源或本地化问题")
+	)
+	return lines
+
+
+## The inspection record's own prompt, read through the live DialogueController -
+## the same library the game consults, so a record without text really does fall
+## through to prompt_key instead of being claimed as the source.
+func _inspection_prompt(inspection_id: String) -> String:
+	var scene := get_tree().current_scene if get_tree() != null else null
+	if scene == null:
+		return ""
+	var dialogue := scene.get_node_or_null(^"DialogueController")
+	if dialogue == null or not dialogue.has_method("get_inspection_library"):
+		return ""
+	var library: Variant = dialogue.call("get_inspection_library")
+	if library == null or not library.has_method("get_inspection"):
+		return ""
+	var record: Variant = library.call("get_inspection", StringName(inspection_id))
+	if record == null:
+		return ""
+	var prompt_value: Variant = record.get("prompt")
+	return String(prompt_value) if prompt_value is String else ""
 
 
 func _resolved_prompt(item: Interactable) -> String:

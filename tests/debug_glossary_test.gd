@@ -190,6 +190,52 @@ func _run() -> void:
 			str(glossary.call("get_value", SAMPLE_KEY, "zh-CN")) == "继续",
 			"The model lost the real value on reload"
 		)
+		Harness.stage = "the exported-game path previews changes and writes only a user patch"
+		var real_path := "res://data/locale/zh-CN.json"
+		var original_real := _read_bytes(real_path)
+		var overlay: RefCounted = glossary.get("_overlay")
+		var patch_path := String(overlay.call("patch_path"))
+		real_zh.text = "继续〔本次修改〕"
+		glossary.call("save")
+		await process_frame
+		var patch_file_exists := FileAccess.file_exists(patch_path)
+		_check.expect(patch_file_exists, "The production glossary did not write its user:// patch")
+		_check.expect(
+			L10n.t_for(SAMPLE_KEY, "zh-CN") == "继续〔本次修改〕",
+			"The glossary change did not become live in the running game"
+		)
+		_check.expect(
+			_read_bytes(real_path) == original_real,
+			"The production glossary wrote into res:// instead of the user patch"
+		)
+		if patch_file_exists:
+			var patch_file := FileAccess.open(patch_path, FileAccess.READ)
+			var patch: Variant = JSON.parse_string(patch_file.get_as_text()) if patch_file != null else null
+			var locale_rows: Dictionary = {}
+			if patch is Dictionary:
+				var strings: Variant = (patch as Dictionary).get("strings", {})
+				if strings is Dictionary:
+					var zh_rows: Variant = (strings as Dictionary).get("zh-CN", {})
+					if zh_rows is Dictionary:
+						locale_rows = zh_rows
+			_check.expect(
+				String(locale_rows.get(SAMPLE_KEY, "")) == "继续〔本次修改〕",
+				"The exported patch does not contain the edited locale value"
+			)
+			glossary.call("undo")
+			await process_frame
+			_check.expect(
+				L10n.t_for(SAMPLE_KEY, "zh-CN") == "继续",
+				"Undo did not restore the shipped string in the running game"
+			)
+			_check.expect(
+				_read_bytes(real_path) == original_real,
+				"Undo changed the shipped locale file"
+			)
+			_check.expect(
+				not FileAccess.file_exists(patch_path),
+				"Undo of the first overlay change left a stale patch behind"
+			)
 
 	Harness.stage = "shutdown leaves no glossary behind"
 	var close := _find_button(manager, "关闭调试模式")
@@ -215,7 +261,7 @@ func _run() -> void:
 	Harness.finish(
 		self,
 		_check.failures,
-		"The glossary edits the shipped string table surgically, with undo and honest failures"
+		"The glossary previews changes live and exports reversible, session-scoped locale patches"
 	)
 
 
