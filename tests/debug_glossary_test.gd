@@ -210,11 +210,16 @@ func _run() -> void:
 		if patch_file_exists:
 			var patch_file := FileAccess.open(patch_path, FileAccess.READ)
 			var patch: Variant = JSON.parse_string(patch_file.get_as_text()) if patch_file != null else null
+			var locale_rows: Dictionary = {}
+			if patch is Dictionary:
+				var strings: Variant = (patch as Dictionary).get("strings", {})
+				if strings is Dictionary:
+					var zh_rows: Variant = (strings as Dictionary).get("zh-CN", {})
+					if zh_rows is Dictionary:
+						locale_rows = zh_rows
 			_check.expect(
-				patch is Dictionary
-					and ((patch as Dictionary).get("strings", {}) as Dictionary)
-						.get("zh-CN", {}).get(SAMPLE_KEY, "") == "继续〔补丁预览〕",
-					"The exported patch does not contain the edited locale value"
+				String(locale_rows.get(SAMPLE_KEY, "")) == "继续〔补丁预览〕",
+				"The exported patch does not contain the edited locale value"
 			)
 			glossary.call("undo")
 			await process_frame
