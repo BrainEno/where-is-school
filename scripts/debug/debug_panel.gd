@@ -12,6 +12,7 @@ signal screenshot_requested
 signal mark_requested
 signal inspector_requested
 signal glossary_requested
+signal navigator_requested
 
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
@@ -138,10 +139,15 @@ func _world_section(column: VBoxContainer) -> void:
 	glossary.text = "打开术语表"
 	glossary.pressed.connect(func() -> void: glossary_requested.emit())
 	row.add_child(glossary)
+	var navigator := Button.new()
+	navigator.name = "NavigatorButton"
+	navigator.text = "打开场景导航"
+	navigator.pressed.connect(func() -> void: navigator_requested.emit())
+	row.add_child(navigator)
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override(&"font_size", 13)
-	note.text = "检视按需扫描并分字段标注 ID；术语表直接编辑 data/locale（不碰存档）"
+	note.text = "检视按需扫描并分字段标注 ID；术语表直接编辑 data/locale；导航传送不写存档"
 	column.add_child(note)
 	column.add_child(HSeparator.new())
 
@@ -198,9 +204,7 @@ func _todo_section(column: VBoxContainer) -> void:
 	var todo := Label.new()
 	todo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	todo.add_theme_font_size_override(&"font_size", 13)
-	todo.text = (
-		"场景导航与调试传送（Phase F）\n" + "游戏录制（Phase G）。按键位与分区已预留，实现随后续 PR。"
-	)
+	todo.text = "游戏录制（Phase G）。按键位与分区已预留，实现随后续 PR。"
 	column.add_child(todo)
 
 

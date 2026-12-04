@@ -11,6 +11,7 @@ const EvidenceScript := preload("res://scripts/debug/debug_evidence.gd")
 const PerfScript := preload("res://scripts/debug/debug_perf.gd")
 const InspectorScript := preload("res://scripts/debug/debug_inspector.gd")
 const GlossaryScript := preload("res://scripts/debug/debug_glossary.gd")
+const NavigatorScript := preload("res://scripts/debug/debug_navigator.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
 var _panel: CanvasLayer
@@ -19,6 +20,7 @@ var _evidence: Node
 var _perf: CanvasLayer
 var _inspector: InspectorScript
 var _glossary: GlossaryScript
+var _navigator: NavigatorScript
 
 
 func _ready() -> void:
@@ -33,6 +35,8 @@ func _ready() -> void:
 	add_child(_inspector)
 	_glossary = GlossaryScript.new()
 	add_child(_glossary)
+	_navigator = NavigatorScript.new()
+	add_child(_navigator)
 	_panel = PanelScript.new()
 	_panel.shutdown_requested.connect(_shutdown)
 	_panel.overlay_toggled.connect(func(shown: bool) -> void: _overlay.visible = shown)
@@ -41,6 +45,7 @@ func _ready() -> void:
 	_panel.mark_requested.connect(_mark_issue)
 	_panel.inspector_requested.connect(func() -> void: _inspector.call("set_shown", true))
 	_panel.glossary_requested.connect(func() -> void: _glossary.call("set_shown", true))
+	_panel.navigator_requested.connect(func() -> void: _navigator.call("set_shown", true))
 	add_child(_panel)
 
 
@@ -205,6 +210,8 @@ func prepare_shutdown() -> void:
 		_inspector.call("set_shown", false)
 	if is_instance_valid(_glossary):
 		_glossary.call("set_shown", false)
+	if is_instance_valid(_navigator):
+		_navigator.call("set_shown", false)
 	if is_instance_valid(_panel):
 		_panel.visible = false
 
