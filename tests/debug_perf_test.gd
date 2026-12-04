@@ -122,13 +122,13 @@ func _run() -> void:
 	_press(Entry.key_for(&"perf"))
 	await process_frame
 	_check.expect(manager.call("is_perf_visible"), "F6 did not show the monitor again")
-	var fold := _find_button(perf, "▾ 性能")
+	var fold := _find_button(perf, "▼ 性能")
 	if _check.expect(fold != null, "The fold button is missing"):
 		fold.pressed.emit()
 		await process_frame
 		_check.expect(not table.visible, "The folded monitor still shows its table")
 		_check.expect(headline.visible, "The folded monitor lost its headline")
-		var unfold := _find_button(perf, "▸ 性能")
+		var unfold := _find_button(perf, "▶ 性能")
 		if _check.expect(unfold != null, "The unfold button is missing"):
 			unfold.pressed.emit()
 			await process_frame
