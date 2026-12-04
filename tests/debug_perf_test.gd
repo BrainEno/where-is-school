@@ -60,20 +60,20 @@ func _run() -> void:
 		return
 
 	Harness.stage = "the information strip's timer idles while the strip is hidden"
-	var strip_timer := manager.get_node_or_null(^"DebugOverlay/Timer") as Timer
+	var strip_timer := manager.get_node_or_null(^"DebugOverlay/StripTimer") as Timer
 	if _check.expect(strip_timer != null, "The strip timer is missing"):
 		_check.expect(
 			strip_timer.is_stopped(),
 			"The hidden information strip is still ticking"
 		)
-	var toggle := _find_toggle(manager, "显示场景 / 房间 / 对白节点 / 帧率")
-	if _check.expect(toggle != null, "The overlay toggle is missing"):
-		toggle.button_pressed = true
-		await process_frame
-		_check.expect(not strip_timer.is_stopped(), "The visible strip does not tick")
-		toggle.button_pressed = false
-		await process_frame
-		_check.expect(strip_timer.is_stopped(), "The hidden strip kept ticking")
+		var toggle := _find_toggle(manager, "显示场景 / 房间 / 对白节点 / 帧率")
+		if _check.expect(toggle != null, "The overlay toggle is missing"):
+			toggle.button_pressed = true
+			await process_frame
+			_check.expect(not strip_timer.is_stopped(), "The visible strip does not tick")
+			toggle.button_pressed = false
+			await process_frame
+			_check.expect(strip_timer.is_stopped(), "The hidden strip kept ticking")
 
 	Harness.stage = "F6 shows the monitor with sourced numbers"
 	_press(Entry.key_for(&"perf"))

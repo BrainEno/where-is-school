@@ -32,6 +32,7 @@ func _ready() -> void:
 	_samples.resize(HISTORY_SIZE)
 	_build_ui()
 	_timer = Timer.new()
+	_timer.name = "PerfTimer"
 	_timer.wait_time = 0.5
 	add_child(_timer)
 	_timer.timeout.connect(_refresh)
