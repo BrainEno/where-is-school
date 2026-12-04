@@ -9,10 +9,18 @@ on:
       - '.github/workflows/authoring-ci.yml'
       - 'scripts/story_editor/**'
       - 'scripts/debug/**'
+      - 'scripts/i18n/l10n.gd'
+      - 'data/locale/**'
+      - 'tools/authoring/apply_locale_patch.py'
+      - 'tests/locale_patch_test.py'
       - 'scripts/ui/debug_entry.gd'
       - 'scripts/save/settings_store.gd'
       - 'scripts/autoload/settings_manager.gd'
       - 'scripts/i18n/loc.gd'
+      - 'scripts/i18n/l10n.gd'
+      - 'data/locale/**'
+      - 'tools/authoring/apply_locale_patch.py'
+      - 'tests/locale_patch_test.py'
       - 'tools/authoring_build.py'
       - 'tools/authoring/test_live_classroom.sh'
       - 'tools/review_author_draft.*'
@@ -20,6 +28,10 @@ on:
       - 'tests/authoring_*'
       - 'tests/story_editor_*'
       - 'tests/debug_*'
+      - 'scripts/i18n/l10n.gd'
+      - 'data/locale/**'
+      - 'tools/authoring/apply_locale_patch.py'
+      - 'tests/locale_patch_test.py'
       - 'tests/mobile_pack_boot.gd'
   pull_request:
     paths:
@@ -194,6 +206,9 @@ jobs:
               while IFS= read -r failure; do printf '::error title=Debug glossary::%s\n' "$failure"; done || true
             exit 1
           fi
+      - name: Test glossary patch validation and atomic rollback
+        shell: bash
+        run: python3 tests/locale_patch_test.py
       - name: Test the recorder - a real MJPEG AVI, honest refusals, finalize on shutdown
         shell: bash
         run: |-
@@ -421,6 +436,15 @@ jobs:
                            for path, paths in packs}
                   fail("the developer pack does not carry the story editor it exists for "
                        f"(#395); packs seen: {sizes}; story_editor entries: {story}")
+              required_locale_tables = {
+                  "res://data/locale/en.json",
+                  "res://data/locale/zh-CN.json",
+              }
+              for path, paths in packs:
+                  missing = sorted(required_locale_tables - set(paths))
+                  if missing:
+                      fail(f"Windows Dev pack {path} omits locale JSON tables: {missing}; "
+                           "the glossary and every L10n lookup need these non-resource files")
               for path, paths in packs:
                   leaked = [p for p in paths
                             if p.startswith(("res://tests/", "res://tools/", "res://addons/"))]
