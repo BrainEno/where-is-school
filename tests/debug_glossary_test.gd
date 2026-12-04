@@ -195,13 +195,13 @@ func _run() -> void:
 		var original_real := _read_bytes(real_path)
 		var overlay: RefCounted = glossary.get("_overlay")
 		var patch_path := String(overlay.call("patch_path"))
-		real_zh.text = "继续〔补丁预览〕"
+		real_zh.text = "继续〔本次修改〕"
 		glossary.call("save")
 		await process_frame
 		var patch_file_exists := FileAccess.file_exists(patch_path)
 		_check.expect(patch_file_exists, "The production glossary did not write its user:// patch")
 		_check.expect(
-			L10n.t_for(SAMPLE_KEY, "zh-CN") == "继续〔补丁预览〕",
+			L10n.t_for(SAMPLE_KEY, "zh-CN") == "继续〔本次修改〕",
 			"The glossary change did not become live in the running game"
 		)
 		_check.expect(
@@ -219,7 +219,7 @@ func _run() -> void:
 					if zh_rows is Dictionary:
 						locale_rows = zh_rows
 			_check.expect(
-				String(locale_rows.get(SAMPLE_KEY, "")) == "继续〔补丁预览〕",
+				String(locale_rows.get(SAMPLE_KEY, "")) == "继续〔本次修改〕",
 				"The exported patch does not contain the edited locale value"
 			)
 			glossary.call("undo")
