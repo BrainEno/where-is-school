@@ -126,6 +126,27 @@ class Refusals(unittest.TestCase):
                      "format_version")
 
 
+class SurgicalReplacement(unittest.TestCase):
+    def test_only_the_named_line_changes(self):
+        original = (
+            '{\\n'
+            '  "format_version": 1,\\n'
+            '  "locale": "zh-CN",\\n'
+            '  "strings": {\\n'
+            '    "place.room": "旧名字",\\n'
+            '    "ui.keep": "不应改变",\\n'
+            '  }\\n'
+            '}\\n'
+        )
+        updated = patch_tool.render_locale_values(
+            original, {"place.room": "新名字"}, "zh-CN"
+        )
+        expected = original.replace(
+            '"place.room": "旧名字"', '"place.room": "新名字"'
+        )
+        self.assertEqual(updated, expected)
+
+
 class TransactionalWrite(unittest.TestCase):
     def test_failed_second_replace_rolls_back_the_first_locale(self):
         import tempfile
@@ -134,7 +155,7 @@ class TransactionalWrite(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             original = {}
-            tables = {}
+            changes = {}
             for locale in ("en", "zh-CN"):
                 table = {
                     "format_version": 1,
@@ -146,9 +167,7 @@ class TransactionalWrite(unittest.TestCase):
                 payload = json.dumps(table, ensure_ascii=False, indent=2) + "\n"
                 path.write_text(payload, encoding="utf-8")
                 original[path] = payload
-                updated = copy.deepcopy(table)
-                updated["strings"]["place.room"] = f"new-{locale}"
-                tables[locale] = updated
+                changes[locale] = {"place.room": f"new-{locale}"}
 
             original_root = patch_tool.LOCALE_DIR
             patch_tool.LOCALE_DIR = root
@@ -165,7 +184,7 @@ class TransactionalWrite(unittest.TestCase):
             try:
                 with mock.patch.object(patch_tool.os, "replace", side_effect=fail_second_replace):
                     with self.assertRaises(patch_tool.Refused):
-                        patch_tool.write_tables_transactionally(tables, ["en", "zh-CN"])
+                        patch_tool.write_tables_transactionally(changes)
                 for path, expected in original.items():
                     self.assertEqual(path.read_text(encoding="utf-8"), expected)
                 self.assertFalse(list(root.glob("*.tmp")))
