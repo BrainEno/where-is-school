@@ -160,10 +160,43 @@ func _run() -> void:
 		_check.expect(meta.has("fps") and meta.has("state"), "Engine state is missing")
 		_check.expect(meta.has("player_position") and meta.has("camera_position"), "Positions are missing")
 		_check.expect(meta.has("dialogue") and meta.has("chapter"), "Dialogue facts are missing")
+		_check.expect(int(meta.get("metadata_schema_version", 0)) == 1, "Evidence metadata schema version is missing")
+		var sources: Dictionary = meta.get("sources", {})
+		_check.expect(
+			sources.has("scene") and sources.has("fps") and sources.has("room")
+				and sources.has("player_position") and sources.has("camera_position")
+				and sources.has("dialogue") and sources.has("state"),
+			"Evidence sources do not identify where the readable facts came from"
+		)
+		_check.expect(meta.get("missing") is Array, "Evidence missing-field list is absent")
 		_check.expect(
 			String(meta.get("session", "")) == String(evidence.get("session_id")),
 			"The report does not name its session"
 		)
+
+	Harness.stage = "unavailable scene facts are listed, not silently defaulted"
+	var original_scene := current_scene
+	var sparse_scene := Node.new()
+	sparse_scene.name = "EvidenceSparseScene"
+	root.add_child(sparse_scene)
+	current_scene = sparse_scene
+	var sparse_meta: Dictionary = manager.call("_collect_scene_meta")
+	var sparse_missing: Array = sparse_meta.get("missing", [])
+	var sparse_sources: Dictionary = sparse_meta.get("sources", {})
+	_check.expect(sparse_meta.get("scene") == "EvidenceSparseScene", "The sparse scene name was not captured")
+	_check.expect(
+		sparse_missing.has("room") and sparse_missing.has("player_position")
+			and sparse_missing.has("focused_interactable") and sparse_missing.has("camera_position")
+			and sparse_missing.has("dialogue") and sparse_missing.has("chapter"),
+		"Unavailable sparse-scene facts were not enumerated: %s" % str(sparse_missing)
+	)
+	_check.expect(
+		sparse_sources.has("scene") and sparse_sources.has("fps"),
+		"Readable sparse-scene facts have no provenance"
+	)
+	current_scene = original_scene
+	sparse_scene.queue_free()
+	await process_frame
 
 	Harness.stage = "a second mark gets its own folder"
 	_press(Entry.key_for(&"mark"))
