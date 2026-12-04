@@ -135,10 +135,15 @@ func _case_caps() -> void:
 	_check(Recorder.MAX_FRAMES <= 2400, "the frame cap is higher than the encoder's ceiling")
 	var encoder := GifWriter.Encoder.new(4, 4, 20)
 	# The encoder is the last line of defence: it stops accepting frames at its own cap, so a
-	# recorder bug cannot make an unbounded file.
+	# recorder bug cannot make an unbounded file. A 4x4 encoder takes 16 indices per frame - a
+	# 4-index frame is refused for its size, which would leave the loop at zero and prove
+	# nothing about the cap.
+	var frame_indices := PackedByteArray()
+	frame_indices.resize(16)
+	frame_indices.fill(1)
 	var accepted := 0
 	while accepted < GifWriter.MAX_FRAMES + 5:
-		var refused := encoder.add_indices(PackedByteArray([1, 2, 3, 4]))
+		var refused := encoder.add_indices(frame_indices)
 		if not refused.is_empty():
 			break
 		accepted += 1
@@ -196,8 +201,13 @@ func _case_take_files() -> void:
 		var data: Dictionary = saved["data"]
 		_check(int(data.get("frames", 0)) == 3, "the report says %d frames" % int(data.get("frames", -1)))
 		_check(int(data.get("gif_bytes", 0)) > 0, "the report does not say how big the clip is")
+		# The report is written before the folder is returned to the caller, so the field that
+		# names the clip has to be filled by then - not patched onto the dictionary afterwards,
+		# which the JSON on disk would never see.
 		_check(String(data.get("output", "")).ends_with("clip.gif"),
 			"the report's output is %s" % String(data.get("output", "")))
+		_check(String(data.get("output", "")) == recorder.output_file,
+			"the report names a different file than the recorder does")
 		_check(not bool(data.get("audio", true)), "the saved report claims audio")
 		_check(bool(data.get("loaded", false)), "a loaded take is not marked as one")
 	# A second write into the same folder refuses rather than replacing the first clip.

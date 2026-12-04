@@ -112,6 +112,9 @@ class Encoder extends RefCounted:
 			return "录制超过 %d MB，没有写出文件。" % (MAX_BYTES / (1024 * 1024))
 		return ""
 
+	## Whether `add_indices()` would refuse the next frame. The two tests here are the two it
+	## runs, in the same order: the frame cap counts frames already held, the pixel budget counts
+	## the frame that would be added (hence `frames + 1`).
 	func is_full() -> bool:
 		return frames >= MAX_FRAMES or _width * _height * (frames + 1) > MAX_PIXELS
 

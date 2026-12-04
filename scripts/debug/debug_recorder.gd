@@ -141,6 +141,14 @@ func start(viewport: Viewport, world: Node = null) -> Dictionary:
 	var size := texture.get_size()
 	if size.x <= 0 or size.y <= 0:
 		return _fail("no_texture", "窗口的画面尺寸是空的。")
+	# A texture that exists is not yet a picture. Under the headless display server the
+	# viewport still hands back a ViewportTexture, and every read of it comes back empty - so a
+	# take that started on this test would run to its cap, throw every frame away in `_capture`
+	# and leave a directory with no clip in it. The only honest check is to read one frame now,
+	# before a directory is made and before the record key can be said to have worked.
+	var probe: Image = texture.get_image()
+	if probe == null or probe.is_empty():
+		return _fail("no_texture", "窗口的画面还读不出来（这个显示驱动没有画面）。")
 	var clip_size := Vector2i(mini(size.x, MAX_WIDTH),
 		int(round(float(size.y) * float(mini(size.x, MAX_WIDTH)) / float(size.x))))
 	clip_size.y = maxi(clip_size.y - (clip_size.y % 2), 2)
@@ -209,7 +217,6 @@ func stop(world: Node = null) -> Dictionary:
 	var written := _write_take(report)
 	report["note"] = String(written.get("note", ""))
 	report["ok"] = bool(written.get("ok", false))
-	report["path"] = output_file
 	last_report = report
 	if bool(written.get("ok", false)):
 		state = STATE_IDLE
@@ -295,7 +302,6 @@ func write_loaded_take(world: Node = null) -> Dictionary:
 	var written := _write_take(report)
 	report["ok"] = bool(written.get("ok", false))
 	report["note"] = String(written.get("note", ""))
-	report["path"] = output_file
 	last_report = report
 	if bool(written.get("ok", false)):
 		state = STATE_IDLE
@@ -445,6 +451,10 @@ func _write_stills(report: Dictionary) -> String:
 
 func _write_report(report: Dictionary, note: String) -> void:
 	report["note"] = note
+	# The report is what a bug report quotes, so it has to name the file it describes. Set here,
+	# last, because `output_file` is only assigned once the clip has actually landed - the field
+	# stays empty on the failure paths that never wrote one, which is the honest answer.
+	report["output"] = output_file
 	var text := JSON.stringify(report, "\t", false, true) + "\n"
 	var error := Workspace.write_text(output_dir.path_join("take.json"), text)
 	if error != OK and note.is_empty():
