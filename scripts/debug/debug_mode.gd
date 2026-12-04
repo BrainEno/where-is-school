@@ -48,7 +48,11 @@ const PageWorld := preload("res://scripts/debug/pages/debug_page_world.gd")
 const PageKeys := preload("res://scripts/debug/pages/debug_page_keys.gd")
 const DebugBindings := preload("res://scripts/debug/debug_bindings.gd")
 
-const NODE_NAME := &"DebugMode"
+## A plain String, not a StringName: this constant is used both as a node name and as the
+## argument to `get_node_or_null()`, which takes a NodePath. A StringName is accepted by neither
+## `has_node()` nor `get_node_or_null()` at the call site - the compiler refuses it - and a
+## String converts to both.
+const NODE_NAME := "DebugMode"
 ## What this node costs per frame, measured: the overlay's own `_process` microseconds. The
 ## performance page prints it, so "is the debug strip causing this?" is answerable with a number.
 const OVERLAY_SAMPLE_SECONDS := 0.5
