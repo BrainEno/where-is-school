@@ -12,6 +12,7 @@ const PerfScript := preload("res://scripts/debug/debug_perf.gd")
 const InspectorScript := preload("res://scripts/debug/debug_inspector.gd")
 const GlossaryScript := preload("res://scripts/debug/debug_glossary.gd")
 const NavigatorScript := preload("res://scripts/debug/debug_navigator.gd")
+const RecorderScript := preload("res://scripts/debug/debug_recorder.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
 var _panel: CanvasLayer
@@ -21,6 +22,7 @@ var _perf: CanvasLayer
 var _inspector: InspectorScript
 var _glossary: GlossaryScript
 var _navigator: NavigatorScript
+var _recorder: RecorderScript
 
 
 func _ready() -> void:
@@ -37,6 +39,9 @@ func _ready() -> void:
 	add_child(_glossary)
 	_navigator = NavigatorScript.new()
 	add_child(_navigator)
+	_recorder = RecorderScript.new()
+	add_child(_recorder)
+	_recorder.progressed.connect(_on_recording_progress)
 	_panel = PanelScript.new()
 	_panel.shutdown_requested.connect(_shutdown)
 	_panel.overlay_toggled.connect(func(shown: bool) -> void: _overlay.visible = shown)
@@ -46,6 +51,7 @@ func _ready() -> void:
 	_panel.inspector_requested.connect(func() -> void: _inspector.call("set_shown", true))
 	_panel.glossary_requested.connect(func() -> void: _glossary.call("set_shown", true))
 	_panel.navigator_requested.connect(func() -> void: _navigator.call("set_shown", true))
+	_panel.recording_toggled.connect(_on_recording_toggled)
 	add_child(_panel)
 
 
@@ -75,9 +81,44 @@ func handle_hotkey(action: StringName) -> bool:
 			toggle_perf()
 			return true
 		&"record":
-			# Phase G wires the recorder here.
-			return false
+			_toggle_recording()
+			return true
 	return false
+
+
+## Start/stop the recorder. One switch, one key (F5), one honest status line -
+## including the refusal when there is no frame to write.
+func _toggle_recording() -> void:
+	if _recorder.is_recording():
+		var result: Dictionary = _recorder.call("stop")
+		if bool(result.get("ok", false)):
+			_panel.call(
+				"set_recording_status",
+				"已保存：%s（%d 帧）" % [String(result.get("path", "")), int(result.get("frames", 0))]
+			)
+		else:
+			_panel.call("set_recording_status", String(result.get("error", "录制失败。")))
+	else:
+		var evidence_dir: String = _evidence.call("session_dir")
+		var path := evidence_dir.path_join("recording_%d.avi" % Time.get_ticks_msec())
+		var started: Dictionary = _recorder.call(
+			"start", path, _evidence, _overlay, bool(_panel.call("wants_overlay_in_shot"))
+		)
+		if bool(started.get("ok", false)):
+			_panel.call("set_recording_status", _recorder.call("status_text"))
+		else:
+			_panel.call("set_recording_status", String(started.get("error", "无法开始录制。")))
+	_panel.call("sync_recording_switch", _recorder.is_recording())
+
+
+func _on_recording_toggled(shown: bool) -> void:
+	if shown != _recorder.is_recording():
+		_toggle_recording()
+
+
+func _on_recording_progress(_frames: int, _seconds: float) -> void:
+	if _recorder.is_recording():
+		_panel.call("set_recording_status", _recorder.call("status_text"))
 
 
 func _take_screenshot() -> void:
@@ -212,6 +253,9 @@ func prepare_shutdown() -> void:
 		_glossary.call("set_shown", false)
 	if is_instance_valid(_navigator):
 		_navigator.call("set_shown", false)
+	if is_instance_valid(_recorder) and _recorder.is_recording():
+		# Finalize the open AVI so the file on disk is playable.
+		_recorder.call("stop")
 	if is_instance_valid(_panel):
 		_panel.visible = false
 
