@@ -76,7 +76,7 @@ func set_folded(folded: bool) -> void:
 	_folded = folded
 	_table.visible = not folded
 	_spark.visible = not folded
-	_fold_button.text = "▸ 性能" if folded else "▾ 性能"
+	_fold_button.text = "▶ 性能" if folded else "▼ 性能"
 	_refresh()
 
 
@@ -95,12 +95,12 @@ func _build_ui() -> void:
 	_fold_button.name = "Fold"
 	_fold_button.flat = true
 	_fold_button.focus_mode = Control.FOCUS_NONE
-	_fold_button.text = "▾ 性能"
+	_fold_button.text = "▼ 性能"
 	_fold_button.pressed.connect(func() -> void: set_folded(not _folded))
 	row.add_child(_fold_button)
 	_headline = Label.new()
 	_headline.name = "Headline"
-	_headline.add_theme_color_override(&"font_color", Color(0.95, 0.95, 0.9, 0.95))
+	_headline.add_theme_color_override(&"font_color", Palette.DEBUG_STRIP)
 	_headline.add_theme_color_override(&"font_shadow_color", Color(0, 0, 0, 0.8))
 	row.add_child(_headline)
 	_table = Label.new()
