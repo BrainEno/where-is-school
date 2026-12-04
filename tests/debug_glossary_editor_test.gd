@@ -215,8 +215,16 @@ func _case_revert() -> void:
 ## the one a developer cannot see from the table alone.
 func _case_audit() -> void:
 	var audit: Dictionary = _editor.audit()
-	_check(int(audit.get("total", 0)) > 100, "the audit found only %d keys" % int(audit.get("total", 0)))
+	# `audit()` reports three lists, not a count: every key nothing references, every key with an
+	# empty string in some language, and every pair of keys that now display the same name. The
+	# table itself is `entries()`; asking the audit for a total asked it for something it does
+	# not promise, and the `.get(..., 0)` default read as "found nothing".
 	_check(audit.has("unused"), "the audit does not report unused keys")
+	if audit.has("unused"):
+		# The shipped data has a known order of magnitude - dozens of keys nothing uses - so an
+		# empty list means the scan did not run rather than that everything is referenced.
+		var unused: Array = audit["unused"]
+		_check(unused.size() > 10, "the audit found only %d unused keys" % unused.size())
 	_check(audit.has("duplicates"), "the audit does not report colliding names")
 	_check(audit.has("missing"), "the audit does not report missing translations")
 	# Renaming a key to another key's text is a collision; the audit must see it.

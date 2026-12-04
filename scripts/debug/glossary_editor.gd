@@ -442,13 +442,17 @@ func _forget(locale: String, key: String) -> bool:
 ## scene there is no library to publish into, and `set_text()` must not answer `OK` for an edit
 ## nothing reads. The chapter in the key is `parts[0]`, the id `parts[1]`, the field `parts[2]`.
 func _publish_inspection(locale: String, key: String, value: String) -> bool:
+	# The key is `inspection:<chapter>:<id>:<field>` (`inspection_key()`), so the four parts are
+	# the marker, the chapter, the id and the field - in that order. Passing the marker as the
+	# chapter made every publish fail with "this did not reach the running game", because the
+	# library refused a chapter that is not the entry's own.
 	var parts := key.split(":", true, 3)
-	if parts.size() != 4:
+	if parts.size() != 4 or parts[0] != "inspection":
 		return false
 	var library := _library()
 	if library == null:
 		return false
-	return library.override(parts[0], locale, parts[1], parts[2], value)
+	return library.override(parts[1], locale, parts[2], parts[3], value)
 
 
 ## The library to publish inspection titles into, as the constructor's `library` gives it. A
