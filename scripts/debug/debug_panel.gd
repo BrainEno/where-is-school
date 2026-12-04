@@ -10,6 +10,8 @@ signal overlay_toggled(shown: bool)
 signal perf_toggled(shown: bool)
 signal screenshot_requested
 signal mark_requested
+signal inspector_requested
+signal glossary_requested
 
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
@@ -41,6 +43,7 @@ func _ready() -> void:
 	_story_editor_section(column)
 	_overlay_section(column)
 	_perf_section(column)
+	_world_section(column)
 	_evidence_section(column)
 	_hotkey_section(column)
 	_todo_section(column)
@@ -68,7 +71,7 @@ func show_result(text: String) -> void:
 func _header(column: VBoxContainer) -> void:
 	var title := Label.new()
 	title.text = "开发者调试模式"
-	title.add_theme_color_override(&"font_color", Color(1.0, 0.85, 0.4))
+	title.add_theme_color_override(&"font_color", Palette.DEBUG_TITLE)
 	column.add_child(title)
 	var hint := Label.new()
 	hint.text = "F10 收起/展开 · 只在开发构建生效"
@@ -117,6 +120,30 @@ func _perf_section(column: VBoxContainer) -> void:
 func sync_perf_switch(shown: bool) -> void:
 	if _perf_switch != null and _perf_switch.button_pressed != shown:
 		_perf_switch.button_pressed = shown
+
+
+## Phase E: the inspector and the glossary open as their own windows so this
+## panel stays one column of buttons.
+func _world_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("世界检视与术语表"))
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	var inspector := Button.new()
+	inspector.name = "InspectorButton"
+	inspector.text = "打开世界检视"
+	inspector.pressed.connect(func() -> void: inspector_requested.emit())
+	row.add_child(inspector)
+	var glossary := Button.new()
+	glossary.name = "GlossaryButton"
+	glossary.text = "打开术语表"
+	glossary.pressed.connect(func() -> void: glossary_requested.emit())
+	row.add_child(glossary)
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override(&"font_size", 13)
+	note.text = "检视按需扫描并分字段标注 ID；术语表直接编辑 data/locale（不碰存档）"
+	column.add_child(note)
+	column.add_child(HSeparator.new())
 
 
 func _evidence_section(column: VBoxContainer) -> void:
@@ -172,8 +199,7 @@ func _todo_section(column: VBoxContainer) -> void:
 	todo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	todo.add_theme_font_size_override(&"font_size", 13)
 	todo.text = (
-		"世界检视与术语表（Phase E）· 场景导航与调试传送（Phase F）\n"
-		+ "游戏录制（Phase G）。按键位与分区已预留，实现随后续 PR。"
+		"场景导航与调试传送（Phase F）\n" + "游戏录制（Phase G）。按键位与分区已预留，实现随后续 PR。"
 	)
 	column.add_child(todo)
 
