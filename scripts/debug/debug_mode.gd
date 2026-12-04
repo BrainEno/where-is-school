@@ -319,6 +319,17 @@ func recording_root() -> String:
 	return Workspace.RECORDING_DIR
 
 
+## Where screenshots and evidence marks are written. The panel shows the path so a developer
+## knows what to attach; the directory is `Workspace`'s to decide, not this node's.
+func evidence_root() -> String:
+	return Workspace.EVIDENCE_DIR
+
+
+## Where a take's folder is created. Same reasoning as `evidence_root()`.
+func recording_root() -> String:
+	return Workspace.RECORDING_DIR
+
+
 func last_capture() -> Dictionary:
 	var result: Dictionary = capture.last()
 	return result
@@ -409,7 +420,11 @@ func _current_room_text() -> String:
 	var current: Variant = host.call("get_current")
 	if current == null or not is_instance_valid(current):
 		return "无"
-	return String(current.get("location_id", ""))
+	# `Object.get()` takes no default and answers null for a missing property, which `String()`
+	# refuses; the room node always has this one, but the null check is what keeps a scene
+	# without it from throwing inside a panel refresh.
+	var location_id: Variant = current.get("location_id")
+	return "" if location_id == null else String(location_id)
 
 
 func fps_trend() -> Array:

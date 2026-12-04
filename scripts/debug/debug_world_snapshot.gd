@@ -51,8 +51,8 @@ static func capture(world: Node, extra: Dictionary = {}) -> Dictionary:
 	if host != null and host.has_method("get_current"):
 		var location: Variant = host.call("get_current")
 		if location != null and is_instance_valid(location):
-			report["location_id"] = String(location.get("location_id", ""))
-			report["location_name"] = _place_name(String(location.get("location_id", "")))
+			report["location_id"] = _property_text(location, "location_id")
+			report["location_name"] = _place_name(_property_text(location, "location_id"))
 			report["targets"] = _targets(location)
 	var player := world.get_node_or_null(^"Player")
 	if player is Node3D:
@@ -95,7 +95,7 @@ static func capture(world: Node, extra: Dictionary = {}) -> Dictionary:
 	if interaction != null and interaction.has_method("get_current_target"):
 		var target: Variant = interaction.call("get_current_target")
 		if target != null and is_instance_valid(target):
-			report["target"] = String(target.get("interact_id", ""))
+			report["target"] = _property_text(target, "interact_id")
 	for key: Variant in extra:
 		if not report.has(key):
 			report[key] = extra[key]
@@ -110,12 +110,21 @@ static func _chapter_of(controller: Node, conversation: String) -> String:
 		return ""
 	var graph: Variant = library.call("get_graph", StringName(conversation))
 	if graph != null and is_instance_valid(graph):
-		return String(graph.get("chapter", ""))
+		return _property_text(graph, "chapter")
 	return ""
 
 
 ## The interactables the current room really has, with the ids their owner already holds.
 ## This is not a scene-tree scan: `LocationRoot.get_interactables()` is the room's own list.
+## A node's own script property as text. `Object.get()` takes no default and answers null for a
+## missing property, which `String()` refuses - so the null is handled here, once.
+static func _property_text(object: Object, property: String) -> String:
+	if object == null:
+		return ""
+	var value: Variant = object.get(property)
+	return "" if value == null else String(value)
+
+
 static func _targets(location: Variant) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if location == null or not location.has_method("get_interactables"):
@@ -125,12 +134,12 @@ static func _targets(location: Variant) -> Array[Dictionary]:
 		if item == null or not is_instance_valid(item):
 			continue
 		out.append({
-			"id": String(item.get("interact_id", "")),
+			"id": _property_text(item, "interact_id"),
 			"node": String(item.name),
-			"inspection": String(item.get("inspection_id", "")),
-			"prompt_key": String(item.get("prompt_key", "")),
-			"speaker": String(item.get("speaker_id", "")),
-			"route": String(item.get("conversation_route", "")),
+			"inspection": _property_text(item, "inspection_id"),
+			"prompt_key": _property_text(item, "prompt_key"),
+			"speaker": _property_text(item, "speaker_id"),
+			"route": _property_text(item, "conversation_route"),
 			"enabled": bool(item.get("interaction_enabled")),
 			"parent": String(item.get_parent().name) if item.get_parent() != null else "",
 		})

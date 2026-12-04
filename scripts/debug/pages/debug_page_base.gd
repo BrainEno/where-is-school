@@ -82,6 +82,16 @@ func page_entered() -> void:
 	refresh()
 
 
+## A property of a tool node as text. `Object.get()` takes no default and answers null for a
+## missing property, and `String()` refuses a null - a panel that draws every refresh must not
+## throw because one optional field is absent.
+func text_of(object: Object, property: String) -> String:
+	if object == null:
+		return ""
+	var value: Variant = object.get(property)
+	return "" if value == null else String(value)
+
+
 func set_header(text: String) -> void:
 	if _header != null:
 		_header.text = text

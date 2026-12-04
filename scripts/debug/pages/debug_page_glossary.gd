@@ -176,7 +176,7 @@ func _save(key: String, locale: String, value: String, problem: Label) -> void:
 		problem.text = "已生效。"
 	else:
 		problem.add_theme_color_override(&"font_color", Palette.WARN)
-		problem.text = "没有保存：%s" % String(_editor.get("draft_error", ""))
+		problem.text = "没有保存：%s" % text_of(_editor, "draft_error")
 	refresh()
 
 
