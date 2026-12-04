@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Apply a glossary patch produced in the game by the developer debug mode.
+
+The debug panel's glossary editor cannot write `res://data/locale/*.json` - a running
+game does not rewrite its own content, and a player's package is read-only. What it
+does instead is `scripts/dev/debug/glossary_overlay.gd`'s `render_patch()`: a JSON file
+under `user://debug_mode/locale_patch/` holding `{"strings": {locale: {key: text}}}`,
+already checked for parity and for two keys reading the same words in one language.
+
+This tool is the other half: it takes that file, re-checks it against the tables on
+disk (the game's checks are about the run, this one is about the repository), and
+writes the new `data/locale/<locale>.json` in place - keeping `format_version`,
+`locale`, `name` and every other key exactly as they were.
+
+    python3 tools/authoring/apply_locale_patch.py path/to/locale_patch.json        # dry run
+    python3 tools/authoring/apply_locale_patch.py path/to/locale_patch.json --write
+
+Exit codes: 0 = applied or would apply cleanly, 1 = refused (nothing written),
+2 = the patch file itself could not be read.
+
+Refusals, each with the reason, are: a key that does not exist in the table it names
+(a typo must not create a key no screen will ever read), a key that exists in one
+language only, a blank value, a value that still contains a `{placeholder}`, two keys
+that would read the same words in one language, and a patch whose declared keys and
+`strings` disagree.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+LOCALE_DIR = ROOT / "data" / "locale"
+FORMAT_VERSION = 1
+
+
+class Refused(Exception):
+    """The patch must not be applied; the message says why."""
+
+
+def load_table(locale: str) -> dict:
+    path = LOCALE_DIR / f"{locale}.json"
+    if not path.is_file():
+        raise Refused(f"没有 {path.relative_to(ROOT)}：补丁指向了不存在的语言。")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise Refused(f"{path.relative_to(ROOT)} 不是合法 JSON：{error}") from error
+    if not isinstance(data, dict) or not isinstance(data.get("strings"), dict):
+        raise Refused(f"{path.relative_to(ROOT)} 没有 strings 对象。")
+    if int(data.get("format_version", 0)) != FORMAT_VERSION:
+        raise Refused(f"{path.relative_to(ROOT)} 的 format_version 不是 {FORMAT_VERSION}。")
+    return data
+
+
+def placeholders(text: str) -> list[str]:
+    """`{name}` occurrences, in order. A lone brace is not a placeholder."""
+    found: list[str] = []
+    start = text.find("{")
+    while start >= 0:
+        end = text.find("}", start + 1)
+        if end < 1:
+            break
+        found.append(text[start:end + 1])
+        start = text.find("{", end + 1)
+    return found
+
+
+def check(patch: dict, tables: dict[str, dict]) -> dict[str, dict]:
+    """Returns `{locale: {key: text}}` to write, or raises `Refused`.
+
+    `tables` is `{locale: table}` for a *copy* of the on-disk data, so a refusal
+    part-way through leaves nothing half-applied.
+    """
+    if not isinstance(patch, dict):
+        raise Refused("补丁根值必须是对象。")
+    if int(patch.get("format_version", 0)) != FORMAT_VERSION:
+        raise Refused(f"补丁 format_version 不是 {FORMAT_VERSION}。")
+    strings = patch.get("strings")
+    if not isinstance(strings, dict) or not strings:
+        raise Refused("补丁里没有 strings，或它是空的。")
+    declared = {locale: set(rows) for locale, rows in strings.items() if isinstance(rows, dict)}
+    total = sum(len(rows) for rows in declared.values())
+    if "keys" in patch and int(patch["keys"]) != len(set().union(*declared.values()) if declared else set()):
+        raise Refused(
+            f"补丁声明 {patch['keys']} 个 key，实际带有 "
+            f"{len(set().union(*declared.values()) if declared else set())} 个。"
+        )
+    if total == 0:
+        raise Refused("补丁没有任何词条。")
+
+    for locale, rows in strings.items():
+        if not isinstance(rows, dict):
+            raise Refused(f"{locale} 下的内容不是对象。")
+        if locale not in tables:
+            raise Refused(f"补丁里的语言 {locale} 不在 data/locale 里。")
+
+    # Validation and mutation are separate passes: a patch refused on its fourth key must
+    # not leave the first three written into the dicts the caller handed in.
+    applied: dict[str, dict[str, str]] = {}
+    for locale, rows in strings.items():
+        table = tables[locale]
+        applied[locale] = {}
+        for key, text in rows.items():
+            if not isinstance(text, str):
+                raise Refused(f"{locale}:「{key}」的值不是字符串。")
+            text = text.strip()
+            if not text:
+                raise Refused(f"{locale}:「{key}」是空的。")
+            if key not in table["strings"]:
+                raise Refused(
+                    f"{locale}:「{key}」不在这张表里（拼错了，或者这个词条已经被删掉）。"
+                )
+            if placeholders(text) != placeholders(table["strings"][key]):
+                raise Refused(
+                    f"{locale}:「{key}」的占位符从 "
+                    f"{placeholders(table['strings'][key])} 变成了 {placeholders(text)}；"
+                    "游戏会少一段或原样打印花括号。"
+                )
+            applied[locale][key] = text
+
+    # Every key is known and well formed; only now does anything change.
+    for locale, rows in applied.items():
+        for key, text in rows.items():
+            tables[locale]["strings"][key] = text
+
+    # Parity is the one rule the whole locale system is built on, so it is re-checked
+    # on the result rather than trusted from the patch.
+    keys_by_locale = {locale: set(table["strings"]) for locale, table in tables.items()}
+    reference = max(keys_by_locale, key=lambda locale: len(keys_by_locale[locale]))
+    for locale, keys in keys_by_locale.items():
+        missing = keys_by_locale[reference] - keys
+        extra = keys - keys_by_locale[reference]
+        if missing:
+            raise Refused(f"{locale} 缺少 {reference} 里的 {sorted(missing)[:5]}。")
+        if extra:
+            raise Refused(f"{locale} 多出 {reference} 里没有的 {sorted(extra)[:5]}。")
+    for locale in keys_by_locale:
+        seen: dict[str, str] = {}
+        for key, value in tables[locale]["strings"].items():
+            if not (key.startswith("place.") or key.startswith("prompt.")):
+                continue
+            other = seen.get(value)
+            if other is not None and other != key:
+                raise Refused(f"{locale}:「{other}」和「{key}」会读成同一个名字（{value}）。")
+            seen[value] = key
+    return applied
+
+
+def render(table: dict) -> str:
+    """The file exactly as the game writes it: two-space indent, keys as they are."""
+    return json.dumps(table, ensure_ascii=False, indent=2) + "\n"
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("patch", type=Path, help="glossary patch written by the debug panel")
+    parser.add_argument("--write", action="store_true", help="write the tables (default: dry run)")
+    args = parser.parse_args(argv)
+
+    try:
+        patch = json.loads(args.patch.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        print(f"REFUSED: 读不了补丁 {args.patch}: {error}", file=sys.stderr)
+        return 2
+
+    try:
+        locales = sorted({path.stem for path in LOCALE_DIR.glob("*.json")})
+        tables = {locale: load_table(locale) for locale in locales}
+        applied = check(patch, tables)
+    except Refused as error:
+        print(f"REFUSED: {error}", file=sys.stderr)
+        return 1
+
+    for locale, rows in sorted(applied.items()):
+        for key, text in sorted(rows.items()):
+            print(f"{locale}: {key} → {text}")
+        if args.write:
+            path = LOCALE_DIR / f"{locale}.json"
+            path.write_text(render(tables[locale]), encoding="utf-8")
+            print(f"written: {path.relative_to(ROOT)}")
+    if not args.write:
+        print(f"dry run: {sum(len(rows) for rows in applied.values())} 条词条会被改写；加 --write 写入。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

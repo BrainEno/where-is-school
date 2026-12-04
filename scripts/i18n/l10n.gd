@@ -205,13 +205,35 @@ static func objective_text(objective_key: String) -> String:
 	return t(objective_key)
 
 
+## A development run's glossary editor may put a replacement on top of the shipped tables
+## (`scripts/dev/debug/glossary_overlay.gd`). It is a **live** layer, not a file: a released build
+## never installs one (the script is excluded from every export preset), so the two branches below
+## cost a player's copy one `null` test and change nothing for it. The overlay is consulted first so
+## a renamed place reads correctly on every screen that already asks `L10n`, instead of only in the
+## panel that renamed it.
+static var _overlay: RefCounted = null
+
+
+## Installs (or removes, with `null`) the session overlay. Only the debug panel and the tests call
+## this; nothing in a player's package can.
+static func set_overlay(overlay: RefCounted) -> void:
+	_overlay = overlay
+	_missing_reported.clear()
+
+
 static func _lookup(locale: String, key: String) -> String:
-	var table: Dictionary = _tables.get(normalize(locale), {})
+	var code := normalize(locale)
+	if _overlay != null and _overlay.has_method("text_for"):
+		var overlay_text := String(_overlay.call("text_for", key, code))
+		if not overlay_text.is_empty():
+			return overlay_text
+	var table: Dictionary = _tables.get(code, {})
 	return String(table.get(key, ""))
 
 
 ## Test hook: forget every loaded table so a test can reload from disk.
 static func reset_for_tests() -> void:
+	_overlay = null
 	_tables.clear()
 	_names.clear()
 	_errors.clear()

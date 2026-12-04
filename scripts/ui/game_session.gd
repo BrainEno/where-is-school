@@ -96,6 +96,7 @@ var _failure_shown := true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_debug_mode_start.call_deferred()
 
 
 ## The author's story-editor key, wherever the run currently is (#396). This node is the one thing
@@ -107,6 +108,18 @@ func _ready() -> void:
 ## run, hands the press straight back to the game.
 func _shortcut_input(event: InputEvent) -> void:
 	StoryEditorEntry.handle_shortcut_input(self, event)
+
+
+## Developer Debug Mode (#395): the panel's script lives in `scripts/dev/`, which every export
+## preset drops, so a player's package does not carry it and this refuses on its contents rather
+## than on a flag. Not an autoload, because one is created before a test can say what kind of run it
+## is, and this tool has to be able to refuse the shapes the editor's gate refuses.
+const DEBUG_ENTRY := "res://scripts/dev/debug/entry.gd"
+
+
+func _debug_mode_start() -> void:
+	if ResourceLoader.exists(DEBUG_ENTRY, "GDScript"):
+		(load(DEBUG_ENTRY) as GDScript).call("attach", get_tree().root)
 
 
 ## What the save file looks like, without applying anything: `{state, detail,

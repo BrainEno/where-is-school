@@ -109,3 +109,54 @@ python3 tools/macos/ios/sign_ipa.py --authoring --distribution development \
 - 现场刷新（原位改字、接下一轮、`graph_override` 注入当前会话）在**隔离作者版**与**开发运行**（`live_editing_allowed()`）启用；iPhone 玩家包、CI 截图与 `--script` 测试仍是草稿抽屉。游戏内界面仍不编辑英文、物件检查、硬编码演出、条件／检定或角色绑定，也不自动改仓库或 Google 文档——从人物／可交互物**新建**剧情见 #396，需 Owner 先定落盘位置与绑定方式。
 - 没有可编辑的全图、逐项删除／重排任意既有结构、重做历史或设备间导入。新增后续、插句和加选项仍受图校验约束；撤销只保留本次工作区的有限历史。
 - 更新版本后遇到已应用操作与游戏原文冲突时，编辑器不覆盖原文；可导出原草稿到电脑核对。未确认的新结构不属于可移植操作；跨版本前建议先应用或手动备份表单。iOS 的系统输入与「文件」依赖包内原生桥接。
+
+## 开发者调试模式（F10 面板 · 与剧情编辑共用一次运行）
+
+调试模式是开发运行里的第二个工具，**和剧情编辑并列、不替代它**：剧情编辑（F9）仍是唯一的编辑入口，调试模式只是把它当作自己的第一个子模块列出来，并从同一个 `PauseMenu.open_story_editor()` 打开它——没有第二份编辑器、没有第二个 F9。源码在 `scripts/dev/debug/`，整个 `scripts/dev/` 被**每一个**导出预设排除（`Windows Dev` 也排除），所以玩家的包里没有这些脚本，`Session` 里那行 `ResourceLoader.exists()` 会拿到 `null`，按键什么也不做。
+
+按键（都可在项目设置 `debug/hotkeys/*` 或命令行 `-- --debug-hotkeys "screenshot=F8,mark=F7"` 改；默认值与 `project.godot` 的玩家操作、与 F9 的冲突由 `tests/debug_mode_test.gd` 逐个核对，撞了会写明是谁）：
+
+| 键 | 作用 |
+|---|---|
+| `F10` | 打开／关闭主面板 |
+| `F8` | 截一张当前这一帧（`user://debug_screenshots/`，文件名带毫秒与序号，旁边有同名 `.json` 记着当时的事实） |
+| `F7` | 标记问题：先输入一句笔记，回车后写出**一整份证据**（截图 + 时间 + 场景／章节／房间 + FPS + 当前可交互物 + 剧情节点 + 笔记），一问题一个文件夹，`user://debug_evidence/`，**不写存档** |
+| `PageUp` | 显示／隐藏浮层（左上 FPS 行、左下按键提示） |
+| `F3` | 开始／结束「逐帧抓取」：真实画面序列 + `manifest.json`（里面写着 `video: false`） |
+| `F9` | 剧情编辑（仍是原来的开关，调试模式不接管） |
+
+**性能浮层**把数字按来源分开写：引擎给的（FPS、帧时间、物理、显存、绘制调用）、这里按窗口算的（平均／单帧最低 FPS、最差帧、卡顿次数、历史条）、以及**拿不到的**（GPU 帧时间、1% low）——拿不到的那几行值是「—」并写明原因，不会填一个看起来合理的数。浮层每 0.05 秒读一次引擎的现成数字，**没有 `_process`、不扫场景树**；代价由 `tests/debug_mode_cost_test.gd` 实测并打印 `COST` 行（本机 Godot 4.7.2 headless、同一进程同一世界、各 240 帧：空世界 6.8995 ms／帧，装上空闲面板 6.8960 ms／帧——差别在噪声内；一次采样 2.4 µs；一张 1920×1080 截图 86 ms。数字每次运行会变，`COST` 行就是这次运行的答案）。
+
+**录制**：Godot 4.7.2 **没有**从脚本开始／停止录制的接口（`Engine` 只暴露只读的 `get_write_movie_path()`），所以「按一个键开录、再按一下停」在单次运行里做不到，这一点在面板里直接写着，并给出重开命令：
+
+```sh
+godot --path . --write-movie /绝对路径/run.avi --fixed-fps 60 --disable-vsync
+```
+
+4.7.2 自带的写入器只有 PNG 序列 + WAV、MJPEG/AVI（`modules/jpg`）与编辑器构建的 Ogg Theora，写成 `.mp4` 不会有任何输出。真实画面来自合帧之后的 viewport，所以文件里就是玩家看到的画面；录制期间强制固定帧率、音频走空驱动，因此录像会「顺」，性能要看浮层而不是看录像。`tools/debug_mode_capture.py` 用会动的 `scenes/dev/debug_capture.tscn` 把引擎录制与 F3 逐帧抓取各跑一遍，再用同一个解码器数帧、数「相邻帧真的不一样」的帧数——静止的「录像」过不了这一关。
+
+**术语编辑（glossary）**：面板区分 节点名 / 对象 id（`interact_id`）/ 提示 key（`prompt_key`）/ 当前语言的显示名 / 另一语言的读法；写死字面量的提示会被标成「切换语言不会变」，而不是假装有 key。改名只改本次运行的覆盖层（`L10n.set_overlay()`），会影响所有走 `L10n` 的界面；改完导出补丁，再在仓库里写回：
+
+```sh
+python3 tools/authoring/apply_locale_patch.py <补丁.json>          # 只检查
+python3 tools/authoring/apply_locale_patch.py <补丁.json> --write  # 写回 data/locale
+```
+
+补丁会先重查一遍：未知 key、空值、`{占位符}` 变化、语言不在仓库里、两个 key 在同一语言里读成同一个名字，全部拒绝并说明是哪一条；拒绝时一个词条都不写。
+
+**场景导航**：房间列表只来自 `data/story/locations.json`（场景路径、spawn、到达标记、目标都从那里读，不猜文件名），场景不存在会直接标出来。进入条件只报数据里声明过的；数据没写前提的房间显示「未声明」，不会假装能走或走不到。传送走的是 `LocationHost.load_location()`（和门同一条路径），并且先 `Save.suspend_writes(true)`——暂停不了就拒绝传送，所以调试传送进不了玩家存档。
+
+跑法（都在 `authoring-ci.yml` 里；`--dev-run` 是让 `--script` 进程能扮演开发窗口的那条既有缝）：
+
+```sh
+godot --headless --path . --script res://tests/debug_mode_test.gd -- --dev-run
+godot --headless --path . --script res://tests/debug_mode_release_test.gd
+godot --headless --path . --script res://tests/debug_mode_cost_test.gd -- --dev-run
+python3 tests/locale_patch_test.py
+python3 tests/debug_capture_tool_test.py
+```
+
+**本机实际跑过的命令与结果**（Godot `4.7.2.stable.custom_build`，从 4.7.2-stable 源码自行构建，`--headless`，每个套件用各自的 `XDG_DATA_HOME`）：`debug_mode_test.gd`、`debug_mode_release_test.gd`、`debug_mode_cost_test.gd`、`locale_patch_test.py`、`debug_capture_tool_test.py` 全绿；同时把既有编辑器套件重跑了一遍确认没被拖累：`story_editor_hotkey_test.gd`（22 次 F9 往返）、`story_editor_affordance_test.gd --mobile-preview`（手机上按画出来的矩形点击）、`story_editor_live_runtime_test.gd` 都是 PASS。
+
+**当前缺口（如实列出）**：单次运行内无法开始／停止引擎录制（4.7.2 没有该接口）；面板本身是最小可用形态——用键与数字都是真的，但列表项还不能用鼠标点，术语改名要先用测试或 `open_glossary()` 打开那一半；`debug-capture` 这个 CI 作业要 `xvfb` 才能真正量到帧数，本机沙箱没有 GL/X11，所以「帧数、相邻帧差异」那两行数字来自 CI，不来自本机；Windows 真机未测。
+
