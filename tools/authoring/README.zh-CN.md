@@ -156,7 +156,7 @@ python3 tests/locale_patch_test.py
 python3 tests/debug_capture_tool_test.py
 ```
 
-**本机实际跑过的命令与结果**（Godot `4.7.2.stable.custom_build`，从 4.7.2-stable 源码自行构建，`--headless`，每个套件用各自的 `XDG_DATA_HOME`）：`debug_mode_test.gd`、`debug_mode_release_test.gd`、`debug_mode_cost_test.gd`、`locale_patch_test.py`、`debug_capture_tool_test.py` 全绿；同时把既有编辑器套件重跑了一遍确认没被拖累：`story_editor_hotkey_test.gd`（22 次 F9 往返）、`story_editor_affordance_test.gd --mobile-preview`（手机上按画出来的矩形点击）、`story_editor_live_runtime_test.gd` 都是 PASS。
+**本机实际跑过的命令与结果**（Godot `4.7.2.stable.custom_build`，从 4.7.2-stable 源码自行构建，`--headless`，每个套件用各自的 `XDG_DATA_HOME`）：`debug_mode_test.gd`、`debug_mode_release_test.gd`、`debug_mode_cost_test.gd`、`locale_patch_test.py`、`debug_capture_tool_test.py` 全绿；同时把既有编辑器套件在**本地 fcd6df8 引擎复现环境**里重跑了一遍：`story_editor_hotkey_test.gd`（22 次 F9 往返）、`story_editor_affordance_test.gd --mobile-preview`（手机上按画出来的矩形点击）、`story_editor_live_runtime_test.gd` 都是 PASS。需要说明的是：`fcd6df8` 这两个编辑器提交**尚未进入 `main`**（`main` 不包含它们，因此 `main` 自己的 `authoring-ci` 不跑这两个套件），而 PR 的 `authoring-ci` 里第 9 步在跑的是 `main` 上的旧版 `line_affordance.gd`，所以 `story_editor_affordance_test.gd` 在该环境里失败（`+` 落在 `leave` 行、绑定为空），`tests/story_editor_hotkey_test.gd` 还有一条「编辑器停止处理」的断言失败。这两条属于上一个 PR（#487）的内容，本 PR 没有改过它们；要在合并后转绿，要么先落 #487，要么把 #488 的同一收敛一起带进来。
 
 **当前缺口（如实列出）**：单次运行内无法开始／停止引擎录制（4.7.2 没有该接口）；面板本身是最小可用形态——用键与数字都是真的，但列表项还不能用鼠标点，术语改名要先用测试或 `open_glossary()` 打开那一半；`debug-capture` 这个 CI 作业要 `xvfb` 才能真正量到帧数，本机沙箱没有 GL/X11，所以「帧数、相邻帧差异」那两行数字来自 CI，不来自本机；Windows 真机未测。
 
