@@ -20,6 +20,13 @@ on:
       - 'tests/debug_*'
       - 'scripts/debug/**'
       - 'tests/mobile_pack_boot.gd'
+      # The presets decide what a pack carries, and this workflow is the one that exports
+      # and verifies them: a change to the exclude filter has to run it, on the branch as
+      # well as in a pull request. iOS shipped `scripts/debug/` for exactly one round
+      # because this list did not name the file that decides it.
+      - 'export_presets.cfg'
+      - 'tools/export_presets.py'
+      - 'tests/mobile_export_test.py'
   pull_request:
     paths:
       - '.github/workflows/authoring-ci.yml'
