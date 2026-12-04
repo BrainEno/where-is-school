@@ -36,6 +36,11 @@ signal camera_focus_requested(target: StringName)
 ## Emitted when the first line of an inspection is on screen, so passive inner
 ## voices can react to *reading* something rather than to standing near it.
 signal inspection_presented(inspection_id: StringName)
+## The author's applied edit replaced the words of the line already on screen
+## (`refresh_author_dialogue`): no new line was presented, no effect ran, the story
+## position did not move. Named apart from `line_presented` because the runtime already
+## owns a signal of that name and the two mean different things.
+signal author_line_refreshed
 
 enum Mode { NONE, CONVERSATION, INSPECTION }
 
@@ -361,6 +366,7 @@ func refresh_author_dialogue() -> bool:
 	if choices != _current_choices:
 		_current_choices = choices
 		_panel.set_choices(choices)
+	author_line_refreshed.emit()
 	return true
 
 
