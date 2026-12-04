@@ -3,7 +3,7 @@
 
 The debug panel's glossary editor cannot write `res://data/locale/*.json` - a running
 game does not rewrite its own content, and a player's package is read-only. What it
-does instead is `scripts/dev/debug/glossary_overlay.gd`'s `render_patch()`: a JSON file
+does instead is `scripts/debug/debug_glossary_overlay.gd`'s `render_patch()`: a JSON file
 under `user://debug_mode/locale_patch/` holding `{"strings": {locale: {key: text}}}`,
 already checked for parity and for two keys reading the same words in one language.
 
@@ -153,18 +153,40 @@ def check(patch: dict, tables: dict[str, dict]) -> dict[str, dict]:
     return applied
 
 
-def render(table: dict) -> str:
-    """The file exactly as the game writes it: two-space indent, keys as they are."""
-    return json.dumps(table, ensure_ascii=False, indent=2) + "\n"
+def render_locale_values(original: str, rows: dict[str, str], locale: str) -> str:
+    """Replace only named string values, preserving every other byte and line ending."""
+    lines = original.splitlines(keepends=True)
+    for key, value in rows.items():
+        needle = json.dumps(key, ensure_ascii=False) + ":"
+        matches = [
+            index for index, line in enumerate(lines)
+            if line.strip().startswith(needle)
+        ]
+        if len(matches) != 1:
+            raise Refused(
+                f"{locale}:「{key}」在原文件中应恰好出现一次，实际找到 {len(matches)} 次；拒绝猜测写入位置。"
+            )
+        index = matches[0]
+        line = lines[index]
+        ending = "\r\n" if line.endswith("\r\n") else "\n" if line.endswith("\n") else ""
+        body = line[:-len(ending)] if ending else line
+        trimmed = body.strip()
+        indent = body[:len(body) - len(body.lstrip())]
+        has_comma = trimmed.endswith(",")
+        lines[index] = (
+            indent + json.dumps(key, ensure_ascii=False) + ": "
+            + json.dumps(value, ensure_ascii=False) + ("," if has_comma else "") + ending
+        )
+    return "".join(lines)
 
 
-
-def write_tables_transactionally(tables: dict[str, dict], locales: list[str]) -> None:
-    """Stage all locale files, keep backups, and roll back on a caught publish failure.
+def write_tables_transactionally(changes: dict[str, dict[str, str]]) -> None:
+    """Stage every locale file, keep backups, and roll back on a caught publish failure.
 
     Separate file renames cannot form one filesystem transaction. All outputs are
     staged first; if publishing a later locale fails, every earlier replacement is
     restored from its same-directory backup. Backups remain if rollback itself fails.
+    Only edited string lines are rewritten; unrelated bytes and key order are kept.
     """
     token = uuid.uuid4().hex
     staged: dict[Path, Path] = {}
@@ -172,13 +194,14 @@ def write_tables_transactionally(tables: dict[str, dict], locales: list[str]) ->
     committed: list[Path] = []
     rollback_failed = False
     try:
-        for locale in sorted(locales):
+        for locale in sorted(changes):
             target = LOCALE_DIR / f"{locale}.json"
             temporary = target.with_name(f".{target.name}.{token}.tmp")
             backup = target.with_name(f".{target.name}.{token}.bak")
-            payload = render(tables[locale]).encode("utf-8")
+            original = target.read_text(encoding="utf-8")
+            updated = render_locale_values(original, changes[locale], locale)
             with temporary.open("xb") as handle:
-                handle.write(payload)
+                handle.write(updated.encode("utf-8"))
                 handle.flush()
                 os.fsync(handle.fileno())
             staged[target] = temporary
@@ -191,7 +214,7 @@ def write_tables_transactionally(tables: dict[str, dict], locales: list[str]) ->
             os.replace(temporary, target)
             committed.append(target)
 
-    except OSError as error:
+    except (OSError, Refused) as error:
         rollback_errors: list[str] = []
         for target in reversed(committed):
             backup = backups[target]
@@ -238,7 +261,7 @@ def main(argv: list[str]) -> int:
         tables = {locale: load_table(locale) for locale in locales}
         applied = check(patch, tables)
         if args.write:
-            write_tables_transactionally(tables, sorted(applied))
+            write_tables_transactionally(applied)
     except Refused as error:
         print(f"REFUSED: {error}", file=sys.stderr)
         return 1
