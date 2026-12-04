@@ -152,37 +152,93 @@ func _mark_issue() -> void:
 func _collect_scene_meta() -> Dictionary:
 	var tree := get_tree()
 	var scene := tree.current_scene if tree != null else null
-	var meta: Dictionary = {
-		"scene": String(scene.name) if scene != null else "",
-		"fps": Engine.get_frames_per_second(),
-	}
+	var meta: Dictionary = {}
+	var sources: Dictionary = {}
+	var missing: Array[String] = []
+
+	if scene != null:
+		meta["scene"] = String(scene.name)
+		sources["scene"] = "SceneTree.current_scene.name"
+	else:
+		missing.append("scene")
+	meta["fps"] = Engine.get_frames_per_second()
+	sources["fps"] = "Engine.get_frames_per_second()"
+
 	if scene != null:
 		var host := scene.get_node_or_null(^"LocationHost")
 		if host != null and host.has_method("get_current"):
 			var location: Variant = host.call("get_current")
-			if location != null:
-				meta["room"] = str(location.get("location_id"))
+			if location != null and location.get("location_id") != null:
+				var room_id := str(location.get("location_id"))
+				if not room_id.is_empty():
+					meta["room"] = room_id
+					sources["room"] = "LocationHost.get_current().location_id"
+				else:
+					missing.append("room")
+			else:
+				missing.append("room")
+		else:
+			missing.append("room")
+
 		var player := scene.get_node_or_null(^"Player")
-		if player != null:
-			meta["player_position"] = _vec3(player.global_position)
-			var interaction := scene.get_node_or_null(^"Player/InteractionController")
-			if interaction != null and interaction.has_method("get_current_target"):
-				var target: Variant = interaction.call("get_current_target")
-				meta["focused_interactable"] = (
-					str(target.get("interact_id")) if target != null else ""
-				)
+		if player is Node3D:
+			meta["player_position"] = _vec3((player as Node3D).global_position)
+			sources["player_position"] = "Player.global_position"
+		else:
+			missing.append("player_position")
+
+		var interaction := scene.get_node_or_null(^"Player/InteractionController")
+		if interaction != null and interaction.has_method("get_current_target"):
+			var target: Variant = interaction.call("get_current_target")
+			meta["focused_interactable"] = str(target.get("interact_id")) if target != null else ""
+			sources["focused_interactable"] = "Player/InteractionController.get_current_target()"
+		else:
+			missing.append("focused_interactable")
+
 		var camera := scene.get_node_or_null(^"CameraRig/Camera3D")
-		if camera != null:
-			meta["camera_position"] = _vec3(camera.global_position)
+		if camera is Node3D:
+			meta["camera_position"] = _vec3((camera as Node3D).global_position)
+			sources["camera_position"] = "CameraRig/Camera3D.global_position"
+		else:
+			missing.append("camera_position")
+
 		var dialogue := scene.get_node_or_null(^"DialogueController")
 		if dialogue != null:
 			meta["dialogue"] = _dialogue_state(dialogue)
-			meta["chapter"] = _active_chapter(dialogue)
+			sources["dialogue"] = "DialogueController.get_current_line()/is_busy()"
+			var chapter: Variant = _active_chapter(dialogue)
+			if chapter != null and not String(chapter).is_empty():
+				meta["chapter"] = String(chapter)
+				sources["chapter"] = "DialogueRuntime.get_active_conversation_id()/DialogueLibrary.get_graph()"
+			else:
+				missing.append("chapter")
+		else:
+			missing.append("dialogue")
+			missing.append("chapter")
+	else:
+		missing.append_array([
+			"room", "player_position", "focused_interactable", "camera_position", "dialogue", "chapter"
+		])
+
 	var game_state := tree.root.get_node_or_null(^"GameState") if tree != null else null
 	if game_state != null and game_state.has_method("get_snapshot"):
 		var flags: Variant = game_state.call("get_snapshot")
 		if flags is Dictionary:
 			meta["state"] = flags
+			sources["state"] = "GameState.get_snapshot()"
+		else:
+			missing.append("state")
+	else:
+		missing.append("state")
+
+	meta["metadata_schema_version"] = 1
+	meta["sources"] = sources
+	meta["missing"] = missing
+	meta["engine"] = {
+		"version": String(Engine.get_version_info().get("string", "")),
+		"debug_build": OS.is_debug_build(),
+		"platform": OS.get_name(),
+	}
 	return meta
 
 
