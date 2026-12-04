@@ -16,7 +16,7 @@
  
 开发者调试模式中的术语表编辑器会立即把改名覆盖到**本次运行**的全部界面，但不会直接改写导出包内的 `res://data/locale/*.json`。保存后，补丁写入当前用户数据目录：
 
-`user://debug_mode/locale_patch/current.json`
+`user://debug_mode/locale_patch/locale_patch_<时间戳>_<唯一值>.json`
 
 编辑器状态栏会显示这个文件在本机上的完整路径。把补丁复制到项目仓库目录可访问的位置后，在仓库根目录先执行 dry-run：
 
