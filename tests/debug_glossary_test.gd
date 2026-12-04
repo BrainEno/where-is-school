@@ -193,7 +193,8 @@ func _run() -> void:
 		Harness.stage = "the exported-game path previews changes and writes only a user patch"
 		var real_path := "res://data/locale/zh-CN.json"
 		var original_real := _read_bytes(real_path)
-		var patch_path := "user://debug_mode/locale_patch/current.json"
+		var overlay: RefCounted = glossary.get("_overlay")
+		var patch_path := String(overlay.call("patch_path"))
 		real_zh.text = "继续〔补丁预览〕"
 		glossary.call("save")
 		await process_frame
@@ -260,7 +261,7 @@ func _run() -> void:
 	Harness.finish(
 		self,
 		_check.failures,
-		"The glossary edits the shipped string table surgically, with undo and honest failures"
+		"The glossary previews changes live and exports reversible, session-scoped locale patches"
 	)
 
 
