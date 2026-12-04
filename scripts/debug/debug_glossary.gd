@@ -1,15 +1,14 @@
 extends CanvasLayer
-## The glossary (Phase E): a runtime editor for the localization string table that
-## the game actually ships with - data/locale/<locale>.json - never a player save.
-## One key is shown with its value in every language at once, each value edited on
-## its own line, saved by a surgical single-line rewrite that keeps the file's
-## order and formatting, staged through temp files so a failed write leaves every
-## file untouched, with an honest on-screen error when the write fails and one-step
-## undo that restores the previous values. The default data root is the real
-## res://data/locale; tests inject their own root so the repository's files are
-## never touched by a mutating test.
 
-const STATUS_HINT := "选一个键开始编辑；保存只写 data/locale，不碰玩家存档。"
+const OverlayScript := preload("res://scripts/debug/debug_glossary_overlay.gd")
+## The glossary (Phase E): edits the localization keys used by the shipped game.
+## In a development run, changes are a live in-memory overlay and are exported to a
+## per-session patch in user://; the game never tries to rewrite its packed res:// data.
+## A separate repository tool validates and applies that patch. Tests may inject a
+## private writable data root to exercise the legacy file-backed test adapter without
+## ever mutating the repository's own locale tables.
+
+const STATUS_HINT := "选一个键编辑；改动立即用于本次运行，保存会导出修改文件，不会改写游戏包。"
 
 var _root: String = ""
 var _panel: PanelContainer
@@ -24,14 +23,34 @@ var _tables: Dictionary = {}
 var _current_key: String = ""
 var _original: Dictionary = {}
 var _undo_snapshot: Dictionary = {}
+var _overlay: RefCounted = null
+var _overlay_undo_snapshot: Dictionary = {}
+var _has_overlay_undo := false
 
 
-## Tests point this at a private copy; production leaves it empty for res://data/locale.
+## Tests point this at a private writable copy; production leaves it empty to use the patch overlay.
 func set_data_root(path: String) -> void:
 	_root = path
+	if _root.is_empty():
+		_ensure_overlay()
+	else:
+		L10n.set_overlay(null)
+
+
+func _ensure_overlay() -> void:
+	if _overlay == null:
+		_overlay = OverlayScript.new()
+	L10n.set_overlay(_overlay)
+
+
+func _exit_tree() -> void:
+	if _overlay != null:
+		L10n.set_overlay(null)
 
 
 func _ready() -> void:
+	if _root.is_empty():
+		_ensure_overlay()
 	name = "DebugGlossary"
 	layer = 46
 	visible = false
@@ -66,6 +85,8 @@ func _path_for(locale: String) -> String:
 
 ## Re-reads every locale file into the in-memory model and refreshes the key list.
 func reload_model() -> void:
+	if _root.is_empty():
+		_ensure_overlay()
 	_locales.clear()
 	_tables.clear()
 	var directory := DirAccess.open(_root if not _root.is_empty() else "res://data/locale")
@@ -108,6 +129,10 @@ func _read_table(locale: String) -> Variant:
 
 
 func get_value(key: String, locale: String) -> String:
+	if _root.is_empty() and _overlay != null:
+		var replacement := String(_overlay.call("text_for", key, locale))
+		if not replacement.is_empty():
+			return replacement
 	if not _tables.has(locale):
 		return ""
 	var table: Dictionary = _tables[locale]
@@ -182,6 +207,9 @@ func save() -> void:
 	if edits.is_empty():
 		_status.text = "没有改动。"
 		return
+	if _root.is_empty():
+		_save_overlay_edits(edits)
+		return
 	var staged: Array[Dictionary] = []
 	for locale: String in edits:
 		var path := _path_for(locale)
@@ -208,6 +236,61 @@ func save() -> void:
 	_undo_button.disabled = false
 	_status.text = "已保存 %d 个语言的「%s」。" % [edits.size(), _current_key]
 	_reload_live_tables()
+
+
+func _save_overlay_edits(edits: Dictionary) -> void:
+	_ensure_overlay()
+	var previous: Dictionary = _overlay.call("snapshot")
+	if not bool(_overlay.call("set_text", _current_key, edits)):
+		_status.text = String(_overlay.get("last_error"))
+		return
+	L10n.set_overlay(_overlay)
+	var patch_path := String(_overlay.call("save_patch"))
+	var error_text := String(_overlay.get("last_error"))
+	if patch_path.is_empty() and not error_text.is_empty():
+		_overlay.call("restore", previous)
+		L10n.set_overlay(_overlay)
+		_status.text = "修改文件保存失败：%s。输入仍保留，可重试。" % error_text
+		return
+	_overlay_undo_snapshot = previous
+	_has_overlay_undo = true
+	reload_model()
+	_select_key(_current_key)
+	_undo_button.disabled = false
+	_reload_live_tables()
+	if patch_path.is_empty():
+		_status.text = "本次改动已撤销；已清除这次生成的文件。"
+	else:
+		var absolute_patch_path := ProjectSettings.globalize_path(patch_path)
+		_status.text = (
+			"本次运行已生效。修改记录：%s\n"
+			+ "复制到项目目录工作树后运行：python3 tools/authoring/apply_locale_patch.py \"%s\""
+			+ "；先预检，确认后追加 --write。"
+		) % [absolute_patch_path, absolute_patch_path]
+
+
+func _undo_overlay_edits() -> void:
+	if not _has_overlay_undo or _overlay == null:
+		return
+	var current: Dictionary = _overlay.call("snapshot")
+	if not bool(_overlay.call("restore", _overlay_undo_snapshot)):
+		_status.text = "撤销失败：%s" % String(_overlay.get("last_error"))
+		return
+	L10n.set_overlay(_overlay)
+	var patch_path := String(_overlay.call("save_patch"))
+	var error_text := String(_overlay.get("last_error"))
+	if patch_path.is_empty() and not error_text.is_empty():
+		_overlay.call("restore", current)
+		L10n.set_overlay(_overlay)
+		_status.text = "撤销失败，修改记录未更新：%s" % error_text
+		return
+	_overlay_undo_snapshot.clear()
+	_has_overlay_undo = false
+	reload_model()
+	_select_key(_current_key)
+	_undo_button.disabled = true
+	_reload_live_tables()
+	_status.text = "已撤销上次改动；本次运行中的术语已恢复。"
 
 
 func _stage_key(path: String, locale: String, value: String) -> Error:
@@ -265,6 +348,7 @@ func _replace_line(text: String, key: String, value: String) -> String:
 ## real tables are deliberately left alone.
 func _reload_live_tables() -> void:
 	if _root.is_empty():
+		_ensure_overlay()
 		L10n.load_tables()
 		var loc := get_tree().root.get_node_or_null(^"Loc")
 		if loc != null:
@@ -272,6 +356,9 @@ func _reload_live_tables() -> void:
 
 
 func undo() -> void:
+	if _root.is_empty():
+		_undo_overlay_edits()
+		return
 	if _undo_snapshot.is_empty():
 		return
 	var restore := {}
@@ -322,7 +409,7 @@ func _build_ui() -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var title := Label.new()
-	title.text = "术语表（data/locale 运行时编辑，非玩家存档）"
+	title.text = "术语表（本次运行即时显示；保存为修改文件）"
 	title.add_theme_color_override(&"font_color", Palette.DEBUG_TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
@@ -357,7 +444,7 @@ func _build_ui() -> void:
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
 	var save_button := Button.new()
-	save_button.text = "保存改动"
+	save_button.text = "保存 / 导出修改文件"
 	save_button.pressed.connect(save)
 	actions.add_child(save_button)
 	_undo_button = Button.new()
