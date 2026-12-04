@@ -34,13 +34,18 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 
+## A case that awaits is a coroutine: calling it without `await` lets the next case run while
+## the previous one is still suspended mid-frame. `_case_install()` is the one that awaits (it
+## drops the world and checks what the tools say about a dead one), so without the `await` the
+## other cases - and the cleanup at the end - ran first, freed the mode that `_case_install()`
+## was about to resume into, and the resume hit a freed instance.
 func _run() -> void:
 	Harness.stage = "gate"
 	_case_gate()
 	Harness.stage = "install refusal"
 	_disable_then_clean()
 	Harness.stage = "install and idle"
-	_case_install()
+	await _case_install()
 	Harness.stage = "panel and pages"
 	_case_panel()
 	Harness.stage = "keys"
