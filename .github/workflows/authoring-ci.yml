@@ -98,8 +98,8 @@ jobs:
               # and every later "Failed to compile depended scripts" is the cascade from it. A
               # failed step keeps only its last few annotations, so reporting a tail hides the
               # cause; report the named line (and the failure verdict) instead.
-              { grep -m 6 -E 'res://[^ ]+\.gd:[0-9]+' "$log" || true
-                grep -m 3 -E '^FAIL:|TEST FAILURE|ObjectDB instances leaked' "$log" || true
+              { grep -m 6 -E '^FAIL:|ERROR:|TEST FAILURE|ObjectDB instances leaked|res://[^ ]+\.gd:[0-9]+' "$log" || true
+                grep -m 4 -E "SCRIPT ERROR|Parse Error" "$log" || true
               } | cut -c1-600 |
                 while IFS= read -r failure; do printf '::error title=Debug Mode %s::%s\n' "$name" "$failure"; done || true
               exit 1
