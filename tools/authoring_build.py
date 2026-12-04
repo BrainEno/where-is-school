@@ -33,6 +33,9 @@ SCRIPTS = frozenset(AUTHOR_DIR + name + ".gd" for name in (
     # Placement gate for the paused inline text (#395): preloaded by live_editor the
     # same way, so it travels with the pack or the editor cannot lay out its form.
     "inline_layout",
+    # The paused form's toolbar and body builder (#395 follow-up): preloaded by
+    # live_editor, so a pack without it would carry an editor with no controls.
+    "live_editor_chrome",
 ))
 PACK_PATHS = frozenset("res://" + path.removesuffix(".gd") + suffix for path in SCRIPTS
                        for suffix in (".gd", ".gdc", ".gd.remap"))
