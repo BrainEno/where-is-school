@@ -1,0 +1,138 @@
+extends CanvasLayer
+## The Debug Mode main panel: one column of sections, each owned by its module, so no
+## single script has to know how every tool works. Sections that do not exist yet say
+## so - an honest "not implemented, phase X" row, never a button that pretends. The
+## panel sits top-right on its own layer, eats clicks only on itself, and the game
+## keeps running underneath (it never pauses anything).
+
+signal shutdown_requested
+signal overlay_toggled(shown: bool)
+
+const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
+const Entry := preload("res://scripts/ui/debug_entry.gd")
+
+var _root: PanelContainer
+var _editor_status: Label
+
+
+func _ready() -> void:
+	name = "DebugPanel"
+	layer = 42
+	visible = false
+	_root = PanelContainer.new()
+	_root.name = "PanelBox"
+	_root.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_root.offset_left = -392
+	_root.offset_right = -12
+	_root.offset_top = 12
+	_root.offset_bottom = 12
+	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_root)
+	var column := VBoxContainer.new()
+	_root.add_child(column)
+	_header(column)
+	_story_editor_section(column)
+	_overlay_section(column)
+	_hotkey_section(column)
+	_todo_section(column)
+	_shutdown_row(column)
+	visibility_changed.connect(_refresh_editor_status)
+
+
+func _header(column: VBoxContainer) -> void:
+	var title := Label.new()
+	title.text = "开发者调试模式"
+	title.add_theme_color_override(&"font_color", Color(1.0, 0.85, 0.4))
+	column.add_child(title)
+	var hint := Label.new()
+	hint.text = "F10 收起/展开 · 只在开发构建生效"
+	hint.add_theme_font_size_override(&"font_size", 13)
+	column.add_child(hint)
+	column.add_child(HSeparator.new())
+
+
+func _story_editor_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("剧情编辑器（Live Story Editor）"))
+	_editor_status = Label.new()
+	_editor_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_editor_status)
+	var button := Button.new()
+	button.text = "切换剧情编辑器（与 F9 同效）"
+	button.pressed.connect(_toggle_story_editor)
+	column.add_child(button)
+	column.add_child(HSeparator.new())
+
+
+func _overlay_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("游戏内信息条"))
+	var toggle := CheckButton.new()
+	toggle.text = "显示场景 / 房间 / 对白节点 / 帧率"
+	toggle.toggled.connect(func(shown: bool) -> void: overlay_toggled.emit(shown))
+	column.add_child(toggle)
+	column.add_child(HSeparator.new())
+
+
+func _hotkey_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("快捷键"))
+	var keys := Label.new()
+	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keys.text = (
+		"面板 F10 · 剧情编辑 F9 · 全屏/语言 F11\n"
+		+ "截图 %s · 标记 %s · 性能 %s · 录制 %s（后四项未实现）"
+		% [
+			Entry._key_name(Entry.key_for(&"screenshot")),
+			Entry._key_name(Entry.key_for(&"mark")),
+			Entry._key_name(Entry.key_for(&"perf")),
+			Entry._key_name(Entry.key_for(&"record")),
+		]
+	)
+	column.add_child(keys)
+	column.add_child(HSeparator.new())
+
+
+func _todo_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("尚未实现（按阶段交付）"))
+	var todo := Label.new()
+	todo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	todo.add_theme_font_size_override(&"font_size", 13)
+	todo.text = (
+		"截图与问题标记（Phase C）· 性能监视（Phase D）· 世界检视与术语表（Phase E）\n"
+		+ "场景导航与调试传送（Phase F）· 游戏录制（Phase G）。按键位与分区已预留，实现随后续 PR。"
+	)
+	column.add_child(todo)
+
+
+func _shutdown_row(column: VBoxContainer) -> void:
+	var close := Button.new()
+	close.text = "关闭调试模式"
+	close.pressed.connect(func() -> void: shutdown_requested.emit())
+	column.add_child(close)
+
+
+func _section_title(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override(&"font_color", Color(0.65, 0.85, 1.0))
+	return label
+
+
+func _toggle_story_editor() -> void:
+	var report: Dictionary = StoryEditorEntry.toggle(get_tree().root)
+	_refresh_editor_status()
+	if not bool(report.get("changed", false)) and not String(report.get("step", "")).is_empty():
+		push_warning("DebugMode: F9 could not store the switch (%s)" % String(report["step"]))
+
+
+func _refresh_editor_status() -> void:
+	if _editor_status == null:
+		return
+	var settings := get_tree().root.get_node_or_null(^"Settings")
+	var on := (
+		settings != null
+		and settings.has_method("is_story_editor_enabled")
+		and bool(settings.call("is_story_editor_enabled"))
+	)
+	_editor_status.text = (
+		"当前状态：%s（面板关闭时 F9 仍可用）"
+		% ["开" if on else "关"]
+	)
