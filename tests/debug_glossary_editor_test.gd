@@ -149,8 +149,11 @@ func _case_inspection_edit() -> void:
 	_check(not key.is_empty(), "no inspection title to edit")
 	if key.is_empty():
 		return
-	var parts := key.split(":")
-	var id := parts[2]
+	# Declared, not inferred, on purpose: a key's third segment indexes into a value whose
+	# type the engine can state at compile time (`split()` returns a PackedStringArray), but
+	# this file has to compile before any of it runs, and an explicit type cannot drift.
+	var parts: PackedStringArray = key.split(":")
+	var id: String = parts[2]
 	var shipped_title := _editor.shipped(key, LOCALE)
 	var before := _library.get_inspection(StringName(id))
 	_check(before != null, "the library has no inspection %s" % id)
