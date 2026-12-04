@@ -4,10 +4,10 @@ extends RefCounted
 ## exports a patch under user:// and applies it to a working tree outside the game.
 
 const PATCH_DIRECTORY := "user://debug_mode/locale_patch"
-const PATCH_PATH := PATCH_DIRECTORY + "/current.json"
 const FORMAT_VERSION := 1
 
 var _overrides: Dictionary = {}
+var _patch_path := ""
 var last_error := ""
 
 
@@ -163,15 +163,25 @@ func render_patch() -> Dictionary:
 
 
 func patch_path() -> String:
-	return PATCH_PATH
+	if _patch_path.is_empty():
+		var stem := "locale_patch_%d_%d" % [
+			int(Time.get_unix_time_from_system()), Time.get_ticks_usec()
+		]
+		_patch_path = "%s/%s.json" % [PATCH_DIRECTORY, stem]
+		var suffix := 1
+		while FileAccess.file_exists(_patch_path):
+			_patch_path = "%s/%s_%d.json" % [PATCH_DIRECTORY, stem, suffix]
+			suffix += 1
+	return _patch_path
 
 
-## Writes one cumulative patch atomically with a same-directory temporary file and backup.
-## An empty overlay removes the stale patch so the file never suggests old edits are current.
+## Writes this session's cumulative patch atomically with a same-directory temporary file and backup.
+## An empty overlay removes only this session's patch, never another session's pending edits.
 func save_patch() -> String:
 	last_error = ""
+	var target_path := patch_path()
 	var absolute_dir := ProjectSettings.globalize_path(PATCH_DIRECTORY)
-	var absolute_target := ProjectSettings.globalize_path(PATCH_PATH)
+	var absolute_target := ProjectSettings.globalize_path(target_path)
 	var absolute_temp := absolute_target + ".tmp"
 	var absolute_backup := absolute_target + ".bak"
 	var make_error := DirAccess.make_dir_recursive_absolute(absolute_dir)
@@ -219,4 +229,4 @@ func save_patch() -> String:
 		var cleanup_error := DirAccess.remove_absolute(absolute_backup)
 		if cleanup_error != OK:
 			push_warning("DebugGlossaryOverlay: old patch backup remains at %s" % absolute_backup)
-	return PATCH_PATH
+	return target_path
