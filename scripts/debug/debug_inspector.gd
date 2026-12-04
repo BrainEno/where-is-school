@@ -215,39 +215,42 @@ func _prompt_provenance(item: Interactable) -> Array[String]:
 	var problems: Array[String] = []
 	var current := L10n.current
 	var other := L10n.other_locale()
-	var override_key := item.get_prompt_override()
+	var override_key := String(item.get_prompt_override())
 	var prompt_key := String(item.prompt_key)
 	var inspection_id := String(item.inspection_id)
 
-	if not override_key.is_empty():
+	if not override_key.is_empty() and L10n.has_key(override_key, current):
 		lines.append("提示来源（source）: get_prompt_override() → L10n")
-		lines.append("实际读取的本地化键: %s" % String(override_key))
-		if not L10n.has_key(override_key, current):
-			problems.append("%s 中找不到覆盖键「%s」。" % [current, String(override_key)])
+		lines.append("实际读取的本地化键: %s" % override_key)
 		if not L10n.has_key(override_key, other):
-			problems.append("%s 中找不到覆盖键「%s」。" % [other, String(override_key)])
-	elif not inspection_id.is_empty():
-		lines.append(
-			"提示来源（source）: inspection_id → InspectionLibrary.prompt；空值时继续回退"
-		)
-		lines.append("检视条目 ID: %s" % inspection_id)
-		if not prompt_key.is_empty():
-			lines.append("备用本地化键: %s" % prompt_key)
-			if not L10n.has_key(prompt_key, current):
-				problems.append("%s 中找不到备用键「%s」。" % [current, prompt_key])
-			if not L10n.has_key(prompt_key, other):
-				problems.append("%s 中找不到备用键「%s」。" % [other, prompt_key])
+			problems.append("%s 中找不到覆盖键「%s」。" % [other, override_key])
 	else:
-		if not prompt_key.is_empty():
-			lines.append("提示来源（source）: prompt_key → L10n")
-			lines.append("实际读取的本地化键: %s" % prompt_key)
-			if not L10n.has_key(prompt_key, current):
-				problems.append("%s 中找不到本地化键「%s」。" % [current, prompt_key])
-			if not L10n.has_key(prompt_key, other):
-				problems.append("%s 中找不到本地化键「%s」。" % [other, prompt_key])
+		if not override_key.is_empty():
+			problems.append("%s 中找不到覆盖键「%s」，将继续使用后备提示。" % [
+				current, override_key
+			])
+		if not inspection_id.is_empty():
+			lines.append(
+				"提示来源链（source）: inspection.prompt → prompt_key → prompt_text"
+			)
+			lines.append("检视条目 ID: %s" % inspection_id)
+			if not prompt_key.is_empty():
+				lines.append("后备本地化键: %s" % prompt_key)
+				if not L10n.has_key(prompt_key, current):
+					problems.append("%s 中找不到后备键「%s」。" % [current, prompt_key])
+				if not L10n.has_key(prompt_key, other):
+					problems.append("%s 中找不到后备键「%s」。" % [other, prompt_key])
 		else:
-			lines.append("提示来源（source）: prompt_text（固定字面量，不来自术语表）")
-			problems.append("提示文本是固定字面量；切换语言不会自动翻译它。")
+			if not prompt_key.is_empty():
+				lines.append("提示来源（source）: prompt_key → L10n")
+				lines.append("实际读取的本地化键: %s" % prompt_key)
+				if not L10n.has_key(prompt_key, current):
+					problems.append("%s 中找不到本地化键「%s」。" % [current, prompt_key])
+				if not L10n.has_key(prompt_key, other):
+					problems.append("%s 中找不到本地化键「%s」。" % [other, prompt_key])
+			else:
+				lines.append("提示来源（source）: prompt_text（固定字面量，不来自术语表）")
+				problems.append("提示文本是固定字面量；切换语言不会自动翻译它。")
 
 	if String(item.interact_id).is_empty():
 		problems.append("缺少 interact_id；问题报告只能依赖可能变化的节点名。")
