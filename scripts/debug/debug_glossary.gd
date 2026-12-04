@@ -259,11 +259,11 @@ func _save_overlay_edits(edits: Dictionary) -> void:
 	_undo_button.disabled = false
 	_reload_live_tables()
 	if patch_path.is_empty():
-		_status.text = "本次改动已撤销；修改文件文件已清除。"
+		_status.text = "本次改动已撤销；已清除这次生成的文件。"
 	else:
 		var absolute_patch_path := ProjectSettings.globalize_path(patch_path)
 		_status.text = (
-			"已应用于本次运行。修改文件文件：%s\n"
+			"本次运行已生效。修改记录：%s\n"
 			+ "复制到项目目录工作树后运行：python3 tools/authoring/apply_locale_patch.py \"%s\""
 			+ "；先预检，确认后追加 --write。"
 		) % [absolute_patch_path, absolute_patch_path]
@@ -282,7 +282,7 @@ func _undo_overlay_edits() -> void:
 	if patch_path.is_empty() and not error_text.is_empty():
 		_overlay.call("restore", current)
 		L10n.set_overlay(_overlay)
-		_status.text = "撤销失败，修改文件文件未更新：%s" % error_text
+		_status.text = "撤销失败，修改记录未更新：%s" % error_text
 		return
 	_overlay_undo_snapshot.clear()
 	_has_overlay_undo = false
