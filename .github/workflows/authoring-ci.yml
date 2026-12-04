@@ -17,6 +17,8 @@ on:
       - 'tools/macos/ios/authoring/**'
       - 'tests/authoring_*'
       - 'tests/story_editor_*'
+      - 'tests/debug_*'
+      - 'scripts/debug/**'
       - 'tests/mobile_pack_boot.gd'
   pull_request:
     paths:
@@ -42,6 +44,8 @@ on:
       - 'tools/macos/ios/**'
       - 'tests/authoring_*'
       - 'tests/story_editor_*'
+      - 'tests/debug_*'
+      - 'scripts/debug/**'
       - 'tests/mobile_pack_boot.gd'
 
 permissions:
