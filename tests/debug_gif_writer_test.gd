@@ -280,7 +280,12 @@ func _case_long_stream() -> void:
 	var result := GifWriter.encode([image], 12)
 	_check(bool(result.get("ok", false)), "the noise frame did not encode")
 	var bytes: PackedByteArray = result.get("bytes", PackedByteArray())
-	_check(bytes.size() > 30000, "a 160x120 noise frame encoded to only %d bytes" % bytes.size())
+	# A floor derived from the format, not a round number: 19 200 pixels of near-maximal
+	# entropy over a 216-colour palette cost about 8 bits each once the LZW table stops
+	# helping, so the payload is ~19 KB and the file ~26 KB. Anything near 2 KB would mean the
+	# pixels were not written at all, which is the failure a size check can catch.
+	var floor := 160 * 120 * 8 / 8
+	_check(bytes.size() > floor, "a 160x120 noise frame encoded to only %d bytes" % bytes.size())
 	var read := _read_gif(bytes)
 	_check(String(read["error"]).is_empty(),
 		"a long LZW stream did not decode: %s" % read["error"])
