@@ -129,14 +129,14 @@ class Refusals(unittest.TestCase):
 class SurgicalReplacement(unittest.TestCase):
     def test_only_the_named_line_changes(self):
         original = (
-            '{\\n'
-            '  "format_version": 1,\\n'
-            '  "locale": "zh-CN",\\n'
-            '  "strings": {\\n'
-            '    "place.room": "旧名字",\\n'
-            '    "ui.keep": "不应改变",\\n'
-            '  }\\n'
-            '}\\n'
+            '{\n'
+            '  "format_version": 1,\n'
+            '  "locale": "zh-CN",\n'
+            '  "strings": {\n'
+            '    "place.room": "旧名字",\n'
+            '    "ui.keep": "不应改变",\n'
+            '  }\n'
+            '}\n'
         )
         updated = patch_tool.render_locale_values(
             original, {"place.room": "新名字"}, "zh-CN"
