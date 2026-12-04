@@ -244,7 +244,9 @@ static func _prefix(kind: String) -> String:
 static func _safe(value: String, fallback: String) -> String:
 	var letters := ""
 	for index in value.length():
-		var character := value[index]
+		# Declared: indexing a String yields a String, but the inference form of this
+		# expression is rejected by the compiler's "inferred from a Variant" rule.
+		var character: String = value[index]
 		if character in "-_. " or character.is_valid_identifier() or _is_ascii_alnum(character):
 			letters += "-" if character == " " else character
 	if letters.strip_edges().is_empty():

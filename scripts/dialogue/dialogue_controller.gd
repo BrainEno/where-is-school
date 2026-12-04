@@ -415,17 +415,10 @@ func get_interact_prompt(interactable: Interactable) -> String:
 	return interactable.get_prompt()
 
 
-## Re-renders what this controller is showing after a developer changed the text it was built
-## from - the glossary editor's entry point (#395 Developer Debug Mode). Unlike
-## `apply_locale()` this changes no language and no data: it asks the same presenters that
-## already render a line to render it again from the (now overridden) libraries.
-##
-## * a conversation: the line on screen is re-read and the panel redraws it; the cursor, the
-##   resolved check and the choices are untouched, exactly like a live edit's refresh;
-## * an inspection: the title, prompt and body are rebuilt from the library, with no effect
-##   applied a second time and nothing recorded again.
-##
-## Returns false when there is nothing on screen to redraw, which is an answer, not a failure.
+## Re-renders what is on screen after a developer edited the text behind it (Developer Debug
+## Mode's glossary, #395). Unlike `apply_locale()` it changes no language and no data: the same
+## presenters render again from the now-overridden libraries, with no effect applied and nothing
+## recorded. False means there was nothing on screen to redraw - an answer, not a failure.
 func refresh_author_text() -> bool:
 	if _mode == Mode.CONVERSATION and _runtime != null and _runtime.is_active():
 		if _panel == null:
@@ -433,7 +426,6 @@ func refresh_author_text() -> bool:
 		var line := _runtime.get_current_line()
 		_current_line = line
 		_panel.update_author_body(String(line.get("text", "")))
-		author_line_refreshed.emit()
 		return true
 	if _mode == Mode.INSPECTION and not String(_active_inspection_id).is_empty():
 		_refresh_inspection_text()
