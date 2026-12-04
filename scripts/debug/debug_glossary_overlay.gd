@@ -33,7 +33,7 @@ func set_text(key: String, values: Variant) -> bool:
 		last_error = "未知的术语 Key：%s" % key
 		return false
 	if not values is Dictionary:
-		last_error = "新的名称必须是 {语言: 文本} 的形式。"
+		last_error = "新的名称需要是 {语言: 文本} 的形式。"
 		return false
 	var incoming: Dictionary = {}
 	for raw_locale: Variant in (values as Dictionary).keys():
@@ -50,7 +50,7 @@ func set_text(key: String, values: Variant) -> bool:
 			last_error = "「%s」在 %s 里不能是空的。" % [key, locale]
 			return false
 		if _placeholders(text) != _placeholders(L10n.base_t_for(key, locale)):
-			last_error = "「%s」的 %s 占位符与原文不一致。" % [key, locale]
+			last_error = "「%s」的 %s 占位符与原文不相符。" % [key, locale]
 			return false
 		incoming[locale] = text
 	if incoming.is_empty():
@@ -85,7 +85,7 @@ func _audit(candidate: Dictionary) -> String:
 			if text.is_empty():
 				return "「%s」在 %s 里不能是空的。" % [name, locale]
 			if _placeholders(text) != _placeholders(L10n.base_t_for(name, locale)):
-				return "「%s」的 %s 占位符与原文不一致。" % [name, locale]
+				return "「%s」的 %s 占位符与原文不相符。" % [name, locale]
 		if not _is_name_key(name):
 			continue
 		for locale: String in L10n.available_locales():
@@ -186,20 +186,20 @@ func save_patch() -> String:
 	var absolute_backup := absolute_target + ".bak"
 	var make_error := DirAccess.make_dir_recursive_absolute(absolute_dir)
 	if make_error != OK and not DirAccess.dir_exists_absolute(absolute_dir):
-		last_error = "无法创建补丁目录：%s（%s）" % [PATCH_DIRECTORY, error_string(make_error)]
+		last_error = "无法创建修改文件目录：%s（%s）" % [PATCH_DIRECTORY, error_string(make_error)]
 		return ""
 	if _overrides.is_empty():
 		if FileAccess.file_exists(absolute_target):
 			var remove_error := DirAccess.remove_absolute(absolute_target)
 			if remove_error != OK:
-				last_error = "无法清除已撤销的补丁：%s" % error_string(remove_error)
+				last_error = "无法清除已撤销的修改文件：%s" % error_string(remove_error)
 				return ""
 		return ""
 	if FileAccess.file_exists(absolute_temp):
 		DirAccess.remove_absolute(absolute_temp)
 	var file := FileAccess.open(absolute_temp, FileAccess.WRITE)
 	if file == null:
-		last_error = "无法写入补丁临时文件：%s" % error_string(FileAccess.get_open_error())
+		last_error = "无法写入修改文件临时文件：%s" % error_string(FileAccess.get_open_error())
 		return ""
 	file.store_string(JSON.stringify(render_patch(), "\t", false))
 	file.flush()
@@ -207,7 +207,7 @@ func save_patch() -> String:
 	file.close()
 	if write_error != OK:
 		DirAccess.remove_absolute(absolute_temp)
-		last_error = "补丁写入不完整：%s" % error_string(write_error)
+		last_error = "修改文件写入不完整：%s" % error_string(write_error)
 		return ""
 	var had_target := FileAccess.file_exists(absolute_target)
 	if FileAccess.file_exists(absolute_backup):
@@ -216,14 +216,14 @@ func save_patch() -> String:
 		var backup_error := DirAccess.rename_absolute(absolute_target, absolute_backup)
 		if backup_error != OK:
 			DirAccess.remove_absolute(absolute_temp)
-			last_error = "无法备份旧补丁：%s" % error_string(backup_error)
+			last_error = "无法副本旧修改文件：%s" % error_string(backup_error)
 			return ""
 	var publish_error := DirAccess.rename_absolute(absolute_temp, absolute_target)
 	if publish_error != OK:
 		if had_target:
 			DirAccess.rename_absolute(absolute_backup, absolute_target)
 		DirAccess.remove_absolute(absolute_temp)
-		last_error = "无法发布新补丁：%s" % error_string(publish_error)
+		last_error = "无法发布新修改文件：%s" % error_string(publish_error)
 		return ""
 	if had_target:
 		var cleanup_error := DirAccess.remove_absolute(absolute_backup)
