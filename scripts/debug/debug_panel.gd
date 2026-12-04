@@ -7,12 +7,17 @@ extends CanvasLayer
 
 signal shutdown_requested
 signal overlay_toggled(shown: bool)
+signal screenshot_requested
+signal mark_requested
 
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
 var _root: PanelContainer
 var _editor_status: Label
+var _shot_includes_overlay: bool = false
+var _description: LineEdit
+var _result: Label
 
 
 func _ready() -> void:
@@ -33,10 +38,28 @@ func _ready() -> void:
 	_header(column)
 	_story_editor_section(column)
 	_overlay_section(column)
+	_evidence_section(column)
 	_hotkey_section(column)
 	_todo_section(column)
 	_shutdown_row(column)
 	visibility_changed.connect(_refresh_editor_status)
+
+
+## Whether a screenshot or issue mark should include the information strip. Off by
+## default: the picture is the game frame, not the tool drawn over it.
+func wants_overlay_in_shot() -> bool:
+	return _shot_includes_overlay
+
+
+## The description typed for the next issue mark (may be empty).
+func issue_description() -> String:
+	return _description.text.strip_edges() if _description != null else ""
+
+
+## Where the last screenshot or issue mark landed, or why it failed.
+func show_result(text: String) -> void:
+	if _result != null:
+		_result.text = text
 
 
 func _header(column: VBoxContainer) -> void:
@@ -72,13 +95,42 @@ func _overlay_section(column: VBoxContainer) -> void:
 	column.add_child(HSeparator.new())
 
 
+func _evidence_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("截图与问题标记"))
+	var include := CheckButton.new()
+	include.text = "截图包含信息条（默认不含）"
+	include.toggled.connect(func(shown: bool) -> void: _shot_includes_overlay = shown)
+	column.add_child(include)
+	var row := HBoxContainer.new()
+	var shot := Button.new()
+	shot.text = "截图（%s）" % Entry._key_name(Entry.key_for(&"screenshot"))
+	shot.pressed.connect(func() -> void: screenshot_requested.emit())
+	row.add_child(shot)
+	var mark := Button.new()
+	mark.text = "标记问题（%s）" % Entry._key_name(Entry.key_for(&"mark"))
+	mark.pressed.connect(func() -> void: mark_requested.emit())
+	row.add_child(mark)
+	column.add_child(row)
+	_description = LineEdit.new()
+	_description.name = "IssueDescription"
+	_description.placeholder_text = "问题描述（可选，写入 issue.json）"
+	column.add_child(_description)
+	_result = Label.new()
+	_result.name = "EvidenceResult"
+	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_result.add_theme_font_size_override(&"font_size", 13)
+	_result.text = "尚未截图"
+	column.add_child(_result)
+	column.add_child(HSeparator.new())
+
+
 func _hotkey_section(column: VBoxContainer) -> void:
 	column.add_child(_section_title("快捷键"))
 	var keys := Label.new()
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.text = (
 		"面板 F10 · 剧情编辑 F9 · 全屏/语言 F11\n"
-		+ "截图 %s · 标记 %s · 性能 %s · 录制 %s（后四项未实现）"
+		+ "截图 %s · 标记 %s · 性能 %s · 录制 %s（后两项未实现，调试模式开启后生效）"
 		% [
 			Entry._key_name(Entry.key_for(&"screenshot")),
 			Entry._key_name(Entry.key_for(&"mark")),
@@ -96,7 +148,7 @@ func _todo_section(column: VBoxContainer) -> void:
 	todo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	todo.add_theme_font_size_override(&"font_size", 13)
 	todo.text = (
-		"截图与问题标记（Phase C）· 性能监视（Phase D）· 世界检视与术语表（Phase E）\n"
+		"性能监视（Phase D）· 世界检视与术语表（Phase E）\n"
 		+ "场景导航与调试传送（Phase F）· 游戏录制（Phase G）。按键位与分区已预留，实现随后续 PR。"
 	)
 	column.add_child(todo)

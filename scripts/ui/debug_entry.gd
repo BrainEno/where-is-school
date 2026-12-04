@@ -145,19 +145,38 @@ static func _key_name(value: int) -> String:
 ## keys and the tool they open stay in this file. A run that may not answer the key
 ## changes nothing and claims no press - inert inside a player's package.
 static func handle_shortcut_input(host: Node, event: InputEvent) -> void:
-	if not hotkey_pressed(event, &"panel") or not host.is_inside_tree():
+	if not host.is_inside_tree():
 		return
-	var root := host.get_tree().root
-	if not hotkey_allowed(root):
+	if hotkey_pressed(event, &"panel"):
+		var root := host.get_tree().root
+		if not hotkey_allowed(root):
+			return
+		host.get_viewport().set_input_as_handled()
+		var manager := installed(root)
+		if manager == null:
+			manager = _install(root)
+			if manager != null:
+				manager.call("show_panel")
+			return
+		manager.call("toggle_panel")
 		return
-	host.get_viewport().set_input_as_handled()
-	var manager := installed(root)
-	if manager == null:
-		manager = _install(root)
-		if manager != null:
-			manager.call("show_panel")
+	# The phase keys (F12 screenshot, F7 mark, F6 perf, F5 record) act only while the
+	# mode is installed - F10 is the door - and only in the window that may answer F10.
+	var phase_root := host.get_tree().root
+	if not hotkey_allowed(phase_root):
 		return
-	manager.call("toggle_panel")
+	var installed_manager := installed(phase_root)
+	if installed_manager == null:
+		return
+	for action: Variant in DEFAULT_KEYS:
+		var action_name := StringName(action)
+		if action_name == &"panel":
+			continue
+		if not hotkey_pressed(event, action_name):
+			continue
+		if bool(installed_manager.call("handle_hotkey", action_name)):
+			host.get_viewport().set_input_as_handled()
+		return
 
 
 ## The panel's 「关闭调试模式」: take everything down. F10 installs it again; nothing
