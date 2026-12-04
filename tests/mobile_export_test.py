@@ -43,6 +43,23 @@ class MobileExportTest(unittest.TestCase):
                     self.assertIn(f"assets/models/classroom/{model}.glb", excluded)
                 self.assertNotIn("assets/models/classroom/*", excluded, "Keep the used classroom models")
 
+    def test_only_the_developer_pack_carries_the_debug_scripts(self) -> None:
+        """A player's build must not carry the author's screenshot and recording tools.
+
+        `verify_build` refuses any `res://scripts/debug/` entry that is not on a pack's
+        explicit allow-list, but the refusal is only useful if the preset really excludes
+        the directory - the iOS authoring pack shipped all 48 files until iOS was added to
+        the list, which is why this asserts the rule over the presets themselves.
+        """
+        for name, preset in export_presets.parse(self.presets).items():
+            excluded = {item.strip() for item in preset.exclude_filter.split(",")}
+            with self.subTest(preset=name):
+                if name == "Windows Dev":
+                    self.assertNotIn("scripts/debug/*", excluded,
+                                     "The Windows developer pack is the one that carries Debug Mode")
+                else:
+                    self.assertIn("scripts/debug/*", excluded)
+
     def test_ios_settings_quote_team_and_build_exactly_once(self) -> None:
         configured = export_mobile.configure(self.presets, "iOS", {
             "application/app_store_team_id": export_mobile.UNSIGNED_TEAM,
