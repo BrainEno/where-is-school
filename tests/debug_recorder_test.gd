@@ -180,7 +180,11 @@ func _case_take_files() -> void:
 			_check(image != null and image.get_width() == 8 and image.get_height() == 6,
 				"%s did not read back as an 8x6 image" % still)
 			if image != null:
-				var expected := [Color(0.9, 0.1, 0.1), Color(0.1, 0.9, 0.1), Color(0.1, 0.1, 0.9)][index]
+				# The literal is typed so indexing it yields a `Color`, not a `Variant`: `:=`
+				# cannot infer from an untyped array's element and the script fails to compile.
+				var colours: Array[Color] = [Color(0.9, 0.1, 0.1), Color(0.1, 0.9, 0.1),
+					Color(0.1, 0.1, 0.9)]
+				var expected: Color = colours[index]
 				var quantised := GifWriter.indices_to_image(
 					GifWriter.quantise(_frame(expected)), 8, 6
 				).get_pixel(0, 0)
