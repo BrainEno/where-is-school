@@ -49,6 +49,7 @@ const LOOK_GREEN := Color(0.55, 0.92, 0.5, 1.0)
 ## The bright fact text of the debug strips - the information line and the performance
 ## monitor - near-white over the live scene, with each strip's own shadow for contrast.
 const DEBUG_STRIP := Color(0.95, 0.95, 0.9, 0.95)
+const DEBUG_TITLE := Color(1.0, 0.85, 0.4)
 
 ## Entry text on a page, and the brighter, warmer white it turns when selected.
 const PAGE_TEXT := Color(0.86, 0.835, 0.776, 0.94)

@@ -1,0 +1,373 @@
+extends CanvasLayer
+## The glossary (Phase E): a runtime editor for the localization string table that
+## the game actually ships with - data/locale/<locale>.json - never a player save.
+## One key is shown with its value in every language at once, each value edited on
+## its own line, saved by a surgical single-line rewrite that keeps the file's
+## order and formatting, staged through temp files so a failed write leaves every
+## file untouched, with an honest on-screen error when the write fails and one-step
+## undo that restores the previous values. The default data root is the real
+## res://data/locale; tests inject their own root so the repository's files are
+## never touched by a mutating test.
+
+const STATUS_HINT := "选一个键开始编辑；保存只写 data/locale，不碰玩家存档。"
+
+var _root: String = ""
+var _panel: PanelContainer
+var _search: LineEdit
+var _list: ItemList
+var _editors: VBoxContainer
+var _undo_button: Button
+var _status: Label
+var _locales: Array[String] = []
+var _keys: Array[String] = []
+var _tables: Dictionary = {}
+var _current_key: String = ""
+var _original: Dictionary = {}
+var _undo_snapshot: Dictionary = {}
+
+
+## Tests point this at a private copy; production leaves it empty for res://data/locale.
+func set_data_root(path: String) -> void:
+	_root = path
+
+
+func _ready() -> void:
+	name = "DebugGlossary"
+	layer = 46
+	visible = false
+	_build_ui()
+	visibility_changed.connect(_on_visibility_changed)
+
+
+func set_shown(shown: bool) -> void:
+	visible = shown
+
+
+func toggle() -> void:
+	visible = not visible
+
+
+func is_shown() -> bool:
+	return visible
+
+
+func _on_visibility_changed() -> void:
+	if visible:
+		reload_model()
+		_status.text = STATUS_HINT
+		_select_key(_current_key)
+
+
+func _path_for(locale: String) -> String:
+	if _root.is_empty():
+		return L10n.table_path(locale)
+	return _root.path_join(locale + ".json")
+
+
+## Re-reads every locale file into the in-memory model and refreshes the key list.
+func reload_model() -> void:
+	_locales.clear()
+	_tables.clear()
+	var directory := DirAccess.open(_root if not _root.is_empty() else "res://data/locale")
+	if directory != null:
+		for file_name in directory.get_files():
+			if file_name.ends_with(".json"):
+				_locales.append(file_name.trim_suffix(".json"))
+	_locales.sort()
+	if _locales.is_empty():
+		_locales = [L10n.current]
+	for locale: String in _locales:
+		var parsed: Variant = _read_table(locale)
+		if parsed is Dictionary:
+			# The file is a document (format_version, locale, name, strings); the
+			# glossary edits the strings table inside it, never the wrapper.
+			var wrapper: Dictionary = parsed
+			var strings: Variant = wrapper.get("strings", {})
+			_tables[locale] = strings if strings is Dictionary else {}
+	var key_set := {}
+	for locale: String in _locales:
+		var table: Dictionary = _tables.get(locale, {})
+		for key: String in table:
+			key_set[key] = true
+	_keys.clear()
+	for key: String in key_set:
+		_keys.append(key)
+	_keys.sort()
+	_fill_list(_search.text)
+
+
+func _read_table(locale: String) -> Variant:
+	var path := _path_for(locale)
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+
+func get_value(key: String, locale: String) -> String:
+	if not _tables.has(locale):
+		return ""
+	var table: Dictionary = _tables[locale]
+	return String(table.get(key, ""))
+
+
+func has_value(key: String, locale: String) -> bool:
+	return _tables.has(locale) and (_tables[locale] as Dictionary).has(key)
+
+
+func _fill_list(filter: String) -> void:
+	var needle := filter.strip_edges().to_lower()
+	_list.clear()
+	for key: String in _keys:
+		if not needle.is_empty() and not (needle in key.to_lower()):
+			continue
+		var index := _list.add_item(key)
+		_list.set_item_metadata(index, key)
+
+
+func _on_item_selected(index: int) -> void:
+	_select_key(String(_list.get_item_metadata(index)))
+
+
+func _select_key(key: String) -> void:
+	_current_key = key
+	for child in _editors.get_children():
+		# Immediate free: rebuilt rows must never coexist with the old ones for a
+		# frame, or a caller holding the previous editor would touch a dead node.
+		child.free()
+	_original.clear()
+	if key.is_empty():
+		return
+	_original = {}
+	for locale: String in _locales:
+		var row := HBoxContainer.new()
+		var name_label := Label.new()
+		name_label.text = locale
+		name_label.custom_minimum_size = Vector2(70, 0)
+		row.add_child(name_label)
+		var editor := LineEdit.new()
+		editor.name = "Value_%s" % locale
+		editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		editor.text = get_value(key, locale)
+		if not has_value(key, locale):
+			editor.placeholder_text = "（此语言暂无此键）"
+		row.add_child(editor)
+		_editors.add_child(row)
+		_original[locale] = get_value(key, locale)
+	_undo_button.disabled = true
+
+
+func _collect_edits() -> Dictionary:
+	var edits := {}
+	for locale: String in _locales:
+		var editor: LineEdit = null
+		for row in _editors.get_children():
+			if row.get_child_count() >= 2 and String(row.get_child(0).text) == locale:
+				editor = row.get_child(1) as LineEdit
+		if editor != null:
+			var text: String = editor.text
+			if text != String(_original.get(locale, "")):
+				edits[locale] = text
+	return edits
+
+
+## Saves every changed language in one two-phase pass: stage every file first,
+## only then move them into place - so a failure in the second language cannot
+## leave the first one already changed.
+func save() -> void:
+	var edits := _collect_edits()
+	if edits.is_empty():
+		_status.text = "没有改动。"
+		return
+	var staged: Array[Dictionary] = []
+	for locale: String in edits:
+		var path := _path_for(locale)
+		var error := _stage_key(path, locale, String(edits[locale]))
+		if error != OK:
+			_discard_staged(staged)
+			_status.text = "保存失败（%s）：%s —— 文件未改动，编辑框保留你的输入，可重试。" % [
+				locale, error_name(error)
+			]
+			return
+		staged.append({"tmp": path + ".tmp", "path": path, "locale": locale})
+	for entry: Dictionary in staged:
+		var move_error := DirAccess.rename_absolute(entry["tmp"], entry["path"])
+		if move_error != OK:
+			_status.text = "保存失败（写入 %s）：%s —— 已停止，未完成的改动不落盘。" % [
+				entry["locale"], error_name(move_error)
+			]
+			return
+	_undo_snapshot = {}
+	for locale: String in _original:
+		_undo_snapshot[locale] = String(_original[locale])
+	reload_model()
+	_select_key(_current_key)
+	_undo_button.disabled = false
+	_status.text = "已保存 %d 个语言的「%s」。" % [edits.size(), _current_key]
+	_reload_live_tables()
+
+
+func _stage_key(path: String, locale: String, value: String) -> Error:
+	var text := _read_text(path)
+	if text.is_empty() and not FileAccess.file_exists(path):
+		return ERR_FILE_NOT_FOUND
+	var replaced := _replace_line(text, _current_key, value)
+	if replaced.is_empty():
+		return ERR_DOES_NOT_EXIST
+	var tmp := path + ".tmp"
+	var file := FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(replaced)
+	file.flush()
+	if file.get_error() != OK:
+		return file.get_error()
+	return OK
+
+
+func _discard_staged(staged: Array[Dictionary]) -> void:
+	for entry: Dictionary in staged:
+		if FileAccess.file_exists(entry["tmp"]):
+			DirAccess.remove_absolute(entry["tmp"])
+
+
+func _read_text(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	var file := FileAccess.open(path, FileAccess.READ)
+	return file.get_as_text() if file != null else ""
+
+
+## One line, one key: the line keeps its original indentation and position, only
+## the value is rewritten as JSON, so formatting, key order and every other line
+## stay byte-identical. A key this language does not have is refused rather than
+## silently appended - adding keys is an authoring decision, not a runtime one.
+func _replace_line(text: String, key: String, value: String) -> String:
+	var escaped := JSON.stringify(key)
+	var needle := escaped + ":"
+	var lines := text.split("\n")
+	for index in lines.size():
+		var line := lines[index]
+		var trimmed := line.strip_edges()
+		if trimmed.begins_with(needle):
+			var indent := line.substr(0, line.length() - trimmed.length())
+			var had_comma := trimmed.ends_with(",")
+			lines[index] = indent + escaped + ": " + JSON.stringify(value) + ("," if had_comma else "")
+			return "\n".join(lines)
+	return ""
+
+
+## Production reload: L10n re-reads the real tables and Loc tells the running game
+## to repaint. Injected (test) roots only refresh the in-memory model - the game's
+## real tables are deliberately left alone.
+func _reload_live_tables() -> void:
+	if _root.is_empty():
+		L10n.load_tables()
+		var loc := get_tree().root.get_node_or_null(^"Loc")
+		if loc != null:
+			loc.locale_changed.emit(L10n.current)
+
+
+func undo() -> void:
+	if _undo_snapshot.is_empty():
+		return
+	var restore := {}
+	for locale: String in _undo_snapshot:
+		if get_value(_current_key, locale) != String(_undo_snapshot[locale]):
+			restore[locale] = String(_undo_snapshot[locale])
+	if restore.is_empty():
+		_status.text = "没有可撤销的内容。"
+		return
+	for locale: String in restore:
+		var path := _path_for(locale)
+		var text := _read_text(path)
+		var replaced := _replace_line(text, _current_key, String(restore[locale]))
+		if replaced.is_empty():
+			_status.text = "撤销失败（%s 找不到该键）。" % locale
+			return
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file == null:
+			_status.text = "撤销失败（写入 %s）：%s" % [locale, error_name(FileAccess.get_open_error())]
+			return
+		file.store_string(replaced)
+	_undo_snapshot.clear()
+	_undo_button.disabled = true
+	reload_model()
+	_select_key(_current_key)
+	_status.text = "已撤销「%s」的改动。" % _current_key
+	_reload_live_tables()
+
+
+func error_name(code: Error) -> String:
+	return (
+		"写入被拒"
+		if code == ERR_FILE_CANT_OPEN
+		else "找不到文件" if code == ERR_FILE_NOT_FOUND else "键不存在" if code == ERR_DOES_NOT_EXIST else str(code)
+	)
+
+
+func _build_ui() -> void:
+	_panel = PanelContainer.new()
+	_panel.name = "GlossaryBox"
+	_panel.position = Vector2(12, 150)
+	_panel.custom_minimum_size = Vector2(560, 480)
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_panel)
+	var column := VBoxContainer.new()
+	_panel.add_child(column)
+
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var title := Label.new()
+	title.text = "术语表（data/locale 运行时编辑，非玩家存档）"
+	title.add_theme_color_override(&"font_color", Palette.DEBUG_TITLE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close := Button.new()
+	close.text = "关闭"
+	close.pressed.connect(func() -> void: set_shown(false))
+	header.add_child(close)
+
+	_search = LineEdit.new()
+	_search.name = "Search"
+	_search.placeholder_text = "搜索键名，如 place. / prompt. / journal."
+	_search.text_changed.connect(_fill_list)
+	column.add_child(_search)
+
+	var split := HBoxContainer.new()
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(split)
+
+	_list = ItemList.new()
+	_list.name = "KeyList"
+	_list.custom_minimum_size = Vector2(200, 0)
+	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.item_selected.connect(_on_item_selected)
+	split.add_child(_list)
+
+	_editors = VBoxContainer.new()
+	_editors.name = "Editors"
+	_editors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_editors.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_child(_editors)
+
+	var actions := HBoxContainer.new()
+	column.add_child(actions)
+	var save_button := Button.new()
+	save_button.text = "保存改动"
+	save_button.pressed.connect(save)
+	actions.add_child(save_button)
+	_undo_button = Button.new()
+	_undo_button.text = "撤销上次保存"
+	_undo_button.disabled = true
+	_undo_button.pressed.connect(undo)
+	actions.add_child(_undo_button)
+
+	_status = Label.new()
+	_status.name = "Status"
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.add_theme_font_size_override(&"font_size", 12)
+	column.add_child(_status)

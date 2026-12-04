@@ -9,12 +9,16 @@ const PanelScript := preload("res://scripts/debug/debug_panel.gd")
 const OverlayScript := preload("res://scripts/debug/debug_overlay.gd")
 const EvidenceScript := preload("res://scripts/debug/debug_evidence.gd")
 const PerfScript := preload("res://scripts/debug/debug_perf.gd")
+const InspectorScript := preload("res://scripts/debug/debug_inspector.gd")
+const GlossaryScript := preload("res://scripts/debug/debug_glossary.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
 var _panel: CanvasLayer
 var _overlay: CanvasLayer
 var _evidence: Node
 var _perf: CanvasLayer
+var _inspector: InspectorScript
+var _glossary: GlossaryScript
 
 
 func _ready() -> void:
@@ -25,12 +29,18 @@ func _ready() -> void:
 	add_child(_perf)
 	_evidence = EvidenceScript.new()
 	add_child(_evidence)
+	_inspector = InspectorScript.new()
+	add_child(_inspector)
+	_glossary = GlossaryScript.new()
+	add_child(_glossary)
 	_panel = PanelScript.new()
 	_panel.shutdown_requested.connect(_shutdown)
 	_panel.overlay_toggled.connect(func(shown: bool) -> void: _overlay.visible = shown)
 	_panel.perf_toggled.connect(func(shown: bool) -> void: _perf.call("set_shown", shown))
 	_panel.screenshot_requested.connect(_take_screenshot)
 	_panel.mark_requested.connect(_mark_issue)
+	_panel.inspector_requested.connect(func() -> void: _inspector.call("set_shown", true))
+	_panel.glossary_requested.connect(func() -> void: _glossary.call("set_shown", true))
 	add_child(_panel)
 
 
@@ -191,6 +201,10 @@ func prepare_shutdown() -> void:
 		_overlay.call("stop")
 	if is_instance_valid(_perf):
 		_perf.call("set_shown", false)
+	if is_instance_valid(_inspector):
+		_inspector.call("set_shown", false)
+	if is_instance_valid(_glossary):
+		_glossary.call("set_shown", false)
 	if is_instance_valid(_panel):
 		_panel.visible = false
 
