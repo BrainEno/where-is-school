@@ -146,7 +146,7 @@ func _refresh() -> void:
 		"FPS %d（引擎）\n"
 		+ "帧时间 采样 avg %.1f · min %.1f · max %.1f ms\n"
 		+ "处理 %.1f ms（引擎） · 物理 %.1f ms（引擎）\n"
-		+ "GPU 帧时间 —（引擎不提供，不猜）"
+		+ "GPU 帧时间 —（不可得：引擎不提供这个数，不猜）"
 	) % [
 		fps,
 		average,
