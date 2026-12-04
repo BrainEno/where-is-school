@@ -20,7 +20,7 @@ Exit codes: 0 = applied or would apply cleanly, 1 = refused (nothing written),
 
 Refusals, each with the reason, are: a key that does not exist in the table it names
 (a typo must not create a key no screen will ever read), a key that exists in one
-language only, a blank value, a value that still contains a `{placeholder}`, two keys
+language only, a blank value, a changed or removed `{placeholder}`, two keys
 that would read the same words in one language, and a patch whose declared keys and
 `strings` disagree.
 """
