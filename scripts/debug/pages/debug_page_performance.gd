@@ -145,7 +145,7 @@ func _draw_histogram() -> void:
 	var bar := rect.size.x / float(buckets.size())
 	for index in buckets.size():
 		var height := rect.size.y * float(buckets[index]) / float(peak)
-		var colour := Palette.LOOK_GREEN if index < 3 else Palette.WARN
+		var colour: Color = Palette.LOOK_GREEN if index < 3 else Palette.WARN
 		_histogram.draw_rect(
 			Rect2(Vector2(bar * index, rect.size.y - height), Vector2(maxf(bar - 1.0, 1.0), height)),
 			colour,

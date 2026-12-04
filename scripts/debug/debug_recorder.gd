@@ -416,7 +416,7 @@ func _write_take(report: Dictionary) -> Dictionary:
 	report["gif_encode_seconds"] = float(gif.get("seconds", 0.0))
 	if not bool(gif.get("ok", false)):
 		var gif_note := String(gif.get("note", "GIF 编码失败。"))
-		var note := gif_note if stills.is_empty() else gif_note + "（静帧已写出）"
+		var note: String = gif_note if stills.is_empty() else gif_note + "（静帧已写出）"
 		_write_report(report, note)
 		return {"ok": false, "note": note}
 	var bytes: PackedByteArray = gif["bytes"]

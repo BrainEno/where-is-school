@@ -171,7 +171,9 @@ func load_draft() -> bool:
 ## Every key this build can show, from both data sets, as rows a panel lists:
 ## `{key, kind, values, shown, shipped, edited, references}`.
 func entries(locale: String = "") -> Array[Dictionary]:
-	var language := locale if not locale.is_empty() else L10n.current
+	# Declared, not inferred: `L10n.current` is a static var read across a script boundary, which
+	# the compiler hands back as a Variant, and this whole file failed to compile behind it.
+	var language: String = locale if not locale.is_empty() else L10n.current
 	var out: Array[Dictionary] = []
 	for key: String in _all_keys():
 		var values := {}
@@ -193,7 +195,9 @@ func entries(locale: String = "") -> Array[Dictionary]:
 ## The string a key currently shows in `locale`: the draft if there is one, else the shipped
 ## text. Empty for a key that does not exist.
 func text(key: String, locale: String = "") -> String:
-	var language := locale if not locale.is_empty() else L10n.current
+	# Declared, not inferred: `L10n.current` is a static var read across a script boundary, which
+	# the compiler hands back as a Variant, and this whole file failed to compile behind it.
+	var language: String = locale if not locale.is_empty() else L10n.current
 	var override := _override(key, language)
 	return override if override != null else _shipped(key, language)
 

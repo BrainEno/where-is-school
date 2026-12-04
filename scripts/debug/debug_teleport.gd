@@ -61,7 +61,7 @@ func jump(world: Node, location_id: StringName, spawn_id: StringName = &"") -> D
 		return _refuse("unknown", "locations.json 里没有这个房间。")
 	if not ResourceLoader.exists(entry.scene):
 		return _refuse("bad_scene", "场景文件不存在：%s" % entry.scene)
-	var target_spawn := spawn_id if not spawn_id.is_empty() else entry.spawn
+	var target_spawn: StringName = spawn_id if not spawn_id.is_empty() else entry.spawn
 	var previous := {
 		"location_id": host.get_current().location_id if host.get_current() != null else &"",
 		"position": player.global_position,
@@ -79,7 +79,7 @@ func jump(world: Node, location_id: StringName, spawn_id: StringName = &"") -> D
 			]
 		)
 	var entered := host.get_current()
-	var landed := entered.location_id if entered != null else &""
+	var landed: StringName = entered.location_id if entered != null else &""
 	if landed != location_id:
 		return _refuse("mismatch", "进入的场景自称 %s，不是 %s。" % [landed, location_id])
 	# The flag describes the room the player is in. A door's transition sets it; this jump must

@@ -82,7 +82,7 @@ static func capture(world: Node, extra: Dictionary = {}) -> Dictionary:
 				var line: Dictionary = runtime.call("get_current_line")
 				report["line_speaker"] = String(line.get("speaker_id", ""))
 		report["chapter"] = _chapter_of(controller, String(report["conversation"]))
-	var state := world.get_tree().root.get_node_or_null(^"GameState") if world.is_inside_tree() else null
+	var state: Node = world.get_tree().root.get_node_or_null(^"GameState") if world.is_inside_tree() else null
 	if state != null and state.has_method("get_snapshot"):
 		var snapshot: Variant = state.call("get_snapshot")
 		if snapshot is Dictionary:

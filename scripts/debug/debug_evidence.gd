@@ -104,7 +104,7 @@ static func write(report: Dictionary) -> Dictionary:
 ## A folder for one mark, named for the moment it was taken. `root` may be given by a test so
 ## the real `user://dev/evidence` is never touched by an automated run.
 static func _folder(root: String = "") -> Dictionary:
-	var base := Workspace.EVIDENCE_DIR if root.is_empty() else root
+	var base: String = Workspace.EVIDENCE_DIR if root.is_empty() else root
 	var directory := Workspace.ensure("evidence")
 	if not root.is_empty():
 		directory = {"ok": true, "path": root, "error": OK}
@@ -147,7 +147,7 @@ static func validate(report: Dictionary) -> String:
 ## Every report already written, newest first, for the panel's list. Read-only: it opens only
 ## folders this tool made and skips anything that is not a `report.json` with our schema.
 static func list(root: String = "") -> Array[Dictionary]:
-	var base := Workspace.EVIDENCE_DIR if root.is_empty() else root
+	var base: String = Workspace.EVIDENCE_DIR if root.is_empty() else root
 	var dir := DirAccess.open(base)
 	var out: Array[Dictionary] = []
 	if dir == null:
