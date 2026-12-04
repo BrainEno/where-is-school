@@ -264,10 +264,12 @@ func _save_overlay_edits(edits: Dictionary) -> void:
 	if patch_path.is_empty():
 		_status.text = "本次改动已撤销；补丁文件已清除。"
 	else:
+		var absolute_patch_path := ProjectSettings.globalize_path(patch_path)
 		_status.text = (
-			"已应用于本次运行，并导出补丁：%s。将该文件复制到仓库工作树，运行 "
-			+ "python3 tools/authoring/apply_locale_patch.py <补丁路径> 预检；确认后追加 --write。"
-		) % ProjectSettings.globalize_path(patch_path)
+			"已应用于本次运行。补丁文件：%s\n"
+			+ "复制到仓库工作树后运行：python3 tools/authoring/apply_locale_patch.py \"%s\""
+			+ "；先预检，确认后追加 --write。"
+		) % [absolute_patch_path, absolute_patch_path]
 
 
 func _undo_overlay_edits() -> void:
