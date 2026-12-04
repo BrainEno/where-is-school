@@ -8,7 +8,7 @@ const OverlayScript := preload("res://scripts/debug/debug_glossary_overlay.gd")
 ## private writable data root to exercise the legacy file-backed test adapter without
 ## ever mutating the repository's own locale tables.
 
-const STATUS_HINT := "选一个键编辑；改动立即用于本次运行，保存会导出补丁，不会改写游戏包。"
+const STATUS_HINT := "选一个键编辑；改动立即用于本次运行，保存会导出修改文件，不会改写游戏包。"
 
 var _root: String = ""
 var _panel: PanelContainer
@@ -250,7 +250,7 @@ func _save_overlay_edits(edits: Dictionary) -> void:
 	if patch_path.is_empty() and not error_text.is_empty():
 		_overlay.call("restore", previous)
 		L10n.set_overlay(_overlay)
-		_status.text = "补丁保存失败：%s。输入仍保留，可重试。" % error_text
+		_status.text = "修改文件保存失败：%s。输入仍保留，可重试。" % error_text
 		return
 	_overlay_undo_snapshot = previous
 	_has_overlay_undo = true
@@ -259,12 +259,12 @@ func _save_overlay_edits(edits: Dictionary) -> void:
 	_undo_button.disabled = false
 	_reload_live_tables()
 	if patch_path.is_empty():
-		_status.text = "本次改动已撤销；补丁文件已清除。"
+		_status.text = "本次改动已撤销；修改文件文件已清除。"
 	else:
 		var absolute_patch_path := ProjectSettings.globalize_path(patch_path)
 		_status.text = (
-			"已应用于本次运行。补丁文件：%s\n"
-			+ "复制到仓库工作树后运行：python3 tools/authoring/apply_locale_patch.py \"%s\""
+			"已应用于本次运行。修改文件文件：%s\n"
+			+ "复制到项目目录工作树后运行：python3 tools/authoring/apply_locale_patch.py \"%s\""
 			+ "；先预检，确认后追加 --write。"
 		) % [absolute_patch_path, absolute_patch_path]
 
@@ -282,7 +282,7 @@ func _undo_overlay_edits() -> void:
 	if patch_path.is_empty() and not error_text.is_empty():
 		_overlay.call("restore", current)
 		L10n.set_overlay(_overlay)
-		_status.text = "撤销失败，补丁文件未更新：%s" % error_text
+		_status.text = "撤销失败，修改文件文件未更新：%s" % error_text
 		return
 	_overlay_undo_snapshot.clear()
 	_has_overlay_undo = false
@@ -409,7 +409,7 @@ func _build_ui() -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var title := Label.new()
-	title.text = "术语表（本次运行预览；保存为补丁）"
+	title.text = "术语表（本次运行即时显示；保存为修改文件）"
 	title.add_theme_color_override(&"font_color", Palette.DEBUG_TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
@@ -444,7 +444,7 @@ func _build_ui() -> void:
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
 	var save_button := Button.new()
-	save_button.text = "保存 / 导出补丁"
+	save_button.text = "保存 / 导出修改文件"
 	save_button.pressed.connect(save)
 	actions.add_child(save_button)
 	_undo_button = Button.new()
