@@ -310,7 +310,7 @@ func _chapter_of_conversation(graphs: Dictionary, conversation: String) -> Strin
 func _graph_sets_flag(conversation: DialogueGraph.Conversation, flag: StringName) -> bool:
 	if conversation == null:
 		return false
-	for node: DialogueNode in conversation.nodes.values():
+	for node: DialogueGraph.DialogueNode in conversation.nodes.values():
 		for effect: Dictionary in node.effects:
 			if String(effect.get("type", "")) == "set_flag" \
 					and StringName(String(effect.get("flag", ""))) == flag:

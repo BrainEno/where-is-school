@@ -163,8 +163,10 @@ static func describe(sample: Dictionary) -> String:
 			continue
 		var value := float(row.get("value", 0.0))
 		var unit: String = row.get("unit", "")
-		var name := {"process_ms": "处理", "physics_ms": "物理", "nodes": "节点",
-			"draw_calls": "绘制"}.get(key, key)
+		# `.get()` returns Variant, which `:=` cannot take a type from.
+		var names := {"process_ms": "处理", "physics_ms": "物理", "nodes": "节点",
+			"draw_calls": "绘制"}
+		var name: String = String(names.get(key, key))
 		parts.append("%s %s%s" % [name, _number(value), unit])
 	return " · ".join(parts)
 
