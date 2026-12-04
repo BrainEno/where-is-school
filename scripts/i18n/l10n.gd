@@ -27,6 +27,11 @@ static var _names: Dictionary = {}
 static var _errors: Array[String] = []
 static var _loaded: bool = false
 static var _missing_reported: Dictionary = {}
+## In-memory text over the shipped table (#395 Developer Debug Mode). A tool that has to show
+## a changed name *now* - the glossary editor - publishes here instead of rewriting a shipped
+## file, so the game renders from one lookup and nothing in `res://` changes. Empty for every
+## ordinary run; a value of `null` in a table means "back to the shipped string".
+static var _overrides: Dictionary = {}
 
 
 static func table_path(locale: String) -> String:
@@ -206,12 +211,59 @@ static func objective_text(objective_key: String) -> String:
 
 
 static func _lookup(locale: String, key: String) -> String:
-	var table: Dictionary = _tables.get(normalize(locale), {})
+	var code := normalize(locale)
+	var overrides: Variant = _overrides.get(code, null)
+	if overrides is Dictionary and (overrides as Dictionary).has(key):
+		var published: Variant = (overrides as Dictionary)[key]
+		return String(published) if published != null else String(_tables.get(code, {}).get(key, ""))
+	var table: Dictionary = _tables.get(code, {})
 	return String(table.get(key, ""))
+
+
+## Publishes `value` as this session's text for `key` in `locale`, or drops the published text
+## when `value` is null. The shipped table is not touched, so the override disappears with the
+## process; the developer tool that calls this owns persisting its own draft
+## (`scripts/debug/glossary_editor.gd`). Answering false means the key or locale does not
+## exist - an override may not invent a string the content never had.
+static func override(key: String, value: Variant, locale: String = "") -> bool:
+	load_tables()
+	var code := normalize(locale if not locale.is_empty() else current)
+	if not has_key(key, code):
+		return false
+	if not _overrides.has(code):
+		_overrides[code] = {}
+	var table: Dictionary = _overrides[code]
+	if value == null:
+		table.erase(key)
+		if table.is_empty():
+			_overrides.erase(code)
+		return true
+	table[key] = String(value)
+	return true
+
+
+## Whether a key is currently published by an override, in this locale or in any. The glossary
+## panel marks those rows; the game shows the text either way.
+static func has_override(key: String, locale: String = "") -> bool:
+	load_tables()
+	if not locale.is_empty():
+		return ((_overrides.get(normalize(locale), {}) as Dictionary).has(key))
+	for code: Variant in _overrides:
+		if (_overrides[code] as Dictionary).has(key):
+			return true
+	return false
+
+
+static func override_count() -> int:
+	var total := 0
+	for code: Variant in _overrides:
+		total += (_overrides[code] as Dictionary).size()
+	return total
 
 
 ## Test hook: forget every loaded table so a test can reload from disk.
 static func reset_for_tests() -> void:
+	_overrides.clear()
 	_tables.clear()
 	_names.clear()
 	_errors.clear()

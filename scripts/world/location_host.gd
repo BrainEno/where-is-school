@@ -70,6 +70,28 @@ var _marks: Dictionary = {}
 func _ready() -> void:
 	# Sample the result of move_and_slide(), not the previous tick's floor.
 	process_physics_priority = 1
+	# Developer Debug Mode (#497). Deferred, because the tools look for `Player`,
+	# `DialogueController` and `OpeningSequence` by name and those are siblings whose `_ready()`
+	# has not run yet while this one is; one frame later the whole world exists. This node is the
+	# right home because it is the one that knows when a room is actually loaded, and installed
+	# tools read the world lazily from then on.
+	_try_install_debug_mode.call_deferred()
+
+
+## Installs `scripts/debug/debug_mode.gd` into this world when the run is a developer's at a
+## window. Loaded by path, never preloaded: a release export does not carry `scripts/debug/`, and
+## a `preload` of a missing file is a parse error at load time, while a `load` of one is a `null`
+## this function accepts. The gate is the tools' own (`DebugMode.install()`), so a refusal is
+## silent and this node stays out of the way. Failure to find the tools is not a game problem.
+func _try_install_debug_mode() -> void:
+	if not is_inside_tree() or get_parent() == null:
+		return
+	var tools := load("res://scripts/debug/debug_mode.gd") as Script
+	if tools != null:
+		# The world is this host's parent (`Main`), not this node: the tools look for the player,
+		# the dialogue controller and the opening sequence as children of it. The returned node
+		# is already on the root, or `null` when the gate refused.
+		tools.call("install", get_tree().root, get_parent())
 
 
 func _physics_process(delta: float) -> void:

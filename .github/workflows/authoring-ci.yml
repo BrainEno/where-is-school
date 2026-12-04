@@ -81,6 +81,40 @@ jobs:
               while IFS= read -r failure; do printf '::error title=Author patch and journal::%s\n' "$failure"; done || true
             exit 1
           fi
+      - name: Test Developer Debug Mode - the install gate, the GIF encoder, takes, the workspace and the glossary
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-mode-profile"
+          debug_verdict() {
+            local name="$1" log="$2" result="$3"
+            if (( result != 0 )) || ! grep -q '^PASS:' "$log" \
+                || grep -qE 'SCRIPT ERROR|Parse Error|ObjectDB instances leaked|^FAIL:|TEST FAILURE' "$log"; then
+              grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:|PASS:' "$log" | cut -c1-600 |
+                while IFS= read -r failure; do printf '::error title=Debug Mode %s::%s\n' "$name" "$failure"; done || true
+              exit 1
+            fi
+          }
+          log="$RUNNER_TEMP/debug-workspace.log"
+          result=0
+          timeout 240 godot --headless --path . --script res://tests/debug_workspace_bindings_test.gd |& tee "$log" || result=$?
+          debug_verdict workspace "$log" "$result"
+          log="$RUNNER_TEMP/debug-gif.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/debug_gif_writer_test.gd |& tee "$log" || result=$?
+          debug_verdict gif "$log" "$result"
+          log="$RUNNER_TEMP/debug-recorder.log"
+          result=0
+          timeout 240 godot --headless --path . --script res://tests/debug_recorder_test.gd |& tee "$log" || result=$?
+          debug_verdict recorder "$log" "$result"
+          log="$RUNNER_TEMP/debug-glossary.log"
+          result=0
+          timeout 240 godot --headless --path . --script res://tests/debug_glossary_editor_test.gd |& tee "$log" || result=$?
+          debug_verdict glossary "$log" "$result"
+          log="$RUNNER_TEMP/debug-mode.log"
+          result=0
+          timeout 240 godot --headless --path . --script res://tests/debug_mode_test.gd |& tee "$log" || result=$?
+          debug_verdict mode "$log" "$result"
       - name: Test the Settings switch and the pause entry
         shell: bash
         run: |

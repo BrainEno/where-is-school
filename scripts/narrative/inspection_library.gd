@@ -41,6 +41,11 @@ class InspectionData extends RefCounted:
 var errors: Array[String] = []
 var _entries: Dictionary = {}
 var _locale: String = L10n.DEFAULT_LOCALE
+## Session-only title/prompt overrides for the glossary editor: one dictionary per
+## `locale + _TOKEN + inspection_id`, holding the fields a developer changed. Empty for an
+## ordinary run, and never written to a shipped file.
+var _overrides: Dictionary = {}
+const _TOKEN := "|"
 
 ## What the last `load_all()` cost and loaded, per language and per chapter:
 ##
@@ -188,13 +193,71 @@ func has_inspection(inspection_id: StringName) -> bool:
 
 
 func get_inspection(inspection_id: StringName) -> InspectionData:
-	return _entries.get(_locale, {}).get(inspection_id, null)
+	var data: InspectionData = _entries.get(_locale, {}).get(inspection_id, null)
+	var published := _override(_locale, inspection_id)
+	if data == null or published.is_empty() \
+			or not (published.has("title") or published.has("prompt")):
+		return data
+	# A view over the shipped entry, not a replacement: this session's edit shows through the
+	# two fields the glossary owns, everything else (text, effects, record) is the same object.
+	var view := InspectionData.new()
+	view.inspection_id = data.inspection_id
+	view.chapter = data.chapter
+	view.title = String(published.get("title", data.title))
+	view.prompt = String(published.get("prompt", data.prompt))
+	view.speaker_id = data.speaker_id
+	view.source = data.source
+	view.text = data.text
+	view.repeat_text = data.repeat_text
+	view.recall_text = data.recall_text
+	view.recall_entry_id = data.recall_entry_id
+	view.record_entry_id = data.record_entry_id
+	view.record_source = data.record_source
+	view.record_text = data.record_text
+	view.effects = data.effects
+	return view
 
 
 ## The same inspection in a named language, whatever language is on screen. Null when
 ## that language has no such inspection.
 func get_inspection_in(locale: String, inspection_id: StringName) -> InspectionData:
 	return _entries.get(L10n.normalize(locale), {}).get(inspection_id, null)
+
+
+## Publishes a title or prompt for this session (#395 Developer Debug Mode). The shipped
+## chapter files are never written by a running game; `value` of `null` or `""` drops the
+## published field and the shipped text shows again. Only fields that already exist can be
+## published - an unknown id or field is refused, so a typo cannot add a string.
+func override(chapter: String, locale: String, inspection_id: String, field: String, value: String) -> bool:
+	var code := L10n.normalize(locale)
+	var data: InspectionData = _entries.get(code, {}).get(StringName(inspection_id), null)
+	if data == null or not (field in ["title", "prompt"]):
+		return false
+	if chapter not in ["", data.chapter]:
+		return false
+	var token := code + _TOKEN + inspection_id
+	if value.strip_edges().is_empty():
+		if _overrides.has(token):
+			(_overrides[token] as Dictionary).erase(field)
+			if (_overrides[token] as Dictionary).is_empty():
+				_overrides.erase(token)
+		return true
+	if not _overrides.has(token):
+		_overrides[token] = {}
+	(_overrides[token] as Dictionary)[field] = value
+	return true
+
+
+## How many fields this session is publishing; 0 for an ordinary run.
+func override_count() -> int:
+	var total := 0
+	for token: Variant in _overrides:
+		total += (_overrides[token] as Dictionary).size()
+	return total
+
+
+func _override(locale: String, inspection_id: StringName) -> Dictionary:
+	return (_overrides.get(locale + _TOKEN + String(inspection_id), {}) as Dictionary)
 
 
 func get_ids(locale: String = "") -> Array[StringName]:

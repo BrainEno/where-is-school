@@ -88,6 +88,11 @@ FORBIDDEN_PREFIXES = (
     "res://scripts/dev/",
     # Only the iOS pack verifier can allow the named opt-in editor modules here.
     "res://scripts/story_editor/",
+    # Developer Debug Mode (#497). Every preset except the two that deliberately carry the
+    # author's scripts (iOS and the Windows developer pack) excludes it, and the runtime gate in
+    # `debug_mode.gd` refuses to install outside a developer's window - this list is the pack
+    # rule that keeps a forgotten preset from shipping a screenshot key to a player.
+    "res://scripts/debug/",
     "res://.github/",
     # The narrative editor is an EditorPlugin. The game never loads it, and a player's
     # build has no business carrying the author's tooling.
