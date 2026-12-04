@@ -35,15 +35,15 @@ func set_frame_source(source: Callable) -> void:
 ## window size and content scaling are what the player sees. With `include_overlay`
 ## false the debug strip is hidden for the one draw this reads and shown again right
 ## after; the game keeps running throughout, nothing is paused, no animation breaks.
-## Returns null when there is no frame to read.
+## The draw is forced synchronously (`force_draw`, the same call the playthrough
+## capture uses under Xvfb); a headless run has nothing to draw and skips it, so this
+## stays a plain function both modes can call. Returns null when there is no frame.
 func capture_frame(include_overlay: bool, overlay: CanvasLayer) -> Image:
 	var hide_overlay := overlay != null and is_instance_valid(overlay) and overlay.visible and not include_overlay
 	if hide_overlay:
 		overlay.visible = false
-	# A headless run has no rendering device and never posts a frame: wait for the
-	# draw only where one will come, so the same code path serves both.
-	if RenderingServer.get_rendering_device() != null:
-		await RenderingServer.frame_post_draw
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.force_draw(true)
 	var image := _read_frame()
 	if hide_overlay and is_instance_valid(overlay):
 		overlay.visible = true

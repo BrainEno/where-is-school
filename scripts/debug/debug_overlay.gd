@@ -24,14 +24,24 @@ func _ready() -> void:
 	add_child(_label)
 	_timer = Timer.new()
 	_timer.wait_time = 1.0
-	_timer.autostart = true
 	add_child(_timer)
 	_timer.timeout.connect(_refresh)
+	# The strip is born hidden: no tick, no work - the timer starts only when the
+	# strip is on screen and stops the moment it is taken off (Phase D).
+	visibility_changed.connect(_on_visibility_changed)
 	_refresh()
 
 
 func stop() -> void:
 	if is_instance_valid(_timer):
+		_timer.stop()
+
+
+func _on_visibility_changed() -> void:
+	if visible:
+		_timer.start()
+		_refresh()
+	else:
 		_timer.stop()
 
 
