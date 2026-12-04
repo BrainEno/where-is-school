@@ -8,25 +8,41 @@ extends Node
 const PanelScript := preload("res://scripts/debug/debug_panel.gd")
 const OverlayScript := preload("res://scripts/debug/debug_overlay.gd")
 const EvidenceScript := preload("res://scripts/debug/debug_evidence.gd")
+const PerfScript := preload("res://scripts/debug/debug_perf.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
 var _panel: CanvasLayer
 var _overlay: CanvasLayer
 var _evidence: Node
+var _perf: CanvasLayer
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_overlay = OverlayScript.new()
 	add_child(_overlay)
+	_perf = PerfScript.new()
+	add_child(_perf)
 	_evidence = EvidenceScript.new()
 	add_child(_evidence)
 	_panel = PanelScript.new()
 	_panel.shutdown_requested.connect(_shutdown)
 	_panel.overlay_toggled.connect(func(shown: bool) -> void: _overlay.visible = shown)
+	_panel.perf_toggled.connect(func(shown: bool) -> void: _perf.call("set_shown", shown))
 	_panel.screenshot_requested.connect(_take_screenshot)
 	_panel.mark_requested.connect(_mark_issue)
 	add_child(_panel)
+
+
+## The performance strip (F6): shown means sampling, hidden means neither the timer
+## nor the per-frame bookkeeping runs.
+func toggle_perf() -> void:
+	_perf.call("toggle")
+	_panel.call("sync_perf_switch", bool(_perf.get("visible")))
+
+
+func is_perf_visible() -> bool:
+	return bool(_perf.get("visible"))
 
 
 ## A phase key the panel does not handle itself (F12 screenshot, F7 mark, ...).
@@ -41,8 +57,8 @@ func handle_hotkey(action: StringName) -> bool:
 			_mark_issue()
 			return true
 		&"perf":
-			# Phase D wires the performance overlay here.
-			return false
+			toggle_perf()
+			return true
 		&"record":
 			# Phase G wires the recorder here.
 			return false
@@ -50,7 +66,7 @@ func handle_hotkey(action: StringName) -> bool:
 
 
 func _take_screenshot() -> void:
-	var image: Image = await _evidence.call(
+	var image: Image = _evidence.call(
 		"capture_frame", bool(_panel.call("wants_overlay_in_shot")), _overlay
 	)
 	var path: String = _evidence.call("save_frame", image, "shot")
@@ -61,7 +77,7 @@ func _take_screenshot() -> void:
 
 
 func _mark_issue() -> void:
-	var image: Image = await _evidence.call(
+	var image: Image = _evidence.call(
 		"capture_frame", bool(_panel.call("wants_overlay_in_shot")), _overlay
 	)
 	var meta := _collect_scene_meta()
@@ -173,6 +189,8 @@ func prepare_shutdown() -> void:
 	if is_instance_valid(_overlay):
 		_overlay.visible = false
 		_overlay.call("stop")
+	if is_instance_valid(_perf):
+		_perf.call("set_shown", false)
 	if is_instance_valid(_panel):
 		_panel.visible = false
 

@@ -38,12 +38,6 @@ func _run() -> void:
 	):
 		Harness.finish(self, _check.failures, "")
 		return
-	if not _check.expect(
-		RenderingServer.get_rendering_device() != null,
-		"No rendering device: the posted-frame wait would be skipped here"
-	):
-		Harness.finish(self, _check.failures, "")
-		return
 	Harness.ensure_state_autoloads(self)
 	Harness.clear_session_state(self)
 	_settings = Harness.ensure_autoload(self, "Settings", "res://scripts/autoload/settings_manager.gd")

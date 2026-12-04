@@ -7,6 +7,7 @@ extends CanvasLayer
 
 signal shutdown_requested
 signal overlay_toggled(shown: bool)
+signal perf_toggled(shown: bool)
 signal screenshot_requested
 signal mark_requested
 
@@ -18,6 +19,7 @@ var _editor_status: Label
 var _shot_includes_overlay: bool = false
 var _description: LineEdit
 var _result: Label
+var _perf_switch: CheckButton
 
 
 func _ready() -> void:
@@ -38,6 +40,7 @@ func _ready() -> void:
 	_header(column)
 	_story_editor_section(column)
 	_overlay_section(column)
+	_perf_section(column)
 	_evidence_section(column)
 	_hotkey_section(column)
 	_todo_section(column)
@@ -95,6 +98,27 @@ func _overlay_section(column: VBoxContainer) -> void:
 	column.add_child(HSeparator.new())
 
 
+func _perf_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("性能监视"))
+	_perf_switch = CheckButton.new()
+	_perf_switch.name = "PerfSwitch"
+	_perf_switch.text = "显示帧率 / 帧时间 / 历史（F6）"
+	_perf_switch.toggled.connect(func(shown: bool) -> void: perf_toggled.emit(shown))
+	column.add_child(_perf_switch)
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override(&"font_size", 13)
+	note.text = "只在显示时采样；每个数字标注来源（引擎 / 采样 / 不可得）"
+	column.add_child(note)
+	column.add_child(HSeparator.new())
+
+
+## Keeps the panel's switch in step when F6 is the thing that moved it.
+func sync_perf_switch(shown: bool) -> void:
+	if _perf_switch != null and _perf_switch.button_pressed != shown:
+		_perf_switch.button_pressed = shown
+
+
 func _evidence_section(column: VBoxContainer) -> void:
 	column.add_child(_section_title("截图与问题标记"))
 	var include := CheckButton.new()
@@ -130,7 +154,7 @@ func _hotkey_section(column: VBoxContainer) -> void:
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.text = (
 		"面板 F10 · 剧情编辑 F9 · 全屏/语言 F11\n"
-		+ "截图 %s · 标记 %s · 性能 %s · 录制 %s（后两项未实现，调试模式开启后生效）"
+		+ "截图 %s · 标记 %s · 性能 %s · 录制 %s（录制未实现；均需调试模式已开启）"
 		% [
 			Entry._key_name(Entry.key_for(&"screenshot")),
 			Entry._key_name(Entry.key_for(&"mark")),
@@ -148,8 +172,8 @@ func _todo_section(column: VBoxContainer) -> void:
 	todo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	todo.add_theme_font_size_override(&"font_size", 13)
 	todo.text = (
-		"性能监视（Phase D）· 世界检视与术语表（Phase E）\n"
-		+ "场景导航与调试传送（Phase F）· 游戏录制（Phase G）。按键位与分区已预留，实现随后续 PR。"
+		"世界检视与术语表（Phase E）· 场景导航与调试传送（Phase F）\n"
+		+ "游戏录制（Phase G）。按键位与分区已预留，实现随后续 PR。"
 	)
 	column.add_child(todo)
 
