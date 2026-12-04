@@ -172,6 +172,11 @@ func _run() -> void:
 			"Evidence sources do not identify where the readable facts came from"
 		)
 		_check.expect(meta.get("missing") is Array, "Evidence missing-field list is absent")
+		var engine: Dictionary = meta.get("engine", {})
+		_check.expect(
+			engine.has("version") and engine.has("debug_build") and engine.has("platform"),
+			"Evidence engine facts are incomplete"
+		)
 		_check.expect(
 			String(meta.get("session", "")) == String(evidence.get("session_id")),
 			"The report does not name its session"
