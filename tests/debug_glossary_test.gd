@@ -190,6 +190,46 @@ func _run() -> void:
 			str(glossary.call("get_value", SAMPLE_KEY, "zh-CN")) == "继续",
 			"The model lost the real value on reload"
 		)
+		Harness.stage = "the exported-game path previews changes and writes only a user patch"
+		var real_path := "res://data/locale/zh-CN.json"
+		var original_real := _read_bytes(real_path)
+		var patch_path := "user://debug_mode/locale_patch/current.json"
+		real_zh.text = "继续〔补丁预览〕"
+		glossary.call("save")
+		await process_frame
+		var patch_file_exists := FileAccess.file_exists(patch_path)
+		_check.expect(patch_file_exists, "The production glossary did not write its user:// patch")
+		_check.expect(
+			L10n.t_for(SAMPLE_KEY, "zh-CN") == "继续〔补丁预览〕",
+			"The glossary change did not become live in the running game"
+		)
+		_check.expect(
+			_read_bytes(real_path) == original_real,
+			"The production glossary wrote into res:// instead of the user patch"
+		)
+		if patch_file_exists:
+			var patch_file := FileAccess.open(patch_path, FileAccess.READ)
+			var patch: Variant = JSON.parse_string(patch_file.get_as_text()) if patch_file != null else null
+			_check.expect(
+				patch is Dictionary
+					and ((patch as Dictionary).get("strings", {}) as Dictionary)
+						.get("zh-CN", {}).get(SAMPLE_KEY, "") == "继续〔补丁预览〕",
+					"The exported patch does not contain the edited locale value"
+			)
+			glossary.call("undo")
+			await process_frame
+			_check.expect(
+				L10n.t_for(SAMPLE_KEY, "zh-CN") == "继续",
+				"Undo did not restore the shipped string in the running game"
+			)
+			_check.expect(
+				_read_bytes(real_path) == original_real,
+				"Undo changed the shipped locale file"
+			)
+			_check.expect(
+				not FileAccess.file_exists(patch_path),
+				"Undo of the first overlay change left a stale patch behind"
+			)
 
 	Harness.stage = "shutdown leaves no glossary behind"
 	var close := _find_button(manager, "关闭调试模式")
