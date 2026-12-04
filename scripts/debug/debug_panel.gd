@@ -148,7 +148,7 @@ func _world_section(column: VBoxContainer) -> void:
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override(&"font_size", 13)
-	note.text = "检视按需扫描并分字段标注 ID；术语表即时预览、导出补丁；导航传送不写存档"
+	note.text = "检视按需扫描并分字段标注 ID；术语表即时即时显示、导出修改文件；导航传送不写存档"
 	column.add_child(note)
 	column.add_child(HSeparator.new())
 
