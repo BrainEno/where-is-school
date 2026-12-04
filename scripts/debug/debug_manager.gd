@@ -206,9 +206,9 @@ func _collect_scene_meta() -> Dictionary:
 		if dialogue != null:
 			meta["dialogue"] = _dialogue_state(dialogue)
 			sources["dialogue"] = "DialogueController.get_current_line()/is_busy()"
-			var chapter: Variant = _active_chapter(dialogue)
+ 			var chapter: Variant = _active_chapter(dialogue)
+			meta["chapter"] = chapter
 			if chapter != null and not String(chapter).is_empty():
-				meta["chapter"] = String(chapter)
 				sources["chapter"] = "DialogueRuntime.get_active_conversation_id()/DialogueLibrary.get_graph()"
 			else:
 				missing.append("chapter")
