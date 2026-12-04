@@ -72,7 +72,7 @@ func refresh() -> void:
 	if recorder == null:
 		_state_label.text = "没有录制器。"
 		return
-	var state := String(recorder.get("state"))
+	var state := String(recorder.get("state", ""))
 	var line := String(recorder.call("report_line"))
 	if state == "recording":
 		_state_label.text = line
@@ -84,11 +84,11 @@ func refresh() -> void:
 		_detail_label.text = "帧还在内存里，写完之后才报告路径。"
 	elif state == "failed":
 		_state_label.text = "上一条录制失败"
-		_detail_label.text = String(recorder.get("last_error"))
+		_detail_label.text = String(recorder.get("last_error", ""))
 	else:
 		_state_label.text = "未在录制"
 		_detail_label.text = ""
-	_open_folder.text = "输出目录：%s" % String(mode.get("recording_root"))
+	_open_folder.text = "输出目录：%s" % String(mode.call("recording_root"))
 	var movie: Dictionary = probe.get("movie_writer", {})
 	_last_label.text = (
 		"格式：%s · 最高 %d fps · 音频：%s\nMovieWriter：不可用。%s（Engine.get_write_movie_path() = \"%s\"）"

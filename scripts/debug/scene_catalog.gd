@@ -346,7 +346,7 @@ func _condition(room: Room) -> String:
 		var text := "从「%s」的「%s」进来" % [_place_or_id(String(door.get("from", ""))),
 			String(door.get("id", ""))]
 		if not String(door.get("required_flag", "")).is_empty():
-			text += "，需要先设置标记 %s" % String(door.get("required_flag"))
+			text += "，需要先设置标记 %s" % String(door.get("required_flag", ""))
 		if bool(door.get("milestone", false)):
 			text += "（这个出口是里程碑结尾）"
 		parts.append(text)

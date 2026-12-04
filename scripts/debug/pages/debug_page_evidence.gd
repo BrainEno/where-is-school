@@ -52,7 +52,7 @@ func page_entered() -> void:
 func refresh() -> void:
 	if mode == null:
 		return
-	set_footer("截图与标记都写进 %s，不会碰存档。" % String(mode.get("evidence_root")))
+	set_footer("截图与标记都写进 %s，不会碰存档。" % String(mode.call("evidence_root")))
 	var last: Dictionary = mode.call("last_capture")
 	if last.is_empty():
 		_shot_label.text = "还没有截图。"

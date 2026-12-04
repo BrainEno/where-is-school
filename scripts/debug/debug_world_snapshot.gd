@@ -51,8 +51,8 @@ static func capture(world: Node, extra: Dictionary = {}) -> Dictionary:
 	if host != null and host.has_method("get_current"):
 		var location: Variant = host.call("get_current")
 		if location != null and is_instance_valid(location):
-			report["location_id"] = String(location.get("location_id"))
-			report["location_name"] = _place_name(String(location.get("location_id")))
+			report["location_id"] = String(location.get("location_id", ""))
+			report["location_name"] = _place_name(String(location.get("location_id", "")))
 			report["targets"] = _targets(location)
 	var player := world.get_node_or_null(^"Player")
 	if player is Node3D:
@@ -95,7 +95,7 @@ static func capture(world: Node, extra: Dictionary = {}) -> Dictionary:
 	if interaction != null and interaction.has_method("get_current_target"):
 		var target: Variant = interaction.call("get_current_target")
 		if target != null and is_instance_valid(target):
-			report["target"] = String(target.get("interact_id"))
+			report["target"] = String(target.get("interact_id", ""))
 	for key: Variant in extra:
 		if not report.has(key):
 			report[key] = extra[key]
@@ -110,7 +110,7 @@ static func _chapter_of(controller: Node, conversation: String) -> String:
 		return ""
 	var graph: Variant = library.call("get_graph", StringName(conversation))
 	if graph != null and is_instance_valid(graph):
-		return String(graph.get("chapter"))
+		return String(graph.get("chapter", ""))
 	return ""
 
 
@@ -125,12 +125,12 @@ static func _targets(location: Variant) -> Array[Dictionary]:
 		if item == null or not is_instance_valid(item):
 			continue
 		out.append({
-			"id": String(item.get("interact_id")),
+			"id": String(item.get("interact_id", "")),
 			"node": String(item.name),
-			"inspection": String(item.get("inspection_id")),
-			"prompt_key": String(item.get("prompt_key")),
-			"speaker": String(item.get("speaker_id")),
-			"route": String(item.get("conversation_route")),
+			"inspection": String(item.get("inspection_id", "")),
+			"prompt_key": String(item.get("prompt_key", "")),
+			"speaker": String(item.get("speaker_id", "")),
+			"route": String(item.get("conversation_route", "")),
 			"enabled": bool(item.get("interaction_enabled")),
 			"parent": String(item.get_parent().name) if item.get_parent() != null else "",
 		})
