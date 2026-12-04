@@ -183,7 +183,10 @@ static func project_path(path: String) -> String:
 		return value
 	if value.begins_with("res://") or value.is_absolute_path():
 		var user := ProjectSettings.globalize_path("user://").simplify_path()
-		var simplified := value.simplify_path() if not value.begins_with("res://") else value
+		# Both arms are Strings; declared rather than inferred because this file is a preload of
+		# scripts whose own compilation depends on it, and an explicit type cannot be the thing
+		# that fails there.
+		var simplified: String = value if value.begins_with("res://") else value.simplify_path()
 		if simplified.begins_with(user + "/"):
 			return "user://" + simplified.trim_prefix(user + "/")
 		return value

@@ -94,11 +94,13 @@ jobs:
             local name="$1" log="$2" result="$3"
             if (( result != 0 )) || ! grep -q '^PASS:' "$log" \
                 || grep -qE 'SCRIPT ERROR|Parse Error|ObjectDB instances leaked|^FAIL:|TEST FAILURE' "$log"; then
-              # The **first** diagnostic is the one that names the file and line; every later
-              # "Failed to compile depended scripts" is its consequence. GitHub keeps only the
-              # last few annotations of a step, so a tail of the log hides the cause - report the
-              # head, which is where the compiler says what is actually wrong.
-              grep -m 6 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:|PASS:' "$log" | cut -c1-600 |
+              # GDScript names the offender first - "res://scripts/x.gd:123 - Parse Error: ..." -
+              # and every later "Failed to compile depended scripts" is the cascade from it. A
+              # failed step keeps only its last few annotations, so reporting a tail hides the
+              # cause; report the named line (and the failure verdict) instead.
+              { grep -m 6 -E 'res://[^ ]+\.gd:[0-9]+' "$log" || true
+                grep -m 3 -E '^FAIL:|TEST FAILURE|ObjectDB instances leaked' "$log" || true
+              } | cut -c1-600 |
                 while IFS= read -r failure; do printf '::error title=Debug Mode %s::%s\n' "$name" "$failure"; done || true
               exit 1
             fi
