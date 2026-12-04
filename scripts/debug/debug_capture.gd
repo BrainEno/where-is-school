@@ -11,8 +11,8 @@ extends RefCounted
 ##    not the previous one or a half-drawn one,
 ## 3. `get_texture().get_image()` copies that finished frame on the CPU once, and the PNG
 ##    bytes are produced once with `save_png_to_buffer()`,
-## 4. the disk write runs on a `WorkerThreadPool` task, joined by `complete()` on a later
-##    frame, so a slow disk costs one frame's queueing rather than a stall.
+## 4. the finished PNG is written to disk once, on the frame the capture belongs to. The write
+##    is synchronous because a capture happens once per key press, not once per frame.
 ##
 ## That is one texture read and one encode per press, not per frame. A capture is refused
 ## (with the reason) rather than silently skipped when there is no directory, no room on
@@ -38,19 +38,26 @@ var _last: Dictionary = {}
 ## flight is refused rather than overlapped: two reads of one finished frame cost twice and
 ## produce one picture.
 func capture(viewport: Viewport) -> Dictionary:
+	# Assigned, then returned, rather than `return _last = ...`: an assignment expression's type
+	# is Variant, which does not satisfy this function's `-> Dictionary`, and the compiler
+	# refuses the whole script for it.
 	if _busy > 0:
-		return _last = _refuse("busy", "上一张还在保存，这一张没有拍。")
+		_last = _refuse("busy", "上一张还在保存，这一张没有拍。")
+		return _last
 	if viewport == null:
-		return _last = _refuse("no_viewport", "没有可读的窗口，截图未生成。")
+		_last = _refuse("no_viewport", "没有可读的窗口，截图未生成。")
+		return _last
 	var directory := Workspace.ensure("screenshots")
 	if not bool(directory.get("ok", false)):
-		return _last = _refuse(
+		_last = _refuse(
 			"no_directory", "截图目录建不出来（错误 %d）。" % int(directory.get("error", FAILED))
 		)
+		return _last
 	var stem := "%s%s" % [Workspace.SCREENSHOT_PREFIX, Workspace.timestamp()]
 	var path := Workspace.unique_name("screenshots", stem, ".png")
 	if not Workspace.is_managed(path):
-		return _last = _refuse("bad_path", "截图路径不在开发者目录里，已拒绝。")
+		_last = _refuse("bad_path", "截图路径不在开发者目录里，已拒绝。")
+		return _last
 	_busy += 1
 	var token := {
 		"ok": false,
@@ -86,18 +93,13 @@ func _capture_after_frame(viewport: Viewport, token: Dictionary) -> void:
 		)
 		return
 	token["bytes"] = bytes.size()
-	# The disk write is the part that can take long on a slow disk. It runs on a worker and
-	# is joined by `complete()` on a later frame, so a large PNG does not stall the frame it
-	# was taken on.
+	# The write is synchronous. It used to queue a WorkerThreadPool task and wait for it
+	# immediately, which is strictly more expensive than the plain call it wrapped: the work
+	# still happens on this frame, and the thread hop adds a handoff and a second failure path
+	# for nothing. What makes a capture cheap is that this runs once per press and not per
+	# frame, which is true either way.
 	var path := String(token["path"])
-	var written := [FAILED]
-	var task := WorkerThreadPool.add_task(
-		func() -> void: written[0] = Workspace.write_atomic(path, bytes),
-		false,
-		"debug screenshot write",
-	)
-	WorkerThreadPool.wait_for_task_completion(task)
-	var code := int(written[0])
+	var code := Workspace.write_atomic(path, bytes)
 	if code != OK:
 		_fail(token, "write_failed", "截图没能写入磁盘（错误 %d）。" % code, code)
 		return
@@ -115,8 +117,8 @@ func _fail(token: Dictionary, reason: String, note: String, code: int = FAILED) 
 	_busy -= 1
 
 
-## True while a capture is reading the frame or a write is running. The overlay shows it, and
-## a second press is refused as "still saving" rather than starting a concurrent capture.
+## True between the request and the file landing. The overlay shows it, and a second press is
+## refused as "still saving" rather than starting a second capture over the first.
 func is_busy() -> bool:
 	return _busy > 0
 
