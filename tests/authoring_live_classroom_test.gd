@@ -268,10 +268,13 @@ func _verify_live_beyond_prologue() -> void:
 	# the handoff and the edit are the acceptance, and if a panel that keeps re-queuing
 	# its layout still edits, that is the fact the next assertion should report, with
 	# this state attached, rather than a timeout that never says which condition held.
-	if not await Harness.wait_until(func() -> bool: return not _panel._layout_dirty, 3.0):
+	if not await Harness.wait_until(func() -> bool:
+		return not _panel._layout_dirty and not _panel.is_revealing()
+	, 10.0):
 		# A red run's log is not readable from CI, so this rides the annotation stream
 		# instead: the extraction in test_live_classroom.sh carries TEST FAILURE lines.
-		# On a green run it is an ERROR line nothing greps for, and the run stays green.
+		# A line can keep invalidating its geometry while its text is revealing; wait for
+		# both the reveal and the layout pass before treating it as a live-editor failure.
 		push_error("TEST FAILURE: corridor panel layout never settled (stage=%s revealing=%s edit_line_valid=%s)"
 			% [str(_panel._layout_stage), str(_panel.is_revealing()),
 				str(_panel._edit_line.is_valid())])
