@@ -316,10 +316,10 @@ func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit)
 	# waiting for facing to name the exit.
 	var faced := await _face_and_wait(exit, StringName(entry["spawn"]))
 	if not faced:
-		_failures.append(
+		_failures.append((
 			"%s: no stance on the approach made facing pick the exit "
 			+ "(last stance: reach=%s los=%s camera=%s interact=%s; last target: %s)."
-			% [
+		) % [
 				label,
 				_interaction.is_in_reach_at(_player.global_position, exit),
 				_interaction.has_line_of_sight_from(
@@ -329,7 +329,7 @@ func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit)
 				exit.can_interact(),
 				_name_of(_interaction.get_current_target()),
 			]
-		)
+		))
 		return
 	if not exit.is_highlighted():
 		_failures.append("%s: facing picked it but the cue did not light." % label)
