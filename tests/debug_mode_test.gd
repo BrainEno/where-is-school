@@ -98,6 +98,46 @@ func _run() -> void:
 		await process_frame
 		_check.expect(not manager.call("is_overlay_visible"), "The strip did not turn off")
 
+	Harness.stage = "a right click over the game shows and copies the place and coordinates"
+	manager.set("last_copied_text", "")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	click.position = Vector2(root.size.x * 0.5, 60.0)
+	root.push_input(click, true)
+	await process_frame
+	var copied := String(manager.get("last_copied_text"))
+	if _check.expect(
+		copied.contains("location=") and copied.contains("player=") and copied.contains("scene="),
+		"A right-click over the game did not copy the debug line: %s" % copied
+	):
+		var toast := manager.get_node_or_null(^"DebugCopyToast")
+		_check.expect(
+			toast != null and (toast as CanvasLayer).visible
+				and String((manager.get_node_or_null(^"DebugCopyToast/ToastText") as Label).text) == copied,
+			"The copied line was not shown on the toast"
+		)
+
+	Harness.stage = "the location schematic toggles and carries the physical coordinates"
+	var map_toggle := _find_toggle(manager, "显示小地图与主角物理坐标")
+	if _check.expect(map_toggle != null, "The minimap toggle is missing"):
+		map_toggle.button_pressed = true
+		await process_frame
+		_check.expect(manager.call("is_minimap_visible"), "The schematic did not turn on")
+		_check.expect(
+			manager.call("minimap_point_count") >= 1,
+			"The schematic has no points to draw"
+		)
+		var coords := manager.get_node_or_null(^"DebugMinimap/MapBox/CoordsLabel")
+		_check.expect(
+			coords != null and String((coords as Label).text).contains("X="),
+			"The schematic does not show the physical coordinates: %s"
+				% (String((coords as Label).text) if coords != null else "no label")
+		)
+		map_toggle.button_pressed = false
+		await process_frame
+		_check.expect(not manager.call("is_minimap_visible"), "The schematic did not turn off")
+
 	Harness.stage = "the panel's story-editor button drives the same switch as F9"
 	var editor_button := _find_button(manager, "切换剧情编辑器（与 F9 同效）")
 	if _check.expect(editor_button != null, "The story-editor button is missing"):
