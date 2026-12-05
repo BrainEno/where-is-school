@@ -449,8 +449,9 @@ jobs:
             ${{ runner.temp }}/capture.log
           if-no-files-found: warn
 
-  # `tests/location_art_test.gd` is not in `godot-ci.yml` yet (another open pull request
-  # is changing that file), so this workflow runs it until it is registered there.
+  # The other art regressions, on the path trigger that also produces the frames.
+  # `location_art` moved to `godot-ci.yml` (#472) and runs on every pull request; this
+  # job keeps school rooms, playground collision and the return route as the fast lane.
   art-test:
     if: inputs.relay_ticket_evidence != true
     name: location art test
@@ -482,27 +483,6 @@ jobs:
           grep -E "^PASS:|^FAIL:" ci-logs/fitted_rooms.log \
             | while IFS= read -r line; do echo "::notice title=fitted rooms::${line}"; done
           exit "$status"
-
-      - name: Location art test
-        shell: bash
-        run: |
-          # No `set -u`: the sourced helper reads optional variables.
-          set +e
-          source tools/ci_run_check.sh
-          status=0
-          run_check location_art 540 godot --headless --path . --script res://tests/location_art_test.gd || status=$?
-          touch ci-logs/location_art.log
-          # The verdict lines as annotations, readable through the REST API.
-          grep -E "TEST FAILURE|SCRIPT ERROR|Parse Error" ci-logs/location_art.log | head -n 9 \
-            | while IFS= read -r line; do echo "::error title=location art::${line}"; done
-          grep -E "PASS:|FAIL:|location art:|spots, " ci-logs/location_art.log | head -n 9 \
-            | while IFS= read -r line; do echo "::notice title=location art::${line}"; done
-          if [ "${status}" -ne 0 ]; then
-            echo "::warning title=location art::exit ${status}; $(wc -l < ci-logs/location_art.log) log lines"
-            tail -n 12 ci-logs/location_art.log | cut -c1-300 \
-              | while IFS= read -r line; do echo "::warning title=location art tail::${line}"; done
-          fi
-          exit "${status}"
 
       - name: Playground collision and follow-camera regression
         shell: bash
