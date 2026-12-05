@@ -58,6 +58,7 @@ func _ready() -> void:
 	_root.theme = theme
 	var chrome := Chrome.build_toolbar(_root, {
 		"EditLine": _begin,
+		"PreviousLine": func() -> void: _notice("请先应用、保留或放弃当前输入。" if not _form.is_empty() else controller.author_go_back()),
 		"SimplifiedChinese": _chinese,
 		"NativeInput": func() -> void: _native_edit(_body, "修改当前对白"),
 		"ApplyLine": _apply,
@@ -322,12 +323,12 @@ func _begin_round(address: Dictionary, saved: Dictionary) -> void:
 			speakers.append(id)
 	var targets := {}
 	for row: Dictionary in store.choice_targets(chapter, conversation, address["node"]):
-		targets[row["id"]] = "%s · %s" % [row["id"], _snippet(row["text"])]
+		targets[row["id"]] = "%s · %s" % [row["id"], Chrome.snippet(row["text"])]
 	var option := store.editable_text(chapter, conversation, address["node"], address["choice"])
 	_form = {"address": address, "kind": "round", "anchor": anchor}
 	var speaker := String(controller.get_current_line().get("speaker_id", ""))
 	_round.prepare(
-		_snippet(option), speakers, speaker, targets, anchor["before"], saved.get("values", {})
+		Chrome.snippet(option), speakers, speaker, targets, anchor["before"], saved.get("values", {})
 	)
 	_round.show()
 	_notice("先填对白和选项，再一次接入；未应用的输入不影响游戏。")
@@ -474,6 +475,7 @@ func _notice(note: String) -> void:
 	var buffered := not store.live_buffer.is_empty()
 	_buttons["SimplifiedChinese"].visible = not chinese and not writing
 	_buttons["EditLine"].visible = chinese and not writing and store.blocked.is_empty()
+	_buttons["PreviousLine"].visible = chinese and not writing and store.blocked.is_empty()
 	_buttons["ApplyLine"].visible = body
 	_buttons["KeepLine"].visible = body
 	_buttons["NativeInput"].visible = body and OS.has_feature("ios")
@@ -592,8 +594,3 @@ func _exit_tree() -> void:
 	if get_tree() != null:
 		get_tree().paused = false
 	closed.emit()
-
-
-func _snippet(text: String) -> String:
-	var plain := text.replace("\n", " ")
-	return plain.left(28) + ("…" if plain.length() > 28 else "")

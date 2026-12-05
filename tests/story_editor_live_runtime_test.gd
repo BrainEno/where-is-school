@@ -113,6 +113,9 @@ func _run() -> void:
 	if not await _verify_plus_click_opens_round():
 		Harness.finish(self, _check.failures, "")
 		return
+	if not await _verify_back_to_previous_line():
+		Harness.finish(self, _check.failures, "")
+		return
 
 	Harness.stage = "F9 off measures the bare game"
 	_f9()
@@ -530,6 +533,166 @@ func _verify_plus_click_opens_round() -> bool:
 			4.0
 		),
 		"Discarding the round did not hand the world back"
+	)
+
+
+## The live toolbar's 「上一句」: pick an option, walk the presentation back to the
+## line behind it, refuse honestly at the first line, edit the returned line twice
+## through the in-place form, and play forward again - then restore the hub this
+## fixture's later stages read. The world is never rolled back; only the
+## presentation cursor moves, so the assertions are about the cursor, the history
+## tail and the text the author can reach again.
+func _verify_back_to_previous_line() -> bool:
+	Harness.stage = "「上一句」 walks back so an edited line can be edited again"
+	_editor = _world.get_node(^"LiveStoryEditor")
+	var wait_index := _runtime.get_available_choice_ids().find(OPTION)
+	if not _check.expect(wait_index >= 0, "The stable option is no longer offered"):
+		return false
+	# Onto a plain line behind the hub, so there is somewhere to walk back to.
+	_controller.select_choice(wait_index)
+	if not _check.expect(
+		await Harness.wait_until(
+			func() -> bool:
+				return _runtime.get_current_node_id() != SAME and not _panel._layout_dirty \
+					and not _panel.is_revealing() and not _controller.has_pending_choices(),
+			4.0
+		),
+		"The line behind the stable option never settled"
+	):
+		return false
+	var history: Variant = _controller.get("_history")
+	var before_back := int(history.call("size"))
+	if not _check.expect(
+		before_back >= 2, "Only %d line(s) on the record; nothing to walk back over" % before_back
+	):
+		return false
+	if not _check.expect(_editor.call("open_editor"), "The live editor would not open"):
+		return false
+	var back_button := _editor.find_child("PreviousLine", true, false) as Button
+	if not _check.expect(
+		back_button != null and back_button.is_visible_in_tree(),
+		"The toolbar offers no way back to the previous line"
+	):
+		return false
+	_press("PreviousLine")
+	_check.expect(
+		_runtime.get_current_node_id() == SAME,
+		"「上一句」 left the cursor on %s instead of the hub line" % str(_runtime.get_current_node_id())
+	)
+	_check.expect(
+		String(_controller.get_current_line().get("node_id", "")) == String(SAME),
+		"The presented line is not the one the cursor moved onto"
+	)
+	_check.expect(
+		String(_panel.get_body_label().text)
+			== String(_controller.get_current_line().get("text", "")),
+		"The panel does not show the previous line's words"
+	)
+	_check.expect(
+		int(history.call("size")) == before_back - 1,
+		"Stepping back left %d history rows; the line on screen must not stay recorded"
+			% int(history.call("size"))
+	)
+	# Keep walking: every press either steps further back or, at the very first
+	# line this conversation ever presented, refuses and says so without moving.
+	var status := _editor.find_child("Status", true, false) as Label
+	var refused := false
+	var presses := 0
+	while not refused and presses <= before_back + 2:
+		var before_step := _runtime.get_current_node_id()
+		_press("PreviousLine")
+		presses += 1
+		if status != null and status.text.contains("第一句"):
+			refused = true
+			_check.expect(
+				_runtime.get_current_node_id() == before_step,
+				"A refused walk still moved the cursor to %s" % str(_runtime.get_current_node_id())
+			)
+			break
+		_check.expect(
+			_runtime.get_current_node_id() != before_step,
+			"A walk that did not refuse also did not move (stuck on %s)" % str(before_step)
+		)
+	_check.expect(
+		refused,
+		"Walking back never reached the first line (%d presses, status: %s)"
+			% [presses, status.text if status != null else "<missing>"]
+	)
+	_check.expect(
+		String(_controller.get_current_line().get("node_id", "")) == String(SAME),
+		"The first line of this conversation is not the hub line (%s)"
+			% String(_controller.get_current_line().get("node_id", ""))
+	)
+	# Edit the returned line through the in-place form - twice, which is the point.
+	var original := String(_panel.get_body_label().text)
+	_press("EditLine")
+	var inline := _editor.find_child("InlineBody", true, false) as TextEdit
+	if not _check.expect(
+		inline != null and inline.is_visible_in_tree() and inline.text == original,
+		"The form did not open on the previous line's text"
+	):
+		return false
+	_check.expect(
+		not back_button.is_visible_in_tree(),
+		"「上一句」 still offers a move while a form holds the screen"
+	)
+	inline.text = original + "（回退后改的）"
+	_press("ApplyLine")
+	_check.expect(
+		String(_controller.get_current_line().get("text", "")).contains("回退后改"),
+		"Applying after the walk did not reach the line (%s)"
+			% String(_controller.get_current_line().get("text", ""))
+	)
+	# And change it again: the returned line stays editable, not read-only memory.
+	_press("EditLine")
+	inline = _editor.find_child("InlineBody", true, false) as TextEdit
+	if not _check.expect(inline != null and inline.is_visible_in_tree(), "The form would not reopen"):
+		return false
+	inline.text = original
+	_press("ApplyLine")
+	_check.expect(
+		String(_controller.get_current_line().get("text", "")) == original,
+		"The second change did not take the line back to its words"
+	)
+	_press("ContinueGame")
+	if not _check.expect(
+		await Harness.wait_until(
+			func() -> bool: return not paused and not bool(_editor.call("is_editing")),
+			4.0
+		),
+		"Closing after the walk did not hand the world back"
+	):
+		return false
+	# Play forward from the returned line: the cursor continues where it left off.
+	wait_index = _runtime.get_available_choice_ids().find(OPTION)
+	if not _check.expect(wait_index >= 0, "The hub no longer offers the stable option"):
+		return false
+	_controller.select_choice(wait_index)
+	if not _check.expect(
+		await Harness.wait_until(
+			func() -> bool:
+				return _runtime.get_current_node_id() != SAME and not _panel._layout_dirty \
+					and not _controller.has_pending_choices(),
+			4.0
+		),
+		"Playing forward after the walk never left the hub line"
+	):
+		return false
+	_check.expect(
+		int(history.call("size")) >= 2,
+		"Replaying the line after the walk recorded %d row(s)" % int(history.call("size"))
+	)
+	# Restore the hub the later stages read, exactly as the advancing-click stage does.
+	if not _controller.play_conversation(CONVERSATION):
+		_check.expect(false, "The classroom conversation could not be replayed")
+		return false
+	return _check.expect(
+		await Harness.wait_until(
+			func() -> bool:
+				return _controller.has_pending_choices() and not _panel._layout_dirty,
+			4.0
+		),
+		"The classroom did not return to its choices after the walk check"
 	)
 
 
