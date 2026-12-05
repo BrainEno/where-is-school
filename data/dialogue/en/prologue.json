@@ -11,7 +11,7 @@
         {
           "id": "q_1",
           "speaker": "q",
-          "text": "So? Good nap? Have any sweet dreams?",
+          "text": "Did you get a good nap just now? Any sweet dreams?",
           "next": "p_who",
           "effects": [
             {
@@ -24,7 +24,7 @@
         {
           "id": "p_who",
           "speaker": "protagonist",
-          "text": "…Who is this?",
+          "text": "…Who is this? Where am I?\n",
           "source": "observed",
           "next": "q_3",
           "effects": [
@@ -38,12 +38,12 @@
         {
           "id": "q_3",
           "speaker": "q",
-          "text": "Q. What, slept yourself stupid? Pretending you don't know me?",
+          "text": "What? Going quiet and pretending you don’t know me?",
           "choices": [
             {
               "id": "who",
               "text": "Sorry. I can't place you.",
-              "next": "q_who_1"
+              "next": "author_7a789c262993a4dfa6d838cc"
             },
             {
               "id": "day",
@@ -54,6 +54,23 @@
               "id": "silent",
               "text": "(Say nothing.)",
               "next": "p_silent"
+            }
+          ]
+        },
+        {
+          "id": "author_7a789c262993a4dfa6d838cc",
+          "speaker": "q",
+          "text": "Where is this?",
+          "choices": [
+            {
+              "id": "author_fcf183d15ec301a35612f8ea",
+              "text": "School, obviously. Where else?",
+              "next": "q_who_1"
+            },
+            {
+              "id": "author_e2562ab89173d4bc3be7d0bc",
+              "text": "Now you’ve got me confused.",
+              "next": "q_who_1"
             }
           ]
         },
