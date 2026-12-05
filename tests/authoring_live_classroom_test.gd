@@ -268,15 +268,18 @@ func _verify_live_beyond_prologue() -> void:
 	# the handoff and the edit are the acceptance, and if a panel that keeps re-queuing
 	# its layout still edits, that is the fact the next assertion should report, with
 	# this state attached, rather than a timeout that never says which condition held.
+	# Authoring must hold the current corridor line; automatic playback would close the
+	# panel before its live edit affordance can be exercised.
+	_controller.get_playback().stop()
 	if not await Harness.wait_until(func() -> bool:
-		# The test runner, not wall-clock time, owns the reveal. Advance the same way
-		# the rest of this authoring test advances dialogue so the edit callback binds.
+		# Complete only the typewriter reveal, not the dialogue node. The controller's
+		# advance intent deliberately means "move on", which would hide this one-line beat.
 		if _panel.is_revealing():
-			_controller.advance_presentation()
+			_panel.complete_reveal()
 		# This API performs the panel's normal two-stage layout synchronously, including
 		# while the world is paused; the live editor needs settled geometry before a click.
 		_panel.settle_now()
-		return not _panel._layout_dirty and not _panel.is_revealing()
+		return _panel.is_visible_in_tree() and not _panel._layout_dirty and not _panel.is_revealing()
 	, 10.0):
 		# A red run's log is not readable from CI, so this rides the annotation stream
 		# instead: the extraction in test_live_classroom.sh carries TEST FAILURE lines.
