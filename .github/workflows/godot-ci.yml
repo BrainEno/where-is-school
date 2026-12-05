@@ -632,6 +632,11 @@ jobs:
           run_check companion_stairs 300 godot --headless --path . --script res://tests/companion_stairs_test.gd || status=1
           run_check navigation 420 godot --headless --path . --script res://tests/navigation_test.gd || status=1
           run_check location_transition 420 godot --headless --path . --script res://tests/location_transition_test.gd || status=1
+          # Issue #470's runtime half: every shipped exit resolves its outline in the
+          # engine, lights under facing and the pointer from its own doorway, and the
+          # non-milestone ones travel home through the single activation intent path
+          # (the first one fired twice in a frame, to pin the double-trigger guard).
+          run_check location_exit_matrix 600 godot --headless --path . --script res://tests/location_exit_matrix_test.gd || status=1
           # Ten rounds of switching between all six locations, measuring the navigation
           # map after every single switch: the frames it took to synchronize, the map's
           # iteration id either side, the regions on the map, and the offset of the spawn
