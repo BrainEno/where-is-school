@@ -562,7 +562,7 @@ func _verify_choice_text_click() -> bool:
 		"The presented option has no 改 control"
 	):
 		return false
-	var store := _editor.get("store")
+	var store := _editor.get("store") as Store
 	var before_node := _runtime.get_current_node_id()
 	var before_words := String(
 		store.call("editable_text", CHAPTER, CONVERSATION, String(before_node), String(OPTION))
