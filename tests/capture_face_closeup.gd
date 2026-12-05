@@ -133,9 +133,10 @@ func _run() -> void:
 	# --- the trunk to the insert choice, one hold per line ---------------------
 	for step: Array in [
 		[&"p_who", &""],
-		[&"q_3", &"who"],
-		[&"author_7a789c262993a4dfa6d838cc", &"author_fcf183d15ec301a35612f8ea"],
-		[&"q_who_1", &""],
+		# _arrive consumes the previous node's pending choice while advancing
+		# toward the target, so attach each choice to the node it enters.
+		[&"author_7a789c262993a4dfa6d838cc", &"who"],
+		[&"q_who_1", &"author_fcf183d15ec301a35612f8ea"],
 		[&"q_who_2", &""],
 		[&"q_who_look", &""],
 	]:
