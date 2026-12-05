@@ -542,8 +542,8 @@ func _face_and_wait(exit: Interactable, arrival_spawn: StringName) -> bool:
 		else:
 			into = into.normalized()
 	var side := Vector3(-into.z, 0.0, into.x)
-	for stand_off in [1.6, 1.0, 0.7]:
-		for lateral in [0.0, 0.55, -0.55]:
+	for stand_off: float in [1.6, 1.0, 0.7]:
+		for lateral: float in [0.0, 0.55, -0.55]:
 			var point := exit.global_position + into * stand_off + side * lateral
 			var ground := _floor_below(point, exit.global_position.y + 3.0)
 			var yaw := atan2(
