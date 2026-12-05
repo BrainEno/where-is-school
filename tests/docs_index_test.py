@@ -10,10 +10,15 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import sys
 import tempfile
+import time
 import unittest
+from datetime import date, datetime
 from pathlib import Path
+from unittest import mock
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
@@ -134,6 +139,87 @@ class DocsIndexTest(unittest.TestCase):
 
     def test_real_repository_is_clean(self) -> None:
         self.assertEqual(index.check(index.ROOT), [])
+
+
+class CanonicalTimezoneTest(unittest.TestCase):
+    """issue #459: a ``最后核对`` date is judged in one fixed zone, not the machine's."""
+
+    def _with_tz(self, timezone_name: str) -> date:
+        """Run the canonical-today read under a chosen machine timezone."""
+        previous = os.environ.get("TZ")
+        os.environ["TZ"] = timezone_name
+        if hasattr(time, "tzset"):
+            time.tzset()
+
+        def restore() -> None:
+            if previous is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = previous
+            if hasattr(time, "tzset"):
+                time.tzset()
+
+        self.addCleanup(restore)
+        return index._canonical_today()
+
+    def test_canonical_today_ignores_machine_timezone(self) -> None:
+        """UTC, Taipei, Shanghai and New York all read the same canonical date."""
+        before = datetime.now(index.CANONICAL_TZ).date()
+        readings = {
+            name: self._with_tz(name)
+            for name in ("UTC", "Asia/Taipei", "Asia/Shanghai", "America/New_York")
+        }
+        after = datetime.now(index.CANONICAL_TZ).date()
+        self.assertEqual(len(set(readings.values())), 1, readings)
+        # The single reading is today in the canonical zone (the pair brackets a
+        # midnight rollover, so a boundary crossing cannot fail this test).
+        self.assertIn(next(iter(readings.values())), {before, after})
+
+    def test_shanghai_and_taipei_always_agree(self) -> None:
+        """Both author zones are UTC+8 with no DST, so either spelling is the same day."""
+        now = datetime.now(ZoneInfo("UTC"))
+        self.assertEqual(
+            now.astimezone(ZoneInfo("Asia/Shanghai")).date(),
+            now.astimezone(ZoneInfo("Asia/Taipei")).date(),
+        )
+
+    def test_machine_local_date_is_never_consulted(self) -> None:
+        """The regression itself: ``date.today()`` (machine local) must not be read."""
+        class NoLocalDate(date):
+            @classmethod
+            def today(cls) -> "NoLocalDate":  # pragma: no cover - the assertion is the point
+                raise AssertionError("machine-local date.today() was consulted")
+
+        with mock.patch.object(index, "date", NoLocalDate):
+            self.assertTrue(index._valid_date(index._canonical_today().isoformat()))
+            self.assertFalse(index._valid_date("2999-01-01"))
+
+    def test_issue_459_scenario_utc_runner_accepts_utc8_authors_today(self) -> None:
+        """A UTC machine at 00:30 accepts the date a UTC+8 author wrote that morning."""
+        self._with_tz("UTC")
+        authors_today = index._canonical_today().isoformat()
+        self.assertTrue(index._valid_date(authors_today))
+
+    def test_month_end_boundary(self) -> None:
+        today = date(2026, 11, 30)
+        self.assertTrue(index._valid_date("2026-11-30", today))
+        self.assertTrue(index._valid_date("2026-11-29", today))
+        self.assertFalse(index._valid_date("2026-12-01", today))
+
+    def test_year_end_boundary(self) -> None:
+        year_end = date(2026, 12, 31)
+        self.assertTrue(index._valid_date("2026-12-31", year_end))
+        self.assertFalse(index._valid_date("2027-01-01", year_end))
+        new_year = date(2027, 1, 1)
+        self.assertTrue(index._valid_date("2027-01-01", new_year))
+        self.assertTrue(index._valid_date("2026-12-31", new_year))
+
+    def test_malformed_dates_still_fail(self) -> None:
+        today = date(2026, 11, 30)
+        self.assertFalse(index._valid_date("", today))
+        self.assertFalse(index._valid_date("30/11/2026", today))
+        self.assertFalse(index._valid_date("2026-13-01", today))
+        self.assertFalse(index._valid_date("2026-02-30", today))
 
 
 if __name__ == "__main__":

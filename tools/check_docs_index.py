@@ -12,6 +12,10 @@ machine-readable parts of ``docs/README.md`` and ``docs/adr/README.md``:
 * every ADR file is in the ADR index and its row agrees with the file's status word;
 * every local inline Markdown link in ``docs/`` points to an existing repository file.
 
+``最后核对`` dates are judged against today in the repository's canonical timezone
+(``Asia/Shanghai``, UTC+8 - issue #459), never against the running machine's local
+date, so a UTC CI runner and a UTC+8 author agree on whether a date has happened.
+
 The Markdown link parser and Git inventory are reused from ``check_agent_docs.py`` and
 ``godot_sidecars.py``; standard library only, no Godot and no network.
 
@@ -24,8 +28,9 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from check_agent_docs import INLINE_LINK, local_target
 from godot_sidecars import tracked_files
@@ -41,6 +46,13 @@ ALLOWED_STATUSES = {
 }
 ALLOWED_ADR_STATUSES = {"已接受", "提案", "待所有者"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+#: The repository's canonical timezone for "today" (issue #459). The owner writes the
+#: ``最后核对`` dates in UTC+8 and CI runs in UTC, so ``date.today()`` - the running
+#: machine's local date - made the same repository state pass at UTC 16:00 and fail at
+#: UTC 24:30. One fixed zone makes the verdict depend on the repository, never on where
+#: or when the check runs. Asia/Shanghai and Asia/Taipei share UTC+8 with no daylight
+#: saving, so either spelling gives the same date; tests pin that agreement.
+CANONICAL_TZ = ZoneInfo("Asia/Shanghai")
 ADR_FILE_RE = re.compile(r"^docs/adr/\d{4}-.+\.md$")
 STATUS_HEADER_FIELDS = ("**状态：**", "**最后核对：**", "**负责人：**", "**取代者：**")
 
@@ -86,14 +98,28 @@ def _resolve(root: Path, source: str, link: str, errors: list[str]) -> str | Non
     return target.relative_to(root).as_posix()
 
 
-def _valid_date(value: str) -> bool:
+def _canonical_today() -> date:
+    """Today in ``CANONICAL_TZ``; independent of the machine's TZ and clock locale."""
+    return datetime.now(CANONICAL_TZ).date()
+
+
+def _valid_date(value: str, today: date | None = None) -> bool:
+    """A non-future ``最后核对`` date under the canonical timezone (issue #459).
+
+    ``today`` exists for tests that need a fixed month-end or year-end boundary;
+    production callers use ``_canonical_today()``. The machine's local date is
+    never consulted - that was the bug: a UTC runner judged a UTC+8 author's
+    "today" as tomorrow.
+    """
     if not DATE_RE.fullmatch(value):
         return False
     try:
         parsed = date.fromisoformat(value)
     except ValueError:
         return False
-    return parsed <= date.today()
+    if today is None:
+        today = _canonical_today()
+    return parsed <= today
 
 
 def _docs_files(root: Path) -> list[str]:
