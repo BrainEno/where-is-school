@@ -227,10 +227,16 @@ The owner does this; the workflow does not create tags and no agent creates one.
    and creates **no release**. Download both, and:
    - Windows: unzip, run `where-is-school.exe`, confirm the icon in Explorer and the version in
      the file's properties (`0.1.0.0`), and play the slice against
-     `docs/PLAYTEST_CHECKLIST.md`.
+     `docs/PLAYTEST_CHECKLIST.md`. Fill the record table at the top of that file — Build,
+     Date, Machine / GPU / RAM, Resolution, Language, Time to reach the end card — for
+     every release; an empty table means the build was not played.
    - Linux: unzip, `./where-is-school`, confirm the desktop entry's icon, play the same slice.
    This step exists because nothing in CI can click through SmartScreen or hear the audio.
-3. **Check the source text, then tag the same commit.** In a clean checkout of the exact
+   Keep the completed checklist: step 3 refuses to tag without a link to it (issue #351).
+3. **Check the source text, then tag the same commit.** The filled playtest checklist from
+   step 2 must be linked here (in the release issue or PR) before any `v*` tag is pushed:
+   a tag without a played build is the failure mode this process exists to stop (issue
+   #351). In a clean checkout of the exact
    `main` commit tested in step 2, compare `git rev-parse HEAD` with the run's SHA. If you
    want to release a newer commit, repeat step 2 for it. A release tag (including a
    prerelease) fails before export if player-visible JSON contains any draft marker. The

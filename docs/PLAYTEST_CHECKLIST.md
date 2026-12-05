@@ -25,7 +25,8 @@ GitHub release, if one exists). Record at the top:
       "Run anyway". If Defender *quarantines* it instead of warning, write that down: it
       is the difference between "unsigned" and "looks like malware", and the second one
       needs a code-signing decision before anyone else is given a build.
-- [ ] The window opens at 1280×720 and the first frame is the classroom, not a grey screen.
+- [ ] The window opens at 1600×900 (the design size; `display_mode.gd` opens at it) and
+      the first frame is the classroom, not a grey screen.
 - [ ] Close and reopen: the language you picked last time is still picked.
 
 ## 2. Does it feel like a game (classroom)
