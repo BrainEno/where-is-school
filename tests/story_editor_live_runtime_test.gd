@@ -682,7 +682,11 @@ func _verify_back_to_previous_line() -> bool:
 		int(history.call("size")) >= 2,
 		"Replaying the line after the walk recorded %d row(s)" % int(history.call("size"))
 	)
-	# Restore the hub the later stages read, exactly as the advancing-click stage does.
+	# A reader walks out of the line on screen before starting over - and the
+	# later stages need the hub, so finish the presentation first (a start needs
+	# an idle controller), then restore it the way the advancing-click stage does.
+	if _controller.is_busy():
+		await _finish_active_conversation()
 	if not _controller.play_conversation(CONVERSATION):
 		_check.expect(false, "The classroom conversation could not be replayed")
 		return false
