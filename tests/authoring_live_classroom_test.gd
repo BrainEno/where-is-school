@@ -273,15 +273,17 @@ func _verify_live_beyond_prologue() -> void:
 		# the rest of this authoring test advances dialogue so the edit callback binds.
 		if _panel.is_revealing():
 			_controller.advance_presentation()
+		# This API performs the panel's normal two-stage layout synchronously, including
+		# while the world is paused; the live editor needs settled geometry before a click.
+		_panel.settle_now()
 		return not _panel._layout_dirty and not _panel.is_revealing()
 	, 10.0):
 		# A red run's log is not readable from CI, so this rides the annotation stream
 		# instead: the extraction in test_live_classroom.sh carries TEST FAILURE lines.
-		# A line can keep invalidating its geometry while its text is revealing; wait for
-		# both the reveal and the layout pass before treating it as a live-editor failure.
-		push_error("TEST FAILURE: corridor panel layout never settled (stage=%s revealing=%s edit_line_valid=%s)"
+		push_error("TEST FAILURE: corridor panel layout never settled (stage=%s revealing=%s edit_line_valid=%s viewport=%s visible=%s paused=%s)"
 			% [str(_panel._layout_stage), str(_panel.is_revealing()),
-				str(_panel._edit_line.is_valid())])
+				str(_panel._edit_line.is_valid()), str(_panel.get_viewport_rect().size),
+				str(_panel.is_visible_in_tree()), str(paused)])
 	if not await _open_editor(): return
 	var drawer := _world.get_node_or_null(^"AuthorOverlay/AuthorDrawer")
 	var live_open := bool(_editor.call("is_editing"))
