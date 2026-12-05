@@ -113,6 +113,9 @@ func _run() -> void:
 	if not await _verify_plus_click_opens_round():
 		Harness.finish(self, _check.failures, "")
 		return
+	if not await _verify_choice_text_click():
+		Harness.finish(self, _check.failures, "")
+		return
 	if not await _verify_back_to_previous_line():
 		Harness.finish(self, _check.failures, "")
 		return
@@ -533,6 +536,87 @@ func _verify_plus_click_opens_round() -> bool:
 			4.0
 		),
 		"Discarding the round did not hand the world back"
+	)
+
+
+## The layer's 「改」 on an option: one click pauses into the in-place text loaded with
+## that option's own words, a blank write is refused like the line's, and a real
+## rewrite redraws the option on screen without moving the runtime's cursor - the
+## wording is the only thing that changed. The paused row's 「改字」 button is the
+## same callable, asserted here while the editor holds the screen.
+func _verify_choice_text_click() -> bool:
+	Harness.stage = "a human click on an option's 改 rewrites that option's own words"
+	_editor = _world.get_node(^"LiveStoryEditor")
+	var index := _runtime.get_available_choice_ids().find(OPTION)
+	if not _check.expect(index >= 0, "The stable option is no longer offered"):
+		return false
+	_panel.reveal_choice(index)
+	if not _check.expect(
+		await Harness.wait_until(func() -> bool: return not _panel._layout_dirty, 4.0),
+		"Choices did not settle for the 改 control"
+	):
+		return false
+	var wording := _editor.find_child("ChoiceTextAffordance_" + String(OPTION), true, false) as Button
+	if not _check.expect(
+		wording != null and wording.is_visible_in_tree(),
+		"The presented option has no 改 control"
+	):
+		return false
+	var store := _editor.get("store")
+	var before_node := _runtime.get_current_node_id()
+	var before_words := String(
+		store.call("editable_text", CHAPTER, CONVERSATION, String(before_node), String(OPTION))
+	)
+	_check.expect(not before_words.is_empty(), "The option's own words were not readable")
+	await _human_click(wording, 3)
+	var body := _editor.find_child("InlineBody", true, false) as TextEdit
+	if not _check.expect(
+		paused and body != null and body.is_visible_in_tree(),
+		"The 改 control did not pause into the option's own words"
+	):
+		return false
+	_check.expect(
+		body.text == before_words,
+		"The inline entry did not start from the option's words:\n开始：%s\n选项：%s"
+			% [body.text, before_words]
+	)
+	_check.expect(
+		_panel.find_child("ChoiceTextEdit", true, false) != null,
+		"The paused row lost its 「改字」 button"
+	)
+	body.text = "  \n"
+	_press("ApplyLine")
+	_check.expect(
+		body.visible and String(
+			store.call("editable_text", CHAPTER, CONVERSATION, String(before_node), String(OPTION))
+		) == before_words,
+		"Blank text replaced the option"
+	)
+	body.text = "现场改写的选项文字"
+	_press("ApplyLine")
+	if not _check.expect(
+		not body.visible and String(
+			store.call("editable_text", CHAPTER, CONVERSATION, String(before_node), String(OPTION))
+		) == "现场改写的选项文字",
+		"Applying did not write the option's own words"
+	):
+		return false
+	_check.expect(
+		index < _panel.get_choice_buttons().size()
+			and String(_panel.get_choice_buttons()[index].text).contains("现场改写的选项文字"),
+		"The option on screen was not redrawn with the new words"
+	)
+	_check.expect(
+		_runtime.get_current_node_id() == before_node
+			and _runtime.get_available_choice_ids().has(OPTION),
+		"Rewriting wording advanced, reloaded, or dropped the route"
+	)
+	_press("ContinueGame")
+	return _check.expect(
+		await Harness.wait_until(
+			func() -> bool: return not paused and not bool(_editor.call("is_editing")), 4.0
+		),
+		"Closing after the rewrite did not hand the world back"
 	)
 
 

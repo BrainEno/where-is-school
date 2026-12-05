@@ -94,8 +94,9 @@ func _ready() -> void:
 	_affordance = Affordance.new()
 	_affordance.name = "LineAffordanceLayer"
 	add_child(_affordance)
-	_affordance.line_edit_requested.connect(_hint_line_pressed)
-	_affordance.round_edit_requested.connect(_hint_round_pressed)
+	_affordance.line_edit_requested.connect(func() -> void: _hint_pressed())
+	_affordance.round_edit_requested.connect(func(id: String) -> void: _hint_pressed(id))
+	_affordance.choice_text_edit_requested.connect(func(id: String) -> void: _hint_pressed(id, true))
 	_root.hide()
 	# The unpaused controls follow the world, not a frame loop (#395): every fact they
 	# depend on is announced by the node that owns it, and `_mark_dirty()` re-places
@@ -149,7 +150,9 @@ func open_editor() -> bool:
 	_open = true
 	get_tree().paused = true
 	controller.set_author_editing(true)
-	_panel.set_author_controls(_begin, _begin, "编辑")
+	_panel.set_author_controls(
+		_begin, _begin, "编辑", func(id: String) -> void: _begin(id, true), "改字"
+	)
 	controller.refresh_author_dialogue()
 	_affordance.refresh(_panel, Affordance.HIDDEN)
 	_root.show()
@@ -245,7 +248,7 @@ func _address(choice: String = "") -> Dictionary:
 	}
 
 
-func _begin(choice: String = "") -> void:
+func _begin(choice: String = "", text_only: bool = false) -> void:
 	if not _open or not get_tree().paused or _exchange.is_busy():
 		return
 	if not store.blocked.is_empty():
@@ -274,7 +277,7 @@ func _begin(choice: String = "") -> void:
 	if not saved.is_empty() and saved.get("address") != address:
 		_notice("另一个位置有未应用输入。可回到该句继续，或先放弃那份输入。")
 		return
-	if choice.is_empty():
+	if choice.is_empty() or text_only:
 		_begin_body(address, saved)
 	else:
 		_begin_round(address, saved)
@@ -282,22 +285,23 @@ func _begin(choice: String = "") -> void:
 
 
 func _begin_body(address: Dictionary, saved: Dictionary) -> void:
-	var before := store.live_body_anchor(address)
+	var is_choice := not String(address["choice"]).is_empty()
 	var initial := store.editable_text(
-		address["chapter"], address["conversation"], address["node"], ""
+		address["chapter"], address["conversation"], address["node"], address["choice"]
 	)
+	var before := initial if is_choice else store.live_body_anchor(address)
 	_form = {
 		"address": address,
-		"kind": "body",
+		"kind": "choice_text" if is_choice else "body",
 		"before": saved.get("before", before),
 		"initial": initial
 	}
 	_body.text = String(saved.get("text", initial))
 	_body.clear_undo_history()
 	_body.show()
-	_notice("原位改字 · 应用后只刷新这一句。")
+	_notice("原位改选项文字 · 应用后只刷新这一句选项。" if is_choice else "原位改字 · 应用后只刷新这一句。")
 	if OS.has_feature("ios"):
-		_native_edit(_body, "修改当前对白")
+		_native_edit(_body, "修改选项文字" if is_choice else "修改当前对白")
 	else:
 		_body.grab_focus()
 
@@ -345,6 +349,8 @@ func _apply() -> void:
 	var ok: bool
 	if _form["kind"] == "body":
 		ok = store.apply_live_text(address, _form["before"], _body.text)
+	elif _form["kind"] == "choice_text":
+		ok = store.apply_live_choice_text(address, _form["before"], _body.text)
 	else:
 		ok = store.apply_live_round(address, _form["anchor"], _round.capture())
 	if not ok:
@@ -362,14 +368,14 @@ func _restore_input() -> void:
 	if not address is Dictionary or _address(String(address.get("choice", ""))) != address:
 		_notice("未应用输入属于另一句。走到原位置再继续，或放弃这份输入。")
 		return
-	_begin(String(address.get("choice", "")))
+	_begin(String(address.get("choice", "")), String(store.live_buffer.get("kind", "")) == "choice_text")
 
 
 func _capture() -> Dictionary:
 	if _form.is_empty():
 		return store.live_buffer
 	var saved := _form.duplicate(true)
-	if _form["kind"] == "body":
+	if _form["kind"] != "round":
 		if _body.text == _form["initial"] and store.live_buffer.is_empty():
 			return {}
 		saved["text"] = _body.text
@@ -471,7 +477,7 @@ func _chinese() -> void:
 func _notice(note: String) -> void:
 	var chinese := L10n.current == Patch.LOCALE
 	var writing := not _form.is_empty()
-	var body: bool = _form.get("kind") == "body"
+	var body: bool = _form.get("kind") in ["body", "choice_text"]
 	var buffered := not store.live_buffer.is_empty()
 	_buttons["SimplifiedChinese"].visible = not chinese and not writing
 	_buttons["EditLine"].visible = chinese and not writing and store.blocked.is_empty()
@@ -483,7 +489,7 @@ func _notice(note: String) -> void:
 	_buttons["DiscardInput"].visible = body or (buffered and not writing)
 	_buttons["ExportChapter"].disabled = not store.blocked.is_empty()
 	if note.is_empty():
-		note = "双击原对白框改字，或点原选项旁「编辑」接下一轮。" if chinese else "现场只编辑简中主稿。英文保留现有译文，先切到简中再改。"
+		note = "双击原对白框改字；选项旁「改字」改选项文字、「+」接下一轮。" if chinese else "现场只编辑简中主稿。英文保留现有译文，先切到简中再改。"
 	_status.text = note
 	_status.tooltip_text = note
 
@@ -534,20 +540,14 @@ func _affordance_state() -> StringName:
 	return Affordance.ON_LINE
 
 
-## The layer's 「编辑」: one click from the words on screen to the in-place text.
-func _hint_line_pressed() -> void:
+## The layer's own presses: 「编辑」 opens the presented line's words, 「+」 the
+## option's next round, 「改字」 the option's own words - one click from the control
+## to the edit it names, all from the same standing-up check.
+func _hint_pressed(choice: String = "", text_only: bool = false) -> void:
 	if _affordance_state() != Affordance.ON_LINE:
 		return
 	if open_editor():
-		_begin()
-
-
-## The layer's 「+」: one click from the option to the next-round form bound to it.
-func _hint_round_pressed(id: String) -> void:
-	if _affordance_state() != Affordance.ON_LINE:
-		return
-	if open_editor():
-		_begin(id)
+		_begin(choice, text_only)
 
 
 func _unhandled_input(event: InputEvent) -> void:
