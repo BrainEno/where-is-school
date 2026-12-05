@@ -11,7 +11,7 @@
         {
           "id": "q_1",
           "speaker": "q",
-          "text": "怎么样？刚才睡爽了吧，做了什么美梦？",
+          "text": "刚才是不是睡爽了？做了什么美梦？",
           "next": "p_who",
           "effects": [
             {
@@ -24,7 +24,7 @@
         {
           "id": "p_who",
           "speaker": "protagonist",
-          "text": "……这个人是谁？",
+          "text": "……这人是谁？我这是在哪儿？\n",
           "source": "observed",
           "next": "q_3",
           "effects": [
@@ -38,12 +38,12 @@
         {
           "id": "q_3",
           "speaker": "q",
-          "text": "Q。怎么？睡傻了？装不认识我？",
+          "text": "怎么？不说话装不认识我？",
           "choices": [
             {
               "id": "who",
               "text": "抱歉，我没想起来。",
-              "next": "q_who_1"
+              "next": "author_7a789c262993a4dfa6d838cc"
             },
             {
               "id": "day",
@@ -54,6 +54,23 @@
               "id": "silent",
               "text": "（没接话。）",
               "next": "p_silent"
+            }
+          ]
+        },
+        {
+          "id": "author_7a789c262993a4dfa6d838cc",
+          "speaker": "q",
+          "text": "这是哪里？",
+          "choices": [
+            {
+              "id": "author_fcf183d15ec301a35612f8ea",
+              "text": "学校啊，还能是哪里",
+              "next": "q_who_1"
+            },
+            {
+              "id": "author_e2562ab89173d4bc3be7d0bc",
+              "text": "你把我都问懵了。",
+              "next": "q_who_1"
             }
           ]
         },

@@ -11,6 +11,9 @@ const OPENING_CONVERSATION := &"q_wake"
 ## ecosystem hub is only reached by asking what an ecosystem is.
 const Q_WAKE_HUBS := {
 	&"q_3": [&"who", &"day", &"silent"],
+	&"author_7a789c262993a4dfa6d838cc": [
+		&"author_fcf183d15ec301a35612f8ea", &"author_e2562ab89173d4bc3be7d0bc",
+	],
 	&"q_who_look": [&"look_square", &"watch_q"],
 	&"p_zero": [&"blank", &"absent", &"none"],
 	&"q_topic_ask": [&"ask", &"silent", &"search"],
@@ -344,6 +347,8 @@ func _check_q_branch(
 		var hubs := 0
 		var steps := 0
 		var expected_hubs: Array[StringName] = [&"q_3", &"q_who_look", &"p_zero", &"q_topic_ask"]
+		if picks[0] == 0:
+			expected_hubs.insert(1, &"author_7a789c262993a4dfa6d838cc")
 		if picks[3] == 0:
 			expected_hubs.append(&"q_ecosystem")
 		# q_b_looks follows Q's description of B, which only the branches that go on
@@ -358,6 +363,10 @@ func _check_q_branch(
 				imagine_pick += pick
 			imagine_pick %= 2
 		var answers := picks.duplicate()
+		# The new identity follow-up is reached only by choosing "who"; reuse the
+		# independently varied look index so both of its options are exercised.
+		if picks[0] == 0:
+			answers.insert(1, picks[1] % 2)
 		answers.append(imagine_pick)
 		while runtime.is_active() and steps < 100:
 			if runtime.is_awaiting_choice():
