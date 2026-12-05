@@ -293,19 +293,33 @@ func _check_live_targeting() -> void:
 
 func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit) -> void:
 	var label := "%s/%s" % [loc_id, exit.interact_id]
-	await _face_exit_through(exit, StringName(entry["spawn"]))
-	await _physics_frames(2)
-
-	# Facing alone (no pointer) must pick the exit from the door's approach.
+	# A player walks closer until the prompt appears, so the approach is tried at
+	# three natural stand-off distances before the exit counts as untargetable.
 	_interaction.mouse_targeting = false
-	var faced := await _wait_until(
-		func() -> bool: return _interaction.get_current_target() == exit,
-		TIMEOUT_SECONDS
-	)
+	var faced := false
+	for stand_off in [1.6, 1.0, 0.7]:
+		await _face_exit_through(exit, StringName(entry["spawn"]), stand_off)
+		await _physics_frames(2)
+		faced = await _wait_until(
+			func() -> bool: return _interaction.get_current_target() == exit,
+			2.0
+		)
+		if faced:
+			break
 	if not faced:
 		_failures.append(
-			"%s: facing did not pick the exit from its approach (last target: %s)."
-			% [label, _name_of(_interaction.get_current_target())]
+			"%s: facing never picked the exit from its approach at 1.6/1.0/0.7 m "
+			+ "(reach=%s los=%s camera=%s interact=%s last: %s)."
+			% [
+				label,
+				_interaction.is_in_reach_at(_player.global_position, exit),
+				_interaction.has_line_of_sight_from(
+					_player.global_position + Vector3.UP * 1.5, exit
+				),
+				_interaction.is_seen_by_camera(exit),
+				exit.can_interact(),
+				_name_of(_interaction.get_current_target()),
+			]
 		)
 		return
 	if not exit.is_highlighted():
@@ -414,8 +428,12 @@ func _activate_one(loc_id: String, exit: LocationExit) -> void:
 		_interaction.request_activation(exit)
 		_double_probe_done = true
 
-	var arrived := await _settle_after_travel(dest_id)
-	if not arrived:
+	# Wait only for the location to flip: the host places the body on the marker
+	# inside the load, and the authored entry walk that may carry it a few steps
+	# off runs seconds later (after the fades), so the placement is measured here
+	# - the same instant location_transition_test measures it.
+	var changed := await _wait_until(_arrived_at.bind(dest_id), TIMEOUT_SECONDS)
+	if not changed:
 		_failures.append(
 			"%s: E-path activation did not reach %s (still at %s)."
 			% [label, dest_id, _host.get_current().location_id if _host.get_current() != null else &"<none>"]
@@ -435,13 +453,35 @@ func _activate_one(loc_id: String, exit: LocationExit) -> void:
 	if spawn_marker == null:
 		_failures.append("%s: arrival spawn '%s' missing in %s." % [label, dest_spawn, dest_id])
 		return
+	var placed := Vector2(
+		_player.global_position.x - spawn_marker.global_position.x,
+		_player.global_position.z - spawn_marker.global_position.z
+	).length()
+	if placed > 0.6:
+		_failures.append(
+			"%s: the host placed the player %.2f m from spawn '%s', not on it."
+			% [label, placed, dest_spawn]
+		)
+	# Captured before the walk runs; the host keeps it until the next load.
+	var walk_goal: Variant = _host.get_entry_walk_target()
+	# Settle the arrival conversation and the transition beat - the entry walk
+	# (ENTRY_WALK_META) finishes inside that beat.
+	await _settle_dialogue()
 	var drift := Vector2(
 		_player.global_position.x - spawn_marker.global_position.x,
 		_player.global_position.z - spawn_marker.global_position.z
 	).length()
+	if walk_goal is Vector3:
+		drift = minf(
+			drift,
+			Vector2(
+				_player.global_position.x - walk_goal.x,
+				_player.global_position.z - walk_goal.z
+			).length()
+		)
 	if drift > 0.6:
 		_failures.append(
-			"%s: landed %.2f m from spawn '%s' (expected to settle at the marker)."
+			"%s: settled %.2f m from spawn '%s' and off the entry-walk goal too."
 			% [label, drift, dest_spawn]
 		)
 
@@ -474,10 +514,10 @@ func _first_collision_shape(node: Node) -> CollisionShape3D:
 	return null
 
 
-func _face_exit_through(exit: Interactable, arrival_spawn: StringName) -> void:
-	# Same geometry as interaction_hover_test's doorway probe: stand 1.6 m from
-	# the exit on the side the arrival spawn is on, and yaw at the door. Standing
-	# near the spawn instead leaves corridor doors out of reach.
+func _face_exit_through(exit: Interactable, arrival_spawn: StringName, stand_off := 1.6) -> void:
+	# Same geometry as interaction_hover_test's doorway probe: stand `stand_off`
+	# metres from the exit on the side the arrival spawn is on, and yaw at the
+	# door. Standing near the spawn instead leaves corridor doors out of reach.
 	var location := _host.get_current()
 	var spawn := location.get_spawn(arrival_spawn) if location != null else null
 	var into := Vector3.RIGHT
@@ -492,8 +532,8 @@ func _face_exit_through(exit: Interactable, arrival_spawn: StringName) -> void:
 		else:
 			into = into.normalized()
 	var near := Vector3(
-		exit.global_position.x + into.x * 1.6, exit.global_position.y,
-		exit.global_position.z + into.z * 1.6
+		exit.global_position.x + into.x * stand_off, exit.global_position.y,
+		exit.global_position.z + into.z * stand_off
 	)
 	var floor_y := _floor_below(near, exit.global_position.y)
 	var stand := Vector3(near.x, floor_y, near.z)
@@ -550,14 +590,6 @@ func _settle_dialogue() -> void:
 		if float(Time.get_ticks_msec() - started) / 1000.0 > TIMEOUT_SECONDS:
 			return
 	await _frames(2)
-
-
-func _settle_after_travel(dest_id: StringName) -> bool:
-	var changed := await _wait_until(_arrived_at.bind(dest_id), TIMEOUT_SECONDS)
-	if not changed:
-		return false
-	await _settle_dialogue()
-	return _host.get_current() != null and _host.get_current().location_id == dest_id
 
 
 func _arrived_at(dest_id: StringName) -> bool:
