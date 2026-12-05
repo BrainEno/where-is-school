@@ -554,6 +554,12 @@ jobs:
           # removable and driven by the curtain, and the camera focus on important moments.
           run_check prologue_art 300 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/prologue_art_test.gd || status=1
           run_check playground_art_slice 480 godot --headless --path . --script res://tests/playground_art_slice_test.gd || status=1
+          # The stage pass contract (#472): nothing to walk into, spawns and exits intact,
+          # navigation bakes and every spawn reaches every exit, own materials and small
+          # textures, the distance stays distant, the camera sight lines stay clear, and
+          # the tone map is readable. Registered here so every PR pays it, not only the
+          # path-triggered capture workflow.
+          run_check location_art 540 godot --headless --path . --script res://tests/location_art_test.gd || status=1
           # This lab is isolated from the shipping scene; still compile and assert its actual resources in CI.
           run_check painterly_rendering 240 godot --headless --path . --script res://tests/painterly_rendering_test.gd || status=1
           # The standalone visual experiments lab (scenes/dev/visual_experiments/, never
