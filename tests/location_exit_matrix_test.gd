@@ -299,10 +299,10 @@ func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit)
 	# belongs to doorway_watch_test - but only when it is actually needed.
 	if not exit.can_interact():
 		if exit.required_flag == &"":
-			_failures.append(
+			_failures.append((
 				"%s: interaction is off with no required_flag to enable it - the "
-				+ "exit can never be used." % label
-			)
+				+ "exit can never be used."
+			) % label)
 			return
 		_game_state.call("set_flag", exit.required_flag, true)
 		if not exit.can_interact():
@@ -316,9 +316,15 @@ func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit)
 	# waiting for facing to name the exit.
 	var faced := await _face_and_wait(exit, StringName(entry["spawn"]))
 	if not faced:
+		var in_sensor := false
+		for area in _interaction._sensor.get_overlapping_areas():
+			if area == exit:
+				in_sensor = true
+				break
 		_failures.append((
 			"%s: no stance on the approach made facing pick the exit "
-			+ "(last stance: reach=%s los=%s camera=%s interact=%s; last target: %s)."
+			+ "(last stance: reach=%s los=%s camera=%s interact=%s sensor=%s "
+			+ "anchor=%s; last target: %s)."
 		) % [
 				label,
 				_interaction.is_in_reach_at(_player.global_position, exit),
@@ -327,6 +333,8 @@ func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit)
 				),
 				_interaction.is_seen_by_camera(exit),
 				exit.can_interact(),
+				in_sensor,
+				_interaction._sensor_reaches_anchor(exit),
 				_name_of(_interaction.get_current_target()),
 			]
 		)
@@ -545,7 +553,9 @@ func _face_and_wait(exit: Interactable, arrival_spawn: StringName) -> bool:
 	for stand_off: float in [1.6, 1.0, 0.7]:
 		for lateral: float in [0.0, 0.55, -0.55]:
 			var point := exit.global_position + into * stand_off + side * lateral
-			var ground := _floor_below(point, exit.global_position.y + 3.0)
+			var ground := _floor_below(point, exit.global_position.y + 1.5)
+			if absf(ground - exit.global_position.y) > 1.5:
+				continue  # that column is not on the exit's own floor
 			var yaw := atan2(
 				-(exit.global_position.x - point.x),
 				-(exit.global_position.z - point.z)
