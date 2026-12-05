@@ -231,6 +231,19 @@ jobs:
               while IFS= read -r failure; do printf '::error title=Debug navigator::%s\n' "$failure"; done || true
             exit 1
           fi
+      - name: Test the story state window - read-only rows, filters, live cursor
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/debug-state-profile"
+          log="$RUNNER_TEMP/debug-state.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/debug_state_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Debug state::%s\n' "$failure"; done || true
+            exit 1
+          fi
       - name: Test the live runtime - human-timing clicks, F9 cycles, every conversation
         shell: bash
         run: |

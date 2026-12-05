@@ -92,7 +92,7 @@ func _collect_cursor() -> void:
 func _collect_state(game_state: Node, narrative: Node) -> void:
 	var snapshot: Dictionary = game_state.call("get_snapshot")
 	var objective_key: StringName = StoryFlags.OBJECTIVE_KEY
-	var objective := snapshot.get(objective_key, null)
+	var objective: Variant = snapshot.get(objective_key, null)
 	_entries.append({
 		"kind": "objective",
 		"label": (
