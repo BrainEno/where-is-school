@@ -33,8 +33,9 @@ extends SceneTree
 ## 7. **Not murk.** A filmic tone map, a flat ambient colour bright enough to read the
 ##    shaded ground, and a clear colour that is not near-black.
 ##
-## Not yet registered in `.github/workflows/godot-ci.yml` (that file is being changed by
-## another open pull request); see docs/MAP_PLAN.md, "Tests".
+## Registered in `.github/workflows/godot-ci.yml` (`run_check location_art`, issue #472)
+## so every pull request runs it; the capture workflow keeps it as a path-triggered
+## fast lane. See docs/MAP_PLAN.md, "Tests".
 
 const Harness = preload("res://tests/test_harness.gd")
 

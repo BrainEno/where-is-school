@@ -90,6 +90,12 @@ const FREE_PERIOD_STAYED: StringName = &"free_period_stayed"
 const FREE_PERIOD_LEAVING: StringName = &"free_period_leaving"
 ## bool: Q is walking with the player. Set the first time the classroom is left.
 const Q_COMPANION: StringName = &"q_companion"
+## bool: Q is waiting for the player to catch up (the chase gave up, or there was
+## no route). Written by the CompanionController; cleared when Q resumes, on every
+## location change, and at session start - waiting never survives a load. Outdoor
+## dialogue can hide Q's lines with `not_flags: ["q_waiting"]` while Q is left
+## behind (#279); the content nodes that read it are pending author review.
+const Q_WAITING: StringName = &"q_waiting"
 ## bool: the player paused at the corridor window to let part of the period pass.
 const CORRIDOR_WAITED: StringName = &"corridor_waited"
 ## String: the directory tab points to the glass doors (glass) or the stairs (stair).
@@ -225,6 +231,7 @@ const ALL_FLAGS: Array[StringName] = [
 	FREE_PERIOD_STAYED,
 	FREE_PERIOD_LEAVING,
 	Q_COMPANION,
+	Q_WAITING,
 	CORRIDOR_WAITED,
 	CORRIDOR_DIRECTORY_TAB,
 	CORRIDOR_SCREEN_RAISED,

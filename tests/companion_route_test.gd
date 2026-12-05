@@ -357,6 +357,13 @@ func _check_waiting_and_resuming() -> void:
 		)
 		_companion.give_up_distance = normal_give_up
 		return
+	if not _flag(StoryFlags.Q_WAITING):
+		_failures.append(
+			"Q is waiting but the q_waiting flag was not written; outdoor dialogue "
+			+ "cannot gate on it (#279). %s" % _q_state()
+		)
+		_companion.give_up_distance = normal_give_up
+		return
 	_expect_hotspots(false, true, "while Q waits for the player")
 	if not _companion.can_ask_along():
 		_companion.give_up_distance = normal_give_up
@@ -375,6 +382,11 @@ func _check_waiting_and_resuming() -> void:
 	await _settle(30.0, "the 'ask along' conversation")
 	if _companion.is_waiting():
 		_failures.append("Q stayed in waiting mode after being asked along.")
+	if _flag(StoryFlags.Q_WAITING):
+		_failures.append(
+			"q_waiting stayed set after Q resumed following; outdoor dialogue would "
+			+ "keep hiding Q's lines (#279)."
+		)
 	await _frames(120)
 	var distance := _companion.global_position.distance_to(_player.global_position)
 	_companion.give_up_distance = normal_give_up
@@ -523,6 +535,9 @@ func _check_leaving_and_rejoining() -> void:
 		return
 	if _flag(StoryFlags.Q_COMPANION):
 		_failures.append("leave() did not clear the companion flag.")
+		return
+	if _flag(StoryFlags.Q_WAITING):
+		_failures.append("leave() left the q_waiting flag set behind it (#279).")
 		return
 	_expect_hotspots(false, false, "after Q leaves the party")
 	for node: Node in get_nodes_in_group("npc_actor"):
