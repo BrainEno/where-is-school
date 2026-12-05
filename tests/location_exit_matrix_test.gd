@@ -293,24 +293,33 @@ func _check_live_targeting() -> void:
 
 func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit) -> void:
 	var label := "%s/%s" % [loc_id, exit.interact_id]
-	# A player walks closer until the prompt appears, so the approach is tried at
-	# three natural stand-off distances before the exit counts as untargetable.
 	_interaction.mouse_targeting = false
-	var faced := false
-	for stand_off in [1.6, 1.0, 0.7]:
-		await _face_exit_through(exit, StringName(entry["spawn"]), stand_off)
-		await _physics_frames(2)
-		faced = await _wait_until(
-			func() -> bool: return _interaction.get_current_target() == exit,
-			2.0
-		)
-		if faced:
-			break
+	# Some exits only exist for the player once a flag is set (the site gate
+	# swaps with its look prop). Enable that state here - the refusal branch
+	# belongs to doorway_watch_test - but only when it is actually needed.
+	if not exit.can_interact():
+		if exit.required_flag == &"":
+			_failures.append(
+				"%s: interaction is off with no required_flag to enable it - the "
+				+ "exit can never be used." % label
+			)
+			return
+		_game_state.call("set_flag", exit.required_flag, true)
+		if not exit.can_interact():
+			_failures.append(
+				"%s: setting %s did not enable the exit." % [label, exit.required_flag]
+			)
+			return
+	# A player walks around until the prompt appears: three stand-offs on the
+	# spawn side, each nudged left and right, each verified - the body must have
+	# stayed where it was put and the controller's own gates must pass - before
+	# waiting for facing to name the exit.
+	var faced := await _face_and_wait(exit, StringName(entry["spawn"]))
 	if not faced:
-		_failures.append((
-			"%s: facing never picked the exit from its approach at 1.6/1.0/0.7 m "
-			+ "(reach=%s los=%s camera=%s interact=%s last: %s)."
-		) % [
+		_failures.append(
+			"%s: no stance on the approach made facing pick the exit "
+			+ "(last stance: reach=%s los=%s camera=%s interact=%s; last target: %s)."
+			% [
 				label,
 				_interaction.is_in_reach_at(_player.global_position, exit),
 				_interaction.has_line_of_sight_from(
@@ -514,10 +523,11 @@ func _first_collision_shape(node: Node) -> CollisionShape3D:
 	return null
 
 
-func _face_exit_through(exit: Interactable, arrival_spawn: StringName, stand_off := 1.6) -> void:
-	# Same geometry as interaction_hover_test's doorway probe: stand `stand_off`
-	# metres from the exit on the side the arrival spawn is on, and yaw at the
-	# door. Standing near the spawn instead leaves corridor doors out of reach.
+## Three stand-offs from the arrival side of the door, each nudged left and right.
+## A stance only counts if the body stayed on it (physics can eject a capsule that
+## clips the doorway) and the controller's own reach/LOS/camera gates pass; then
+## facing gets two seconds to name the exit.
+func _face_and_wait(exit: Interactable, arrival_spawn: StringName) -> bool:
 	var location := _host.get_current()
 	var spawn := location.get_spawn(arrival_spawn) if location != null else null
 	var into := Vector3.RIGHT
@@ -531,16 +541,37 @@ func _face_exit_through(exit: Interactable, arrival_spawn: StringName, stand_off
 			into = Vector3.RIGHT
 		else:
 			into = into.normalized()
-	var near := Vector3(
-		exit.global_position.x + into.x * stand_off, exit.global_position.y,
-		exit.global_position.z + into.z * stand_off
-	)
-	var floor_y := _floor_below(near, exit.global_position.y)
-	var stand := Vector3(near.x, floor_y, near.z)
-	var to_door := exit.global_position - stand
-	var yaw := atan2(-to_door.x, -to_door.z)
-	_player.teleport(Transform3D(Basis(Vector3.UP, yaw), stand))
-	await _physics_frames(2)
+	var side := Vector3(-into.z, 0.0, into.x)
+	for stand_off in [1.6, 1.0, 0.7]:
+		for lateral in [0.0, 0.55, -0.55]:
+			var point := exit.global_position + into * stand_off + side * lateral
+			var ground := _floor_below(point, exit.global_position.y + 3.0)
+			var yaw := atan2(
+				-(exit.global_position.x - point.x),
+				-(exit.global_position.z - point.z)
+			)
+			_player.teleport(Transform3D(Basis(Vector3.UP, yaw), Vector3(point.x, ground, point.z)))
+			await _physics_frames(2)
+			var horizontal := Vector2(
+				_player.global_position.x - exit.global_position.x,
+				_player.global_position.z - exit.global_position.z
+			).length()
+			if absf(horizontal - stand_off) > 0.5:
+				continue  # the doorway ejected the body; try the next spot
+			if not _interaction.is_in_reach_at(_player.global_position, exit):
+				continue
+			if not _interaction.has_line_of_sight_from(
+				_player.global_position + Vector3.UP * 1.5, exit
+			):
+				continue
+			if not _interaction.is_seen_by_camera(exit):
+				continue
+			if await _wait_until(
+				func() -> bool: return _interaction.get_current_target() == exit,
+				2.0
+			):
+				return true
+	return false
 
 
 func _floor_below(point: Vector3, from_y: float) -> float:
