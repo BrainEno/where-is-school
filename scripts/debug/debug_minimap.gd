@@ -156,6 +156,12 @@ func point_count() -> int:
 	return _map.points.size()
 
 
+## The coordinate line as text - the same read-only handle style as `point_count()`,
+## so a test asserts on the fact instead of a node path.
+func coords_text() -> String:
+	return _coords.text if _coords != null else ""
+
+
 func _on_visibility_changed() -> void:
 	if visible:
 		_timer.start()

@@ -82,6 +82,10 @@ func minimap_point_count() -> int:
 	return int(_minimap.call("point_count"))
 
 
+func minimap_coords_text() -> String:
+	return String(_minimap.call("coords_text"))
+
+
 ## One right-click in debug mode: assemble the facts an agent needs to reproduce a
 ## stuck or vanished player, show them on the toast, put them on the clipboard, and
 ## hand the same text back (a test asserts on it; a headless run has no clipboard to
