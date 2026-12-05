@@ -316,6 +316,8 @@ func prepare_shutdown() -> void:
 		_glossary.call("set_shown", false)
 	if is_instance_valid(_navigator):
 		_navigator.call("set_shown", false)
+	if is_instance_valid(_state):
+		_state.call("set_shown", false)
 	if is_instance_valid(_recorder) and _recorder.is_recording():
 		# Finalize the open AVI so the file on disk is playable.
 		_recorder.call("stop")

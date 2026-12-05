@@ -183,14 +183,29 @@ func _run() -> void:
 	)
 
 	Harness.stage = "shutdown takes the window with the mode"
+	# F10 only toggles the panel; the mode stays installed so the next F10 can
+	# bring the panel back. The shutdown button is what takes everything down.
 	_press(Entry.key_for(&"panel"))
-	var released := await Harness.wait_until(
-		func() -> bool: return Entry.installed(root) == null, 4.0
+	var panel_down := await Harness.wait_until(
+		func() -> bool: return not panel.is_visible_in_tree(), 4.0
 	)
-	_check.expect(released, "F10 did not take the mode down")
+	_check.expect(panel_down, "F10 did not take the panel down")
+	_check.expect(
+		Entry.installed(root) != null,
+		"F10 uninstalled the mode (it only toggles the panel)"
+	)
+	Entry.shutdown(root)
+	_check.expect(
+		Entry.installed(root) == null,
+		"The shutdown button left the mode installed"
+	)
 	_check.expect(
 		_find_node(root, "DebugState") == null,
 		"The story-state window outlived the mode"
+	)
+	_check.expect(
+		_find_node(root, "DebugPanel") == null,
+		"The panel outlived the mode"
 	)
 	Harness.finish(self, _check.failures, "")
 
