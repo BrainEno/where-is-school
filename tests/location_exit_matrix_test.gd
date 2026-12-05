@@ -329,7 +329,7 @@ func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit)
 				exit.can_interact(),
 				_name_of(_interaction.get_current_target()),
 			]
-		))
+		)
 		return
 	if not exit.is_highlighted():
 		_failures.append("%s: facing picked it but the cue did not light." % label)
