@@ -120,6 +120,10 @@ REQUIRED_PREFIXES = (
     "res://data/dialogue/en/",
     "res://data/dialogue/zh-CN/",
     "res://data/inspections/en/",
+    # Both L10n tables: without them the retail build starts with no language at
+    # all (every lookup falls back), which is a broken build, not a degraded one.
+    "res://data/locale/en.json",
+    "res://data/locale/zh-CN.json",
     "res://assets/audio/",
     "res://assets/fonts/",
 )

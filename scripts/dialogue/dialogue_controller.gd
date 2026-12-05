@@ -370,6 +370,73 @@ func refresh_author_dialogue() -> bool:
 	return true
 
 
+## Author-mode rewind (live edit): step the presentation back to the previous line
+## of this conversation so an already-edited dialogue or narration can be edited
+## again without replaying the conversation. The line on screen is popped off the
+## history and the backlog rebuilds around it, the runtime cursor reseats onto the
+## target without re-entering it, and the panel re-presents that line - no new
+## history row, no world effect, no `line_presented` (the voice, face and opening
+## beat listeners must not re-fire for a line the player already saw). World state
+## is not rolled back; only the presentation cursor moves.
+##
+## Returns an empty String on success and the Chinese reason it did not happen
+## otherwise, so the live toolbar can put the answer straight on its status line.
+func author_go_back() -> String:
+	if not _author_editing or not is_inside_tree() or get_tree() == null:
+		return "现在不能回到上一句。"
+	if not get_tree().paused or _mode != Mode.CONVERSATION:
+		return "现在不能回到上一句。"
+	if _runtime == null or not _runtime.is_active():
+		return "现在不能回到上一句。"
+	var target := _author_back_target()
+	if target.is_empty():
+		return "这是本会话呈现过的第一句，前面没有可回的对白。"
+	if not _runtime.reseat_author(StringName(String(target["node_id"]))):
+		return "上一句现在进不去（前置条件已不再满足）。"
+	var target_identity := DialogueHistory.identify(target)
+	while _history.size() > 0:
+		var newest := _history.entries()
+		var last: Dictionary = newest[newest.size() - 1]
+		if DialogueHistory.identify(last) == target_identity:
+			break
+		_history.pop_last()
+	_current_line = _runtime.get_current_line()
+	if _current_line.is_empty():
+		return "上一句没有可显示的文本。"
+	var descriptor := _descriptor(_current_line)
+	_history.update_last(descriptor)
+	_remember_line(_current_line, String(descriptor.get("identity", "")))
+	_panel.show_line(_current_line, true)
+	_current_choices = _describe_choices(_runtime.get_current_choices())
+	_panel.set_choices(_current_choices)
+	if _backlog != null:
+		_backlog.rebuild()
+	var was_subjective := _subjective
+	var is_subjective := bool(_current_line.get("subjective", false))
+	if is_subjective != was_subjective:
+		_subjective = is_subjective
+		subjective_changed.emit(_subjective)
+	return ""
+
+
+## The newest earlier history entry that is a line of the active conversation - the
+## target `author_go_back` steps onto. Empty when the conversation has only the
+## line on screen (nothing to go back to).
+func _author_back_target() -> Dictionary:
+	var entries := _history.entries()
+	if entries.size() < 2:
+		return {}
+	var conversation := String(_runtime.get_active_conversation_id())
+	for index in range(entries.size() - 2, -1, -1):
+		var entry: Dictionary = entries[index]
+		if (
+			String(entry.get("conversation_id", "")) == conversation
+			and not String(entry.get("node_id", "")).is_empty()
+		):
+			return entry
+	return {}
+
+
 ## Switches the display language. Safe mid-scene: texts are re-rendered from the
 ## same node ids and no effect is applied twice.
 func apply_locale(locale: String) -> bool:
