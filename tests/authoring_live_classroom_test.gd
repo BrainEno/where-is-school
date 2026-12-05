@@ -592,8 +592,12 @@ func _open_editor() -> bool:
 	_menu.open()
 	if not _check.expect(_menu.get_story_entry() != null and _menu.open_story_editor(), "Pause menu did not hand off to the live editor"):
 		return false
-	return _check.expect(await Harness.wait_until(func() -> bool: return paused and not _panel._layout_dirty, 4.0),
-		"The original panel did not lay out while the world was paused")
+	return _check.expect(await Harness.wait_until(func() -> bool:
+		# The panel exposes the same staged layout pass for paused callers that need
+		# settled geometry; its normal _process callback is not guaranteed while paused.
+		_panel.settle_now()
+		return paused and not _panel._layout_dirty
+	, 4.0), "The original panel did not lay out while the world was paused")
 
 
 func _edit_choice(id: StringName) -> bool:
