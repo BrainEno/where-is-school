@@ -12,6 +12,7 @@ extends RefCounted
 ## become part of the world state by accident.
 
 const OfflineDiagnostics := preload("res://scripts/autoload/diagnostics.gd")
+const Compose := preload("res://scripts/dialogue/line_compose.gd")
 
 signal line_changed(line: Dictionary)
 signal choices_changed(choices: Array)
@@ -441,6 +442,41 @@ func rebind_graph(new_graph: DialogueGraph, publish: bool = true) -> bool:
 	return true
 
 
+## Author-mode rewind (live edit): move the cursor back onto an already-presented
+## node without re-entering it - no effects, no check roll, no step or line
+## counters, no `line_changed`. World state stays exactly where it is; the next
+## advance re-enters the node after the reseated one through the normal path, where
+## a non-repeatable check replays its recorded result and set_flag/record effects
+## are idempotent, so the story does not diverge. A check node gets its remembered
+## branch restored, so advancing from it continues where the roll sent it instead
+## of ending the conversation. Returns false for an unknown node, the current
+## node, or one whose conditions no longer hold.
+func reseat_author(node_id: StringName) -> bool:
+	if not _active or _conversation == null or _node == null:
+		return false
+	var node: DialogueGraph.DialogueNode = _conversation.nodes.get(node_id, null)
+	if node == null or node_id == _node.node_id:
+		return false
+	if not _conditions_met(node.requires, node.all_flags, node.not_flags):
+		return false
+	_node = node
+	_pending_branch = &""
+	_pending_branch_node = &""
+	if not node.check.is_empty():
+		var recorded: Variant = _get_flag(
+			StoryFlags.check_record_flag(_conversation.conversation_id, node_id), null
+		)
+		var success := (
+			bool((recorded as Dictionary).get("success", false))
+			if recorded is Dictionary
+			else bool(_last_check.get("success", false))
+		)
+		_pending_branch_node = node_id
+		_pending_branch = node.check.get("success" if success else "failure", &"")
+	_awaiting_choice = not _available_choices(node).is_empty()
+	return true
+
+
 func _requirements_met(requires: Dictionary) -> bool:
 	for flag: Variant in requires.keys():
 		if _get_flag(StringName(String(flag)), null) != requires[flag]:
@@ -452,51 +488,18 @@ func _build_line(node: DialogueGraph.DialogueNode) -> Dictionary:
 	return compose_line(_conversation, node, _characters, _abilities)
 
 
-## Builds the presentation dictionary for one node of one conversation.
-##
-## Static and free of runtime state on purpose: the backlog rebuilds past lines from
-## their content ids after a language switch, and it has to produce exactly what the
-## live runtime produced, including the translated speaker name and the inner-voice
-## override. Two implementations would drift apart at the first content edit.
+## Builds the presentation dictionary for one node of one conversation. The body
+## lives in `line_compose.gd` (static and free of runtime state, as this doc has
+## always said) and forwards here, so callers keep one name to call.
+
+
 static func compose_line(
 	conversation: DialogueGraph.Conversation,
 	node: DialogueGraph.DialogueNode,
 	characters: CharacterDirectory,
 	abilities: InnerAbilities
 ) -> Dictionary:
-	var source_value: int = conversation.default_source
-	if node.source >= 0:
-		source_value = node.source
-	var speaker_id := node.speaker_id
-	var speaker_name := String(speaker_id)
-	var speaker_role := ""
-	var accent_color := Color.WHITE
-	if characters != null:
-		speaker_name = characters.get_localized_name(speaker_id)
-		speaker_role = characters.get_short_role(speaker_id)
-		accent_color = characters.get_accent_color(speaker_id)
-	elif L10n.has_key("name.%s" % String(speaker_id)):
-		speaker_name = L10n.t("name.%s" % String(speaker_id))
-	# Inner voices are not people: their name is the translated ability name, not
-	# a fixed string in a character resource.
-	if abilities != null:
-		var voice_name := abilities.get_name_for_speaker(speaker_id)
-		if not voice_name.is_empty():
-			speaker_name = voice_name
-	return {
-		"conversation_id": conversation.conversation_id,
-		"node_id": node.node_id,
-		"speaker_id": speaker_id,
-		"speaker_name": speaker_name,
-		"speaker_role": speaker_role,
-		"accent_color": accent_color,
-		"title": "",
-		"text": node.text,
-		"source": source_value,
-		"badge": NarrativeEntry.badge_key_for(source_value),
-		"subjective": conversation.subjective,
-		"tags": node.tags,
-	}
+	return Compose.line(conversation, node, characters, abilities)
 
 
 ## True while the running conversation is one the protagonist is only imagining.

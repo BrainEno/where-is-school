@@ -217,6 +217,8 @@ def game_entries() -> list[tuple[str, int]]:
         ("res://data/dialogue/en/prologue.json", 100),
         ("res://data/dialogue/zh-CN/prologue.json", 100),
         ("res://data/inspections/en/classroom.json", 100),
+        ("res://data/locale/en.json", 100),
+        ("res://data/locale/zh-CN.json", 100),
         ("res://data/story/notebook_comparisons.json", 100),
         ("res://assets/audio/bell_second.wav.import", 100),
         ("res://assets/fonts/NotoSansSC-Regular.ttf.import", 100),
@@ -261,6 +263,11 @@ def test_required_prefixes() -> None:
     comparison = "res://data/story/notebook_comparisons.json"
     entries = [(path, size) for path, size in game_entries() if path != comparison]
     expect_problem(vb.verify_contents(entries), comparison, "a pack with no notebook pairs is accepted")
+    for table in ("res://data/locale/en.json", "res://data/locale/zh-CN.json"):
+        entries = [(path, size) for path, size in game_entries() if path != table]
+        expect_problem(
+            vb.verify_contents(entries), table, f"a pack without {table} is accepted"
+        )
 
 
 def test_pack_parser() -> None:

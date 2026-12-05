@@ -28,6 +28,7 @@ static func build_toolbar(root: Control, actions: Dictionary) -> Dictionary:
 	row.add_child(mark)
 	var buttons: Dictionary[String, Button] = {}
 	_button(row, buttons, "EditLine", "改当前句", actions["EditLine"])
+	_button(row, buttons, "PreviousLine", "上一句", actions["PreviousLine"])
 	_button(row, buttons, "SimplifiedChinese", "切到简中", actions["SimplifiedChinese"])
 	_button(row, buttons, "NativeInput", "系统输入法", actions["NativeInput"])
 	_button(row, buttons, "ApplyLine", "应用改字", actions["ApplyLine"])
@@ -67,6 +68,13 @@ static func build_body(root: Control, text_changed: Callable) -> TextEdit:
 	root.add_child(body)
 	body.hide()
 	return body
+
+
+## A one-line preview of longer text for the round form's labels: the same
+## truncation everywhere a target or option is named.
+static func snippet(text: String) -> String:
+	var plain := text.replace("\n", " ")
+	return plain.left(28) + ("…" if plain.length() > 28 else "")
 
 
 static func _button(row: Container, buttons: Dictionary, id: String, text: String, action: Callable) -> void:
