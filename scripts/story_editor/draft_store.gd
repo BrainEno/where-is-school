@@ -370,6 +370,18 @@ func apply_live_text(address: Dictionary, before: String, text: String) -> bool:
 		"node": address["node"], "choice": "", "before": before, "text": text}, true)
 
 
+## The live path for an option's own words (the line's own words go through
+## `apply_live_text`): the same guard - the slot must still hold what the author saw,
+## or the write refuses instead of overwriting a change made elsewhere.
+func apply_live_choice_text(address: Dictionary, before: String, text: String) -> bool:
+	var slot := _text_slot(address["chapter"], address["conversation"], address["node"], address["choice"])
+	if slot.is_empty() or slot.get("text") != before:
+		error = "当前原文已改变；保留输入，没有覆盖。"
+		return false
+	return _commit(address["chapter"], {"kind": "text", "conversation": address["conversation"],
+		"node": address["node"], "choice": address["choice"], "before": before, "text": text}, true)
+
+
 func round_anchor(address: Dictionary) -> Dictionary:
 	var chapter: String = address["chapter"]
 	var conversation: String = address["conversation"]
