@@ -131,8 +131,14 @@ func _run() -> void:
 		"The protagonist did not hold the listening state on Q's line.")
 
 	# --- the trunk to the insert choice, one hold per line ---------------------
-	for step: Array in [[&"p_who", &""], [&"q_3", &""], [&"q_who_1", &"who"],
-			[&"q_who_2", &""], [&"q_who_look", &""]]:
+	for step: Array in [
+		[&"p_who", &""],
+		[&"q_3", &"who"],
+		[&"author_7a789c262993a4dfa6d838cc", &"author_fcf183d15ec301a35612f8ea"],
+		[&"q_who_1", &""],
+		[&"q_who_2", &""],
+		[&"q_who_look", &""],
+	]:
 		if not await _arrive(step[0], step[1], 90):
 			Harness.finish(self, ["The conversation did not reach %s." % String(step[0])], "")
 			return
