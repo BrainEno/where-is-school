@@ -76,6 +76,9 @@ def annotate(level: str, title: str, message: str) -> None:
 
 # A release build has to carry the game and nothing else. Each of these is a directory that
 # exists in the repository but must never reach a player's disk.
+# Every preset a player can install from. Debug Mode must be excluded from each one.
+PLAYER_PRESET_NAMES = ("Windows Desktop", "Linux", "macOS", "Android", "iOS")
+
 FORBIDDEN_PREFIXES = (
     "res://tests/",
     "res://tools/",
@@ -88,6 +91,9 @@ FORBIDDEN_PREFIXES = (
     "res://scripts/dev/",
     # Only the iOS pack verifier can allow the named opt-in editor modules here.
     "res://scripts/story_editor/",
+    # Developer Debug Mode (scripts/debug/*): the F10 panel, evidence, glossary and
+    # teleport tools. Every player preset excludes it; a player pack must never carry it.
+    "res://scripts/debug/",
     "res://.github/",
     # The narrative editor is an EditorPlugin. The game never loads it, and a player's
     # build has no business carrying the author's tooling.
@@ -1352,6 +1358,21 @@ def verify_presets(path: Path, expect_version: str | None) -> tuple[list[str], l
         if macos.options.get("application/bundle_identifier") and not problems:
             notes.append(f"macOS: {macos.export_path}, {architecture}, ad-hoc signed")
 
+    # Developer Debug Mode lives in scripts/debug/ and must stay out of every player pack.
+    # The iOS preset keeps its opt-in story editor (a documented player setting), but
+    # scripts/debug/ has no such exception.
+    for name in PLAYER_PRESET_NAMES:
+        player = presets.get(name)
+        if not player:
+            # Absent from this file: nothing ships under it. The repository's own preset file is
+            # held to all five by tests/verify_build_test.py, so a removed preset is still caught.
+            continue
+        excluded_debug = {
+            pattern.strip().casefold().removeprefix("res://")
+            for pattern in player.exclude_filter.split(",")
+        }
+        if "scripts/debug/*" not in excluded_debug:
+            problems.append(f"the {name} preset does not exclude scripts/debug/ (requires scripts/debug/*)")
     for preset in (windows, linux, macos):
         if not preset:
             continue

@@ -1391,6 +1391,54 @@ The title/pause `SettingsPanel` reuses that service for opening the local direct
 explicitly exporting a JSON report. See the [developer contract and audit](OFFLINE_DIAGNOSTICS.md)
 for field rules, storage limits, failure handling and the restart check.
 
+## 7d. Debug Mode (developer tool, partly implemented, Issue #395)
+
+Ownership and boundaries. The F10 door and the mode's lifetime are owned by
+[`debug_entry.gd`](../scripts/ui/debug_entry.gd) (ships in every build, inert when
+`scripts/debug/` is absent) and [`debug_manager.gd`](../scripts/debug/debug_manager.gd),
+which holds the panel, overlay, perf strip, recorder, inspector, glossary and navigator
+as its children. Shutdown removes all of them. Hotkeys are read from
+`user://debug_mode.cfg`, conflicts are refused, and the phase keys act only while the mode
+is installed.
+
+- **Screenshots and issue marks** (F12, F7) read the window's own frame. Tool windows
+  (panel, inspector, glossary, navigator) are always hidden for the capture; the HUD strip
+  and perf strip are hidden unless the capture asks for them (`debug_evidence.gd`
+  `capture_frame(include_hud)`). Layers join the groups `debug_tool` / `debug_hud`, and
+  visibility is restored afterwards. Implemented; the pixel check is in
+  `tests/debug_evidence_render_test.gd` and has not yet run in CI.
+- **Recorder** (F5, `debug_recorder.gd`): writes an MJPEG AVI with an `idx1` index. It
+  refuses headless runs, refuses to start under 512 MB free, stops with a reason under
+  128 MB free, and stops with a reason on a write error. *Partial*: capture still runs on
+  the main thread (not `frame_post_draw`), there is no worker thread or bounded queue, no
+  scaling, no dropped-frame counter, and no measured FPS table yet. No audio.
+- **Performance strip and panel** (F6, `debug_perf.gd`): engine FPS, sampled average and
+  minimum FPS, process and physics time, static memory, object and node counts, and draw
+  calls, each labelled with its source. The GPU row is marked unavailable. Overhead has not
+  been measured in the three states.
+- **World inspector** (`debug_inspector.gd`): an on-demand scan of the current scene with
+  prompt provenance for interactables. Pick mode reuses the interaction controller's read-only
+  `get_target_at_screen_position`, so the highlight stays owned by the controller. A click
+  that lands on debug UI or misses the world is consumed by the inspector and does not reach
+  the game. *Implemented, untested in an engine run.*
+- **Glossary** (`debug_glossary.gd`, `debug_glossary_overlay.gd`): in-memory edits, exported as a
+  patch to `user://debug_mode/locale_patch`. The patch is applied by
+  [`apply_locale_patch.py`](../tools/authoring/apply_locale_patch.py), which is dry-run by default.
+  Reverse lookup lists interactables in the current scene whose `prompt_key` matches.
+  The read-only audit is [`glossary_audit.py`](../tools/authoring/glossary_audit.py)
+  (unused keys, missing translations, empty values, placeholder drift, duplicate text).
+- **Navigator** (`debug_navigator.gd`): lists the rooms that `locations.json` declares and
+  reports scene files it does not declare by path only. It does not classify rooms as hidden,
+  test or unfinished, because `locations.json` has no such fields. A teleport is two presses
+  (arm, then confirm), writes no save, does not set the arrival flag, and sets only
+  `CURRENT_LOCATION`, as a normal exit does. It is not an undo for flags set by play.
+- **Release isolation**: `scripts/debug/*` and `tests/debug_*` never ship. The pack check in
+  `tools/verify_build.py` refuses `res://scripts/debug/` in any player preset's exports, and
+  the Windows Dev preset is the only one that keeps it.
+
+Still not implemented: an in-panel "open evidence folder" action, a worker-thread recorder,
+an engine-measured overhead table, and a Windows real-device check.
+
 ## 8. Testing boundaries
 
 - Unit tests: pure state transformations, dialogue condition evaluation, content validation, save serialization/migration, dice maths and seeds.

@@ -76,6 +76,12 @@ func _run() -> void:
 	var current := _find_node(navigator, "Current") as Label
 	var detail := _find_node(navigator, "Detail") as Label
 	var status := _find_node(navigator, "Status") as Label
+	var undeclared := _find_node(navigator, "Undeclared") as Label
+	if _check.expect(undeclared != null, "The undeclared-scene list is missing"):
+		_check.expect(
+			undeclared.text.contains("locations.json") and undeclared.text.contains("不判断用途"),
+			"The undeclared list does not say it lists paths only: %s" % undeclared.text
+		)
 	var go := _find_node(navigator, "GoButton") as Button
 	var back := _find_node(navigator, "BackButton") as Button
 	if not _check.expect(

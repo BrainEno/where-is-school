@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const DebugGroups := preload("res://scripts/debug/debug_evidence.gd")
 ## The performance monitor (Phase D): one small foldable strip at the top left, under
 ## the information line, that never covers the story text and never eats a click the
 ## game meant to have (the panel passes the mouse through; only the fold button and
@@ -27,6 +29,7 @@ var _folded: bool = false
 
 func _ready() -> void:
 	name = "DebugPerf"
+	add_to_group(DebugGroups.HUD_GROUP)
 	layer = 44
 	visible = false
 	_samples.resize(HISTORY_SIZE)
@@ -142,19 +145,21 @@ func _refresh() -> void:
 		return
 	var process_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	var physics_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	var memory_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	# Sampled FPS: the average and the worst frame of the history, as frames per second.
+	var fps_average := 1000.0 / average if average > 0.0 else 0.0
+	var fps_low := 1000.0 / _stat_max() if _stat_max() > 0.0 else 0.0
 	_table.text = (
-		"FPS %d（引擎）\n"
-		+ "帧时间 采样 avg %.1f · min %.1f · max %.1f ms\n"
-		+ "处理 %.1f ms（引擎） · 物理 %.1f ms（引擎）\n"
+		"FPS %d（引擎） · 平均 %.1f · 最低 %.1f（均为采样）\n" % [fps, fps_average, fps_low]
+		+ "帧时间 采样 avg %.1f · min %.1f · max %.1f ms\n" % [average, _stat_min(), _stat_max()]
+		+ "处理 %.1f ms（引擎） · 物理 %.1f ms（引擎）\n" % [process_ms, physics_ms]
+		+ "内存 %.1f MB（引擎，静态） · 对象 %d · 节点 %d（引擎）\n" % [memory_mb, objects, nodes]
+		+ "绘制调用 %d（引擎，本帧）\n" % draw_calls
 		+ "GPU 帧时间 —（不可得：引擎不提供这个数，不猜）"
-	) % [
-		fps,
-		average,
-		_stat_min(),
-		_stat_max(),
-		process_ms,
-		physics_ms,
-	]
+	)
 	_spark.text = "历史 %d 帧（采样） %s" % [_sample_count, _sparkline()]
 
 

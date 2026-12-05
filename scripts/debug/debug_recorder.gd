@@ -11,6 +11,16 @@ extends Node
 ## recording finalizes the file the same way.
 
 signal progressed(frames: int, seconds: float)
+## Emitted once when a recording stops by itself (disk full, write error). The file has
+## already been finalized with the frames written so far; `reason` says why, in words the
+## panel can show.
+signal failed(reason: String)
+
+## Refuse to start below this much free space, and stop a running recording below the
+## lower floor. Free space is read every DISK_CHECK_INTERVAL seconds, never per frame.
+const MIN_FREE_BYTES_TO_START := 512 * 1024 * 1024
+const MIN_FREE_BYTES_TO_CONTINUE := 128 * 1024 * 1024
+const DISK_CHECK_INTERVAL := 2.0
 
 const FPS := 24
 const JPEG_QUALITY := 0.8
@@ -34,7 +44,6 @@ const MOVI_FOURCC := 220
 const HEADER_BYTES := 224
 
 var _evidence: Node
-var _overlay: CanvasLayer
 var _file: FileAccess
 var _path: String = ""
 var _frames := 0
@@ -47,6 +56,8 @@ var _started_msec := 0
 var _index: Array[Dictionary] = []
 var _include_overlay := false
 var _accum := 0.0
+var _disk_accum := 0.0
+var _write_failed := ""
 
 
 func _ready() -> void:
@@ -59,6 +70,13 @@ func _process(delta: float) -> void:
 	if _file == null:
 		set_process(false)
 		return
+	_disk_accum += delta
+	if _disk_accum >= DISK_CHECK_INTERVAL:
+		_disk_accum = 0.0
+		var free := _free_bytes(_path.get_base_dir())
+		if free >= 0 and free < MIN_FREE_BYTES_TO_CONTINUE:
+			_fail("磁盘剩余空间不足（%d MB）" % (free / 1048576))
+			return
 	_accum += delta
 	var interval := 1.0 / FPS
 	if _accum < interval:
@@ -92,19 +110,26 @@ func status_text() -> String:
 ## Opens a new AVI. The first frame is captured before any byte is written: with
 ## no pixels available (headless, or the provider is missing) nothing is created
 ## and the reason comes back in `error`.
-func start(path: String, evidence: Node, overlay: CanvasLayer, include_overlay: bool) -> Dictionary:
+func start(path: String, evidence: Node, include_overlay: bool) -> Dictionary:
 	if _file != null:
 		return {"ok": false, "error": "已经在录制中。"}
 	if evidence == null:
 		return {"ok": false, "error": "找不到截图模块，无法取帧。"}
-	var first: Image = evidence.call("capture_frame", include_overlay, overlay)
+	var free := _free_bytes(path.get_base_dir())
+	if free >= 0 and free < MIN_FREE_BYTES_TO_START:
+		return {
+			"ok": false,
+			"error": "磁盘剩余空间不足（%d MB，至少需要 %d MB），未开始录制。" % [
+				free / 1048576, MIN_FREE_BYTES_TO_START / 1048576,
+			],
+		}
+	var first: Image = evidence.call("capture_frame", include_overlay)
 	if first == null or first.is_empty():
 		return {
 			"ok": false,
 			"error": "这一帧没有画面：headless 没有像素可录（测试可注入帧源），文件未创建。",
 		}
 	_evidence = evidence
-	_overlay = overlay
 	_include_overlay = include_overlay
 	_path = path
 	_width = first.get_width()
@@ -114,6 +139,8 @@ func start(path: String, evidence: Node, overlay: CanvasLayer, include_overlay: 
 		return {"ok": false, "error": "打不开 %s（%d）。" % [path, FileAccess.get_open_error()]}
 	_file = file
 	_accum = 0.0
+	_disk_accum = 0.0
+	_write_failed = ""
 	_frames = 0
 	_dropped = 0
 	_movi_bytes = 0
@@ -132,7 +159,7 @@ func start(path: String, evidence: Node, overlay: CanvasLayer, include_overlay: 
 func record_tick() -> void:
 	if _file == null:
 		return
-	var image: Image = _evidence.call("capture_frame", _include_overlay, _overlay)
+	var image: Image = _evidence.call("capture_frame", _include_overlay)
 	if image == null or image.is_empty():
 		_dropped += 1
 		return
@@ -140,6 +167,9 @@ func record_tick() -> void:
 		_dropped += 1
 		return
 	_write_frame(image.save_jpg_to_buffer(JPEG_QUALITY))
+	if not _write_failed.is_empty():
+		_fail(_write_failed)
+		return
 	progressed.emit(_frames, (Time.get_ticks_msec() - _started_msec) / 1000.0)
 
 
@@ -164,6 +194,26 @@ func stop() -> Dictionary:
 	return result
 
 
+## Ends the recording because it cannot continue. The file is finalized with the frames
+## already on disk (playable), and the panel hears why through `failed`.
+func _fail(reason: String) -> void:
+	var result := stop()
+	var saved := int(result.get("frames", 0))
+	var message := "已停止：%s。已保存 %d 帧%s" % [
+		reason, saved, "" if bool(result.get("ok", false)) else "（文件未能完成，请不要分享）",
+	]
+	failed.emit(message)
+
+
+## Free bytes on the volume holding `dir`, or -1 when the engine cannot say. Unknown is
+## not treated as full: a recording is refused or stopped only on a measured shortage.
+func _free_bytes(dir: String) -> int:
+	var access := DirAccess.open(dir)
+	if access == null:
+		return -1
+	return access.get_space_left()
+
+
 func _write_frame(jpeg: PackedByteArray) -> void:
 	if jpeg.is_empty():
 		_dropped += 1
@@ -178,6 +228,8 @@ func _write_frame(jpeg: PackedByteArray) -> void:
 	_movi_bytes += 8 + padded
 	_frames += 1
 	_max_jpeg = maxi(_max_jpeg, jpeg.size())
+	if _file.get_error() != OK and _write_failed.is_empty():
+		_write_failed = "写入失败：%s" % error_string(_file.get_error())
 
 
 ## Patches every placeholder now that the frame count and sizes are known, then

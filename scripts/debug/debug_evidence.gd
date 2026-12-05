@@ -6,6 +6,10 @@ extends Node
 ## of the mode.
 
 const EVIDENCE_ROOT := "user://debug_evidence"
+## Debug layers join one of these groups in their _ready(). HUD layers are optional in a
+## picture; tool windows never are.
+const HUD_GROUP := &"debug_hud"
+const TOOL_GROUP := &"debug_tool"
 
 var session_id: String = ""
 var _issue_counter: int = 0
@@ -32,22 +36,43 @@ func set_frame_source(source: Callable) -> void:
 
 
 ## The current game frame at render resolution - the window's own viewport texture, so
-## window size and content scaling are what the player sees. With `include_overlay`
-## false the debug strip is hidden for the one draw this reads and shown again right
-## after; the game keeps running throughout, nothing is paused, no animation breaks.
-## The draw is forced synchronously (`force_draw`, the same call the playthrough
-## capture uses under Xvfb); a headless run has nothing to draw and skips it, so this
-## stays a plain function both modes can call. Returns null when there is no frame.
-func capture_frame(include_overlay: bool, overlay: CanvasLayer) -> Image:
-	var hide_overlay := overlay != null and is_instance_valid(overlay) and overlay.visible and not include_overlay
-	if hide_overlay:
-		overlay.visible = false
+## window size and content scaling are what the player sees. Debug UI is kept out of
+## the picture by group, not by a hand-kept list: every tool window (panel, inspector,
+## glossary, navigator) is always hidden for the one draw this reads, and the HUD
+## (information strip, performance strip) only when `include_hud` is false. Only the
+## visible controls of those layers are toggled - the layers themselves never change
+## visibility, so their own `visibility_changed` handlers (which reset the inspector's
+## label switch, for example) never run. The game keeps running throughout; nothing is
+## paused and no animation breaks. Returns null when there is no frame.
+func capture_frame(include_hud: bool) -> Image:
+	var hidden := _hide_debug_controls(include_hud)
 	if DisplayServer.get_name() != "headless":
 		RenderingServer.force_draw(true)
 	var image := _read_frame()
-	if hide_overlay and is_instance_valid(overlay):
-		overlay.visible = true
+	for control in hidden:
+		if is_instance_valid(control):
+			control.visible = true
 	return image
+
+
+## Hides the visible direct Control children of every debug layer that must stay out of
+## this picture and returns them, so the caller can restore exactly those.
+func _hide_debug_controls(include_hud: bool) -> Array[Control]:
+	var hidden: Array[Control] = []
+	var tree := get_tree()
+	if tree == null:
+		return hidden
+	var groups: Array[StringName] = [TOOL_GROUP]
+	if not include_hud:
+		groups.append(HUD_GROUP)
+	for group_name in groups:
+		for layer: Node in tree.get_nodes_in_group(group_name):
+			for child in layer.get_children():
+				var control := child as Control
+				if control != null and control.visible:
+					control.visible = false
+					hidden.append(control)
+	return hidden
 
 
 func _read_frame() -> Image:

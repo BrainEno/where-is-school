@@ -42,6 +42,7 @@ func _ready() -> void:
 	_recorder = RecorderScript.new()
 	add_child(_recorder)
 	_recorder.progressed.connect(_on_recording_progress)
+	_recorder.failed.connect(_on_recording_failed)
 	_panel = PanelScript.new()
 	_panel.shutdown_requested.connect(_shutdown)
 	_panel.overlay_toggled.connect(func(shown: bool) -> void: _overlay.visible = shown)
@@ -102,7 +103,7 @@ func _toggle_recording() -> void:
 		var evidence_dir: String = _evidence.call("session_dir")
 		var path := evidence_dir.path_join("recording_%d.avi" % Time.get_ticks_msec())
 		var started: Dictionary = _recorder.call(
-			"start", path, _evidence, _overlay, bool(_panel.call("wants_overlay_in_shot"))
+			"start", path, _evidence, bool(_panel.call("wants_overlay_in_shot"))
 		)
 		if bool(started.get("ok", false)):
 			_panel.call("set_recording_status", _recorder.call("status_text"))
@@ -116,15 +117,19 @@ func _on_recording_toggled(shown: bool) -> void:
 		_toggle_recording()
 
 
+## The recorder stopped itself (disk full, write error): say so, and move the switch back.
+func _on_recording_failed(message: String) -> void:
+	_panel.call("set_recording_status", message)
+	_panel.call("sync_recording_switch", false)
+
+
 func _on_recording_progress(_frames: int, _seconds: float) -> void:
 	if _recorder.is_recording():
 		_panel.call("set_recording_status", _recorder.call("status_text"))
 
 
 func _take_screenshot() -> void:
-	var image: Image = _evidence.call(
-		"capture_frame", bool(_panel.call("wants_overlay_in_shot")), _overlay
-	)
+	var image: Image = _evidence.call("capture_frame", bool(_panel.call("wants_overlay_in_shot")))
 	var path: String = _evidence.call("save_frame", image, "shot")
 	_panel.call(
 		"show_result",
@@ -133,9 +138,7 @@ func _take_screenshot() -> void:
 
 
 func _mark_issue() -> void:
-	var image: Image = _evidence.call(
-		"capture_frame", bool(_panel.call("wants_overlay_in_shot")), _overlay
-	)
+	var image: Image = _evidence.call("capture_frame", bool(_panel.call("wants_overlay_in_shot")))
 	var meta := _collect_scene_meta()
 	var dir: String = _evidence.call(
 		"mark_issue", image, meta, String(_panel.call("issue_description"))

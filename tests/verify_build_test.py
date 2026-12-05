@@ -973,7 +973,7 @@ def test_preset_checks() -> None:
     def preset_text(modify_resources: str = "true", icon: str = "res://assets/icon/app_icon.ico") -> str:
         return (
             "[preset.0]\n\nname=\"Windows Desktop\"\nplatform=\"Windows Desktop\"\n"
-            'exclude_filter="tests/*, tools/*, docs/*, art/*, scenes/dev/*, scripts/dev/*, .github/*, addons/*, scripts/story_editor/*"\n'
+            'exclude_filter="tests/*, tools/*, docs/*, art/*, scenes/dev/*, scripts/dev/*, .github/*, addons/*, scripts/story_editor/*, scripts/debug/*"\n'
             'export_path="build/windows/where-is-school.exe"\n\n'
             "[preset.0.options]\n\n"
             'binary_format/embed_pck="true"\n'
@@ -986,13 +986,13 @@ def test_preset_checks() -> None:
             'application/file_version="0.1.0.0"\n'
             'application/product_version="0.1.0.0"\n\n'
             "[preset.1]\n\nname=\"Linux\"\nplatform=\"Linux\"\n"
-            'exclude_filter="tests/*, tools/*, docs/*, art/*, scenes/dev/*, scripts/dev/*, .github/*, addons/*, scripts/story_editor/*"\n'
+            'exclude_filter="tests/*, tools/*, docs/*, art/*, scenes/dev/*, scripts/dev/*, .github/*, addons/*, scripts/story_editor/*, scripts/debug/*"\n'
             'export_path="build/linux/where-is-school.x86_64"\n\n'
             "[preset.1.options]\n\n"
             'binary_format/embed_pck="true"\n'
             'binary_format/architecture="x86_64"\n\n'
             "[preset.2]\n\nname=\"macOS\"\nplatform=\"macOS\"\n"
-            'exclude_filter="tests/*, tools/*, docs/*, art/*, scenes/dev/*, scripts/dev/*, .github/*, addons/*, scripts/story_editor/*"\n'
+            'exclude_filter="tests/*, tools/*, docs/*, art/*, scenes/dev/*, scripts/dev/*, .github/*, addons/*, scripts/story_editor/*, scripts/debug/*"\n'
             'export_path="build/macos/where-is-school.zip"\n\n'
             "[preset.2.options]\n\n"
             'binary_format/architecture="universal"\n'
@@ -1117,6 +1117,40 @@ def test_preset_writer_keeps_the_rest_of_the_file() -> None:
         check(True, "unused")
     else:
         check(False, "writing to an unknown preset was allowed")
+
+
+def test_real_player_presets_exclude_debug_mode() -> None:
+    # The repository's own preset file: every player install target must name scripts/debug/*
+    # and must be present, or a removed preset would hide the leak this check exists for.
+    import export_presets
+
+    repo_presets = Path(__file__).resolve().parent.parent / "export_presets.cfg"
+    presets = export_presets.read(repo_presets)
+    for name in vb.PLAYER_PRESET_NAMES:
+        preset = presets.get(name)
+        check(preset is not None, f"the repository has no {name!r} preset to check")
+        if preset is None:
+            continue
+        excluded = {p.strip().casefold().removeprefix("res://") for p in preset.exclude_filter.split(",")}
+        check("scripts/debug/*" in excluded, f"the {name} preset ships scripts/debug/")
+    problems, _notes = vb.verify_presets(repo_presets, None)
+    check(not any("debug" in problem for problem in problems), f"preset check: {problems}")
+
+
+def test_preset_check_refuses_a_player_preset_that_ships_debug() -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        source = (Path(__file__).resolve().parent.parent / "export_presets.cfg").read_text(encoding="utf-8")
+        leaked = source.replace(
+            "exclude_filter=\"tests/*, tools/*, docs/*, art/*, scenes/dev/*, scripts/dev/*, .github/*, addons/*, assets/models/classmates/*, assets/models/classroom/classroom_student_chair.glb, assets/models/classroom/classroom_window_curtains.glb, assets/models/classroom/classroom_biology_chart.glb, scripts/story_editor/*, scripts/debug/*\"\nexport_path=\"build/linux/",
+            "exclude_filter=\"tests/*, tools/*, docs/*, art/*, scenes/dev/*, scripts/dev/*, .github/*, addons/*, assets/models/classmates/*, assets/models/classroom/classroom_student_chair.glb, assets/models/classroom/classroom_window_curtains.glb, assets/models/classroom/classroom_biology_chart.glb, scripts/story_editor/*\"\nexport_path=\"build/linux/",
+            1,
+        )
+        check(leaked != source, "the test could not remove the Linux debug exclusion")
+        path = root / "export_presets.cfg"
+        path.write_text(leaked, encoding="utf-8")
+        problems, _notes = vb.verify_presets(path, None)
+        expect_problem(problems, "does not exclude scripts/debug/", "a Linux preset that ships debug passed")
 
 
 def main() -> int:

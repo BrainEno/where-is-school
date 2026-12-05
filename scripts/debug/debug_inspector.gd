@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const DebugGroups := preload("res://scripts/debug/debug_evidence.gd")
 ## The world inspector (Phase E): an on-demand scan of the live scene into a
 ## searchable list, a detail pane that names every identifier in its own labelled
 ## line - node name, node path, script resource, business id, localization key,
@@ -16,6 +18,7 @@ var _detail: Label
 var _labels_button: CheckButton
 var _status: Label
 var _labels: WorldLabels
+var _pick_button: CheckButton
 var _entries: Array[Dictionary] = []
 var _camera_path := NodePath("CameraRig/Camera3D")
 
@@ -73,6 +76,7 @@ class WorldLabels extends Control:
 
 func _ready() -> void:
 	name = "DebugInspector"
+	add_to_group(DebugGroups.TOOL_GROUP)
 	layer = 45
 	visible = false
 	_build_ui()
@@ -98,6 +102,90 @@ func _on_visibility_changed() -> void:
 		_labels.set_active(false)
 		if _labels_button != null:
 			_labels_button.button_pressed = false
+		if _pick_button != null:
+			_pick_button.button_pressed = false
+
+
+## Pick mode (「点选场景对象」): a left click on the world selects the interactable under the
+## pointer in this list instead of reaching the game. The pick is the interaction
+## controller's own read-only query (`get_target_at_screen_position`), so the highlight
+## state stays owned by the controller. Clicks on this window are never picks.
+func _input(event: InputEvent) -> void:
+	if not visible or _pick_button == null or not _pick_button.button_pressed:
+		return
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if _click_is_on_debug_ui(click.position):
+		return
+	get_viewport().set_input_as_handled()
+	var controller := _interaction_controller()
+	var target: Variant = null
+	if controller != null and controller.has_method("get_target_at_screen_position"):
+		target = controller.call("get_target_at_screen_position", click.position, false)
+	if not target is Interactable:
+		_status.text = "这里没有可检视的交互物。点击已被检视吞掉，没有推进游戏。"
+		return
+	_select_node(target as Node)
+
+
+## A click on any visible debug control (this window, the panel, the glossary, the
+## navigator, the strips) belongs to that control, never to the world.
+func _click_is_on_debug_ui(point: Vector2) -> bool:
+	var tree := get_tree()
+	if tree == null:
+		return false
+	for group_name in [DebugGroups.TOOL_GROUP, DebugGroups.HUD_GROUP]:
+		for layer: Node in tree.get_nodes_in_group(group_name):
+			for child in layer.get_children():
+				var control := child as Control
+				if (
+					control != null
+					and control.visible
+					and control.mouse_filter != Control.MOUSE_FILTER_IGNORE
+					and control.get_global_rect().has_point(point)
+				):
+					return true
+	return false
+
+
+func _interaction_controller() -> Node:
+	var scene := get_tree().current_scene if get_tree() != null else null
+	return scene.get_node_or_null(^"Player/InteractionController") if scene != null else null
+
+
+## Selects `node`'s row. A row hidden by the search filter is revealed by clearing the
+## filter; a node the last scan never saw asks for a rescan rather than guessing a row.
+func _select_node(node: Node) -> void:
+	if _entry_index_of(node) < 0:
+		rescan()
+	var entry_index := _entry_index_of(node)
+	if entry_index < 0:
+		_status.text = "这个对象不在当前扫描结果里（可能已经离开场景）。"
+		return
+	if not _select_row_for_entry(entry_index):
+		_search.text = ""
+		_fill_list("")
+		if not _select_row_for_entry(entry_index):
+			_status.text = "列表里找不到这个对象。"
+			return
+	_on_item_selected(_list.get_selected_items()[0])
+
+
+func _entry_index_of(node: Node) -> int:
+	for index in _entries.size():
+		if _entries[index]["node"] == node:
+			return index
+	return -1
+
+
+func _select_row_for_entry(entry_index: int) -> bool:
+	for row in _list.item_count:
+		if int(_list.get_item_metadata(row)) == entry_index:
+			_list.select(row)
+			_list.ensure_current_is_visible()
+			return true
+	return false
 
 
 ## Walks the current scene once and fills the list. Called on open and on refresh -
@@ -363,6 +451,11 @@ func _build_ui() -> void:
 	close.text = "关闭"
 	close.pressed.connect(func() -> void: set_shown(false))
 	row.add_child(close)
+
+	_pick_button = CheckButton.new()
+	_pick_button.name = "PickSwitch"
+	_pick_button.text = "点选场景对象（左键选中，不推进游戏）"
+	column.add_child(_pick_button)
 
 	_search = LineEdit.new()
 	_search.name = "Search"

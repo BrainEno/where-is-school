@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const DebugGroups := preload("res://scripts/debug/debug_evidence.gd")
+
 const OverlayScript := preload("res://scripts/debug/debug_glossary_overlay.gd")
 ## The glossary (Phase E): edits the localization keys used by the shipped game.
 ## In a development run, changes are a live in-memory overlay and are exported to a
@@ -17,6 +19,7 @@ var _list: ItemList
 var _editors: VBoxContainer
 var _undo_button: Button
 var _status: Label
+var _usage: Label
 var _locales: Array[String] = []
 var _keys: Array[String] = []
 var _tables: Dictionary = {}
@@ -52,6 +55,7 @@ func _ready() -> void:
 	if _root.is_empty():
 		_ensure_overlay()
 	name = "DebugGlossary"
+	add_to_group(DebugGroups.TOOL_GROUP)
 	layer = 46
 	visible = false
 	_build_ui()
@@ -165,6 +169,7 @@ func _select_key(key: String) -> void:
 		child.free()
 	_original.clear()
 	if key.is_empty():
+		_usage.text = ""
 		return
 	_original = {}
 	for locale: String in _locales:
@@ -183,6 +188,32 @@ func _select_key(key: String) -> void:
 		_editors.add_child(row)
 		_original[locale] = get_value(key, locale)
 	_undo_button.disabled = true
+	_usage.text = _usage_text(key)
+
+
+## Which interactables in the scene that is loaded right now read this key. A key used by
+## a scene that is not loaded is not counted - the tool says so instead of implying zero.
+## The full repository view (unused keys, missing translations) is
+## tools/authoring/glossary_audit.py.
+func _usage_text(key: String) -> String:
+	if key.is_empty():
+		return ""
+	var scene := get_tree().current_scene if get_tree() != null else null
+	if scene == null:
+		return "引用：没有当前场景可查。"
+	var users: Array[String] = []
+	_collect_users(scene, key, users)
+	if users.is_empty():
+		return "引用（仅当前场景）：没有交互物使用此键。"
+	return "引用（仅当前场景）：%d 个交互物 — %s" % [users.size(), "，".join(users)]
+
+
+func _collect_users(node: Node, key: String, into: Array[String]) -> void:
+	if node is Interactable and String((node as Interactable).prompt_key) == key:
+		var item := node as Interactable
+		into.append(String(item.interact_id) if not String(item.interact_id).is_empty() else String(node.name))
+	for child in node.get_children():
+		_collect_users(child, key, into)
 
 
 func _collect_edits() -> Dictionary:
@@ -452,6 +483,12 @@ func _build_ui() -> void:
 	_undo_button.disabled = true
 	_undo_button.pressed.connect(undo)
 	actions.add_child(_undo_button)
+
+	_usage = Label.new()
+	_usage.name = "Usage"
+	_usage.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_usage.add_theme_font_size_override(&"font_size", 12)
+	column.add_child(_usage)
 
 	_status = Label.new()
 	_status.name = "Status"

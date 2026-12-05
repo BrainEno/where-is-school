@@ -94,6 +94,33 @@ func _run() -> void:
 		"The window is too small to be a real frame: %s" % str(viewport_size)
 	)
 
+	Harness.stage = "F12 with the panel open leaves no panel pixels in the PNG"
+	# The panel is open here (F10 showed it). Its picture rectangle must read the same in
+	# the shot taken with the panel open as in one taken after it is hidden: any difference
+	# would mean the panel was drawn into the PNG.
+	var panel_box := manager.get_node_or_null(^"DebugPanel/PanelBox") as Control
+	if _check.expect(panel_box != null and panel_box.visible, "The panel is not open for the pixel check"):
+		var panel_rect := panel_box.get_global_rect().intersection(Rect2(Vector2.ZERO, Vector2(viewport_size)))
+		_check.expect(panel_rect.size.x >= 100 and panel_rect.size.y >= 100, "The panel rectangle is too small to test: %s" % str(panel_rect))
+		var open_pixels := _region_bytes(image, panel_rect)
+		var panel_was_visible := panel_box.visible
+		panel_box.visible = false
+		await process_frame
+		await process_frame
+		_press(Entry.key_for(&"screenshot"))
+		var hidden_shot := await _wait_result(
+			manager,
+			func(text: String) -> bool: return text.begins_with("user://") and text != shot_path
+		)
+		panel_box.visible = panel_was_visible
+		var hidden_image := Image.load_from_file(ProjectSettings.globalize_path(hidden_shot)) if not hidden_shot.is_empty() else null
+		if _check.expect(hidden_image != null and hidden_image.get_size() == image.get_size(), "The panel-hidden shot is missing"):
+			_check.expect(
+				_region_bytes(hidden_image, panel_rect) == open_pixels,
+				"The panel's pixels reached the PNG: the open-panel shot differs from the hidden-panel shot inside the panel"
+			)
+		_check.expect(panel_box.visible, "The panel did not come back after the pixel check")
+
 	Harness.stage = "the strip is hidden for an excluding shot and restored"
 	var toggle := _find_toggle(manager, "显示场景 / 房间 / 对白节点 / 帧率")
 	if _check.expect(toggle != null, "The overlay toggle is missing"):
@@ -237,6 +264,13 @@ func _find_toggle(node: Node, text: String) -> Button:
 		if found != null:
 			return found
 	return null
+
+
+func _region_bytes(image: Image, rect: Rect2) -> PackedByteArray:
+	if image == null or image.is_empty():
+		return PackedByteArray()
+	var cropped := image.get_region(Rect2i(Vector2i(rect.position), Vector2i(rect.size)))
+	return cropped.get_data()
 
 
 func _find_node(node: Node, name: String) -> Node:

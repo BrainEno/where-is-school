@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const DebugGroups := preload("res://scripts/debug/debug_evidence.gd")
 ## The non-blocking information strip: scene, room, dialogue state and frame rate in
 ## one top-left line the story text never sits under. Labels ignore the mouse, so the
 ## strip never eats a click or a touch meant for the game. Everything it shows is a
@@ -11,6 +13,7 @@ var _timer: Timer
 
 func _ready() -> void:
 	name = "DebugOverlay"
+	add_to_group(DebugGroups.HUD_GROUP)
 	layer = 43
 	visible = false
 	_label = Label.new()

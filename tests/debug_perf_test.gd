@@ -99,6 +99,9 @@ func _run() -> void:
 		"The monitor pretends to know a value the engine does not provide: %s" % table.text
 	)
 	_check.expect(history.text.contains("采样"), "The history is not marked as sampled: %s" % history.text)
+	for required: String in ["内存", "对象", "节点", "绘制调用", "最低"]:
+		_check.expect(table.text.contains(required), "The monitor has no %s row: %s" % [required, table.text])
+	_check.expect(table.text.contains("MB（引擎"), "The memory row does not name its engine source: %s" % table.text)
 
 	Harness.stage = "sampling runs only while the strip is visible"
 	_check.expect(bool(perf.call("is_sampling")), "The visible monitor is not sampling")

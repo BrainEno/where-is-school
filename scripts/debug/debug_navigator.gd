@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const DebugGroups := preload("res://scripts/debug/debug_evidence.gd")
 ## The scene navigator and debug teleport (Phase F). The list is exactly what
 ## `data/story/locations.json` declares - read through LocationCatalog on demand,
 ## never a hand-maintained copy - and a jump calls LocationHost.load_location
@@ -11,7 +13,8 @@ extends CanvasLayer
 ## walks back - and swaps, so you can shuttle between two rooms.
 
 const LAYER := 47
-const HINT := "选一个地点 → 点「传送」→ 再点一次确认。直接切场景：不写存档、不播到达对白。"
+const HINT := "选一个地点 → 点「传送」→ 再点一次确认。直接切场景：不写存档、不播到达对白、不设置到达标志；只更新 CURRENT_LOCATION（与正常出口一致）。"
+const TAG_NOTE := "locations.json 没有隐藏 / 测试 / 未完成 字段，本面板不做这类分类（需要作者在数据里声明，待所有者决定）。"
 
 var _panel: PanelContainer
 var _current: Label
@@ -19,6 +22,7 @@ var _list: ItemList
 var _detail: Label
 var _spawn_pick: OptionButton
 var _status: Label
+var _undeclared: Label
 var _go: Button
 var _back: Button
 var _catalog: LocationCatalog
@@ -29,6 +33,7 @@ var _departure: Dictionary = {}
 
 func _ready() -> void:
 	name = "DebugNavigator"
+	add_to_group(DebugGroups.TOOL_GROUP)
 	layer = LAYER
 	visible = false
 	_build_ui()
@@ -64,11 +69,44 @@ func refresh() -> void:
 	_selected = &""
 	_disarm()
 	_detail.text = "点选左侧列表查看场景路径与出生点。"
+	_undeclared.text = _undeclared_text()
 	_refresh_current()
 	if _catalog != null and not _catalog.is_valid():
 		_status.text = "locations.json 有问题：%s" % _catalog.describe_errors()
 	else:
 		_status.text = HINT
+
+
+## Scene files under scenes/locations that no entry in locations.json points at. Listed
+## by path only: whether one is a location, a prop or a test is not decided from its name.
+func _undeclared_text() -> String:
+	var declared := {}
+	if _catalog != null:
+		for id: StringName in _catalog.get_ids_in_file_order():
+			var entry: LocationCatalog.Entry = _catalog.get_entry(id)
+			if entry != null:
+				declared[entry.scene] = true
+	var found: Array[String] = []
+	_scan_scene_files("res://scenes/locations", declared, found)
+	found.sort()
+	if found.is_empty():
+		return "未声明的场景文件：无。 " + TAG_NOTE
+	return "未在 locations.json 声明的场景文件 %d 个（只列路径，不判断用途）：\n%s\n%s" % [
+		found.size(), "\n".join(found), TAG_NOTE,
+	]
+
+
+func _scan_scene_files(folder: String, declared: Dictionary, found: Array[String]) -> void:
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return
+	for sub in dir.get_directories():
+		_scan_scene_files(folder.path_join(sub), declared, found)
+	for file_name in dir.get_files():
+		if file_name.ends_with(".tscn"):
+			var path := folder.path_join(file_name)
+			if not declared.has(path):
+				found.append(path)
 
 
 func _refresh_current() -> void:
@@ -315,6 +353,12 @@ func _build_ui() -> void:
 	_back.disabled = true
 	_back.pressed.connect(_on_back_pressed)
 	actions.add_child(_back)
+
+	_undeclared = Label.new()
+	_undeclared.name = "Undeclared"
+	_undeclared.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_undeclared.add_theme_font_size_override(&"font_size", 12)
+	column.add_child(_undeclared)
 
 	_status = Label.new()
 	_status.name = "Status"

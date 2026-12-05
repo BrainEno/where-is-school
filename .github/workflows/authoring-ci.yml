@@ -17,6 +17,8 @@ on:
       - 'data/locale/**'
       - 'tools/authoring/apply_locale_patch.py'
       - 'tests/locale_patch_test.py'
+      - 'tools/authoring/glossary_audit.py'
+      - 'tests/glossary_audit_test.py'
       - 'tools/authoring_build.py'
       - 'tools/authoring/test_live_classroom.sh'
       - 'tools/review_author_draft.*'
@@ -45,6 +47,8 @@ on:
       - 'export_presets.cfg'
       - 'tools/authoring/apply_locale_patch.py'
       - 'tests/locale_patch_test.py'
+      - 'tools/authoring/glossary_audit.py'
+      - 'tests/glossary_audit_test.py'
       - 'tools/authoring_build.py'
       - 'tools/authoring/test_live_classroom.sh'
       - 'tools/review_author_draft.*'
@@ -205,6 +209,9 @@ jobs:
       - name: Test glossary patch validation and atomic rollback
         shell: bash
         run: python3 tests/locale_patch_test.py
+      - name: Test the read-only glossary audit - every finding class, no writes
+        shell: bash
+        run: python3 tests/glossary_audit_test.py
       - name: Test the recorder - a real MJPEG AVI, honest refusals, finalize on shutdown
         shell: bash
         run: |-

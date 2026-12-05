@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const DebugGroups := preload("res://scripts/debug/debug_evidence.gd")
 ## The Debug Mode main panel: one column of sections, each owned by its module, so no
 ## single script has to know how every tool works. Sections that do not exist yet say
 ## so - an honest "not implemented, phase X" row, never a button that pretends. The
@@ -28,6 +30,7 @@ var _perf_switch: CheckButton
 
 func _ready() -> void:
 	name = "DebugPanel"
+	add_to_group(DebugGroups.TOOL_GROUP)
 	layer = 42
 	visible = false
 	_root = PanelContainer.new()

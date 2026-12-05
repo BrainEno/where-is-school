@@ -219,6 +219,9 @@ func _run() -> void:
 		"The second issue did not increment: %s" % second_issue
 	)
 
+	Harness.stage = "debug tool windows never enter a picture; the HUD follows its switch"
+	_check_picture_layers(manager, evidence)
+
 	Harness.stage = "the player's save file is never written"
 	var save_path := String(ProjectSettings.globalize_path("user://save.json"))
 	var save_before := FileAccess.get_modified_time(save_path) if FileAccess.file_exists(save_path) else 0
@@ -366,3 +369,48 @@ func _find_node(node: Node, name: String) -> Node:
 		if found != null:
 			return found
 	return null
+
+
+## What the frame source sees at the instant the picture is read: tool windows are hidden
+## in every shot, the HUD only when the shot asks to include it, and every control is
+## restored to what it was afterwards. Probed through the injected frame source, so the
+## visibility at read time is observed directly rather than inferred.
+func _check_picture_layers(manager: Node, evidence: Node) -> void:
+	var watched := {
+		"panel": manager.get_node_or_null(^"DebugPanel/PanelBox") as Control,
+		"inspector": manager.get_node_or_null(^"DebugInspector/InspectorBox") as Control,
+		"glossary": manager.get_node_or_null(^"DebugGlossary/GlossaryBox") as Control,
+		"navigator": manager.get_node_or_null(^"DebugNavigator/NavigatorBox") as Control,
+		"strip": manager.get_node_or_null(^"DebugOverlay/DebugFacts") as Control,
+		"perf": manager.get_node_or_null(^"DebugPerf/PerfBox") as Control,
+	}
+	for key: String in watched:
+		if not _check.expect(watched[key] != null, "The %s control is missing" % key):
+			return
+	var overlay := manager.get("_overlay") as CanvasLayer
+	var seen: Dictionary = {}
+	var probe := func() -> Variant:
+		for key: String in watched:
+			seen[key] = (watched[key] as Control).visible
+		return Image.create(160, 90, false, Image.FORMAT_RGBA8)
+	evidence.call("set_frame_source", probe)
+	manager.call("show_panel")
+	overlay.visible = true
+	if not manager.call("is_perf_visible"):
+		manager.call("toggle_perf")
+	var before := {}
+	for key: String in watched:
+		before[key] = (watched[key] as Control).visible
+
+	evidence.call("capture_frame", false)
+	_check.expect(not seen["panel"], "The panel entered a shot without the HUD switch")
+	_check.expect(not seen["strip"] and not seen["perf"], "The HUD entered a shot that excluded it")
+	evidence.call("capture_frame", true)
+	_check.expect(not seen["panel"], "The panel entered a shot that included the HUD")
+	_check.expect(bool(seen["strip"]) and bool(seen["perf"]), "The HUD was missing from a shot that asked for it")
+	_check.expect(not seen["inspector"] and not seen["glossary"] and not seen["navigator"],
+		"A closed or open tool window entered a shot")
+	for key: String in watched:
+		_check.expect((watched[key] as Control).visible == before[key],
+			"The %s control was not restored after the shot" % key)
+	evidence.call("set_frame_source", func() -> Variant: return Image.create(160, 90, false, Image.FORMAT_RGBA8))
