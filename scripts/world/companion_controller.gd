@@ -224,6 +224,11 @@ func _ready() -> void:
 		_actor.get_character_animator().bind_body(self)
 	_last_body_position = global_position
 	_body_radius = BodyStepUp.measure_capsule_radius(self)
+	# Waiting never survives a session start: a save taken while Q waited would
+	# otherwise leave q_waiting set for a Q that starts out walking (#279).
+	var game_state := get_node_or_null(^"/root/GameState")
+	if game_state != null and bool(game_state.get_flag(StoryFlags.Q_WAITING, false)):
+		game_state.set_flag(StoryFlags.Q_WAITING, false)
 	_refresh_visibility(null)
 	_restore_from_story()
 
@@ -839,6 +844,13 @@ func _set_waiting(value: bool) -> void:
 	if _ask != null:
 		_ask.interaction_enabled = value
 	_refresh_talk()
+	# The dialogue condition for "Q is waiting behind the player": outdoor lines
+	# gate on `not_flags: ["q_waiting"]` so being left behind changes what Q can
+	# say (#279). Waiting is transient, so this is the only write besides the
+	# session-start clear in _ready().
+	var game_state := get_node_or_null(^"/root/GameState")
+	if game_state != null:
+		game_state.set_flag(StoryFlags.Q_WAITING, value)
 	waiting_changed.emit(_waiting)
 
 
