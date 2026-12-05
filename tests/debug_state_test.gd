@@ -187,7 +187,7 @@ func _run() -> void:
 	# bring the panel back. The shutdown button is what takes everything down.
 	_press(Entry.key_for(&"panel"))
 	var panel_down := await Harness.wait_until(
-		func() -> bool: return not panel.is_visible_in_tree(), 4.0
+		func() -> bool: return not panel.visible, 4.0
 	)
 	_check.expect(panel_down, "F10 did not take the panel down")
 	_check.expect(
