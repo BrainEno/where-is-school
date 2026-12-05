@@ -5,6 +5,16 @@
 # 台词措辞、美术方向、许可与发布决定。
 #
 # 其余路径默认由仓库所有者承担最终责任，不逐条列出。
+#
+# 仓库设置（#458）——CODEOWNERS 只有在分支保护启用后才强制生效；下列步骤需要
+# Owner 在 GitHub Settings 执行（仓库 API 对集成返回 403，Agent 无法代改）：
+#   Settings → Branches → main → Add branch protection rule（或编辑现有规则）：
+#     1. Require a pull request before merging —— 禁止直推 main；
+#     2. Require status checks to pass before merging，至少包含
+#        Godot CI / Test tooling / Agent documentation（红检查即拒绝合并）；
+#     3. Require review from Code Owners —— 本文件点名的路径必须由 @BrainEno 批准；
+#     4. Do not allow bypassing the above settings（建议）。
+# 未完成第 2 步前，Draft/红检查 PR 仍可能被"顺手合并"，这正是 #455/#456 的通道。
 
 # 默认：一切改动最后都归所有者
 *                       @BrainEno
@@ -22,6 +32,12 @@
 /docs/CONCEPT_DIRECTION.md @BrainEno
 /art/                   @BrainEno
 /assets/ui/portraits/   @BrainEno
+
+# 运行期模型与角色资产、以及提交进仓库的截图证据：#455/#456 正是绕过验收秒合了
+# assets/models 与 assets/characters 才立的 #458，这三行是"必须等人看过"的点名清单。
+/assets/models/        @BrainEno
+/assets/characters/    @BrainEno
+/docs/screenshots/     @BrainEno
 
 # 许可、来源与发布：任何改动都改变对外承诺
 /docs/ASSET_LICENSE_AUDIT.md @BrainEno

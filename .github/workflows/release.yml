@@ -6,7 +6,7 @@ name: Release build
 # right-click Open the first time - packaging/HOW-TO-RUN.txt walks through it).
 #
 # Why this workflow exists at all: every milestone PR since the first vertical slice says
-# "Windows hands-on checks are listed in the pull request and are not yet performed",
+# "the filled playtest checklist (docs/PLAYTEST_CHECKLIST.md) is linked before tagging",
 # because there was no build to perform them on — `export_presets.cfg` was gitignored and
 # nothing in the repository had ever been exported. The evidence pipeline (`godot-ci.yml`
 # and `playthrough-capture.yml`) proves the game runs *under the editor's runtime*; this

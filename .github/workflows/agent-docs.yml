@@ -31,3 +31,8 @@ jobs:
 
       - name: Test the documentation index check
         run: python3 tests/docs_index_test.py
+
+      # Issue #458: the review map itself is a contract - drop a protected path
+      # from CODEOWNERS and this fails instead of the path silently going unreviewed.
+      - name: Test the CODEOWNERS coverage contract
+        run: python3 tests/codeowners_test.py

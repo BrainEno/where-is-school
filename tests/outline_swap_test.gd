@@ -64,8 +64,14 @@ func _run() -> void:
 	await _check_cue_outliving_its_room()
 	Harness.stage = "a room swap under a live outline"
 	await _check_outline_across_swap()
+	Harness.stage = "corridor to front yard under a live outline"
+	await _check_outline_walk_to(&"front_yard", "corridor to front yard")
+	Harness.stage = "rapid consecutive swaps under a live outline"
+	await _check_rapid_swaps_under_live_outline()
 	Harness.stage = "repeated detaches that each leave an outline behind"
 	await _check_repeated_detaches_leave_nothing()
+	Harness.stage = "queue_free then an immediate outline refresh"
+	await _check_queue_free_then_immediate_refresh()
 
 	Harness.finish(
 		self,
@@ -284,6 +290,127 @@ func _check_cue_outliving_its_room() -> void:
 			)
 	holder.free()
 	camera.free()
+
+
+## The same per-frame watch as `_check_outline_across_swap`, but the marked meshes are
+## the door being walked and the destination is chosen - so the corridor's glass entrance
+## can be taken to the front yard (issue #475 acceptance: corridor <-> front yard) with
+## the outline still fading in when the swap starts.
+func _check_outline_walk_to(destination: StringName, label: String) -> void:
+	var room := _host.get_current()
+	if room == null:
+		_failures.append("No room is loaded, so '%s' is unmeasured." % label)
+		return
+	var door := _exit_to(room, destination)
+	if door == null:
+		_failures.append(
+			"'%s' is unreachable: %s has no exit to '%s'."
+				% [label, room.location_id, destination]
+		)
+		return
+	door.required_flag = &""
+	var overlay := OutlineOverlay.for_node(_main)
+	var meshes := door.get_outline_meshes()
+	if overlay == null or meshes.is_empty():
+		_failures.append("'%s' resolved no overlay or no meshes, so it is unmeasured." % label)
+		return
+	overlay.show_meshes(door, meshes)
+	overlay.set_opacity(door, 0.7)
+	await _physics_frames(1)
+	if not overlay.is_active():
+		_failures.append("'%s' never claimed the outline, so it is unmeasured." % label)
+		return
+	var claimed: Array[GeometryInstance3D] = []
+	claimed.assign(meshes)
+	var finished := [false]
+	var runner := func() -> void:
+		await _sequence._handle_exit(door)
+		finished[0] = true
+	runner.call()
+	var worst := 0
+	var frames := 0
+	while frames < 900:
+		worst = maxi(worst, _detached_held_of(overlay, claimed))
+		frames += 1
+		if finished[0] and _detached_held_of(overlay, claimed) == 0:
+			break
+		await process_frame
+	if not finished[0]:
+		_failures.append("The '%s' swap never finished." % label)
+	if worst > 0:
+		_failures.append(
+			"The overlay kept %d detached mesh(es) during the %d-frame '%s' swap (#475)."
+				% [worst, frames, label]
+		)
+	if _claimed_of(overlay, claimed) > 0:
+		_failures.append("'%s' left the outgoing door's meshes claimed in the new room." % label)
+	for mesh in claimed:
+		if is_instance_valid(mesh) and (mesh.layers & OutlineOverlay.MASK_LAYER) != 0:
+			_failures.append(
+				"'%s' left a mesh of the room the player left on the mask layer." % label
+			)
+			break
+
+
+## Two swaps back to back with an outline lit on each leg and no settling frames between
+## them - the "door slammed twice" case. Each leg is watched every frame exactly like the
+## single-swap case; what this adds is that the second swap starts while the first one's
+## residue would still be observable if anything accumulated.
+func _check_rapid_swaps_under_live_outline() -> void:
+	# Boot lands us in the front yard after the corridor leg above; take the back-inside
+	# door to the corridor and then the classroom door home, lighting each as we go.
+	await _check_outline_walk_to(&"corridor", "rapid: front yard to corridor")
+	await _check_outline_walk_to(&"classroom", "rapid: corridor to classroom")
+
+
+## queue_free() the outlined target, let the frame end (the object is gone), then refresh
+## the outline immediately: the prune must drop the freed key without reading it, the
+## claim must go empty, and the overlay must stop drawing. This is the only case where
+## `_marked` still holds an invalid key when `_live_meshes()` runs - the real swap prunes
+## a detached-but-valid mesh a frame before the room is freed.
+func _check_queue_free_then_immediate_refresh() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var camera := Camera3D.new()
+	camera.current = true
+	stage.add_child(camera)
+	await process_frame
+	var overlay := OutlineOverlay.for_node(stage)
+	if overlay == null:
+		_failures.append("No overlay could be made, so the queue_free case is unmeasured.")
+		stage.free()
+		return
+	var holder := Node3D.new()
+	stage.add_child(holder)
+	var body := MeshInstance3D.new()
+	body.mesh = BoxMesh.new()
+	holder.add_child(body)
+	await process_frame
+	overlay.show_meshes(holder, [body] as Array[GeometryInstance3D])
+	overlay.set_opacity(holder, 0.7)
+	await _physics_frames(1)
+	if not overlay.is_active():
+		_failures.append("The queue_free case never claimed the outline, so it is unmeasured.")
+		holder.free()
+		stage.free()
+		return
+	# The target is doomed but the fade continues one tick - the state the issue describes
+	# as "destroyed during fade-out".
+	body.queue_free()
+	overlay.set_opacity(holder, 0.4)
+	await process_frame
+	# `body` is freed now; a refresh must survive the invalid key and let go.
+	overlay.set_opacity(holder, 0.3)
+	if not overlay.get_meshes().is_empty():
+		_failures.append(
+			"The overlay still claims %d mesh(es) after the outlined target was queue_freed (#475)."
+				% overlay.get_meshes().size()
+		)
+	if overlay.is_active():
+		_failures.append("The overlay still draws for a target that queue_free'd (#475).")
+	holder.free()
+	stage.free()
+	await _physics_frames(1)
 
 
 # --- helpers -----------------------------------------------------------------

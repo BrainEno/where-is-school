@@ -450,6 +450,7 @@ the repository depends on their content.
 | `prologue.json`, `classroom_rear_door_borrow` (`rdb_check`) | The line shown before the rear-door check. It is the locked door's own line for now; the author will write the check's line. |
 | `notebook_comparisons.json` | The "wooden set square" pair was removed with its right half (`q_set_square_use`). The author may add a new set-square pair once a new note exists. |
 | `prologue.json` options without a reply (`q_wake` `q_who_look`, `q_ecosystem`; `q_after_bag` `q_sq_2`; `n_class` `n_8` `ecosystem`/`zygote`) | The author wrote the options but not yet what follows them. Until then each keeps only its mechanics (a camera look, a branch, the rear-door attempt) and continues to the author's next line; no reply is written for them. |
+| `playground.json`, `street.json`, `residential.json`, `alley.json` — Q's outdoor conditional lines (#279) | Whether Q chatters at each outdoor stop, and what Q says. The condition machinery is in place this round: `all_flags: ["q_companion"]` for presence and the new `not_flags: ["q_waiting"]` for being left behind. The nodes, their placement and their wording are the author's; no outdoor Q line has been written. |
 
 ### Container resident — lines and choices not yet in the game
 
