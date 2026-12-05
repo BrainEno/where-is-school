@@ -219,8 +219,9 @@ func _check_declared_one(loc_id: String, entry: Dictionary, exit: LocationExit) 
 					_failures.append("%s: outline mesh is not visible in the tree: %s" % [label, mesh.get_path()])
 
 	if exit.is_milestone_end:
-		# The card takes the player elsewhere; the destination still has to exist.
-		if not ResourceLoader.exists(exit.destination_scene):
+		# The card ends the slice: it declares no travel, so an empty destination
+		# is correct. A non-empty one still has to exist.
+		if not String(exit.destination_scene).is_empty() and not ResourceLoader.exists(exit.destination_scene):
 			_failures.append("%s: milestone destination scene missing: %s" % [label, exit.destination_scene])
 		return
 
@@ -309,8 +310,11 @@ func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit)
 		return
 	if not exit.is_highlighted():
 		_failures.append("%s: facing picked it but the cue did not light." % label)
-	if not _outline_overlay_active():
-		_failures.append("%s: facing picked it but the outline overlay is not active." % label)
+	var overlay := OutlineOverlay.for_node(_player)
+	if overlay == null:
+		_failures.append("%s: no OutlineOverlay for the player." % label)
+	elif not await Harness.wait_until(func() -> bool: return overlay.is_active(), 1.5):
+		_failures.append("%s: facing picked it but the outline overlay never activated." % label)
 
 	# The pointer, on the same ray a click uses, aimed at the drawn centre.
 	_interaction.mouse_targeting = true
@@ -471,30 +475,32 @@ func _first_collision_shape(node: Node) -> CollisionShape3D:
 
 
 func _face_exit_through(exit: Interactable, arrival_spawn: StringName) -> void:
+	# Same geometry as interaction_hover_test's doorway probe: stand 1.6 m from
+	# the exit on the side the arrival spawn is on, and yaw at the door. Standing
+	# near the spawn instead leaves corridor doors out of reach.
 	var location := _host.get_current()
 	var spawn := location.get_spawn(arrival_spawn) if location != null else null
-	var from := Vector3.ZERO
+	var into := Vector3.RIGHT
 	if spawn != null:
-		from = spawn.global_position
-	var direction := Vector3(
-		exit.global_position.x - from.x, 0.0, exit.global_position.z - from.z
+		into = Vector3(
+			spawn.global_position.x - exit.global_position.x,
+			0.0,
+			spawn.global_position.z - exit.global_position.z
+		)
+		if into.length_squared() < 0.04:
+			into = Vector3.RIGHT
+		else:
+			into = into.normalized()
+	var near := Vector3(
+		exit.global_position.x + into.x * 1.6, exit.global_position.y,
+		exit.global_position.z + into.z * 1.6
 	)
-	if direction.length_squared() < 0.0001:
-		direction = Vector3.BACK
-	direction = direction.normalized()
-	var ground := _floor_below(from + direction * 1.6, from.y + 4.0)
-	_player.teleport(Transform3D(
-		Basis.IDENTITY,
-		Vector3(from.x + direction.x * 1.6, ground, from.z + direction.z * 1.6)
-	))
+	var floor_y := _floor_below(near, exit.global_position.y)
+	var stand := Vector3(near.x, floor_y, near.z)
+	var to_door := exit.global_position - stand
+	var yaw := atan2(-to_door.x, -to_door.z)
+	_player.teleport(Transform3D(Basis(Vector3.UP, yaw), stand))
 	await _physics_frames(2)
-	var to_exit := Vector3(
-		exit.global_position.x - _player.global_position.x,
-		0.0,
-		exit.global_position.z - _player.global_position.z
-	)
-	if to_exit.length_squared() > 0.0001:
-		_player.face_toward(to_exit)
 
 
 func _floor_below(point: Vector3, from_y: float) -> float:
@@ -521,11 +527,6 @@ func _screen_position_of_drawn(interactable: Interactable) -> Vector2:
 		center += meshes[index].to_global(mesh_bounds.get_center())
 	center /= float(meshes.size())
 	return camera.unproject_position(center)
-
-
-func _outline_overlay_active() -> bool:
-	var overlay := _player.get_node_or_null("OutlineOverlay")
-	return overlay != null and bool(overlay.call("is_active"))
 
 
 func _wait_until(condition: Callable, limit_seconds: float) -> bool:
