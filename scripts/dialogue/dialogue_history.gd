@@ -60,6 +60,15 @@ func update_last(descriptor: Dictionary) -> bool:
 	return true
 
 
+## Removes the newest entry and returns it (an empty Dictionary when there is
+## none). The author rewind trims the tail it is stepping back over; the backlog
+## rebuilds from what is left, so a line no longer on screen leaves no row behind.
+func pop_last() -> Dictionary:
+	if _entries.is_empty():
+		return {}
+	return _entries.pop_back()
+
+
 func entries() -> Array[Dictionary]:
 	return _entries.duplicate(true)
 

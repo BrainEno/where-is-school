@@ -13,6 +13,7 @@ const InspectorScript := preload("res://scripts/debug/debug_inspector.gd")
 const GlossaryScript := preload("res://scripts/debug/debug_glossary.gd")
 const NavigatorScript := preload("res://scripts/debug/debug_navigator.gd")
 const RecorderScript := preload("res://scripts/debug/debug_recorder.gd")
+const StateScript := preload("res://scripts/debug/debug_state.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
 var _panel: CanvasLayer
@@ -23,6 +24,7 @@ var _inspector: InspectorScript
 var _glossary: GlossaryScript
 var _navigator: NavigatorScript
 var _recorder: RecorderScript
+var _state: StateScript
 
 
 func _ready() -> void:
@@ -41,6 +43,8 @@ func _ready() -> void:
 	add_child(_navigator)
 	_recorder = RecorderScript.new()
 	add_child(_recorder)
+	_state = StateScript.new()
+	add_child(_state)
 	_recorder.progressed.connect(_on_recording_progress)
 	_panel = PanelScript.new()
 	_panel.shutdown_requested.connect(_shutdown)
@@ -51,6 +55,7 @@ func _ready() -> void:
 	_panel.inspector_requested.connect(func() -> void: _inspector.call("set_shown", true))
 	_panel.glossary_requested.connect(func() -> void: _glossary.call("set_shown", true))
 	_panel.navigator_requested.connect(func() -> void: _navigator.call("set_shown", true))
+	_panel.state_requested.connect(func() -> void: _state.call("set_shown", true))
 	_panel.recording_toggled.connect(_on_recording_toggled)
 	add_child(_panel)
 
@@ -311,6 +316,8 @@ func prepare_shutdown() -> void:
 		_glossary.call("set_shown", false)
 	if is_instance_valid(_navigator):
 		_navigator.call("set_shown", false)
+	if is_instance_valid(_state):
+		_state.call("set_shown", false)
 	if is_instance_valid(_recorder) and _recorder.is_recording():
 		# Finalize the open AVI so the file on disk is playable.
 		_recorder.call("stop")

@@ -13,6 +13,7 @@ signal mark_requested
 signal inspector_requested
 signal glossary_requested
 signal navigator_requested
+signal state_requested
 signal recording_toggled(shown: bool)
 
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
@@ -46,6 +47,7 @@ func _ready() -> void:
 	_overlay_section(column)
 	_perf_section(column)
 	_world_section(column)
+	_state_section(column)
 	_recording_section(column)
 	_evidence_section(column)
 	_hotkey_section(column)
@@ -155,6 +157,23 @@ func _world_section(column: VBoxContainer) -> void:
 
 var _recording_switch: CheckButton
 var _recording_status: Label
+
+
+## The story-state window (read-only flags/objective/knowledge): its own section so
+## the world row keeps its three buttons and this one states what it never does.
+func _state_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("故事状态"))
+	var button := Button.new()
+	button.name = "StateButton"
+	button.text = "打开状态检视（旗标 / 目标 / 知识）"
+	button.pressed.connect(func() -> void: state_requested.emit())
+	column.add_child(button)
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override(&"font_size", 13)
+	note.text = "只读快照、按需刷新：不写旗标、不记知识、不改目标"
+	column.add_child(note)
+	column.add_child(HSeparator.new())
 
 
 func _recording_section(column: VBoxContainer) -> void:
