@@ -307,10 +307,10 @@ func _check_targeting_one(loc_id: String, entry: Dictionary, exit: LocationExit)
 		if faced:
 			break
 	if not faced:
-		_failures.append(
+		_failures.append((
 			"%s: facing never picked the exit from its approach at 1.6/1.0/0.7 m "
 			+ "(reach=%s los=%s camera=%s interact=%s last: %s)."
-			% [
+		) % [
 				label,
 				_interaction.is_in_reach_at(_player.global_position, exit),
 				_interaction.has_line_of_sight_from(
