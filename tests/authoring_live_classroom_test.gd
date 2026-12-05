@@ -269,6 +269,10 @@ func _verify_live_beyond_prologue() -> void:
 	# its layout still edits, that is the fact the next assertion should report, with
 	# this state attached, rather than a timeout that never says which condition held.
 	if not await Harness.wait_until(func() -> bool:
+		# The test runner, not wall-clock time, owns the reveal. Advance the same way
+		# the rest of this authoring test advances dialogue so the edit callback binds.
+		if _panel.is_revealing():
+			_controller.advance_presentation()
 		return not _panel._layout_dirty and not _panel.is_revealing()
 	, 10.0):
 		# A red run's log is not readable from CI, so this rides the annotation stream
