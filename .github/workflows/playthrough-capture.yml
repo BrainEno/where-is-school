@@ -28,6 +28,7 @@ on:
     paths:
       - "tests/capture_playthrough.gd"
       - "tests/capture_dialogue_ui.gd"
+      - "tests/capture_exit_views.gd"
       - ".github/workflows/playthrough-capture.yml"
       - ".github/actions/evidence-check/**"
       - "scenes/**"
@@ -52,6 +53,7 @@ on:
     paths:
       - "tests/capture_playthrough.gd"
       - "tests/capture_dialogue_ui.gd"
+      - "tests/capture_exit_views.gd"
       - ".github/workflows/playthrough-capture.yml"
       - ".github/actions/evidence-check/**"
       - "scenes/**"
@@ -525,6 +527,58 @@ jobs:
             echo "::error title=outline occlusion failed::only ${staged} evidence frame(s) were written"
             exit 1
           fi
+
+      - name: Photograph the exit interaction views (#470)
+        id: exit_views
+        if: always() && steps.import.outcome == 'success'
+        shell: bash
+        run: |
+          # The five frames behind tests/reports/LOCATION_EXIT_INTERACTION_MATRIX.md:
+          # a teaching-block door with its cue, the yard's iron-fence gap, the yard's
+          # way back into the corridor, and one door taken for real - the stance
+          # facing it, then the arrival heading on the other side. The script fails
+          # if a cue never lights or the way back is not behind the player after
+          # the travel, so a frame always shows what its caption says.
+          # See tests/capture_exit_views.gd. Frames go under exit-views/.
+          set +e -uo pipefail
+          EVIDENCE="${RUNNER_TEMP}/evidence"
+          frames="${EVIDENCE}/exit-views"
+          log="${EVIDENCE}/logs/exit-views.log"
+          mkdir -p "${frames}"
+          EXIT_VIEW_DIR="${frames}" \
+            timeout 300 xvfb-run -a --server-args="-screen 0 1600x900x24" \
+            godot --path . --resolution 1600x900 --rendering-method gl_compatibility \
+            --rendering-driver opengl3 \
+            --script res://tests/capture_exit_views.gd > "${log}.raw" 2>&1
+          code=$?
+          grep -v "^EXITJPEG " "${log}.raw" > "${log}"
+          cat "${log}"
+          echo "--- exit ${code}"
+          # Annotation text has `%` escaped (the runner drops undecodable commands).
+          escape () { local text="$1"; text="${text//\%/%25}"; printf '%s' "${text}"; }
+          # One small JPEG per frame as an annotation, so the views are readable
+          # from the run without downloading the artifact.
+          grep -E "^EXITJPEG " "${log}.raw" | head -n 6 | while read -r _ name data; do
+            echo "::notice title=exit view ${name} (JPEG)::${data}"
+          done
+          rm -f "${log}.raw"
+          why=$(grep -E "FAILURE: |TEST WATCHDOG|SCRIPT ERROR|Parse Error" "${log}" \
+            | head -n 12 | tr '\n' '|' | cut -c1-3500)
+          if [ -n "${why}" ]; then
+            echo "::error title=exit view capture failed::$(escape "${why}")"
+            exit 1
+          fi
+          if ! grep -qE "RESULT: " "${log}"; then
+            tail_lines=$(tail -n 8 "${log}" | tr '\n' '|' | cut -c1-1500)
+            echo "::error title=exit view capture failed::no verdict (exit ${code}) - tail: $(escape "${tail_lines}")"
+            exit 1
+          fi
+          staged=$(find "${frames}" -maxdepth 1 -name 'exit_*.png' | wc -l)
+          if [ "${staged}" -lt 5 ]; then
+            echo "::error title=exit view capture failed::only ${staged} frame(s) were written"
+            exit 1
+          fi
+          echo "::notice title=exit view frames::$(ls "${frames}" | tr '\n' ' ')"
 
       - name: Photograph substitute teacher N before, after and on re-entry
         id: n_presence
