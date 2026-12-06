@@ -191,3 +191,13 @@ jobs:
           .venv/bin/python art/classroom/paint_classroom_textures.py --check
           .venv/bin/python art/laboratory/paint_laboratory_textures.py --check
           git diff --exit-code
+
+      - name: Run the spatial overlap checker under GBK and UTF-8 stdio
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The checker prints "m³"; on a default Windows GBK PowerShell console
+          # that used to raise UnicodeEncodeError and exit 1 instead of 0 (#500).
+          # The test pins report/strict exit codes and the UTF-8 output contract
+          # in both simulated stdio environments.
+          .venv/bin/python tests/spatial_overlap_encoding_test.py
