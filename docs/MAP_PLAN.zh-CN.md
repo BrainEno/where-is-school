@@ -13,6 +13,10 @@ README 里的路线（教室 → 走廊 → 街道 → 居民区 → 小巷 → 
 
 本规划遵守的剧情限制：椭圆形建筑是后期出现、连接不同版本学校的结构——不出现在开场，也不是通用传送门。绿色动物的物种与结局、A/B/C 记忆的内容都尚未决定。本文没有引用手稿原文。
 
+## 坐标系（每个地点都是独立舞台）
+
+每个地点场景都围绕**自己的原点**搭建：坐标只在当前地点内有意义，不能跨地点比较。F10 调试小地图因此把坐标标注为「局部坐标」。运行时 `LocationHost._swap()` 在场景树中**只保留一个地点**（新场景加入与旧场景移除发生在同一个同步调用内），所以游玩中两个地点从不共存——尽管把场景文件按同一坐标系叠加时它们的范围会相交（例如叠加后 `container_yard` 的出生点落在 `teaching_block` 的包围盒内）。读小地图、出口坐标或做叠加审查时请记住这条舞台规则。
+
 ## 1. 已实现的地点
 
 | 地点 id | 场景 | 现状 | 状态 |
@@ -30,6 +34,10 @@ README 里的路线（教室 → 走廊 → 街道 → 居民区 → 小巷 → 
 | `staff_office` | `scenes/locations/staff_office/staff_office.tscn` | 03 东端。无人值守的办公桌、收发格与钥匙板。三项可选观察，回同一层门口。 | 已实现 |
 | `restroom_02`, `restroom_03` | `scenes/locations/<id>/<id>.tscn` | 02、03 东端的普通厕所；从原门返回，不必检定。 | 已实现 |
 | `archive`、`plan_room`、`projection_room`、`computer_room`、`vacant_office`、`principal_office` | `scenes/locations/<id>/<id>.tscn` | 每层两间可选房；门前观察与细察／推演检定，室内才显示对应错位。位置见 [CORRIDOR_ART.md](CORRIDOR_ART.md)。 | 已实现 |
+| `container_yard` | `scenes/locations/container_yard/container_yard.tscn` | 学校北栅栏后的堆场，从操场蓝色集装箱后面剪开的铁丝网进去（第 13 轮）：堆成通道网格的集装箱、卡车、轮胎坡道、堆场办公室和灯架，远景是货堆与吊车。出口回操场，另一头去港口。 | 已实现 |
+| `port` | `scenes/locations/port/port.tscn` | 第 14 轮。堆场里那辆卡车再往里：世界的边缘，水面就是铺平的天空。一个出口回堆场。 | 已实现 |
+| `site_interior` | `scenes/locations/site_interior/site_interior.tscn` | 操场西缘之外的未完工建筑核心，由 `SiteGate` 或 `SiteClimb` 进入：浇筑好的底板、Vortex 网格、成排带浇筑混凝土的电梯井核心筒。`site_key`、`site_ladder` 两处检视；门厅门（`site_porch_locked`，解锁前锁着）回操场。 | 已实现 |
+| `gym` | `scenes/locations/gym/gym.tscn` | 第 27–29 轮。馆内：架在基座上的地板、球场划线、四层看台、舞台、垫子、球笼、记分牌，以及北墙线路上、小树林东段尽头的那扇门。从小树林进入，一个出口原路返回。 | 已实现 |
 
 室外改造的前后截图：`docs/screenshots/map_art/before/` 与 `after/`（由 `.github/workflows/location-art-capture.yml` 在 CI 中拍摄）。
 
@@ -48,6 +56,10 @@ flowchart LR
   laboratory["实验室 / 01 凹口"]
   restroom["厕所 / 01 西端"]
   staff_office["教师办公室 / 03 东端"]
+  container_yard["集装箱堆场"]
+  port["港口 / 世界的边缘"]
+  site_interior["工地内部 / 未完工核心"]
+  gym["体育馆"]
   endcard(["本构建结束"])
 
   classroom -- "classroom_door → FromClassroom" --> corridor
@@ -74,6 +86,15 @@ flowchart LR
   restroom -- "restroom_to_corridor → FromRestroom" --> corridor
   corridor -- "to_staff_office → FromCorridor" --> staff_office
   staff_office -- "staff_office_to_corridor → FromStaffOffice" --> corridor
+  playground -- "pg_container_yard → FromPlayground" --> container_yard
+  container_yard -- "cy_back_to_playground → FromContainerYard" --> playground
+  container_yard -- "cy_to_port → FromContainerYard" --> port
+  port -- "port_back_to_container_yard → FromPort" --> container_yard
+  playground -- "pg_site_gate → FromPorch" --> site_interior
+  playground -- "pg_site_climb → FromPorch" --> site_interior
+  site_interior -- "site_interior_porch_door → FromSite" --> playground
+  north_grove -- "north_grove_to_gym → FromGrove" --> gym
+  gym -- "gym_to_grove → FromGym" --> north_grove
   playground -- "pg_gap_in_fence（里程碑 end.slice）" --> endcard
 ```
 

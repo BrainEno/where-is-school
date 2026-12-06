@@ -276,7 +276,7 @@ func _refresh() -> void:
 		return
 	var scene := get_tree().current_scene if get_tree() != null else null
 	if scene == null:
-		_title.text = "方位示意图"
+		_title.text = "方位示意图（局部坐标）"
 		_coords.text = "场景不可用"
 		_apply_box_height()
 		return
@@ -287,7 +287,9 @@ func _refresh() -> void:
 	var location_id := String(location.get("location_id")) if location != null else "<无地点>"
 	if location_id.is_empty():
 		location_id = "<无地点>"
-	_title.text = "方位示意图 · %s" % location_id
+	# 标题与坐标都写明"局部"：每个地点是一套独立坐标系（舞台制），
+	# 跨地点比较 XYZ 会得出"两个空间叠在同一坐标"的错觉（见排查报告）。
+	_title.text = "方位示意图 · %s（局部坐标）" % location_id
 	var player := scene.get_node_or_null(^"Player") as Node3D
 	var points: Array[Dictionary] = []
 	_exit_count = 0
@@ -297,7 +299,7 @@ func _refresh() -> void:
 	if player != null:
 		var feet := player.global_position
 		_player_marker = feet
-		_coords.text = "主角 X=%.2f  Y=%.2f  Z=%.2f" % [feet.x, feet.y, feet.z]
+		_coords.text = "主角(局部) X=%.2f  Y=%.2f  Z=%.2f" % [feet.x, feet.y, feet.z]
 		points.append({"x": feet.x, "z": feet.z, "kind": "player"})
 	else:
 		_coords.text = "主角节点不可用"
