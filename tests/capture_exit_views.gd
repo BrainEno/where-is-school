@@ -33,6 +33,7 @@ var _player: PlayerController = null
 var _interaction: InteractionController = null
 var _dialogue: DialogueController = null
 var _sequence: OpeningSequence = null
+var _ui: GameUI = null
 var _game_state: Node = null
 
 var _log_lines: Array[String] = []
@@ -77,6 +78,7 @@ func _run() -> void:
 	_player = _main.get_node_or_null("Player") as PlayerController
 	_dialogue = _main.get_node_or_null("DialogueController") as DialogueController
 	_sequence = _main.get_node_or_null("OpeningSequence") as OpeningSequence
+	_ui = _main.get_node_or_null("GameUI") as GameUI
 	if _player != null:
 		_interaction = _player.get_node_or_null("InteractionController") as InteractionController
 	if _host == null or _player == null or _interaction == null or _dialogue == null or _sequence == null:
@@ -181,6 +183,12 @@ func _transition_pair() -> bool:
 		return false
 	await _settle_dialogue()
 	await _frames(4)
+	if _ui != null and _ui.fade != null:
+		if not await Harness.wait_until(
+			func() -> bool: return not _ui.fade.visible, 5.0
+		):
+			await _fail("exit_transition_after: the fade never cleared after arrival.")
+			return false
 
 	# What J6 records: after the arrival (and its entry walk) the way back sits
 	# behind the player. Measured here from the game's own vectors.
@@ -228,6 +236,14 @@ func _load(loc_id: String, spawn_id: String) -> bool:
 		return false
 	await _frames(3)
 	await _settle_dialogue()
+	# The load's fade-from-black is presentation, not a beat: a frame shot
+	# mid-fade would be black and caption a door nobody can see.
+	if _ui != null and _ui.fade != null:
+		if not await Harness.wait_until(
+			func() -> bool: return not _ui.fade.visible, 5.0
+		):
+			await _fail("The fade never cleared after loading %s." % loc_id)
+			return false
 	var current := _host.get_current()
 	if current == null or current.location_id != StringName(loc_id):
 		await _fail("Host current location changed while settling (%s)." % loc_id)
