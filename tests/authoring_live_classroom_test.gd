@@ -268,13 +268,25 @@ func _verify_live_beyond_prologue() -> void:
 	# the handoff and the edit are the acceptance, and if a panel that keeps re-queuing
 	# its layout still edits, that is the fact the next assertion should report, with
 	# this state attached, rather than a timeout that never says which condition held.
-	if not await Harness.wait_until(func() -> bool: return not _panel._layout_dirty, 3.0):
+	# Authoring must hold the current corridor line; automatic playback would close the
+	# panel before its live edit affordance can be exercised.
+	_controller.get_playback().stop()
+	if not await Harness.wait_until(func() -> bool:
+		# Complete only the typewriter reveal, not the dialogue node. The controller's
+		# advance intent deliberately means "move on", which would hide this one-line beat.
+		if _panel.is_revealing():
+			_panel.complete_reveal()
+		# This API performs the panel's normal two-stage layout synchronously, including
+		# while the world is paused; the live editor needs settled geometry before a click.
+		_panel.settle_now()
+		return _panel.is_visible_in_tree() and not _panel._layout_dirty and not _panel.is_revealing()
+	, 10.0):
 		# A red run's log is not readable from CI, so this rides the annotation stream
 		# instead: the extraction in test_live_classroom.sh carries TEST FAILURE lines.
-		# On a green run it is an ERROR line nothing greps for, and the run stays green.
-		push_error("TEST FAILURE: corridor panel layout never settled (stage=%s revealing=%s edit_line_valid=%s)"
+		push_error("TEST FAILURE: corridor panel layout never settled (stage=%s revealing=%s edit_line_valid=%s viewport=%s visible=%s paused=%s)"
 			% [str(_panel._layout_stage), str(_panel.is_revealing()),
-				str(_panel._edit_line.is_valid())])
+				str(_panel._edit_line.is_valid()), str(_panel.get_viewport_rect().size),
+				str(_panel.is_visible_in_tree()), str(paused)])
 	if not await _open_editor(): return
 	var drawer := _world.get_node_or_null(^"AuthorOverlay/AuthorDrawer")
 	var live_open := bool(_editor.call("is_editing"))
@@ -580,8 +592,12 @@ func _open_editor() -> bool:
 	_menu.open()
 	if not _check.expect(_menu.get_story_entry() != null and _menu.open_story_editor(), "Pause menu did not hand off to the live editor"):
 		return false
-	return _check.expect(await Harness.wait_until(func() -> bool: return paused and not _panel._layout_dirty, 4.0),
-		"The original panel did not lay out while the world was paused")
+	return _check.expect(await Harness.wait_until(func() -> bool:
+		# The panel exposes the same staged layout pass for paused callers that need
+		# settled geometry; its normal _process callback is not guaranteed while paused.
+		_panel.settle_now()
+		return paused and not _panel._layout_dirty
+	, 4.0), "The original panel did not lay out while the world was paused")
 
 
 func _edit_choice(id: StringName) -> bool:
