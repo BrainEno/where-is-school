@@ -344,7 +344,30 @@ def classify_pair(owner_a: str, owner_b: str, ix: float, iy: float, iz: float) -
 # --------------------------------------------------------------------------- #
 # Main
 # --------------------------------------------------------------------------- #
+def _enable_utf8_stdio() -> None:
+    """Keep the report printable on a default Windows GBK PowerShell console.
+
+    There stdout/stderr default to the cp936/gbk codec, which cannot encode the
+    "m³" in the section headings: Python raises UnicodeEncodeError and the
+    process dies with the wrong exit code (1 instead of the documented 0).
+    Reconfiguring both streams to UTF-8 preserves the exact output text and
+    the exit-code contract (0 = report clean, 1 = blocking or --strict
+    suspects, 2 = usage); a UTF-8 terminal stays byte-identical to before.
+    main() is the only entry point and no print happens before it, so calling
+    this first covers every write including --help and parser errors.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8")
+        except (ValueError, OSError):
+            pass
+
+
 def main() -> int:
+    _enable_utf8_stdio()
     parser = argparse.ArgumentParser(description="Static spatial overlap checker for location stages")
     parser.add_argument("--min-volume", type=float, default=0.5, help="m^3 before a within-scene pair is listed")
     parser.add_argument("--strict", action="store_true", help="exit 1 on [SUSPECT] pairs as well")
