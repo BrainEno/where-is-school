@@ -11,6 +11,7 @@ const Harness := preload("res://tests/test_harness.gd")
 const Main := preload("res://scenes/main/main.tscn")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 const StoryEntry := preload("res://scripts/ui/story_editor_entry.gd")
+const CORRIDOR := "res://scenes/locations/corridor/corridor.tscn"
 
 var _check := Harness.Checker.new()
 var _world: Node
@@ -57,6 +58,21 @@ func _run() -> void:
 	_check.expect(Entry.installed(root) == null, "F10 installed the mode in a player-shaped run")
 	StoryEntry.window_forced = 1
 
+	Harness.stage = "a right click with no debug mode leaves nothing behind"
+	# Before the mode ever installed a manager: a right click over the game must not
+	# create debug UI. The gate lives in the manager, so with no manager there is no
+	# handler to reach - the toast node simply never exists.
+	var cold_click := InputEventMouseButton.new()
+	cold_click.button_index = MOUSE_BUTTON_RIGHT
+	cold_click.pressed = true
+	cold_click.position = Vector2(800.0, 300.0)
+	root.push_input(cold_click, true)
+	await process_frame
+	_check.expect(
+		root.get_node_or_null(^"DebugMode/DebugCopyToast") == null,
+		"A right click without the debug mode created debug UI"
+	)
+
 	Harness.stage = "F10 installs one manager with a visible panel"
 	_press(key)
 	var installed := await Harness.wait_until(
@@ -97,6 +113,285 @@ func _run() -> void:
 		toggle.button_pressed = false
 		await process_frame
 		_check.expect(not manager.call("is_overlay_visible"), "The strip did not turn off")
+
+	Harness.stage = "a right click over the game shows and copies the place and coordinates"
+	# The handler itself, driven directly first: filter, copy, toast - the same path
+	# the event takes, without depending on which label sits under a screen point.
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	manager.set("last_copied_text", "")
+	manager.call("_unhandled_input", click)
+	var handled := String(manager.get("last_copied_text"))
+	if _check.expect(
+		handled.contains("location=") and handled.contains("player=") and handled.contains("scene="),
+		"The right-click handler did not assemble the debug line: %s" % handled
+	):
+		var toast := manager.get_node_or_null(^"DebugCopyToast")
+		var toast_label := manager.get_node_or_null(^"DebugCopyToast/ToastText") as Label
+		_check.expect(
+			toast != null and (toast as CanvasLayer).visible
+				and toast_label != null and toast_label.text == handled,
+			"The copied line was not shown on the toast"
+		)
+	# The clipboard claim must match reality: a headless run has no clipboard and
+	# reports the skip instead of pretending the text was written.
+	var want_status := (
+		"skipped: headless has no clipboard"
+		if DisplayServer.get_name() == "headless"
+		else "written"
+	)
+	_check.expect(
+		String(manager.get("clipboard_status")) == want_status,
+		"The clipboard status does not report what really happened: %s"
+			% String(manager.get("clipboard_status"))
+	)
+	# Then the same press through the engine's input path, at a point clear of the
+	# panel (top-right), the objective label (top-left band) and the dialogue band.
+	manager.set("last_copied_text", "")
+	click.position = Vector2(1100.0, 400.0)
+	root.push_input(click, true)
+	await process_frame
+	_check.expect(
+		String(manager.get("last_copied_text")).contains("location="),
+		"A right-click over the game did not reach the debug handler: %s"
+			% String(manager.get("last_copied_text"))
+	)
+	# A right click on the panel itself is GUI input, not a game click: no copy.
+	var panel_box := manager.get_node(^"DebugPanel/PanelBox") as Control
+	manager.set("last_copied_text", "")
+	click.position = panel_box.get_global_rect().position + Vector2(16.0, 16.0)
+	root.push_input(click, true)
+	await process_frame
+	_check.expect(
+		String(manager.get("last_copied_text")).is_empty(),
+		"A right click on the debug panel triggered the copy"
+	)
+	# The player's input map never binds the right button: nothing to conflict with.
+	var right_bound := false
+	for action: StringName in InputMap.get_actions():
+		for event: InputEvent in InputMap.action_get_events(action):
+			var mouse := event as InputEventMouseButton
+			if mouse != null and mouse.button_index == MOUSE_BUTTON_RIGHT:
+				right_bound = true
+	_check.expect(not right_bound, "Right click is bound in the player's input map")
+
+	Harness.stage = "the schematic keeps a real, non-overlapping rect at every resolution"
+	var map_toggle := _find_toggle(manager, "显示小地图与主角物理坐标")
+	var perf_toggle := _find_toggle(manager, "显示帧率 / 帧时间 / 历史（F6）")
+	var minimap := manager.get_node(^"DebugMinimap")
+	if _check.expect(map_toggle != null, "The minimap toggle is missing"):
+		map_toggle.button_pressed = true
+		await process_frame
+		_check.expect(manager.call("is_minimap_visible"), "The schematic did not turn on")
+		_check.expect(
+			manager.call("minimap_point_count") >= 1,
+			"The schematic has no points to draw"
+		)
+		var coords := String(manager.call("minimap_coords_text"))
+		_check.expect(
+			coords.contains("X="),
+			"The schematic does not show the physical coordinates: %s" % coords
+		)
+		_check.expect(
+			bool(minimap.call("is_refreshing")),
+			"The refresh timer is not running while the schematic is visible"
+		)
+		var original_size := root.size
+		for spec: Array in [[1280, 720], [1600, 900], [3840, 2160]]:
+			var want := Vector2i(int(spec[0]), int(spec[1]))
+			root.size = want
+			await process_frame
+			await process_frame
+			if not _check.expect(
+				root.size == want,
+				"The window did not resize to %s (got %s)" % [want, root.size]
+			):
+				continue
+			var box: Rect2 = minimap.call("box_rect")
+			if not _check.expect(
+				box.size.x > 0.0 and box.size.y > 0.0,
+				"MapBox has zero size at %s: %s" % [want, box]
+			):
+				continue
+			_check.expect(
+				box.size.y >= 200.0,
+				"MapBox height looks collapsed at %s: %s" % [want, box.size]
+			)
+			var map_rect: Rect2 = minimap.call("map_rect")
+			_check.expect(
+				map_rect.size.x > 0.0 and map_rect.size.y >= 140.0,
+				"MapCanvas is not laid out at %s: %s" % [want, map_rect.size]
+			)
+			var view := Vector2(want)
+			_check.expect(
+				box.position.x >= 0.0 and box.position.y >= 0.0
+					and box.end.x <= view.x and box.end.y <= view.y,
+				"MapBox is off-screen at %s: %s" % [want, box]
+			)
+			_check.expect(
+				map_rect.position.x >= 0.0 and map_rect.end.x <= view.x
+					and map_rect.position.y >= 0.0 and map_rect.end.y <= view.y,
+				"MapCanvas is off-screen at %s: %s" % [want, map_rect]
+			)
+			_check.expect(
+				int(minimap.call("redraw_count")) > 0,
+				"MapCanvas never painted at %s" % want
+			)
+			_check.expect(
+				bool(minimap.call("has_player_marker")),
+				"No player marker at %s" % want
+			)
+			var panel_rect := panel_box.get_global_rect()
+			_check.expect(
+				not box.intersects(panel_rect),
+				"MapBox overlaps the debug panel at %s" % want
+			)
+			if perf_toggle != null:
+				perf_toggle.button_pressed = true
+				await process_frame
+				var perf_box := manager.get_node_or_null(^"DebugPerf/PerfBox") as Control
+				if perf_box != null:
+					_check.expect(
+						not box.intersects(perf_box.get_global_rect()),
+						"MapBox overlaps the perf strip at %s" % want
+					)
+				perf_toggle.button_pressed = false
+				await process_frame
+			# A copy with the schematic on parks the toast directly below the box,
+			# one column wide - never over the box, the panel or the strip.
+			manager.call("copy_debug_info")
+			await process_frame
+			var toast_layer := manager.get_node_or_null(^"DebugCopyToast") as CanvasLayer
+			var toast_label := manager.get_node_or_null(^"DebugCopyToast/ToastText") as Label
+			if _check.expect(
+				toast_layer != null and toast_layer.visible and toast_label != null,
+				"The toast did not appear at %s" % want
+			):
+				var toast_rect := toast_label.get_global_rect()
+				_check.expect(
+					not toast_rect.intersects(box),
+					"The toast overlaps MapBox at %s: toast=%s box=%s" % [want, toast_rect, box]
+				)
+				_check.expect(
+					toast_rect.position.y >= box.end.y - 0.5,
+					"The toast is not below MapBox at %s: toast=%s box=%s" % [want, toast_rect, box]
+				)
+				_check.expect(
+					not toast_rect.intersects(panel_rect),
+					"The toast overlaps the panel at %s" % want
+				)
+		root.size = original_size
+		await process_frame
+		await process_frame
+
+	Harness.stage = "the schematic reports every exit of the place and follows the player"
+	if not manager.call("is_minimap_visible"):
+		map_toggle.button_pressed = true
+		await process_frame
+	var host := _world.get_node(^"LocationHost")
+	var location: Node = host.call("get_current")
+	var player := _world.get_node(^"Player") as Node3D
+	if _check.expect(location != null, "No location is loaded at boot"):
+		var expected := _expected_exit_facts(location, player)
+		_check.expect(
+			int(minimap.call("exit_count")) == int(expected["count"]),
+			"Exit count %d does not match the place's %d"
+				% [int(minimap.call("exit_count")), int(expected["count"])]
+		)
+		var legend := String(minimap.call("legend_text"))
+		var ids: Array = expected["ids"]
+		for id: String in ids:
+			_check.expect(
+				legend.contains(id),
+				"The legend does not name exit %s: %s" % [id, legend]
+			)
+		_check.expect(
+			String(minimap.call("nearest_exit_id")) == String(expected["nearest_id"]),
+			"Nearest exit is %s, the place says %s"
+				% [String(minimap.call("nearest_exit_id")), String(expected["nearest_id"])]
+		)
+		_check.expect(
+			absf(float(minimap.call("nearest_exit_distance")) - float(expected["nearest"])) < 0.05,
+			"Nearest distance is %s, the place says %s"
+				% [float(minimap.call("nearest_exit_distance")), float(expected["nearest"])]
+		)
+		# The player moves: the marker and the coordinate line must follow it.
+		var before_coords := String(minimap.call("coords_text"))
+		var before_redraws := int(minimap.call("redraw_count"))
+		player.teleport(
+			Transform3D(player.global_basis, player.global_position + Vector3(1.4, 0.0, -0.8))
+		)
+		var followed := await Harness.wait_until(
+			func() -> bool:
+				var marker: Vector3 = minimap.call("player_marker_position")
+				var feet: Vector3 = player.global_position
+				return Vector2(marker.x - feet.x, marker.z - feet.z).length() < 0.15 \
+					and String(minimap.call("coords_text")) != before_coords,
+			4.0
+		)
+		_check.expect(followed, "The marker and coordinates did not follow the player")
+		_check.expect(
+			int(minimap.call("redraw_count")) > before_redraws,
+			"The canvas did not repaint after the move"
+		)
+		await process_frame
+		var after_facts := _expected_exit_facts(location, player)
+		_check.expect(
+			String(minimap.call("nearest_exit_id")) == String(after_facts["nearest_id"]),
+			"Nearest exit after the move is %s, the place says %s"
+				% [String(minimap.call("nearest_exit_id")), String(after_facts["nearest_id"])]
+		)
+
+	Harness.stage = "a location swap replaces the exit data with the new place's"
+	var start_path := String(host.call("get_current_path"))
+	var start_spawn := StringName(host.call("get_current_spawn"))
+	var start_location: Node = host.call("get_current")
+	var start_id := String(start_location.get("location_id"))
+	if _check.expect(
+		host.load_location(CORRIDOR, &"FromClassroom", player, &"corridor"),
+		"The corridor failed to load"
+	):
+		await process_frame
+		var corridor_facts := _expected_exit_facts(host.call("get_current"), player)
+		var corridor_count := int(corridor_facts["count"])
+		var swapped := await Harness.wait_until(
+			func() -> bool:
+				return int(minimap.call("exit_count")) == corridor_count \
+					and String(minimap.call("title_text")).contains("corridor"),
+			4.0
+		)
+		_check.expect(
+			swapped,
+			"The exit data did not update after the swap: count=%d actual=%d title=%s"
+				% [int(minimap.call("exit_count")), corridor_count,
+					String(minimap.call("title_text"))]
+		)
+		var corridor_legend := String(minimap.call("legend_text"))
+		var corridor_ids: Array = corridor_facts["ids"]
+		for id: String in corridor_ids:
+			_check.expect(
+				corridor_legend.contains(id),
+				"The corridor legend does not name exit %s: %s" % [id, corridor_legend]
+			)
+		_check.expect(
+			host.load_location(start_path, start_spawn, player, StringName(start_id)),
+			"Could not load back to %s" % start_id
+		)
+		await process_frame
+		var back := await Harness.wait_until(
+			func() -> bool: return String(minimap.call("title_text")).contains(start_id), 4.0
+		)
+		_check.expect(back, "The schematic did not return to %s" % start_id)
+
+	Harness.stage = "turning the schematic off stops its refresh timer"
+	map_toggle.button_pressed = false
+	await process_frame
+	_check.expect(not manager.call("is_minimap_visible"), "The schematic did not turn off")
+	_check.expect(
+		not bool(minimap.call("is_refreshing")),
+		"The refresh timer kept running after the schematic turned off"
+	)
 
 	Harness.stage = "the panel's story-editor button drives the same switch as F9"
 	var editor_button := _find_button(manager, "切换剧情编辑器（与 F9 同效）")
@@ -302,6 +597,28 @@ func _find_toggle(node: Node, text: String) -> Button:
 		if found != null:
 			return found
 	return null
+
+
+## The place's own exit facts, walked fresh from the nodes: how many `LocationExit`
+## nodes it has, their ids, and the horizontally nearest one to the body. The same
+## walk the schematic does, computed independently for the assertion.
+func _expected_exit_facts(location: Node, player: Node3D) -> Dictionary:
+	var ids: Array[String] = []
+	var nearest_id := ""
+	var nearest := -1.0
+	for child: Node in location.find_children("*", "", true, false):
+		if not (child is LocationExit) or not (child is Node3D):
+			continue
+		var exit := child as LocationExit
+		var spot: Vector3 = (child as Node3D).global_position
+		ids.append(String(exit.interact_id))
+		if player != null:
+			var feet: Vector3 = player.global_position
+			var gap := Vector2(feet.x - spot.x, feet.z - spot.z).length()
+			if nearest < 0.0 or gap < nearest:
+				nearest = gap
+				nearest_id = String(exit.interact_id)
+	return {"count": ids.size(), "ids": ids, "nearest_id": nearest_id, "nearest": nearest}
 
 
 ## The project's own control scheme (the player's keys); the engine's built-in `ui_*`

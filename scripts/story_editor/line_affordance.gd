@@ -19,6 +19,8 @@ extends Control
 signal line_edit_requested
 ## 「+」 after the option with this id, asking for the next round under it.
 signal round_edit_requested(id: String)
+## 「改」 on the option with this id, asking for the option's own words.
+signal choice_text_edit_requested(id: String)
 
 const KeyboardArea := preload("res://scripts/story_editor/keyboard_area.gd")
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
@@ -33,6 +35,7 @@ const ON_LINE := &"on_line"
 var _chip: Label
 var _line: Button
 var _rounds: Dictionary[String, Button] = {}
+var _choice_texts: Dictionary[String, Button] = {}
 ## Evidence counters for the tests (#395): `polls` is how often the closed editor
 ## asked whether anything moved, `applies` how often anything actually had to.
 ## On a steady frame only the polls grow - the layer is on-demand, and the cost of
@@ -189,10 +192,42 @@ func _apply(snap: Dictionary) -> void:
 			if round_button.position != round_position:
 				round_button.position = round_position
 				moved = true
+			# 「改」: the option's own words, one step left of the "+". Same row, same
+			# standing-up rules - a second control the snapshot already accounts for.
+			var wording := _choice_texts.get(id) as Button
+			if wording == null:
+				wording = _make_button("ChoiceTextAffordance_" + id, "改", "改这个选项的文字")
+				wording.pressed.connect(
+					func() -> void: choice_text_edit_requested.emit(id)
+				)
+				_choice_texts[id] = wording
+			if not wording.visible:
+				wording.visible = true
+				moved = true
+			var wording_size := wording.get_combined_minimum_size()
+			var wording_position := Vector2(
+				clampf(
+					round_position.x - wording_size.x - 4.0,
+					round_area.position.x,
+					maxf(round_area.position.x, round_area.end.x - wording_size.x)
+				),
+				round_position.y
+			)
+			if wording.size != wording_size:
+				wording.size = wording_size
+				moved = true
+			if wording.position != wording_position:
+				wording.position = wording_position
+				moved = true
 	for id in _rounds.keys():
 		var stale := _rounds[id] as Button
 		if not seen.has(id) and stale.visible:
 			stale.hide()
+			moved = true
+	for id in _choice_texts.keys():
+		var stale_wording := _choice_texts[id] as Button
+		if not seen.has(id) and stale_wording.visible:
+			stale_wording.hide()
 			moved = true
 	if moved:
 		applies += 1

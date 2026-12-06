@@ -15,6 +15,7 @@ signal glossary_requested
 signal navigator_requested
 signal state_requested
 signal recording_toggled(shown: bool)
+signal minimap_toggled(shown: bool)
 
 const StoryEditorEntry := preload("res://scripts/ui/story_editor_entry.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
@@ -50,6 +51,7 @@ func _ready() -> void:
 	_state_section(column)
 	_recording_section(column)
 	_evidence_section(column)
+	_minimap_section(column)
 	_hotkey_section(column)
 	_shutdown_row(column)
 	visibility_changed.connect(_refresh_editor_status)
@@ -229,6 +231,23 @@ func _evidence_section(column: VBoxContainer) -> void:
 	_result.add_theme_font_size_override(&"font_size", 13)
 	_result.text = "尚未截图"
 	column.add_child(_result)
+	column.add_child(HSeparator.new())
+
+
+## The 8th mode row: the location schematic with the player's physical coordinates,
+## plus the right-click that copies the same facts for an agent report.
+func _minimap_section(column: VBoxContainer) -> void:
+	column.add_child(_section_title("方位示意图（小地图 + 物理坐标）"))
+	var toggle := CheckButton.new()
+	toggle.name = "MinimapSwitch"
+	toggle.text = "显示小地图与主角物理坐标"
+	toggle.toggled.connect(func(shown: bool) -> void: minimap_toggled.emit(shown))
+	column.add_child(toggle)
+	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override(&"font_size", 13)
+	note.text = "小地图标出当前地点的出口与主角位置；游戏画面上右键单击，一键展示并复制「地点 + 坐标」调试信息，可直接粘贴给 Agent"
+	column.add_child(note)
 	column.add_child(HSeparator.new())
 
 
