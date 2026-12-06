@@ -116,6 +116,12 @@ func _run() -> void:
 	if not await _verify_choice_text_click():
 		Harness.finish(self, _check.failures, "")
 		return
+	if not await _verify_choice_text_conflict():
+		Harness.finish(self, _check.failures, "")
+		return
+	if not await _verify_choice_text_keep_resume():
+		Harness.finish(self, _check.failures, "")
+		return
 	if not await _verify_back_to_previous_line():
 		Harness.finish(self, _check.failures, "")
 		return
@@ -568,6 +574,18 @@ func _verify_choice_text_click() -> bool:
 		store.call("editable_text", CHAPTER, CONVERSATION, String(before_node), String(OPTION))
 	)
 	_check.expect(not before_words.is_empty(), "The option's own words were not readable")
+	# The option's identity is frozen: the same node and the same choice key, and the
+	# same route out of it. A wording edit may change the words, never the target.
+	var option_address := {
+		"chapter": CHAPTER,
+		"conversation": CONVERSATION,
+		"node": String(before_node),
+		"choice": String(OPTION),
+	}
+	var option_next := String(
+		(store.call("round_anchor", option_address) as Dictionary).get("before", "")
+	)
+	_check.expect(not option_next.is_empty(), "The option's route was not readable")
 	await _human_click(wording, 3)
 	var body := _editor.find_child("InlineBody", true, false) as TextEdit
 	if not _check.expect(
@@ -611,12 +629,173 @@ func _verify_choice_text_click() -> bool:
 			and _runtime.get_available_choice_ids().has(OPTION),
 		"Rewriting wording advanced, reloaded, or dropped the route"
 	)
+	var next_after := String(
+		(store.call("round_anchor", option_address) as Dictionary).get("before", "")
+	)
+	_check.expect(
+		next_after == option_next,
+		"Rewriting wording changed the option's route: %s -> %s" % [option_next, next_after]
+	)
 	_press("ContinueGame")
 	return _check.expect(
 		await Harness.wait_until(
 			func() -> bool: return not paused and not bool(_editor.call("is_editing")), 4.0
 		),
 		"Closing after the rewrite did not hand the world back"
+	)
+
+
+## The paused 「改字」 entry's conflict guard: while the form holds the option's
+## older words, another editor rewrites the row. Apply must refuse, keep the other
+## editor's line, leave the stale draft in the form, and say 未应用 - never write a
+## stale value over a newer one.
+func _verify_choice_text_conflict() -> bool:
+	Harness.stage = "an option's 改字 refuses to overwrite another editor's newer line"
+	_editor = _world.get_node(^"LiveStoryEditor")
+	var index := _runtime.get_available_choice_ids().find(OPTION)
+	if not _check.expect(index >= 0, "The stable option is no longer offered"):
+		return false
+	_panel.reveal_choice(index)
+	if not _check.expect(
+		await Harness.wait_until(func() -> bool: return not _panel._layout_dirty, 4.0),
+		"Choices did not settle for the conflict case"
+	):
+		return false
+	var wording := _editor.find_child("ChoiceTextAffordance_" + String(OPTION), true, false) as Button
+	if not _check.expect(
+		wording != null and wording.is_visible_in_tree(),
+		"The presented option has no 改 control"
+	):
+		return false
+	await _human_click(wording, 3)
+	var body := _editor.find_child("InlineBody", true, false) as TextEdit
+	if not _check.expect(
+		paused and body != null and body.is_visible_in_tree(),
+		"The 改 control did not pause into the option's own words"
+	):
+		return false
+	var store := _editor.get("store") as Store
+	var node := String(_runtime.get_current_node_id())
+	var stale := String(store.call("editable_text", CHAPTER, CONVERSATION, node, String(OPTION)))
+	# Another editor rewrites the row while our form still holds the older text.
+	store.call("set_text", CHAPTER, CONVERSATION, node, String(OPTION), "外部改写的选项原文")
+	_press("ApplyLine")
+	await process_frame
+	_check.expect(
+		body.visible and _editor.call("is_editing"),
+		"The conflict closed the form instead of refusing"
+	)
+	_check.expect(
+		String(store.call("editable_text", CHAPTER, CONVERSATION, node, String(OPTION)))
+			== "外部改写的选项原文",
+		"The refusal did not leave the other editor's line in place"
+	)
+	_check.expect(
+		body.text == stale,
+		"The form silently adopted the other editor's line: %s" % body.text
+	)
+	var status := _editor.find_child("Status", true, false) as Label
+	_check.expect(
+		status != null and status.text.contains("未应用"),
+		"The refusal did not say the line was not applied: %s"
+			% (status.text if status != null else "<none>")
+	)
+	_press("DiscardInput")
+	await process_frame
+	_check.expect(not body.visible, "The form stayed open after discarding")
+	_press("ContinueGame")
+	return _check.expect(
+		await Harness.wait_until(
+			func() -> bool: return not paused and not bool(_editor.call("is_editing")), 4.0
+		),
+		"Closing after the conflict did not hand the world back"
+	)
+
+
+## The paused 「改字」 entry's KeepLine keeps an unfinished choice edit across the
+## editor closing, and ResumeInput brings the very same text back when it reopens.
+## Nothing is written until Apply; Discard really clears the kept input.
+func _verify_choice_text_keep_resume() -> bool:
+	Harness.stage = "an unfinished choice edit survives closing and resumes on reopening"
+	_editor = _world.get_node(^"LiveStoryEditor")
+	var index := _runtime.get_available_choice_ids().find(OPTION)
+	if not _check.expect(index >= 0, "The stable option is no longer offered"):
+		return false
+	_panel.reveal_choice(index)
+	if not _check.expect(
+		await Harness.wait_until(func() -> bool: return not _panel._layout_dirty, 4.0),
+		"Choices did not settle for the keep case"
+	):
+		return false
+	var wording := _editor.find_child("ChoiceTextAffordance_" + String(OPTION), true, false) as Button
+	if not _check.expect(
+		wording != null and wording.is_visible_in_tree(),
+		"The presented option has no 改 control"
+	):
+		return false
+	await _human_click(wording, 3)
+	var body := _editor.find_child("InlineBody", true, false) as TextEdit
+	if not _check.expect(
+		paused and body != null and body.is_visible_in_tree(),
+		"The 改 control did not pause into the option's own words"
+	):
+		return false
+	var store := _editor.get("store") as Store
+	var node := String(_runtime.get_current_node_id())
+	var committed := String(store.call("editable_text", CHAPTER, CONVERSATION, node, String(OPTION)))
+	body.text = "保留的选项输入"
+	_press("KeepLine")
+	await process_frame
+	_check.expect(not body.visible, "Keep did not close the form")
+	var kept := store.live_buffer
+	_check.expect(
+		String(kept.get("kind", "")) == "choice_text"
+			and String(kept.get("text", "")) == "保留的选项输入",
+		"Keep did not hold the choice input: %s" % kept
+	)
+	_check.expect(
+		String(store.call("editable_text", CHAPTER, CONVERSATION, node, String(OPTION))) == committed,
+		"Keep wrote the line before Apply"
+	)
+	_press("ContinueGame")
+	if not _check.expect(
+		await Harness.wait_until(
+			func() -> bool: return not paused and not bool(_editor.call("is_editing")), 4.0
+		),
+		"Closing with a kept input did not hand the world back"
+	):
+		return false
+	# Reopen: the toolbar offers ResumeInput, and it restores the very same text.
+	if not _check.expect(_editor.call("open_editor"), "The live editor would not reopen"):
+		return false
+	var resume := _editor.find_child("ResumeInput", true, false) as Button
+	if not _check.expect(
+		resume != null and resume.visible,
+		"ResumeInput is not offered for the kept choice input"
+	):
+		return false
+	_press("ResumeInput")
+	await process_frame
+	body = _editor.find_child("InlineBody", true, false) as TextEdit
+	if not _check.expect(
+		body != null and body.visible and body.text == "保留的选项输入",
+		"Resuming did not restore the kept choice text: %s"
+			% (body.text if body != null else "<no form>")
+	):
+		return false
+	_press("DiscardInput")
+	await process_frame
+	_check.expect(store.live_buffer.is_empty(), "Discard did not clear the kept input")
+	_check.expect(
+		String(store.call("editable_text", CHAPTER, CONVERSATION, node, String(OPTION))) == committed,
+		"Discard changed the committed line"
+	)
+	_press("ContinueGame")
+	return _check.expect(
+		await Harness.wait_until(
+			func() -> bool: return not paused and not bool(_editor.call("is_editing")), 4.0
+		),
+		"Closing after the discard did not hand the world back"
 	)
 
 
