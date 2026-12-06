@@ -85,6 +85,11 @@ func _run() -> void:
 		await _fail("Main did not expose the nodes this capture needs.")
 		return
 	_sequence.allow_player_control()
+	# With autostart off the wake never runs its fade_from_black, so the
+	# presentation layer would sit opaque over every frame from here on.
+	# Clearing it is presentation only: the rooms behind it are the real ones.
+	if _ui != null and _ui.fade != null:
+		_ui.fade.set_clear()
 	var voice := _main.get_node_or_null("InnerVoiceDirector")
 	if voice != null:
 		voice.set_process(false)
@@ -384,9 +389,9 @@ func _shot(shot_name: String, caption: String) -> void:
 	# playthrough's inline crops).
 	var small := image.duplicate() as Image
 	small.resize(480, 270, Image.INTERPOLATE_LANCZOS)
-	# Explicit type: `save_jpeg_to_buffer`'s return does not carry enough type
-	# information for `:=` (the engine rejects the inference; gdparse does not).
-	var jpeg: PackedByteArray = small.save_jpeg_to_buffer(60)
+	# `save_jpg_to_buffer` (Godot spells it jpg); explicit type because the
+	# engine rejects `:=` inference here even though gdparse accepts it.
+	var jpeg: PackedByteArray = small.save_jpg_to_buffer(60)
 	print("EXITJPEG %s %s" % [shot_name, Marshalls.raw_to_base64(jpeg)])
 
 
