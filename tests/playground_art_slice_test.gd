@@ -48,7 +48,7 @@ const TEXTURE_MAX_SIDE := 2048
 ## [position, collision box size].
 const SOLIDS := {
 	"YardGround": [Vector3(0, -0.1, 0), Vector3(46, 0.2, 40)],
-	"SchoolBackWall": [Vector3(0, 6.0, -21), Vector3(46, 12, 2.0)],
+	"SchoolBackWall": [Vector3(0, 6.0, -21), Vector3(43, 12, 2.0)],
 	"SchoolPlinth": [Vector3(0, 0.6, -19.9), Vector3(46, 1.2, 0.4)],
 	"FencePostGapWest": [Vector3(-8.4, 1.1, -18.6), Vector3(0.16, 2.2, 0.2)],
 	"FencePostGapEast": [Vector3(-19.4, 1.1, -18.6), Vector3(0.16, 2.2, 0.2)],
@@ -421,6 +421,9 @@ func _check_container_shell(body: StaticBody3D) -> void:
 func _shape_origin(path: String) -> Vector3:
 	if path == "YardBench":
 		return Vector3(0.0, 0.52, 0.0)
+	if path == "SchoolBackWall":
+		# The collider stops at the east block's face; the drawn wall keeps its length.
+		return Vector3(-1.5, 0.0, 0.0)
 	return Vector3.ZERO
 
 
