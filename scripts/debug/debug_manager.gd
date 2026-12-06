@@ -14,6 +14,7 @@ const GlossaryScript := preload("res://scripts/debug/debug_glossary.gd")
 const NavigatorScript := preload("res://scripts/debug/debug_navigator.gd")
 const RecorderScript := preload("res://scripts/debug/debug_recorder.gd")
 const StateScript := preload("res://scripts/debug/debug_state.gd")
+const MinimapScript := preload("res://scripts/debug/debug_minimap.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
 var _panel: CanvasLayer
@@ -25,6 +26,16 @@ var _glossary: GlossaryScript
 var _navigator: NavigatorScript
 var _recorder: RecorderScript
 var _state: StateScript
+var _minimap: CanvasLayer
+var _toast_layer: CanvasLayer
+var _toast: Label
+var _toast_timer: Timer
+## The last text a right-click assembled - a test's handle on the copy path, and the
+## honest record of what went to the clipboard (which a headless run has none of).
+var last_copied_text := ""
+## What actually happened to the clipboard write: "written", or an explicit skip.
+## A headless run has no clipboard and says so instead of claiming success.
+var clipboard_status := ""
 
 
 func _ready() -> void:
@@ -45,6 +56,9 @@ func _ready() -> void:
 	add_child(_recorder)
 	_state = StateScript.new()
 	add_child(_state)
+	_minimap = MinimapScript.new()
+	add_child(_minimap)
+	_build_toast()
 	_recorder.progressed.connect(_on_recording_progress)
 	_panel = PanelScript.new()
 	_panel.shutdown_requested.connect(_shutdown)
@@ -56,8 +70,119 @@ func _ready() -> void:
 	_panel.glossary_requested.connect(func() -> void: _glossary.call("set_shown", true))
 	_panel.navigator_requested.connect(func() -> void: _navigator.call("set_shown", true))
 	_panel.state_requested.connect(func() -> void: _state.call("set_shown", true))
+	_panel.minimap_toggled.connect(func(shown: bool) -> void: _minimap.call("set_shown", shown))
 	_panel.recording_toggled.connect(_on_recording_toggled)
 	add_child(_panel)
+
+
+## Whether the location schematic is on screen, and how many points it would draw -
+## the minimap's own read-only handles, forwarded so tests do not reach into it.
+func is_minimap_visible() -> bool:
+	return bool(_minimap.get("visible"))
+
+
+func minimap_point_count() -> int:
+	return int(_minimap.call("point_count"))
+
+
+func minimap_coords_text() -> String:
+	return String(_minimap.call("coords_text"))
+
+
+## One right-click in debug mode: assemble the facts an agent needs to reproduce a
+## stuck or vanished player, show them on the toast, put them on the clipboard, and
+## hand the same text back (a test asserts on it; a headless run has no clipboard to
+## set, so that write is skipped there rather than faked). Every value comes from
+## `_collect_scene_meta()` - the same honest sources the issue mark writes.
+func copy_debug_info() -> String:
+	var meta := _collect_scene_meta()
+	var position: Array = meta.get("player_position", [])
+	var player_text := "unavailable"
+	if position.size() == 3:
+		player_text = "(x=%s, y=%s, z=%s)" % [str(position[0]), str(position[1]), str(position[2])]
+	var dialogue: Dictionary = meta.get("dialogue", {})
+	var text := (
+		"[where-is-school] scene=%s location=%s player=%s node=%s focused=%s fps=%s"
+		% [
+			String(meta.get("scene", "unavailable")),
+			String(meta.get("room", "unavailable")),
+			player_text,
+			String(dialogue.get("node_id", "-")),
+			String(meta.get("focused_interactable", "-")),
+			str(meta.get("fps", "-")),
+		]
+	)
+	last_copied_text = text
+	if DisplayServer.get_name() == "headless":
+		clipboard_status = "skipped: headless has no clipboard"
+	else:
+		DisplayServer.clipboard_set(text)
+		clipboard_status = "written"
+	_show_toast(text)
+	print("DebugMode: copied - ", text)
+	return text
+
+
+## The toast: top-center under (or below) the schematic, one line of the copied
+## facts, gone after a few seconds. Built once with the mode, freed with it.
+func _build_toast() -> void:
+	_toast_layer = CanvasLayer.new()
+	_toast_layer.name = "DebugCopyToast"
+	_toast_layer.layer = 50
+	_toast_layer.visible = false
+	add_child(_toast_layer)
+	_toast = Label.new()
+	_toast.name = "ToastText"
+	_toast.anchor_left = 0.5
+	_toast.anchor_right = 0.5
+	_toast.anchor_top = 0.0
+	_toast.anchor_bottom = 0.0
+	_toast.offset_left = -330.0
+	_toast.offset_right = 330.0
+	_toast.offset_top = 8.0
+	_toast.offset_bottom = 78.0
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast.add_theme_color_override(&"font_color", Palette.DEBUG_STRIP)
+	_toast.add_theme_color_override(&"font_shadow_color", Color(0, 0, 0, 0.85))
+	_toast.add_theme_constant_override(&"shadow_offset_x", 1)
+	_toast.add_theme_constant_override(&"shadow_offset_y", 1)
+	_toast_layer.add_child(_toast)
+	_toast_timer = Timer.new()
+	_toast_timer.name = "ToastTimer"
+	_toast_timer.one_shot = true
+	_toast_timer.wait_time = 4.0
+	add_child(_toast_timer)
+	_toast_timer.timeout.connect(func() -> void: _toast_layer.visible = false)
+
+
+func _show_toast(text: String) -> void:
+	var top := 8.0
+	if is_minimap_visible():
+		var box := _minimap.get_node_or_null(^"MapBox") as Control
+		if box != null:
+			top = box.get_global_rect().end.y + 8.0
+	# Top-center, one column wide: the minimap's own half-width keeps the toast off
+	# the panel (right) and the strip (left) at every resolution the box clears them.
+	var half := float(_minimap.call("toast_half_width"))
+	_toast.offset_left = -half
+	_toast.offset_right = half
+	_toast.offset_top = top
+	_toast.offset_bottom = top + 110.0
+	_toast.text = text
+	_toast_layer.visible = true
+	_toast_timer.start()
+
+
+## A fresh right mouse press over the game (not over a debug panel, which eats its
+## own clicks): show and copy the place and coordinates. Only while the mode is
+## installed - this node is the mode.
+func _unhandled_input(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed or button.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	get_viewport().set_input_as_handled()
+	copy_debug_info()
 
 
 ## The performance strip (F6): shown means sampling, hidden means neither the timer
@@ -318,6 +443,12 @@ func prepare_shutdown() -> void:
 		_navigator.call("set_shown", false)
 	if is_instance_valid(_state):
 		_state.call("set_shown", false)
+	if is_instance_valid(_minimap):
+		_minimap.call("set_shown", false)
+	if is_instance_valid(_toast_timer):
+		_toast_timer.stop()
+	if is_instance_valid(_toast_layer):
+		_toast_layer.visible = false
 	if is_instance_valid(_recorder) and _recorder.is_recording():
 		# Finalize the open AVI so the file on disk is playable.
 		_recorder.call("stop")

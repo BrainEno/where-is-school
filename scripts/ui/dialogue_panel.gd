@@ -188,6 +188,8 @@ var _shown_choices: Array = []
 var _edit_line: Callable
 var _edit_choice: Callable
 var _edit_choice_label := ""
+var _edit_choice_text: Callable
+var _edit_choice_text_label := "改字"
 var _play_process_mode: ProcessMode
 var _line: Dictionary = {}
 var _accent: Color = SPEAKER_INK
@@ -501,7 +503,8 @@ func show_line(line: Dictionary, keep_state: bool = false) -> void:
 
 ## Live author controls belong to the real panel. Only its layout/input runs while
 ## paused; the runtime and the rest of the game stay frozen.
-func set_author_controls(edit_line: Callable = Callable(), edit_choice: Callable = Callable(), caption: String = "") -> void:
+func set_author_controls(edit_line: Callable = Callable(), edit_choice: Callable = Callable(), caption: String = "",
+		edit_choice_text: Callable = Callable(), text_caption: String = "改字") -> void:
 	if edit_line.is_valid() == _edit_line.is_valid():
 		return
 	if edit_line.is_valid():
@@ -512,6 +515,8 @@ func set_author_controls(edit_line: Callable = Callable(), edit_choice: Callable
 	_edit_line = edit_line
 	_edit_choice = edit_choice
 	_edit_choice_label = caption
+	_edit_choice_text = edit_choice_text
+	_edit_choice_text_label = text_caption
 	var cursor := _choice_cursor
 	var start := _choice_window_start
 	set_choices(_shown_choices)
@@ -636,6 +641,19 @@ func _choice_row(button: Button, choice_id: String) -> Control:
 		row.add_child(edit)
 		if MobileLayout.enabled:
 			MobileLayout.enlarge(edit)
+		if _edit_choice_text.is_valid():
+			var wording := Button.new()
+			wording.name = "ChoiceTextEdit"
+			wording.text = _edit_choice_text_label
+			wording.add_theme_font_size_override(&"font_size", 17)
+			var text_style := MenuStyle.panel_style()
+			text_style.set_content_margin_all(5.0)
+			wording.add_theme_stylebox_override(&"normal", text_style)
+			wording.custom_minimum_size = Vector2(58, 30)
+			wording.pressed.connect(_edit_choice_text.bind(choice_id))
+			row.add_child(wording)
+			if MobileLayout.enabled:
+				MobileLayout.enlarge(wording)
 	return row
 
 
