@@ -118,7 +118,7 @@ size = Vector3(5.0, 0.012, 3.2)
 size = Vector3(21.8, 0.012, 11.0)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_10"]
-size = Vector3(46, 12, 2.0)
+size = Vector3(43, 12, 2.0)
 
 [sub_resource type="BoxMesh" id="BoxMesh_10"]
 size = Vector3(46, 12, 2.0)
@@ -724,6 +724,7 @@ material_override = ExtResource("art_court_far")
 position = Vector3(0, 6.0, -21)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SchoolBackWall"]
+position = Vector3(-1.5, 0, 0)
 shape = SubResource("BoxShape3D_10")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SchoolBackWall"]

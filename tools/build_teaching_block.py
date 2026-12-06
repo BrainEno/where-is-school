@@ -1764,7 +1764,8 @@ def courtyard_view():
     b.node("Yard", ".", position=vec3(YARD_OFFSET))
     prefixes = ("Hoop", "Shed", "Container", "Frame", "FencePostGap", "Bird", "Tree", "SouthGate")
     named = {"YardGround", "CourtSurface", "CourtFarHalf", "SouthFenceWest", "SouthFenceEast"}
-    for name, pos, size, _, _, body, _, rotation, _shadow, _parent in build_playground(for_courtyard_view=True).boxes:
+    for name, pos, size, _, _, body, _, rotation, _shadow, _parent, _shape_size, _shape_pos in build_playground(
+            for_courtyard_view=True).boxes:
         if not (name in named or name.startswith(prefixes)) or HIDE.fullmatch(name) or name == "ShedHedge":
             continue
         # The full-height estate blocks and the yard back wall are absent from this

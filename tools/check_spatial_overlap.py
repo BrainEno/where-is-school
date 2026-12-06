@@ -194,6 +194,62 @@ def point_inside(point, box: tuple[float, ...], margin: float) -> bool:
     )
 
 
+def box_corners(props: dict[str, str], transform: Transform) -> list[tuple[float, float, float]]:
+    """The 8 world-space corners of an oriented box (AABB's exact source)."""
+    size = vector3(props.get("size", "2 2 2"))
+    half = (size[0] / 2.0, size[1] / 2.0, size[2] / 2.0)
+    corners = []
+    for sx in (-half[0], half[0]):
+        for sy in (-half[1], half[1]):
+            for sz in (-half[2], half[2]):
+                corner = rotate(transform.basis, (sx, sy, sz))
+                corners.append(
+                    (transform.origin[0] + corner[0], transform.origin[1] + corner[1], transform.origin[2] + corner[2])
+                )
+    return corners
+
+
+def box_axes(transform: Transform) -> list[tuple[float, float, float]]:
+    """The 3 unit face normals of an oriented box."""
+    axes = []
+    for column in range(3):
+        axis = (transform.basis[0][column], transform.basis[1][column], transform.basis[2][column])
+        length = math.sqrt(axis[0] ** 2 + axis[1] ** 2 + axis[2] ** 2)
+        if length > 1e-9:
+            axes.append((axis[0] / length, axis[1] / length, axis[2] / length))
+    return axes
+
+
+def boxes_penetrate(first: dict, second: dict, margin: float = 1e-6) -> bool:
+    """Exact oriented-box overlap test (separating axis theorem).
+
+    AABB overlap of rotated boxes is a large over-estimate: a thin tilted
+    plank's AABB is as fat as its full length, so an AABB-only check reports
+    multi-cubic-metre 'penetrations' where the true clip is a few centimetres
+    (or nothing at all). Only pairs whose oriented boxes truly penetrate
+    past `margin` are reported; boxes that merely touch are not penetrations.
+    """
+    axes = list(first["axes"]) + list(second["axes"])
+    for a in first["axes"]:
+        for b in second["axes"]:
+            cross = (
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            )
+            length = math.sqrt(cross[0] ** 2 + cross[1] ** 2 + cross[2] ** 2)
+            if length > 1e-7:
+                axes.append((cross[0] / length, cross[1] / length, cross[2] / length))
+    for axis in axes:
+        pa = [p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2] for p in first["corners"]]
+        pb = [p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2] for p in second["corners"]]
+        lo = max(min(pa), min(pb))
+        hi = min(max(pa), max(pb))
+        if hi - lo <= margin:
+            return False  # gap (or exact touch) on this axis: separated
+    return True
+
+
 # --------------------------------------------------------------------------- #
 # Per-location world model
 # --------------------------------------------------------------------------- #
@@ -271,12 +327,15 @@ class LocationModel:
             if not (layer & player_mask):
                 continue  # occluder-only (e.g. layer 128 tree canopies): not physical
             owner = parent if parent not in (None, ".") else node_path
+            transform = self.transforms.get(node_path, IDENTITY)
             boxes.append(
                 {
                     "path": node_path,
                     "owner": owner,
                     "layer": layer,
-                    "box": box_aabb(sub_props, self.transforms.get(node_path, IDENTITY)),
+                    "box": box_aabb(sub_props, transform),
+                    "corners": box_corners(sub_props, transform),
+                    "axes": box_axes(transform),
                 }
             )
         return boxes
@@ -403,6 +462,7 @@ def main() -> int:
     print(f"== [2/3] within-scene penetrations (player-collidable, volume > {args.min_volume} m³) ==")
     total_pairs = 0
     suspect_pairs = 0
+    exact_filtered = 0
     for model in models:
         boxes = model.collidable_boxes(player_mask)
         for i in range(len(boxes)):
@@ -418,6 +478,14 @@ def main() -> int:
                 volume = ix * iy * iz
                 if volume <= args.min_volume:
                     continue
+                if not boxes_penetrate(first, second):
+                    # Exact oriented-box test: the AABB above is only a cheap
+                    # pre-filter. Rotated boxes (planks, ramps, stairs) overlap
+                    # fat AABBs while not actually touching, so this gate keeps
+                    # the report honest without touching the classification
+                    # rules or the volume threshold.
+                    exact_filtered += 1
+                    continue
                 label, detail = classify_pair(first["owner"], second["owner"], ix, iy, iz)
                 total_pairs += 1
                 if label == "suspect":
@@ -426,6 +494,7 @@ def main() -> int:
                     f"  [{label.upper():10s}] {model.location_id}: {first['owner']} x {second['owner']} "
                     f"pen=({ix:.2f},{iy:.2f},{iz:.2f}) vol={volume:.2f} - {detail}"
                 )
+    print(f"AABB pre-filter overlaps with no true box penetration (exact test): {exact_filtered}")
     print(f"TOTAL: {total_pairs}  (suspect: {suspect_pairs}, convention: {total_pairs - suspect_pairs})\n")
 
     # [3] cross-location overlay (stage design: expected, info only)
