@@ -19,6 +19,17 @@ versions of the school — not in the opening, not a generic portal. The green a
 species and outcome, and the content of the A/B/C memories, are undecided. No text here
 comes from the manuscript.
 
+## Coordinate systems (each location is a stage)
+
+Every location scene is authored around **its own origin**: coordinates are local to
+the current location and cannot be compared across locations. The F10 debug minimap
+labels them `局部坐标` for exactly this reason. At runtime `LocationHost._swap()` keeps
+**exactly one location in the scene tree** (the next scene is added and the previous
+one removed inside one synchronous call), so two locations never overlap in play —
+even though their scene files share coordinate ranges when overlaid on paper (e.g.
+`container_yard`'s spawn sits inside `teaching_block`'s bounds on overlay). Read the
+minimap, the exit coordinates and any overlay review with that stage rule in mind.
+
 ## 1. Implemented locations
 
 | Location id | Scene | What it is now | Status |
@@ -36,6 +47,10 @@ comes from the manuscript.
 | `staff_office` | `scenes/locations/staff_office/staff_office.tscn` | East end of 03. An unstaffed desk, dispatch trays and a key rail. Three optional observations; return to the same landing. | 已实现 |
 | `restroom_02`, `restroom_03` | `scenes/locations/<id>/<id>.tscn` | Ordinary restrooms at the east ends of 02 and 03; return to the same door, no check. | 已实现 |
 | `archive`, `plan_room`, `projection_room`, `computer_room`, `vacant_office`, `principal_office` | `scenes/locations/<id>/<id>.tscn` | Two optional rooms per storey: read, test Orientation, then see the matched misregistration inside. See [CORRIDOR_ART.md](CORRIDOR_ART.md) for placements. | 已实现 |
+| `container_yard` | `scenes/locations/container_yard/container_yard.tscn` | The yard behind the school's north fence, entered through the cut chain-link behind the schoolyard's blue container (round 13): stacked containers laid out as a grid of corridors, a truck, a tyre ramp, a yard office and masts, with far stacks and cranes as the backdrop. Exits back to the playground and on to the port. | 已实现 |
+| `port` | `scenes/locations/port/port.tscn` | Round 14. Past the truck in the container yard: the edge of the world, the water as the laid-flat sky. One exit back to the yard. | 已实现 |
+| `site_interior` | `scenes/locations/site_interior/site_interior.tscn` | The unfinished building core beyond the playground's west edge, reached by `SiteGate` or `SiteClimb`: a poured slab, a vortex mesh and a shell of lift cores with poured concrete. Inspections `site_key` and `site_ladder`; the porch door (`site_porch_locked` until opened) leads back to the yard. | 已实现 |
+| `gym` | `scenes/locations/gym/gym.tscn` | Rounds 27–29. The hall inside: the floor on its plinth, court lines, four bleacher tiers, a stage platform, mats, the ball cage, the scoreboard, and its door in the school wall's north run where the grove's east leg ends. Entered from the grove; one exit back. | 已实现 |
 
 Screenshots of the exterior pass: `docs/screenshots/map_art/before/` and `after/` (CI frames
 from `.github/workflows/location-art-capture.yml`).
@@ -55,6 +70,10 @@ flowchart LR
   laboratory["laboratory / 01 recess"]
   restroom["restroom / 01 west"]
   staff_office["staff office / 03 east"]
+  container_yard["container yard"]
+  port["port / edge of the world"]
+  site_interior["site interior / unfinished core"]
+  gym["gym / hall"]
   endcard(["end of this build"])
 
   classroom -- "classroom_door → FromClassroom" --> corridor
@@ -81,6 +100,15 @@ flowchart LR
   restroom -- "restroom_to_corridor → FromRestroom" --> corridor
   corridor -- "to_staff_office → FromCorridor" --> staff_office
   staff_office -- "staff_office_to_corridor → FromStaffOffice" --> corridor
+  playground -- "pg_container_yard → FromPlayground" --> container_yard
+  container_yard -- "cy_back_to_playground → FromContainerYard" --> playground
+  container_yard -- "cy_to_port → FromContainerYard" --> port
+  port -- "port_back_to_container_yard → FromPort" --> container_yard
+  playground -- "pg_site_gate → FromPorch" --> site_interior
+  playground -- "pg_site_climb → FromPorch" --> site_interior
+  site_interior -- "site_interior_porch_door → FromSite" --> playground
+  north_grove -- "north_grove_to_gym → FromGrove" --> gym
+  gym -- "gym_to_grove → FromGym" --> north_grove
   playground -- "pg_gap_in_fence (milestone end.slice)" --> endcard
 ```
 

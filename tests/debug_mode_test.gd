@@ -190,8 +190,17 @@ func _run() -> void:
 		)
 		var coords := String(manager.call("minimap_coords_text"))
 		_check.expect(
+			coords.contains("主角(局部)"),
+			"The schematic coordinates do not say they are location-local: %s" % coords
+		)
+		_check.expect(
 			coords.contains("X="),
 			"The schematic does not show the physical coordinates: %s" % coords
+		)
+		var title := String(minimap.call("title_text"))
+		_check.expect(
+			title.contains("方位示意图") and title.contains("（局部坐标）"),
+			"The schematic title does not flag per-location local coordinates: %s" % title
 		)
 		_check.expect(
 			bool(minimap.call("is_refreshing")),
