@@ -22,6 +22,7 @@
   该测试失败时，失败信息带完整节点路径与出口 ID。
 - **已有配套**：`connection_symmetry_test.py`（往返，0 豁免）、
   `entry_facing_test.gd`（全量朝向声明 + 10 个实测到达探针）、
+  `arrival_heading_test.gd`（全量到达朝向在引擎中对回程门复测）、
   `location_transition_test.gd`（每个出口的真实位移/落地/可行走/回程标记）、
   `location_art_test.gd`（导航可达 + outline 路径解析）、
   `interaction_hover_test.gd`（指针/朝向/E 契约与两扇真实门）、
