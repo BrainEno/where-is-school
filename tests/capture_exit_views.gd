@@ -384,7 +384,9 @@ func _shot(shot_name: String, caption: String) -> void:
 	# playthrough's inline crops).
 	var small := image.duplicate() as Image
 	small.resize(480, 270, Image.INTERPOLATE_LANCZOS)
-	var jpeg := small.save_jpeg_to_buffer(60)
+	# Explicit type: `save_jpeg_to_buffer`'s return does not carry enough type
+	# information for `:=` (the engine rejects the inference; gdparse does not).
+	var jpeg: PackedByteArray = small.save_jpeg_to_buffer(60)
 	print("EXITJPEG %s %s" % [shot_name, Marshalls.raw_to_base64(jpeg)])
 
 
