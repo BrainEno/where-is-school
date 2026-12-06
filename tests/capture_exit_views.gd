@@ -117,9 +117,11 @@ func _run() -> void:
 	):
 		return
 
-	# 3. The yard's way back into the corridor, cue lit.
+	# 3. The yard's way back into the corridor, cue lit. FromCorridor is the
+	# marker on that very door's threshold (FromSchoolyard is corridor's own
+	# arrival spawn - playground has no such marker and refuses the load).
 	if not await _cue_lit_shot(
-		"playground", "FromSchoolyard", "pg_to_corridor",
+		"playground", "FromCorridor", "pg_to_corridor",
 		"exit_playground_to_corridor",
 		"The yard entrance that leads back into the corridor, outline and prompt lit."
 	):
