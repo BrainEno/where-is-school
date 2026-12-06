@@ -33,6 +33,9 @@ var _toast_timer: Timer
 ## The last text a right-click assembled - a test's handle on the copy path, and the
 ## honest record of what went to the clipboard (which a headless run has none of).
 var last_copied_text := ""
+## What actually happened to the clipboard write: "written", or an explicit skip.
+## A headless run has no clipboard and says so instead of claiming success.
+var clipboard_status := ""
 
 
 func _ready() -> void:
@@ -110,8 +113,11 @@ func copy_debug_info() -> String:
 		]
 	)
 	last_copied_text = text
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() == "headless":
+		clipboard_status = "skipped: headless has no clipboard"
+	else:
 		DisplayServer.clipboard_set(text)
+		clipboard_status = "written"
 	_show_toast(text)
 	print("DebugMode: copied - ", text)
 	return text
@@ -156,8 +162,13 @@ func _show_toast(text: String) -> void:
 		var box := _minimap.get_node_or_null(^"MapBox") as Control
 		if box != null:
 			top = box.get_global_rect().end.y + 8.0
+	# Top-center, one column wide: the minimap's own half-width keeps the toast off
+	# the panel (right) and the strip (left) at every resolution the box clears them.
+	var half := float(_minimap.call("toast_half_width"))
+	_toast.offset_left = -half
+	_toast.offset_right = half
 	_toast.offset_top = top
-	_toast.offset_bottom = top + 70.0
+	_toast.offset_bottom = top + 110.0
 	_toast.text = text
 	_toast_layer.visible = true
 	_toast_timer.start()

@@ -1,38 +1,54 @@
 extends CanvasLayer
 ## The location minimap (debug mode's 方位示意图): a small top-down schematic of the
-## current place - every `LocationExit` as a green dot, the player as a yellow marker
-## with a crosshair - under the exact physical coordinates, refreshed from a timer
-## that runs only while the layer is on screen. Purpose-built for the stuck or
+## current place - every `LocationExit` as a numbered green dot, the nearest one
+## ringed in orange, the player as a yellow marker with a crosshair - under the
+## exact physical coordinates and a legend that names every exit, refreshed from a
+## timer that runs only while the layer is on screen. Purpose-built for the stuck or
 ## vanished player: the coordinates say where the body IS, the schematic says which
 ## door it is standing between. Every value is read from the nodes that own it; a
 ## fact the world does not have is printed as unavailable, never invented.
 ##
-## The layer sits top-center (the strip owns top-left, the panel top-right) and is
-## absent from a player's package with the rest of `scripts/debug/`. The tree walk
-## runs once per tick while visible - a debug tool's cost, paid only when a
-## developer is looking at it, and it can never hold a freed exit from a swapped
-## location the way a cache would.
+## Layout: a CanvasLayer has no layout pass, so the panel's offsets alone would leave
+## a zero-height rect - `_apply_box_height()` sizes the box from its own minimum
+## after every content change, and the box sits top-center (the strip owns top-left,
+## the panel top-right, the perf strip bottom-left of it, the copy toast directly
+## below it) so no debug surface overlaps another at any tested resolution.
+##
+## The tree is walked fresh on every tick while visible: a location swap can never
+## leave a freed exit on screen, and the exit list is the current place's by
+## construction. Absent from a player's package with the rest of `scripts/debug/`.
 
 const LAYER := 49
 const REFRESH_SECONDS := 0.4
+const BOX_HALF_WIDTH := 158.0
 
 var _box: PanelContainer
 var _map: MapCanvas
 var _title: Label
 var _coords: Label
 var _nearest: Label
+var _legend: Label
 var _hint: Label
 var _timer: Timer
 
+## Facts of the last refresh, read by the tests through the accessors below - never
+## invented, never cached across a location swap.
+var _exit_count := 0
+var _nearest_id := ""
+var _nearest_distance := -1.0
+var _player_marker_valid := false
+var _player_marker := Vector3.ZERO
+
 
 ## The drawable surface: points arrive from `_refresh()` as world-space X/Z pairs
-## with a kind, and `_draw()` fits them into the box. `points` is also the test's
-## read-only handle (`point_count()`); a player point is added only when a real
-## Player node was found.
+## with a kind, and `_draw()` fits them into the box. `redraws` counts real draws so
+## a test can prove the canvas painted, not just that data was staged.
 class MapCanvas extends Control:
 	var points: Array[Dictionary] = []
+	var redraws := 0
 
 	func _draw() -> void:
+		redraws += 1
 		var area := Rect2(Vector2.ZERO, size)
 		draw_rect(area, Color(0.03, 0.03, 0.05, 0.72), true)
 		draw_rect(area, Color(0.45, 0.6, 0.8, 0.5), false, 1.0)
@@ -74,13 +90,18 @@ class MapCanvas extends Control:
 					font, screen + Vector2(10.0, -6.0), "主角", HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
 					Color(1.0, 0.86, 0.4)
 				)
-			else:
-				draw_circle(screen, 4.0, Color(0.35, 0.85, 0.5))
-				if bool(point.get("nearest", false)):
-					draw_string(
-						font, screen + Vector2(6.0, -6.0), String(point.get("id", "")),
-						HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.7, 0.95, 0.75)
-					)
+				continue
+			var nearest := bool(point.get("nearest", false))
+			var radius := 7.0 if nearest else 4.5
+			var fill := Color(1.0, 0.55, 0.2) if nearest else Color(0.35, 0.85, 0.5)
+			if nearest:
+				draw_circle(screen, radius + 3.0, Color(1.0, 0.55, 0.2, 0.35))
+			draw_circle(screen, radius, fill)
+			var number := str(int(point.get("n", 0)))
+			draw_string(
+				font, screen + Vector2(radius + 3.0, -4.0), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 12,
+				Color(1.0, 0.75, 0.5) if nearest else Color(0.75, 0.95, 0.8)
+			)
 
 
 func _ready() -> void:
@@ -96,12 +117,13 @@ func _ready() -> void:
 	_box.anchor_right = 0.5
 	_box.anchor_top = 0.0
 	_box.anchor_bottom = 0.0
-	_box.offset_left = -158.0
-	_box.offset_right = 158.0
+	_box.offset_left = -BOX_HALF_WIDTH
+	_box.offset_right = BOX_HALF_WIDTH
 	_box.offset_top = 8.0
 	_box.offset_bottom = 8.0
 	add_child(_box)
 	var column := VBoxContainer.new()
+	column.name = "MinimapColumn"
 	column.add_theme_constant_override(&"separation", 4)
 	_box.add_child(column)
 	_title = Label.new()
@@ -123,6 +145,12 @@ func _ready() -> void:
 	_nearest.name = "NearestLabel"
 	_nearest.add_theme_font_size_override(&"font_size", 13)
 	column.add_child(_nearest)
+	_legend = Label.new()
+	_legend.name = "LegendLabel"
+	_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_legend.add_theme_font_size_override(&"font_size", 11)
+	_legend.add_theme_color_override(&"font_color", Color(0.7, 0.9, 0.75))
+	column.add_child(_legend)
 	_hint = Label.new()
 	_hint.name = "HintLabel"
 	_hint.add_theme_font_size_override(&"font_size", 12)
@@ -135,6 +163,7 @@ func _ready() -> void:
 	add_child(_timer)
 	_timer.timeout.connect(_refresh)
 	visibility_changed.connect(_on_visibility_changed)
+	_apply_box_height()
 	_refresh()
 
 
@@ -150,8 +179,64 @@ func is_shown() -> bool:
 	return visible
 
 
+## The panel's real on-screen rectangle - the layout fact a test asserts on, not the
+## offsets that were configured.
+func box_rect() -> Rect2:
+	return _box.get_global_rect()
+
+
+## The canvas's real on-screen rectangle.
+func map_rect() -> Rect2:
+	return _map.get_global_rect()
+
+
+## How many `LocationExit` nodes the current place has, as discovered this refresh.
+func exit_count() -> int:
+	return _exit_count
+
+
+## Whether a player point was plotted (a real Player node was found).
+func has_player_marker() -> bool:
+	return _player_marker_valid
+
+
+## Where the player marker was plotted, in world space.
+func player_marker_position() -> Vector3:
+	return _player_marker
+
+
+## The nearest exit's id, or "" when the place has no exits or no player to measure from.
+func nearest_exit_id() -> String:
+	return _nearest_id
+
+
+## The nearest exit's horizontal distance in metres, or -1 when there is none.
+func nearest_exit_distance() -> float:
+	return _nearest_distance
+
+
+## Whether the refresh timer is running (it runs only while the layer is visible).
+func is_refreshing() -> bool:
+	return not _timer.is_stopped()
+
+
+## The legend naming every exit of the current place.
+func legend_text() -> String:
+	return _legend.text if _legend != null else ""
+
+
+## The header line carrying the current location id.
+func title_text() -> String:
+	return _title.text if _title != null else ""
+
+
+## How many times the canvas has actually painted.
+func redraw_count() -> int:
+	return _map.redraws
+
+
 ## How many points the schematic would draw right now - the player at minimum, plus
-## one per `LocationExit` of the current place. A test's read-only handle.
+## one per `LocationExit` of the current place. Kept for the earlier assertion.
 func point_count() -> int:
 	return _map.points.size()
 
@@ -160,6 +245,20 @@ func point_count() -> int:
 ## so a test asserts on the fact instead of a node path.
 func coords_text() -> String:
 	return _coords.text if _coords != null else ""
+
+
+## The copy-toast's half-width: this box's column plus a margin, so the toast sits
+## top-center directly below the box - never over the panel (right), the strip
+## (left) or the box itself, at any resolution where the box clears the panel.
+func toast_half_width() -> float:
+	return BOX_HALF_WIDTH + 16.0
+
+
+## PanelContainer under a CanvasLayer never gets a layout pass of its own: the
+## offsets above would leave a zero-height rect no child could draw in. Size the box
+## from its own minimum instead, after every content change.
+func _apply_box_height() -> void:
+	_box.offset_bottom = _box.offset_top + _box.get_minimum_size().y
 
 
 func _on_visibility_changed() -> void:
@@ -179,47 +278,70 @@ func _refresh() -> void:
 	if scene == null:
 		_title.text = "方位示意图"
 		_coords.text = "场景不可用"
+		_apply_box_height()
 		return
 	var host := scene.get_node_or_null(^"LocationHost")
 	var location: Node = null
 	if host != null and host.has_method("get_current"):
 		location = host.call("get_current")
 	var location_id := String(location.get("location_id")) if location != null else "<无地点>"
-	if location_id == "<无地点>" or location_id.is_empty():
+	if location_id.is_empty():
 		location_id = "<无地点>"
 	_title.text = "方位示意图 · %s" % location_id
 	var player := scene.get_node_or_null(^"Player") as Node3D
 	var points: Array[Dictionary] = []
-	var nearest_id := ""
-	var nearest_distance := INF
-	var nearest_index := -1
+	_exit_count = 0
+	_nearest_id = ""
+	_nearest_distance = -1.0
+	_player_marker_valid = player != null
 	if player != null:
 		var feet := player.global_position
+		_player_marker = feet
 		_coords.text = "主角 X=%.2f  Y=%.2f  Z=%.2f" % [feet.x, feet.y, feet.z]
 		points.append({"x": feet.x, "z": feet.z, "kind": "player"})
 	else:
 		_coords.text = "主角节点不可用"
+	var nearest_index := -1
 	if location != null:
 		for child: Node in location.find_children("*", "", true, false):
 			if not (child is LocationExit) or not (child is Node3D):
 				continue
 			var exit := child as LocationExit
 			var spot: Vector3 = (child as Node3D).global_position
-			points.append({"x": spot.x, "z": spot.z, "kind": "exit", "id": String(exit.interact_id)})
+			_exit_count += 1
+			points.append({
+				"x": spot.x,
+				"z": spot.z,
+				"kind": "exit",
+				"id": String(exit.interact_id),
+				"n": _exit_count,
+			})
 			if player != null:
 				var body := player.global_position
 				var gap := Vector2(body.x - spot.x, body.z - spot.z).length()
-				if gap < nearest_distance:
-					nearest_distance = gap
-					nearest_id = String(exit.interact_id)
+				if _nearest_distance < 0.0 or gap < _nearest_distance:
+					_nearest_distance = gap
+					_nearest_id = String(exit.interact_id)
 					nearest_index = points.size() - 1
 	if nearest_index >= 0:
 		points[nearest_index]["nearest"] = true
 	_map.points = points
-	if points.filter(func(p: Dictionary) -> bool: return String(p["kind"]) == "exit").is_empty():
+	if _exit_count == 0:
 		_nearest.text = "本地点没有出口节点"
+		_legend.text = "出口：无（本地点没有出口节点）"
 	elif player == null:
 		_nearest.text = "主角不可用，未测最近出口"
+		_legend.text = _legend_for(points)
 	else:
-		_nearest.text = "最近出口 %s · %.1f m" % [nearest_id, nearest_distance]
+		_nearest.text = "最近出口 %s · %.1f m" % [_nearest_id, _nearest_distance]
+		_legend.text = _legend_for(points)
+	_apply_box_height()
 	_map.queue_redraw()
+
+
+func _legend_for(points: Array[Dictionary]) -> String:
+	var entries: Array[String] = []
+	for point: Dictionary in points:
+		if String(point.get("kind", "")) == "exit":
+			entries.append("%d %s" % [int(point.get("n", 0)), String(point.get("id", ""))])
+	return "出口 %d 个：" % _exit_count + " · ".join(entries)
