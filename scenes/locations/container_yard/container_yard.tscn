@@ -283,10 +283,10 @@ size = Vector3(12.19, 5.18, 2.44)
 [sub_resource type="BoxShape3D" id="Shape_LeftWall1"]
 size = Vector3(12.19, 5.18, 2.44)
 
-[sub_resource type="BoxShape3D" id="Shape_Ramp"]
+[sub_resource type="BoxShape3D" id="Shape_TyreFlightA_Ramp"]
 size = Vector3(1, 0.3, 7.6021)
 
-[sub_resource type="BoxShape3D" id="Shape_Ramp_B"]
+[sub_resource type="BoxShape3D" id="Shape_TyreFlightB_Ramp"]
 size = Vector3(5.056, 0.3, 1)
 
 [sub_resource type="StandardMaterial3D" id="cabin"]
@@ -981,7 +981,7 @@ material_override = SubResource("rubber")
 [node name="Ramp" type="CollisionShape3D" parent="TyreFlightA"]
 position = Vector3(0, 1.1641, 2.9985)
 rotation_degrees = Vector3(20.0797, 0, 0)
-shape = SubResource("Shape_Ramp")
+shape = SubResource("Shape_TyreFlightA_Ramp")
 
 [node name="TyreFlightB" type="StaticBody3D" parent="."]
 position = Vector3(7.22, 2.59, 6.75)
@@ -1019,9 +1019,9 @@ mesh = ExtResource("mesh_tyre_stack6")
 material_override = SubResource("rubber")
 
 [node name="Ramp" type="CollisionShape3D" parent="TyreFlightB"]
-position = Vector3(1.569, 1.168, 0)
+position = Vector3(1.6275, 1.443, 0)
 rotation_degrees = Vector3(0, 0, -24.0442)
-shape = SubResource("Shape_Ramp_B")
+shape = SubResource("Shape_TyreFlightB_Ramp")
 
 [node name="TyreHeap" type="MeshInstance3D" parent="."]
 position = Vector3(-9.5, 0, 15.4)

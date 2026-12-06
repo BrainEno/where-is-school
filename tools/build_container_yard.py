@@ -92,12 +92,19 @@ FLIGHT_A_X = 10.5
 # Flight B: on that roof, up to the double stack in slot 3.
 FLIGHT_B_Z = 6.75
 
-# Planks: (name, from, to); the points are where the plank rests on the roofs.
+# Planks: (name, from, to[, opts]); the points are where the plank rests on the roofs.
+# opts keys (see the plank loop below):
+#   trim_a / trim_b - cut that many metres of COLLISION off the a/b end. The board mesh
+#                     keeps its full length; the cut section sits inside the container the
+#                     plank used to pierce, where the container's own solid already blocks
+#                     the player, so nothing walkable is lost (>= 1 mm of daylight left).
+#   lift            - raise the whole plank so its resting end sits ON the roof surface
+#                     instead of a few centimetres inside it.
 PLANKS = (
-    ("LongDown", (1.0, 2 * CH, 7.0), (-7.7, CH, 7.0)),
+    ("LongDown", (1.0, 2 * CH, 7.0), (-7.7, CH, 7.0), {"trim_a": 1.0649, "lift": 0.0723}),
     ("ToCorner", (-16.25, CH, 6.1), (-16.25, CH, 3.4)),
     ("ToFortyFoot", (12.4, CH, 6.1), (12.4, CH, 3.4)),
-    ("UpToDouble", (12.0, CH, 2.0), (17.0, 2 * CH, -1.6)),
+    ("UpToDouble", (12.0, CH, 2.0), (17.0, 2 * CH, -1.6), {"trim_b": 2.3918, "lift": 0.0979}),
     ("HighAcross", (9.75, 3 * CH, -14.6), (9.75, 3 * CH, -7.4)),
     ("BackPair", (-16.0, 2 * CH, -7.4), (-16.0, 2 * CH, -10.1)),
     ("MiddleDiagonal", (-5.6, 2 * CH, -1.1), (-8.0, 2 * CH, 1.7)),
@@ -693,13 +700,25 @@ def stacks():
     return out
 
 
-def ramp(s: Scene, parent: str, name: str, low, high, width: float, axis: str):
-    """A thin box whose top runs from `low` to `high` (the walked line of a flight)."""
+def ramp(s: Scene, parent: str, name: str, low, high, width: float, axis: str, trim_low: float = 0.0):
+    """A thin box whose top runs from `low` to `high` (the walked line of a flight).
+
+    `trim_low` pulls the low end back along that line: the slope used to end *inside*
+    the container it lands on, and the buried tail is collision the player can never
+    reach (the container's own solid is there anyway), so it is cut back to >= 1 mm
+    of daylight. The walked surface outside the container is unchanged.
+    """
     thick = 0.3
     dx, dy, dz = (high[0] - low[0], high[1] - low[1], high[2] - low[2])
     run = math.hypot(dx, dz)
-    theta = math.atan2(dy, run)
     length = math.hypot(run, dy)
+    if trim_low:
+        ux, uy, uz = dx / length, dy / length, dz / length
+        low = (low[0] + ux * trim_low, low[1] + uy * trim_low, low[2] + uz * trim_low)
+        dx, dy, dz = (high[0] - low[0], high[1] - low[1], high[2] - low[2])
+        run = math.hypot(dx, dz)
+        length = math.hypot(run, dy)
+    theta = math.atan2(dy, run)
     mid = ((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2)
     if axis == "z":  # climbs toward -z
         normal = (0.0, math.cos(theta), math.sin(theta))
@@ -711,7 +730,7 @@ def ramp(s: Scene, parent: str, name: str, low, high, width: float, axis: str):
         size = (length, thick, width)
     centre = (mid[0] - normal[0] * thick / 2, mid[1] - normal[1] * thick / 2, mid[2] - normal[2] * thick / 2)
     s.node(name, parent, "CollisionShape3D", position=v3(centre), rotation_degrees=v3(rot),
-           shape=s.sub("BoxShape3D", f"Shape_{name}", size=v3(size)))
+           shape=s.sub("BoxShape3D", f"Shape_{parent}_{name}", size=v3(size)))
 
 
 def build() -> Scene:
@@ -823,7 +842,9 @@ def build() -> Scene:
     s.node("TyreFlightB", root, "StaticBody3D", position=v3((origin_b, CH, FLIGHT_B_Z)), collision_layer="1",
            collision_mask="0")
     flight(s, "TyreFlightB", tyre_stacks, range(1, 7), 0.95, "x", rubber_mat)
-    ramp(s, "TyreFlightB", "Ramp", (c4_east - 0.33 - origin_b, 0.0, 0.0), (-TYRE_R - 0.15, CH + 0.02, 0.0), 1.0, "x")
+    # trim_low: the tail of this slope ended 27 cm inside R5C4's roof; pull it back to a gap.
+    ramp(s, "TyreFlightB", "Ramp", (c4_east - 0.33 - origin_b, 0.0, 0.0), (-TYRE_R - 0.15, CH + 0.02, 0.0), 1.0, "x",
+         trim_low=1.3498)
 
     # A loose heap of tyres by the apron fence, and a few lying about.
     heap = sm.PaintMesh()
@@ -853,7 +874,12 @@ def build() -> Scene:
 
     # The planks: a fixed board to walk on, a mesh that sags and sways over it.
     s.node("Planks", root, "Node3D")
-    for i, (name, a, b) in enumerate(PLANKS):
+    for i, entry in enumerate(PLANKS):
+        name, a, b = entry[0], entry[1], entry[2]
+        opts = entry[3] if len(entry) > 3 else {}
+        trim_a = opts.get("trim_a", 0.0)
+        trim_b = opts.get("trim_b", 0.0)
+        lift = opts.get("lift", 0.0)
         dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
         run = math.hypot(dx, dz)
         length = math.hypot(run, dy) + 0.5
@@ -861,11 +887,12 @@ def build() -> Scene:
         pitch = math.degrees(math.atan2(dy, run))
         # Start a quarter metre before `a`, along the plank, so both ends rest on a roof.
         ux, uy, uz = dx / (length - 0.5), dy / (length - 0.5), dz / (length - 0.5)
-        start = (a[0] - ux * 0.25, a[1] - uy * 0.25, a[2] - uz * 0.25)
+        start = (a[0] - ux * 0.25, a[1] - uy * 0.25 + lift, a[2] - uz * 0.25)
         body = s.node(name, "Planks", "StaticBody3D", position=v3(start), rotation_degrees=v3((0, yaw, pitch)),
                       collision_layer="1", collision_mask="0")
-        s.node("CollisionShape3D", body, "CollisionShape3D", position=v3((length / 2, PLANK_T / 2, 0)),
-               shape=s.sub("BoxShape3D", f"Shape_plank_{name}", size=v3((length, PLANK_T, PLANK_W + 0.2))))
+        shape_len = length - trim_a - trim_b
+        s.node("CollisionShape3D", body, "CollisionShape3D", position=v3((trim_a + shape_len / 2, PLANK_T / 2, 0)),
+               shape=s.sub("BoxShape3D", f"Shape_plank_{name}", size=v3((shape_len, PLANK_T, PLANK_W + 0.2))))
         mat = s.sub("ShaderMaterial", f"Mat_plank_{name}", shader=sway,
                     **{"shader_parameter/sag": f"{0.012 * length:.3f}",
                        "shader_parameter/swing": f"{0.006 * length:.3f}",

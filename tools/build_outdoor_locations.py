@@ -178,11 +178,15 @@ class Scene:
 
 
     def box(self, name, pos, size, mat, group=None, body=True, collision_layer=1,
-            rotation=None, shadow=True, parent="."):
+            rotation=None, shadow=True, parent=".", shape_size=None, shape_pos=None):
         """One box, square to the scene. `rotation` (degrees) turns the node for a staged
         piece that must face the fixed camera; `shadow` False keeps a glow card from
-        shading the ground (emits `cast_shadow = 0`)."""
-        self.boxes.append((name, pos, size, mat, group, body, collision_layer, rotation, shadow, parent))
+        shading the ground (emits `cast_shadow = 0`). `shape_size`/`shape_pos` move the
+        body's collider off the mesh box (body-local position) when the solid must differ
+        from what is drawn: the school back wall stops at the east block's face while the
+        drawn wall keeps its full length."""
+        self.boxes.append((name, pos, size, mat, group, body, collision_layer, rotation, shadow, parent,
+                           size if shape_size is None else shape_size, shape_pos))
 
     def shape(self, name, body, pos, size):
         """An extra collider on a body `box()` already declared, with no mesh of its own.
@@ -252,11 +256,12 @@ class Scene:
         # sub resources: one shape + one mesh per box
         subs = []
         sub_ids = []
-        for index, (name, pos, size, mat, group, body, collision_layer, _rotation, _shadow, _parent) in enumerate(self.boxes):
+        for index, (name, pos, size, mat, group, body, collision_layer, _rotation, _shadow, _parent,
+                    shape_size, _shape_pos) in enumerate(self.boxes):
             shape_id = f'BoxShape3D_{index}' if body else None
             mesh_id = f'BoxMesh_{index}'
             if body:
-                subs.append((shape_id, 'BoxShape3D', 'size = Vector3(%s, %s, %s)' % tuple(size)))
+                subs.append((shape_id, 'BoxShape3D', 'size = Vector3(%s, %s, %s)' % tuple(shape_size)))
             subs.append((mesh_id, 'BoxMesh', 'size = Vector3(%s, %s, %s)' % tuple(size)))
             sub_ids.append((shape_id, mesh_id))
         for index, (name, pos, size, rotation, collision_layer) in enumerate(self.ramps):
@@ -314,7 +319,8 @@ class Scene:
         for index, (name, body, pos, size) in enumerate(self.shapes):
             shapes_of_body.setdefault(body, []).append((name, pos, shape_subs[index]))
 
-        for index, (name, pos, size, mat, group, body, collision_layer, rotation, shadow, parent) in enumerate(self.boxes):
+        for index, (name, pos, size, mat, group, body, collision_layer, rotation, shadow, parent,
+                    _shape_size, shape_pos) in enumerate(self.boxes):
             shape_id, mesh_id = sub_ids[index]
             group_text = f' groups=[{", ".join(chr(34) + g + chr(34) for g in group)}]' if group else ''
             if body:
@@ -326,6 +332,8 @@ class Scene:
                     lines.append(f'collision_layer = {collision_layer}')
                 lines.append('')
                 lines.append(f'[node name="CollisionShape3D" type="CollisionShape3D" parent="{name}"]')
+                if shape_pos is not None:
+                    lines.append('position = %s' % v3(shape_pos))
                 lines.append(f'shape = SubResource("{shape_id}")')
                 lines.append('')
                 for shape_name, shape_pos, shape_sid in shapes_of_body.get(name, []):
@@ -1413,7 +1421,11 @@ def build_playground(for_courtyard_view: bool = False):
     s.box("CourtFarHalf", (0, 0.008, -9.5), (21.8, 0.012, 11.0), "dusk", None, False)
 
     # the school behind the yard: a back wall, barred windows, a fire door
-    s.box("SchoolBackWall", (0, 6.0, -21), (46, 12, 2.0), "wall", ["camera_occluder"])
+    # The collider stops at the east block's west face (x = 20): it used to run to
+    # x = 23, three metres inside the estate block. The drawn wall keeps its length -
+    # that end is hidden inside the block - so only the solid changes.
+    s.box("SchoolBackWall", (0, 6.0, -21), (46, 12, 2.0), "wall", ["camera_occluder"],
+          shape_size=(43, 12, 2.0), shape_pos=(-1.5, 0, 0))
     s.box("SchoolPlinth", (0, 0.6, -19.9), (46, 1.2, 0.4), "concrete")
     for i, x in enumerate((-16.0, -9.0, 9.0, 16.0)):
         for j, y in enumerate((3.2, 6.2)):
