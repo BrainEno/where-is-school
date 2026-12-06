@@ -136,7 +136,11 @@ func _run() -> void:
 		)
 	# The clipboard claim must match reality: a headless run has no clipboard and
 	# reports the skip instead of pretending the text was written.
-	var want_status := "skipped: headless has no clipboard" 		if DisplayServer.get_name() == "headless" else "written"
+	var want_status := (
+		"skipped: headless has no clipboard"
+		if DisplayServer.get_name() == "headless"
+		else "written"
+	)
 	_check.expect(
 		String(manager.get("clipboard_status")) == want_status,
 		"The clipboard status does not report what really happened: %s"
@@ -343,7 +347,7 @@ func _run() -> void:
 	var start_path := String(host.call("get_current_path"))
 	var start_spawn := StringName(host.call("get_current_spawn"))
 	var start_location: Node = host.call("get_current")
-	var start_id := String(start_location.location_id)
+	var start_id := String(start_location.get("location_id"))
 	if _check.expect(
 		host.load_location(CORRIDOR, &"FromClassroom", player, &"corridor"),
 		"The corridor failed to load"
