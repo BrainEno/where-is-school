@@ -324,6 +324,9 @@ jobs:
           python3 tests/connection_symmetry_test.py
           python3 tests/place_locale_test.py
           python3 tests/prompt_target_sanity_test.py
+          # The two exit matrices are rendered from the same parse; fail when a
+          # scene edit left either report stale or any static judgment red (#470).
+          python3 tools/location_exit_matrix.py --check
 
       - name: Import and run headless checks
         shell: bash
