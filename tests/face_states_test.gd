@@ -356,7 +356,8 @@ func _check_conversation() -> void:
 		_checks.fail("The protagonist did not take the friendly state on his own line.")
 	# Walk the trunk to the choice the insert hangs on (who -> the ruler beat).
 	if not await _arrive(&"q_3", &"", 20.0) \
-			or not await _arrive(&"q_who_1", &"who", 20.0) \
+			or not await _arrive(&"author_7a789c262993a4dfa6d838cc", &"who", 20.0) \
+			or not await _arrive(&"q_who_1", &"author_fcf183d15ec301a35612f8ea", 20.0) \
 			or not await _arrive(&"q_who_2", &"", 20.0) \
 			or not await _arrive(&"q_who_look", &"", 20.0):
 		_checks.fail("The conversation did not reach q_who_look.")

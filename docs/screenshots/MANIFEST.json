@@ -58,7 +58,7 @@
   "frames": [
     {
       "file": "01_opening_line.jpg",
-      "status": "current",
+      "status": "historical",
       "captured": {
         "commit": "a5256f42269d699f3eee0565cdff344a0f95189a",
         "run_id": 44782238644,
@@ -78,7 +78,8 @@
         "node": "q_1",
         "source": "data/dialogue/en/prologue.json",
         "text": "So? Good nap? Have any sweet dreams?"
-      }
+      },
+      "reason": "Retained for comparison: this frame shows the previous prologue opening dialogue, before PR #498 updated the authored q_wake/q_1 text. It is no longer evidence of the current opening line."
     },
     {
       "file": "02_walking.png",
@@ -1075,7 +1076,7 @@
     },
     {
       "file": "ui-dialogue-1280x720-en.jpg",
-      "status": "current",
+      "status": "historical",
       "captured": {
         "commit": "a5256f42269d699f3eee0565cdff344a0f95189a",
         "run_id": 44782238644,
@@ -1095,11 +1096,12 @@
         "node": "q_1",
         "source": "data/dialogue/en/prologue.json",
         "text": "So? Good nap? Have any sweet dreams?"
-      }
+      },
+      "reason": "Retained for comparison: this frame shows the previous prologue opening dialogue, before PR #498 updated the authored q_wake/q_1 text. It is no longer evidence of the current opening line."
     },
     {
       "file": "ui-dialogue-1280x720-zh.jpg",
-      "status": "current",
+      "status": "historical",
       "captured": {
         "commit": "a5256f42269d699f3eee0565cdff344a0f95189a",
         "run_id": 44782238644,
@@ -1119,11 +1121,12 @@
         "node": "q_1",
         "source": "data/dialogue/zh-CN/prologue.json",
         "text": "怎么样？刚才睡爽了吧，做了什么美梦？"
-      }
+      },
+      "reason": "Retained for comparison: this frame shows the previous prologue opening dialogue, before PR #498 updated the authored q_wake/q_1 text. It is no longer evidence of the current opening line."
     },
     {
       "file": "ui-dialogue-1600x900-en.jpg",
-      "status": "current",
+      "status": "historical",
       "captured": {
         "commit": "a5256f42269d699f3eee0565cdff344a0f95189a",
         "run_id": 44782238644,
@@ -1143,11 +1146,12 @@
         "node": "q_1",
         "source": "data/dialogue/en/prologue.json",
         "text": "So? Good nap? Have any sweet dreams?"
-      }
+      },
+      "reason": "Retained for comparison: this frame shows the previous prologue opening dialogue, before PR #498 updated the authored q_wake/q_1 text. It is no longer evidence of the current opening line."
     },
     {
       "file": "ui-dialogue-1600x900-zh.jpg",
-      "status": "current",
+      "status": "historical",
       "captured": {
         "commit": "a5256f42269d699f3eee0565cdff344a0f95189a",
         "run_id": 44782238644,
@@ -1167,11 +1171,12 @@
         "node": "q_1",
         "source": "data/dialogue/zh-CN/prologue.json",
         "text": "怎么样？刚才睡爽了吧，做了什么美梦？"
-      }
+      },
+      "reason": "Retained for comparison: this frame shows the previous prologue opening dialogue, before PR #498 updated the authored q_wake/q_1 text. It is no longer evidence of the current opening line."
     },
     {
       "file": "ui-dialogue-1920x1080-en.jpg",
-      "status": "current",
+      "status": "historical",
       "captured": {
         "commit": "a5256f42269d699f3eee0565cdff344a0f95189a",
         "run_id": 44782238644,
@@ -1191,11 +1196,12 @@
         "node": "q_1",
         "source": "data/dialogue/en/prologue.json",
         "text": "So? Good nap? Have any sweet dreams?"
-      }
+      },
+      "reason": "Retained for comparison: this frame shows the previous prologue opening dialogue, before PR #498 updated the authored q_wake/q_1 text. It is no longer evidence of the current opening line."
     },
     {
       "file": "ui-dialogue-1920x1080-zh.jpg",
-      "status": "current",
+      "status": "historical",
       "captured": {
         "commit": "a5256f42269d699f3eee0565cdff344a0f95189a",
         "run_id": 44782238644,
@@ -1215,7 +1221,8 @@
         "node": "q_1",
         "source": "data/dialogue/zh-CN/prologue.json",
         "text": "怎么样？刚才睡爽了吧，做了什么美梦？"
-      }
+      },
+      "reason": "Retained for comparison: this frame shows the previous prologue opening dialogue, before PR #498 updated the authored q_wake/q_1 text. It is no longer evidence of the current opening line."
     },
     {
       "file": "ui-inspection-1600x900-zh.png",
