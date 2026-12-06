@@ -562,6 +562,9 @@ jobs:
           # image goes out as numbered parts: concatenate the parts of one file
           # in order and decode them.
           budget=40
+          jpeg_lines=$(grep -c "^EXITJPEG " "${log}.raw" || true)
+          first_len=$(awk '/^EXITJPEG /{print length($0); exit}' "${log}.raw")
+          echo "::notice title=exit jpeg relay::${jpeg_lines} EXITJPEG line(s) in raw; first line length=${first_len:-none}"
           grep -E "^EXITJPEG " "${log}.raw" | head -n 6 | while read -r _ name data; do
             parts=$(( (${#data} + 3999) / 4000 ))
             if [ "${parts}" -gt "${budget}" ]; then
