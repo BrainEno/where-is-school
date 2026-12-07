@@ -146,6 +146,46 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare inline frames
+        if: always()
+        shell: bash
+        run: |-
+          [ -f stills.log ] || exit 0
+          # The same annotation channel as the spec capture: the strips and the run's two
+          # ends travel as base64 parts, so the owner can review them in the checks view
+          # without downloading the artifact (the video itself is artifact-only).
+          grep -hE "^ARTSHEET: " stills.log record.log 2>/dev/null > sheets.txt || true
+          : > parts.txt
+          while read -r _ file data; do
+            n=$(( (${#data} + 3999) / 4000 ))
+            for i in $(seq 1 "${n}"); do
+              echo "${file} ${i} ${n} ${data:$(( (i - 1) * 4000 )):4000}" >> parts.txt
+            done
+          done < sheets.txt
+          echo "frame parts: $(wc -l < parts.txt)"
+
+      - name: Publish frames (parts 1-20)
+        if: always()
+        shell: bash
+        run: |-
+          [ -s parts.txt ] || exit 0
+          sed -n '1,20p' parts.txt | while read -r file i n data; do
+            echo "::notice title=close-up run crop ${file} part ${i}/${n}::${data}"
+          done
+
+      - name: Publish frames (parts 21-40)
+        if: always()
+        shell: bash
+        run: |-
+          [ -s parts.txt ] || exit 0
+          sed -n '21,40p' parts.txt | while read -r file i n data; do
+            echo "::notice title=close-up run crop ${file} part ${i}/${n}::${data}"
+          done
+          total=$(wc -l < parts.txt)
+          if [ "${total}" -gt 40 ]; then
+            echo "${total} parts queued, 40 published; the rest are only in the artifact"
+          fi
+
       - name: Encode the run
         shell: bash
         run: |-
