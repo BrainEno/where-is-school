@@ -1,8 +1,9 @@
 extends CanvasLayer
 ## The location minimap (debug mode's 方位示意图): a small top-down schematic of the
 ## current place - every `LocationExit` as a numbered green dot, the nearest one
-## ringed in orange, the player as a yellow marker with a crosshair - under the
-## exact physical coordinates and a legend that names every exit, refreshed from a
+## ringed in orange, the player as a yellow marker with a crosshair - with the four
+## cardinals 东南西北 painted on the canvas, the exact physical coordinates and the
+## frame rate under the map, and a legend that names every exit, refreshed from a
 ## timer that runs only while the layer is on screen. Purpose-built for the stuck or
 ## vanished player: the coordinates say where the body IS, the schematic says which
 ## door it is standing between. Every value is read from the nodes that own it; a
@@ -26,6 +27,7 @@ var _box: PanelContainer
 var _map: MapCanvas
 var _title: Label
 var _coords: Label
+var _fps: Label
 var _nearest: Label
 var _legend: Label
 var _hint: Label
@@ -46,6 +48,9 @@ var _player_marker := Vector3.ZERO
 class MapCanvas extends Control:
 	var points: Array[Dictionary] = []
 	var redraws := 0
+	## The four cardinals painted on the last draw, in order 北南西东 - read by the
+	## tests so a missing compass is a failing assertion, not a silent regression.
+	var compass := PackedStringArray()
 
 	func _draw() -> void:
 		redraws += 1
@@ -53,6 +58,16 @@ class MapCanvas extends Control:
 		draw_rect(area, Color(0.03, 0.03, 0.05, 0.72), true)
 		draw_rect(area, Color(0.45, 0.6, 0.8, 0.5), false, 1.0)
 		var font := get_theme_default_font()
+		# The world axes run straight onto the canvas (X right, Z down). The classroom
+		# opens on its west wall and the sun comes in from -X (captured at character
+		# capture: SHADE_SPOT sits on the -X side), so -X is 西, +X is 东; the top
+		# edge (-Z) is 北 and the bottom (+Z) is 南. Painted before the point check so
+		# an empty room still says which way is which.
+		compass.clear()
+		_cardinal(font, Vector2(size.x * 0.5 - 6.0, 15.0), "北", Color(1.0, 0.86, 0.45))
+		_cardinal(font, Vector2(size.x * 0.5 - 6.0, size.y - 4.0), "南", Color(0.62, 0.8, 0.98))
+		_cardinal(font, Vector2(5.0, size.y * 0.5), "西", Color(0.62, 0.8, 0.98))
+		_cardinal(font, Vector2(size.x - 17.0, size.y * 0.5), "东", Color(0.62, 0.8, 0.98))
 		if points.is_empty():
 			draw_string(
 				font, Vector2(10.0, size.y * 0.5 + 5.0),
@@ -103,6 +118,10 @@ class MapCanvas extends Control:
 				Color(1.0, 0.75, 0.5) if nearest else Color(0.75, 0.95, 0.8)
 			)
 
+	func _cardinal(font: Font, at: Vector2, letter: String, color: Color) -> void:
+		draw_string(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
+		compass.append(letter)
+
 
 func _ready() -> void:
 	name = "DebugMinimap"
@@ -141,6 +160,14 @@ func _ready() -> void:
 	_coords.add_theme_font_size_override(&"font_size", 15)
 	_coords.add_theme_color_override(&"font_color", Color(0.95, 0.9, 0.7))
 	column.add_child(_coords)
+	_fps = Label.new()
+	_fps.name = "FpsLabel"
+	_fps.add_theme_font_size_override(&"font_size", 13)
+	_fps.add_theme_color_override(&"font_color", Color(0.6, 0.9, 0.7))
+	# Seeded here because the refresh timer only runs while the layer is visible and
+	# the mode now opens with the schematic on - the first tick corrects the value.
+	_fps.text = "帧率 %d FPS" % Engine.get_frames_per_second()
+	column.add_child(_fps)
 	_nearest = Label.new()
 	_nearest.name = "NearestLabel"
 	_nearest.add_theme_font_size_override(&"font_size", 13)
@@ -247,6 +274,16 @@ func coords_text() -> String:
 	return _coords.text if _coords != null else ""
 
 
+## The frame-rate line under the coordinates.
+func fps_text() -> String:
+	return _fps.text if _fps != null else ""
+
+
+## The four cardinals the canvas painted on its last draw (北南西东 in map order).
+func compass_text() -> String:
+	return "".join(_map.compass) if _map != null else ""
+
+
 ## The copy-toast's half-width: this box's column plus a margin, so the toast sits
 ## top-center directly below the box - never over the panel (right), the strip
 ## (left) or the box itself, at any resolution where the box clears the panel.
@@ -274,6 +311,7 @@ func _on_visibility_changed() -> void:
 func _refresh() -> void:
 	if not visible:
 		return
+	_fps.text = "帧率 %d FPS" % Engine.get_frames_per_second()
 	var scene := get_tree().current_scene if get_tree() != null else null
 	if scene == null:
 		_title.text = "方位示意图（局部坐标）"

@@ -33,6 +33,11 @@ extends SceneTree
 ##                conversation, from the game's own camera
 ##   student      the seated classroom student: face, clothing, own chair and game camera
 ##   motion       fixed game camera/crop across walk, lesson and A1 pose phases (`after`)
+##   closeup_p    issue #384's close-up spec for the protagonist: native 1920x1080 frames
+##                with the head at about 600 px - front in the sun, in the shade and
+##                back-lit, both three-quarters, a profile, the back of the head, a flat
+##                grey model, and the game's own camera for comparison
+##   closeup_q    the same spec frames for Q
 ## `--frames=a,b` limits a group to some of its frame kinds. `--freeze-pose` holds the same
 ## idle/sit pose in each variant (not for motion/dialogue captures). For a new material
 ## change, `--variants=baseline,after --baseline-dir=<dir>` loads the matching looks
@@ -74,6 +79,14 @@ const GROUP_FRAMES := {
 	"lineup": ["lineup_sun", "lineup_shade", "lineup_game"],
 	"motion": ["cast_stride", "lectern_motion", "seat_motion"],
 	"dialogue": ["dialogue_q", "dialogue_n"],
+	"closeup_p": [
+		"cp_front", "cp_front_shade", "cp_front_backlit", "cp_tq_left", "cp_tq_right",
+		"cp_side", "cp_back", "cp_grey_front", "cp_gameplay",
+	],
+	"closeup_q": [
+		"cp_front", "cp_front_shade", "cp_front_backlit", "cp_tq_left", "cp_tq_right",
+		"cp_side", "cp_back", "cp_grey_front", "cp_gameplay",
+	],
 }
 ## In front of the board, west aisle: the sun comes in low from the west windows (the
 ## classroom's `Sun`, -42 deg pitch, travelling +X), so this spot is in full light, and the
@@ -96,6 +109,19 @@ const GROUP_BUDGET := 184000
 const BODY_PANEL := Vector2i(240, 400)
 const FACE_PANEL := Vector2i(300, 300)
 const WIDE_PANEL := Vector2i(480, 300)
+## Issue #384's close-up spec: one vertical field of view for every staged frame, the
+## head at this height in the native 1920x1080 frame, and the fixed anatomical span the
+## distance is solved against (skull top +0.12 m above the head bone, chin -0.09 m
+## below it - the definition the spec freeze confirms against real silhouettes).
+const CLOSEUP_FOV := 45.0
+const CLOSEUP_HEAD_PX := 600.0
+const CLOSEUP_SKULL_TOP := 0.12
+const CLOSEUP_CHIN := 0.09
+## The solved frame fails outside this band (the spec's 600 +/- 50, with a little
+## slack for the first review round before the spec is frozen).
+const CLOSEUP_MIN_PX := 540.0
+const CLOSEUP_MAX_PX := 660.0
+const CLOSEUP_VIEWPORT := Vector2i(1920, 1080)
 
 var _group := "lineup"
 var _variants: Array[String] = ["before", "after"]
@@ -207,6 +233,9 @@ func _boot() -> bool:
 	if root.get_texture() == null or root.get_texture().get_image() == null:
 		_failures.append("The viewport has no image: this is not a real window.")
 		return false
+	if _group.begins_with("closeup_") and root.size != CLOSEUP_VIEWPORT:
+		_failures.append("The close-up spec needs a native %s viewport; the window is %s." % [str(CLOSEUP_VIEWPORT), str(root.size)])
+		return false
 	if _host.get_current_path() != CLASSROOM or _host.get_current() == null:
 		if not _host.load_location(CLASSROOM, &"PlayerStart", _player):
 			_failures.append("The classroom could not be entered.")
@@ -262,7 +291,43 @@ func _boot() -> bool:
 		"CHARACTER_INTEGRATION renderer=%s driver=%s size=%s"
 		% [RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name(), str(root.size)]
 	)
+	if _group.begins_with("closeup_"):
+		_closeup_context()
 	return true
+
+
+## Everything issue #384 asks to record next to the pixels: the commit under test, the
+## engine build, the backend, and the md5 of every source GLB and shipped look feeding
+## these frames.
+func _closeup_context() -> void:
+	# pull_request runs stamp GITHUB_SHA with the synthetic merge commit, so the
+	# workflow passes the head/base SHAs it actually checked out explicitly.
+	var sha := OS.get_environment("CAPTURE_SHA")
+	if sha.is_empty():
+		sha = OS.get_environment("GITHUB_SHA")
+	var base := OS.get_environment("CAPTURE_BASE")
+	if base.is_empty():
+		base = OS.get_environment("GITHUB_BASE_SHA")
+	_note(
+		"closeup context: sha=%s base=%s engine=%s renderer=%s driver=%s viewport=%s"
+		% [
+			sha if sha != "" else "(local)", base if base != "" else "(local)",
+			String(Engine.get_version_info().get("string", "?")),
+			RenderingServer.get_current_rendering_method(),
+			RenderingServer.get_current_rendering_driver_name(), str(root.size),
+		]
+	)
+	for folder in ["res://assets/models/protagonist", "res://assets/models/q"]:
+		var dir := DirAccess.open(folder)
+		if dir == null:
+			continue
+		for file in dir.get_files():
+			if file.ends_with(".glb"):
+				_note("closeup input: %s/%s md5=%s" % [folder, file, FileAccess.get_md5(folder + "/" + file)])
+	for label: String in ["protagonist", "q"]:
+		var look := _shipped.get(label) as CharacterLook
+		if look != null and not look.resource_path.is_empty():
+			_note("closeup look: %s %s md5=%s" % [label, look.resource_path, FileAccess.get_md5(look.resource_path)])
 
 
 func _apply_variant(variant: String) -> bool:
@@ -460,6 +525,15 @@ func _frame_lineup_game(variant: String) -> Image:
 
 ## Talking to Q: the click's own path, held on the first line while the focus settles.
 func _frame_dialogue_q(variant: String) -> Image:
+	var image := await _dialogue_q_native("%s_dialogue_q_%s" % [_group, variant])
+	if image == null:
+		return null
+	return _fit(image, Rect2i(Vector2i.ZERO, image.get_size()), WIDE_PANEL)
+
+
+## Q's conversation from the game's own camera, at native size - the #384 close-up
+## spec keeps an unmodified game frame next to its staged close-ups.
+func _dialogue_q_native(shot_name: String) -> Image:
 	_show_all()
 	await _stage_room()
 	_player.teleport(Transform3D(Basis(), Vector3(-3.3, 0.0, 4.2)))
@@ -474,11 +548,11 @@ func _frame_dialogue_q(variant: String) -> Image:
 	interaction.set_enabled(true)
 	interaction.request_activation(target)
 	await _wait(2.4)
-	var image := await _grab("%s_dialogue_q_%s" % [_group, variant])
+	var image := await _grab(shot_name)
 	await _quiet(20.0)
 	_set_ui(false)
 	_set_interaction(false)
-	return _fit(image, Rect2i(Vector2i.ZERO, image.get_size()), WIDE_PANEL)
+	return image
 
 
 ## N's class conversation with N at the lectern, from the game camera.
@@ -604,12 +678,187 @@ func _motion_strip(
 	return strip
 
 
+# --- #384 close-up specification frames ---------------------------------------
+
+## One staged close-up frame: `spot` and `facing` place the character exactly like the
+## body frames do, the camera orbits `orbit` degrees round from the character's front
+## and solves its distance so the measured head span lands on CLOSEUP_HEAD_PX, and
+## `grey` swaps every material (look, outline, overlay, next pass) for one flat grey
+## override so structure can be judged without paint, line work or noise. The frame
+## comes back untouched at native size; the sheet machinery publishes it as-is.
+func _closeup_shot(kind: String, variant: String, spot: Vector3, facing: float, orbit: float, grey: bool) -> Image:
+	var subject := _subject_for_group()
+	await _solo(subject, spot, facing)
+	var head := _head_point(subject)
+	var direction := _forward(subject).rotated(Vector3.UP, deg_to_rad(orbit))
+	var centre := head + Vector3.UP * ((CLOSEUP_SKULL_TOP - CLOSEUP_CHIN) * 0.5)
+	var span := CLOSEUP_SKULL_TOP + CLOSEUP_CHIN
+	var distance := span * float(root.size.y) / (2.0 * CLOSEUP_HEAD_PX * tan(deg_to_rad(CLOSEUP_FOV * 0.5)))
+	var shot_name := "%s_%s_%s" % [_group, kind, variant]
+	var saved: Array = []
+	if grey:
+		saved = _grey_on(subject)
+	var image: Image = null
+	var camera: Camera3D = null
+	var head_px := 0.0
+	for attempt in 4:
+		var frame := await _frame_from(centre + direction * distance, centre, CLOSEUP_FOV)
+		camera = frame["camera"]
+		image = frame["image"]
+		var top: Vector2 = camera.unproject_position(head + Vector3.UP * CLOSEUP_SKULL_TOP)
+		var bottom: Vector2 = camera.unproject_position(head - Vector3.UP * CLOSEUP_CHIN)
+		head_px = absf(top.y - bottom.y)
+		_note("%s: pass %d head span %.0f px at %.3f m" % [shot_name, attempt + 1, head_px, distance])
+		if head_px >= CLOSEUP_MIN_PX and head_px <= CLOSEUP_MAX_PX:
+			break
+		distance *= head_px / CLOSEUP_HEAD_PX
+	if head_px < CLOSEUP_MIN_PX or head_px > CLOSEUP_MAX_PX:
+		_failures.append("%s: head span solved to %.0f px, outside %d-%d." % [shot_name, head_px, int(CLOSEUP_MIN_PX), int(CLOSEUP_MAX_PX)])
+	await _measure_drawn(subject, camera, image, _head_screen_box(camera, head), shot_name)
+	_drop_camera()
+	if grey:
+		_grey_off(saved)
+	# A black frame would still pass the distance solve; publish nothing without
+	# proof something was actually on screen (the preview is the deliverable).
+	var total := 0.0
+	var count := 0
+	for y in range(0, image.get_height(), 16):
+		for x in range(0, image.get_width(), 16):
+			total += image.get_pixel(x, y).get_luminance()
+			count += 1
+	var mean := total / float(maxi(count, 1))
+	if mean < 0.04:
+		_failures.append("%s is black (mean luminance %.3f): nothing reached the frame." % [shot_name, mean])
+	image.save_png("%s/%s.png" % [SHOT_DIR, shot_name])
+	_note(
+		"%s: subject=%s spot=%s facing=%.0f orbit=%.0f fov=%.1f distance=%.3f head_px=%.0f span=skull%+.2f/chin-%.2fm grey=%s engine=%s/%s"
+		% [
+			shot_name, _subject_label(), str(spot), facing, orbit, CLOSEUP_FOV,
+			distance, head_px, CLOSEUP_SKULL_TOP, CLOSEUP_CHIN, str(grey),
+			RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name(),
+		]
+	)
+	return image
+
+
+## The two projection points the head span and its screen box are measured between.
+func _head_screen_box(camera: Camera3D, head: Vector3) -> Rect2i:
+	var top: Vector2 = camera.unproject_position(head + Vector3.UP * CLOSEUP_SKULL_TOP)
+	var bottom: Vector2 = camera.unproject_position(head - Vector3.UP * CLOSEUP_CHIN)
+	var half := maxf(absf(top.y - bottom.y), 40.0) * 0.8
+	var centre := Vector2((top.x + bottom.x) * 0.5, (top.y + bottom.y) * 0.5)
+	return Rect2i(
+		Vector2i(int(centre.x - half), int(centre.y - half)),
+		Vector2i(int(half * 2.0), int(half * 2.0))
+	)
+
+
+## One flat grey StandardMaterial3D over every mesh, overlay (outline pass) cleared;
+## returns what has to be put back. Surface overrides are the level that renders -
+## material_override alone changed nothing against the look applier's paint - and
+## Godot 4 has no material_next_pass to clear.
+func _grey_on(subject: Node3D) -> Array:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.62, 0.62, 0.62)
+	material.roughness = 1.0
+	material.metallic = 0.0
+	var saved: Array = []
+	var meshes := 0
+	for node in subject.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh == null:
+			continue
+		meshes += 1
+		var surfaces: Array = []
+		for surface in mesh.get_surface_override_material_count():
+			surfaces.append(mesh.get_surface_override_material(surface))
+			# Both levels: the look applier paints through surface overrides, so a
+			# grey frame has to beat them wherever the renderer reads them from.
+			mesh.set_surface_override_material(surface, material)
+		saved.append([mesh, mesh.material_override, mesh.material_overlay, surfaces])
+		mesh.material_override = material
+		mesh.material_overlay = null
+	_note("grey: %d mesh(es) under %s overridden" % [meshes, subject.name])
+	if meshes == 0:
+		_failures.append("Grey frame found no MeshInstance3D under %s." % subject.name)
+	return saved
+
+
+func _grey_off(saved: Array) -> void:
+	for entry: Array in saved:
+		var mesh := entry[0] as MeshInstance3D
+		if not is_instance_valid(mesh):
+			continue
+		var surfaces: Array = entry[3]
+		for surface in surfaces.size():
+			mesh.set_surface_override_material(surface, surfaces[surface])
+		mesh.material_override = entry[1]
+		mesh.material_overlay = entry[2]
+
+
+func _frame_cp_front(variant: String) -> Image:
+	return await _closeup_shot("cp_front", variant, SUN_SPOT, -90.0, 0.0, false)
+
+
+## In the west wall's shade, facing into the room: the same distance maths, ambient
+## light only, so the form reads without the sun's modelling.
+func _frame_cp_front_shade(variant: String) -> Image:
+	return await _closeup_shot("cp_front_shade", variant, SHADE_SPOT, 90.0, 0.0, false)
+
+
+## Facing away from the windows with the camera on the room side: the sun rims the
+## silhouette from behind and the face falls to its shadow side.
+func _frame_cp_front_backlit(variant: String) -> Image:
+	return await _closeup_shot("cp_front_backlit", variant, SUN_SPOT, 90.0, 0.0, false)
+
+
+func _frame_cp_tq_left(variant: String) -> Image:
+	return await _closeup_shot("cp_tq_left", variant, SUN_SPOT, -90.0, 45.0, false)
+
+
+func _frame_cp_tq_right(variant: String) -> Image:
+	return await _closeup_shot("cp_tq_right", variant, SUN_SPOT, -90.0, -45.0, false)
+
+
+func _frame_cp_side(variant: String) -> Image:
+	return await _closeup_shot("cp_side", variant, SUN_SPOT, -90.0, 90.0, false)
+
+
+## Behind the head with the sun behind the camera: the hair and the back of the
+## skull in full light.
+func _frame_cp_back(variant: String) -> Image:
+	return await _closeup_shot("cp_back", variant, SUN_SPOT, -90.0, 180.0, false)
+
+
+func _frame_cp_grey_front(variant: String) -> Image:
+	return await _closeup_shot("cp_grey_front", variant, SUN_SPOT, -90.0, 0.0, true)
+
+
+## The game's own camera at native size: the normal framing the close-ups sit next
+## to - the conversation with Q as the game frames it, the protagonist at the start
+## desk otherwise.
+func _frame_cp_gameplay(variant: String) -> Image:
+	if _group == "closeup_q":
+		return await _dialogue_q_native("%s_cp_gameplay_%s" % [_group, variant])
+	_show_all()
+	await _stage_room()
+	return await _rig_panel("%s_cp_gameplay_%s" % [_group, variant], ["protagonist"], Vector2i.ZERO, 1.4)
+
+
 # --- staging ------------------------------------------------------------------
 
 
 func _subject_for_group() -> CharacterVisualAnimation:
-	var label := _group if _cast.has(_group) else "protagonist"
+	var label := _subject_label()
+	if not _cast.has(label):
+		label = "protagonist"
 	return _cast[label]["animator"]
+
+
+## The cast label a group photographs: closeup_p is the protagonist's group.
+func _subject_label() -> String:
+	var label := _group.trim_prefix("closeup_") if _group.begins_with("closeup_") else _group
+	return "protagonist" if label == "p" else label
 
 
 func _hide_nameplates() -> void:
@@ -805,7 +1054,11 @@ func _rig_panel(shot_name: String, labels: Array, size: Vector2i, margin: float)
 	_note("%s: %s cover %s of the %dx%d frame" % [shot_name, ",".join(labels), str(box), image.get_width(), image.get_height()])
 	if box.size.x < 6 or box.size.y < 6:
 		_failures.append("The game camera does not see %s in %s." % [",".join(labels), shot_name])
-		return _fit(image, Rect2i(Vector2i.ZERO, image.get_size()), size)
+		return image if size == Vector2i.ZERO else _fit(image, Rect2i(Vector2i.ZERO, image.get_size()), size)
+	# Vector2i.ZERO asks for the untouched native frame (the #384 close-up spec's
+	# game-camera comparison); every other caller wants the fitted panel.
+	if size == Vector2i.ZERO:
+		return image
 	return _fit(image, box.grow(int(box.size.y * margin)), size)
 
 
@@ -945,7 +1198,13 @@ func _sheet(sheet_name: String, panels: Array, columns: int) -> void:
 	var cell: Vector2i = (panels[0] as Image).get_size()
 	var gap := 4
 	var rows := int(ceil(float(panels.size()) / float(columns)))
-	var sheet := Image.create(columns * cell.x + (columns - 1) * gap, rows * cell.y + (rows - 1) * gap, false, Image.FORMAT_RGB8)
+	# blit_rect needs both sides in the same format: the fitted panels are RGB8,
+	# a close-up's native frame is whatever the viewport returns (RGBA8), and a
+	# format mismatch silently leaves the fill colour behind.
+	var sheet := Image.create(
+		columns * cell.x + (columns - 1) * gap, rows * cell.y + (rows - 1) * gap,
+		false, (panels[0] as Image).get_format()
+	)
 	sheet.fill(Color(0.04, 0.04, 0.04))
 	for index in panels.size():
 		var panel: Image = panels[index]
@@ -957,22 +1216,27 @@ func _sheet(sheet_name: String, panels: Array, columns: int) -> void:
 
 
 ## Every sheet as a JPEG small enough that the job's sheets together fit its budget.
+## A close-up group's sheet IS the native frame: it may spend the whole job's budget
+## and is only re-encoded (never resized), so the published pixels stay 1920x1080.
 func _print_sheets() -> void:
 	if _sheets.is_empty():
 		return
-	var share := GROUP_BUDGET / _sheets.size()
+	var native := _group.begins_with("closeup_")
+	var share := GROUP_BUDGET if native else GROUP_BUDGET / _sheets.size()
 	for entry: Dictionary in _sheets:
 		var image := (entry["image"] as Image).duplicate() as Image
 		var encoded := ""
 		for attempt in 9:
 			var quality: float = [0.8, 0.72, 0.64, 0.56, 0.5, 0.5, 0.45, 0.45, 0.4][attempt]
-			if attempt >= 5:
+			if native:
+				quality = [0.8, 0.72, 0.64, 0.56, 0.5, 0.45, 0.4, 0.35, 0.3][attempt]
+			elif attempt >= 5:
 				image.resize(int(image.get_width() * 0.85), int(image.get_height() * 0.85), Image.INTERPOLATE_LANCZOS)
 			encoded = Marshalls.raw_to_base64(image.save_jpg_to_buffer(quality))
 			if encoded.length() <= share:
 				break
 		print("ARTSHEET: %s.jpg %s" % [String(entry["name"]), encoded])
-		_note("published %s: %d base64 characters" % [String(entry["name"]), encoded.length()])
+		_note("published %s: %d base64 characters at %dx%d" % [String(entry["name"]), encoded.length(), image.get_width(), image.get_height()])
 
 
 # --- driving ------------------------------------------------------------------

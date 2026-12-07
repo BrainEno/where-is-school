@@ -1,0 +1,214 @@
+name: Close-up spec capture
+
+# Issue #384's evidence: one native 1920x1080 frame per job (the annotation budget
+# holds one full-size JPEG), staged by tests/capture_character_integration.gd's
+# closeup_p/closeup_q groups - head at about 600 px, one lighting condition or
+# camera angle per frame, plus the untouched game-camera comparison. The full-size
+# PNGs are in the job artifacts; the annotations are base64 previews of the same
+# JPEG bytes for review without artifact access.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tests/capture_character_integration.gd"
+      - ".github/workflows/closeup-spec-capture.yml"
+      - "assets/models/protagonist/**"
+      - "assets/models/q/**"
+      - "assets/characters/protagonist/**"
+      - "assets/characters/q/**"
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Close-up (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: p-front, group: closeup_p, frames: cp_front }
+          - { name: p-shade, group: closeup_p, frames: cp_front_shade }
+          - { name: p-backlit, group: closeup_p, frames: cp_front_backlit }
+          - { name: p-tq-left, group: closeup_p, frames: cp_tq_left }
+          - { name: p-tq-right, group: closeup_p, frames: cp_tq_right }
+          - { name: p-side, group: closeup_p, frames: cp_side }
+          - { name: p-back, group: closeup_p, frames: cp_back }
+          - { name: p-grey, group: closeup_p, frames: cp_grey_front }
+          - { name: p-gameplay, group: closeup_p, frames: cp_gameplay }
+          - { name: q-front, group: closeup_q, frames: cp_front }
+          - { name: q-shade, group: closeup_q, frames: cp_front_shade }
+          - { name: q-backlit, group: closeup_q, frames: cp_front_backlit }
+          - { name: q-tq-left, group: closeup_q, frames: cp_tq_left }
+          - { name: q-tq-right, group: closeup_q, frames: cp_tq_right }
+          - { name: q-side, group: closeup_q, frames: cp_side }
+          - { name: q-back, group: closeup_q, frames: cp_back }
+          - { name: q-grey, group: closeup_q, frames: cp_grey_front }
+          - { name: q-gameplay, group: closeup_q, frames: cp_gameplay }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: ./.github/actions/setup-godot
+
+      - name: Import project
+        shell: bash
+        run: |
+          set -uo pipefail
+          # As in Godot CI, first import may report the theme/font bootstrap error.
+          # It is not a clean-runtime verdict: keep its status/diagnostics, audit every
+          # import destination, then compile the now-imported editor once. Never hide a
+          # crash/timeout or use a second import attempt to replace the original log.
+          import_code=0
+          godot --headless --path . --import > import-1.log 2>&1 || import_code=$?
+          echo "Initial import exit=${import_code}"
+          grep -E "ERROR:|WARNING:|SCRIPT ERROR" import-1.log | head -n 20 || true
+          if [ "${import_code}" -ge 128 ]; then
+            echo "::error title=initial import crashed::exit ${import_code}; inspect import-1.log"
+            exit 1
+          fi
+          missing=0
+          while IFS= read -r sidecar; do
+            while IFS= read -r dest; do
+              if [ -n "${dest}" ] && [ ! -f "${dest#res://}" ]; then
+                echo "MISSING ${dest} (declared by ${sidecar})"
+                missing=1
+              fi
+            done < <(grep -o 'res://\.godot/imported/[^"]*' "${sidecar}" | sort -u)
+          done < <(find . -name '*.import' -not -path './.godot/*' | sort)
+          if [ "${missing}" -ne 0 ]; then
+            echo "::error title=import audit failed::a committed import destination is missing"
+            exit 1
+          fi
+          godot --headless --editor --path . --quit > import-2.log 2>&1
+          code=$?
+          if [ "${code}" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error" import-2.log; then
+            summary=$(grep -E "SCRIPT ERROR|Parse Error|ERROR:" import-2.log | head -n 10 | tr '\n' '|' | cut -c1-1500)
+            echo "::error title=import failed (exit ${code})::${summary:-no summary}"
+            exit 1
+          fi
+
+      - name: Capture
+        shell: bash
+        env:
+          # pull_request's GITHUB_SHA is the synthetic merge commit; record the
+          # head/base SHAs the checkout actually represents.
+          CAPTURE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CAPTURE_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set +e -uo pipefail
+          mkdir -p docs/screenshots/character_integration
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" \
+            godot --path . --resolution 1920x1080 --rendering-driver opengl3 \
+            --script res://tests/capture_character_integration.gd -- \
+            --group=${{ matrix.group }} --variants=after \
+            --frames=${{ matrix.frames }} --freeze-pose > capture.log 2>&1
+          code=$?
+          grep -E "^ARTNOTE: |^CHARACTER_INTEGRATION|SCRIPT ERROR|ERROR:|SHADER ERROR" capture.log | cut -c1-400 | tail -n 150 || true
+          grep -E "^ARTSHEET: " capture.log > sheets.txt || true
+          : > parts.txt
+          while read -r _ file data; do
+            n=$(( (${#data} + 3999) / 4000 ))
+            for i in $(seq 1 "${n}"); do
+              echo "${file} ${i} ${n} ${data:$(( (i - 1) * 4000 )):4000}" >> parts.txt
+            done
+          done < sheets.txt
+          echo "frame parts: $(wc -l < parts.txt)"
+          notes=$(grep -E "^ARTNOTE: " capture.log | sed 's/^ARTNOTE: \[[^]]*\] //' \
+            | grep -vE "^(published|sheet) " | tr '\n' '|')
+          echo "::notice title=close-up spec ${{ matrix.name }} notes 1::${notes:0:3900}"
+          [ "${#notes}" -gt 3900 ] && echo "::notice title=close-up spec ${{ matrix.name }} notes 2::${notes:3900:3900}"
+          shader_errors=$(grep -cE "SHADER ERROR" capture.log || true)
+          if [ "${shader_errors}" != "0" ]; then
+            first=$(grep -m 5 -A3 -E "SHADER ERROR" capture.log | tr '\n' '|' | cut -c1-1500)
+            echo "::error title=close-up spec ${{ matrix.name }} shader errors (${shader_errors})::${first}"
+            exit 1
+          fi
+          # A GDScript runtime error aborts only its own function; the script can
+          # still end in RESULT: SUCCESS with half the work skipped (this caught a
+          # grey frame that stopped at its first mesh). Never let one pass silently.
+          script_errors=$(grep -cE "SCRIPT ERROR" capture.log || true)
+          if [ "${script_errors}" != "0" ]; then
+            first=$(grep -m 5 -A3 -E "SCRIPT ERROR" capture.log | tr '\n' '|' | cut -c1-1500)
+            echo "::error title=close-up spec ${{ matrix.name }} script errors (${script_errors})::${first}"
+            exit 1
+          fi
+          if grep -qE "RESULT: FAILURE" capture.log; then
+            failures=$(grep -E "FAILURE: " capture.log | sed 's/^ARTNOTE: \[[^]]*\] //' | tr '\n' '|' | cut -c1-1500)
+            echo "::error title=close-up spec ${{ matrix.name }} failed (exit ${code})::${failures}"
+            exit 1
+          fi
+          if [ "${code}" -ne 0 ]; then
+            errs=$(grep -E 'SCRIPT ERROR|Parse Error|no valid|missing|mismatched|SystemExit|ABORT' capture.log 2>/dev/null | head -n 15 | tr '\n' '|' | cut -c1-1800)
+            echo "::error title=close-up spec ${{ matrix.name }} process failed::exit ${code}; ${errs:-no error lines in capture.log}"
+            exit "${code}"
+          fi
+          if ! grep -qE "RESULT: SUCCESS" capture.log; then
+            tail_lines=$(grep -E "SCRIPT ERROR|ERROR:" capture.log | head -n 8 | tr '\n' '|' | cut -c1-1200)
+            echo "::error title=close-up spec ${{ matrix.name }} ended without a result (exit ${code})::${tail_lines:-no error lines}"
+            exit 1
+          fi
+
+      - name: Publish frames (parts 1-10)
+        if: always()
+        shell: bash
+        run: |
+          [ -s parts.txt ] || exit 0
+          sed -n '1,10p' parts.txt | while read -r file i n data; do
+            echo "::notice title=close-up spec crop ${file} part ${i}/${n}::${data}"
+          done
+
+      - name: Publish frames (parts 11-20)
+        if: always()
+        shell: bash
+        run: |
+          [ -s parts.txt ] || exit 0
+          sed -n '11,20p' parts.txt | while read -r file i n data; do
+            echo "::notice title=close-up spec crop ${file} part ${i}/${n}::${data}"
+          done
+
+      - name: Publish frames (parts 21-30)
+        if: always()
+        shell: bash
+        run: |
+          [ -s parts.txt ] || exit 0
+          sed -n '21,30p' parts.txt | while read -r file i n data; do
+            echo "::notice title=close-up spec crop ${file} part ${i}/${n}::${data}"
+          done
+
+      - name: Publish frames (parts 31-40)
+        if: always()
+        shell: bash
+        run: |
+          [ -s parts.txt ] || exit 0
+          sed -n '31,40p' parts.txt | while read -r file i n data; do
+            echo "::notice title=close-up spec crop ${file} part ${i}/${n}::${data}"
+          done
+
+      - name: Publish frames (parts 41-46)
+        if: always()
+        shell: bash
+        run: |
+          [ -s parts.txt ] || exit 0
+          sed -n '41,46p' parts.txt | while read -r file i n data; do
+            echo "::notice title=close-up spec crop ${file} part ${i}/${n}::${data}"
+          done
+          total=$(wc -l < parts.txt)
+          if [ "${total}" -gt 46 ]; then
+            echo "${total} parts queued, 46 published; the rest are only in the artifact"
+          fi
+
+      - name: Upload frames
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: close-up-spec-${{ matrix.name }}-${{ github.run_attempt }}
+          path: |
+            docs/screenshots/character_integration/
+            capture.log
+            import-*.log
+          if-no-files-found: warn
