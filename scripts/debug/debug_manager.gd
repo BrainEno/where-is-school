@@ -73,6 +73,9 @@ func _ready() -> void:
 	_panel.minimap_toggled.connect(func(shown: bool) -> void: _minimap.call("set_shown", shown))
 	_panel.recording_toggled.connect(_on_recording_toggled)
 	add_child(_panel)
+	# The mode opens with the schematic on - the map is the first thing this panel is
+	# asked to show (only after the child is in the tree, so its switches exist).
+	_panel.call("set_minimap_shown", true)
 
 
 ## Whether the location schematic is on screen, and how many points it would draw -
