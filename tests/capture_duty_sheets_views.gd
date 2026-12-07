@@ -543,13 +543,18 @@ func _shot(shot_name: String, caption: String) -> void:
 		return
 	_note("screenshot %s: %s (%dx%d)" % [shot_name, caption, image.get_width(), image.get_height()])
 	var small := image.duplicate() as Image
-	# One annotation holds one whole frame (GitHub caps a message at 64 KB and
-	# the job at 50 annotations), so the preview stays small enough to fit.
+	# The verify job relays this preview in annotation-sized parts (the runner
+	# caps a notice at 4096 characters, a step at 10 notices and a job at 50),
+	# so the copy that travels is 400x225: enough for a reviewer to recognise
+	# the view, while the full PNG stays in the artifact.
 	small.resize(400, 225, Image.INTERPOLATE_LANCZOS)
-	# Godot's jpeg quality is 0.0-1.0 (an out-of-range value comes back empty).
-	var jpeg: PackedByteArray = small.save_jpg_to_buffer(0.5)
-	_note("jpeg %s: %d bytes" % [shot_name, jpeg.size()])
-	print("DUTYJPEG %s %s" % [shot_name, Marshalls.raw_to_base64(jpeg)])
+	var preview_dir := _shot_dir + "/preview"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(preview_dir))
+	var preview_err := small.save_jpg("%s/%s.jpg" % [preview_dir, shot_name], 0.5)
+	if preview_err != OK:
+		_failures.append("Preview %s could not be saved (error %d)." % [shot_name, preview_err])
+		return
+	_note("preview %s: %s/%s.jpg" % [shot_name, preview_dir, shot_name])
 
 
 func _fail(reason: String) -> void:
