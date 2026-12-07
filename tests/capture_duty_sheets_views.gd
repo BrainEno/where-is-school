@@ -225,6 +225,10 @@ func _boot() -> bool:
 		await _fail("Main did not expose the nodes this capture needs.")
 		return false
 	_sequence.allow_player_control()
+	# The game seeds the dice from the clock; a capture must not depend on what
+	# time it happens to run, so the session seed is pinned the way the tests
+	# pin it (save_roundtrip does the same). Seed 29 rolls 12 on the shed check.
+	_dialogue.set_session_seed(29)
 	# With autostart off the wake never runs its fade_from_black; clear the
 	# presentation layer so the real rooms are what the camera sees.
 	if _ui.fade != null:
@@ -365,7 +369,10 @@ func _check_overlay_shot() -> bool:
 			return false
 	var detail := _ui.check_overlay.find_child("Detail", true, false)
 	var detail_text := String(detail.text) if detail != null else ""
-	if not detail_text.contains("+1"):
+	# The rendered line puts spaces around the modifier ("7 + 1"); the digits
+	# are what the check cares about.
+	var compact := detail_text.replace(" ", "").replace("　", "")
+	if not compact.contains("+1"):
 		await _fail("duty_check_overlay: the overlay detail is '%s', not +1." % detail_text)
 		return false
 	_note("overlay detail: %s" % detail_text)
