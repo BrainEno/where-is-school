@@ -556,10 +556,25 @@ jobs:
           echo "--- exit ${code}"
           # Annotation text has `%` escaped (the runner drops undecodable commands).
           escape () { local text="$1"; text="${text//\%/%25}"; printf '%s' "${text}"; }
-          # One small JPEG per frame as an annotation, so the views are readable
-          # from the run without downloading the artifact.
+          # One small JPEG per frame as annotations, so the views are readable
+          # from the run without downloading the artifact. An annotation holds
+          # about 4 KB (the same reason the other crops are split), so each
+          # image goes out as numbered parts: concatenate the parts of one file
+          # in order and decode them.
+          budget=40
+          jpeg_lines=$(grep -c "^EXITJPEG " "${log}.raw" || true)
+          first_len=$(awk '/^EXITJPEG /{print length($0); exit}' "${log}.raw")
+          echo "::notice title=exit jpeg relay::${jpeg_lines} EXITJPEG line(s) in raw; first line length=${first_len:-none}"
           grep -E "^EXITJPEG " "${log}.raw" | head -n 6 | while read -r _ name data; do
-            echo "::notice title=exit view ${name} (JPEG)::${data}"
+            parts=$(( (${#data} + 3999) / 4000 ))
+            if [ "${parts}" -gt "${budget}" ]; then
+              echo "skipping ${name}: ${parts} parts, ${budget} annotation(s) left"
+              continue
+            fi
+            for i in $(seq 1 "${parts}"); do
+              echo "::notice title=exit view ${name} part ${i}/${parts}::${data:$(( (i - 1) * 4000 )):4000}"
+            done
+            budget=$(( budget - parts ))
           done
           rm -f "${log}.raw"
           why=$(grep -E "FAILURE: |TEST WATCHDOG|SCRIPT ERROR|Parse Error" "${log}" \
