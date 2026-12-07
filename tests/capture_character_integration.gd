@@ -1061,6 +1061,9 @@ func _frame_ms_run(variant: String) -> Image:
 	var first: Image = frame["image"]
 	var start_clip := subject.get_current_clip()
 	var turned_degrees := 0.0
+	# One sampled frame before the beats too: a black render tells us now, not only
+	# after the whole run has been held.
+	await _grab("%s_ms_run_start" % _group)
 	await _hold_frames(RUN_HOLD)
 	# Beat 1: the head turns away and comes back - the gaze the game uses to look at
 	# the player, on a mark beside the lens, then released.
@@ -1082,12 +1085,12 @@ func _frame_ms_run(variant: String) -> Image:
 	# Beat 2: the expression change, through the single writer of face state.
 	if not applier.set_face_state(&"friendly", 0.35):
 		_failures.append("%s: the %s look has no 'friendly' state." % [_group, _subject_label()])
-		return first
+		return null
 	await _hold_frames(RUN_BEAT)
 	var friendly := applier.get_face_state_weight()
 	if not applier.set_face_state(&"listening", 0.35):
 		_failures.append("%s: the %s look has no 'listening' state." % [_group, _subject_label()])
-		return first
+		return null
 	await _hold_frames(RUN_BEAT * 2)
 	applier.clear_face_state(0.35)
 	await _hold_frames(RUN_BEAT)
@@ -1215,10 +1218,10 @@ func _subject_for_group() -> CharacterVisualAnimation:
 ## protagonist's groups, closeup_q and motion_spec_q are Q's.
 func _subject_label() -> String:
 	var label := _group
-	if label.begins_with("closeup_"):
-		label = label.trim_prefix("closeup_")
-	elif label.begins_with("motion_spec_"):
-		label = label.trim_prefix("motion_spec_")
+	for prefix: String in ["closeup_", "motion_spec_", "compare_"]:
+		if label.begins_with(prefix):
+			label = label.trim_prefix(prefix)
+			break
 	return "protagonist" if label == "p" else label
 
 
