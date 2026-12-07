@@ -1147,7 +1147,7 @@ func _frame_ms_run(variant: String) -> Image:
 	# where the turn round the head leaves it without downloading anything.
 	var half := Rect2i(Vector2i.ZERO, Vector2i(first.get_width(), first.get_height()))
 	_sheet(
-		"%s_ms_run_ends" % _group,
+		"%s_ms_run_ends__%s" % [_group, variant],
 		[
 			_fit(first, half, Vector2i(960, 540)),
 			_fit(last, half, Vector2i(960, 540)),
