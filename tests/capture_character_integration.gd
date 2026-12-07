@@ -1142,6 +1142,18 @@ func _frame_ms_run(variant: String) -> Image:
 	)
 	first.save_png("%s/%s_ms_run_%s.png" % [SHOT_DIR, _group, variant])
 	last.save_png("%s/%s_ms_run_end_%s.png" % [SHOT_DIR, _group, variant])
+	# The run's two ends are also published inline (at half size - the native PNGs and
+	# the video stay in the artifact), so the owner can see where the run starts and
+	# where the turn round the head leaves it without downloading anything.
+	var half := Rect2i(Vector2i.ZERO, Vector2i(first.get_width(), first.get_height()))
+	_sheet(
+		"%s_ms_run_ends" % _group,
+		[
+			_fit(first, half, Vector2i(960, 540)),
+			_fit(last, half, Vector2i(960, 540)),
+		],
+		2
+	)
 	return first
 
 
