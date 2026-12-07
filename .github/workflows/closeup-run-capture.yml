@@ -170,35 +170,37 @@ jobs:
           done < sheets.txt
           echo "frame parts: $(wc -l < parts.txt)"
 
-      - name: Publish frames (parts 1-20)
+      # GitHub keeps only the first ten notices a single step emits, so the parts go
+      # out ten at a time - the same split the spec workflow uses.
+      - name: Publish frames (parts 1-10)
         if: always()
         shell: bash
         run: |-
           [ -s parts.txt ] || exit 0
-          sed -n '1,20p' parts.txt | while read -r file i n data; do
+          sed -n '1,10p' parts.txt | while read -r file i n data; do
             echo "::notice title=close-up run crop ${file} part ${i}/${n}::${data}"
           done
 
-      - name: Publish frames (parts 21-40)
+      - name: Publish frames (parts 11-20)
         if: always()
         shell: bash
         run: |-
           [ -s parts.txt ] || exit 0
-          sed -n '21,40p' parts.txt | while read -r file i n data; do
+          sed -n '11,20p' parts.txt | while read -r file i n data; do
             echo "::notice title=close-up run crop ${file} part ${i}/${n}::${data}"
           done
 
-      - name: Publish frames (parts 41-60)
+      - name: Publish frames (parts 21-30)
         if: always()
         shell: bash
         run: |-
           [ -s parts.txt ] || exit 0
-          sed -n '41,60p' parts.txt | while read -r file i n data; do
+          sed -n '21,30p' parts.txt | while read -r file i n data; do
             echo "::notice title=close-up run crop ${file} part ${i}/${n}::${data}"
           done
           total=$(wc -l < parts.txt)
-          if [ "${total}" -gt 60 ]; then
-            echo "${total} parts queued, 60 published; the rest are only in the artifact"
+          if [ "${total}" -gt 30 ]; then
+            echo "${total} parts queued, 30 published; the rest are only in the artifact"
           fi
 
       - name: Encode the run
