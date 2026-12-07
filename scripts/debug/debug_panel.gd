@@ -26,6 +26,7 @@ var _shot_includes_overlay: bool = false
 var _description: LineEdit
 var _result: Label
 var _perf_switch: CheckButton
+var _minimap_switch: CheckButton
 
 
 func _ready() -> void:
@@ -242,13 +243,22 @@ func _minimap_section(column: VBoxContainer) -> void:
 	toggle.name = "MinimapSwitch"
 	toggle.text = "显示小地图与主角物理坐标"
 	toggle.toggled.connect(func(shown: bool) -> void: minimap_toggled.emit(shown))
+	_minimap_switch = toggle
 	column.add_child(toggle)
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override(&"font_size", 13)
-	note.text = "小地图标出当前地点的出口与主角位置；游戏画面上右键单击，一键展示并复制「地点 + 坐标」调试信息，可直接粘贴给 Agent"
+	note.text = "小地图标出当前地点的出口、主角位置与东南西北方位，并显示主角物理坐标与帧率；游戏画面上右键单击，一键展示并复制「地点 + 坐标」调试信息，可直接粘贴给 Agent"
 	column.add_child(note)
 	column.add_child(HSeparator.new())
+
+
+## The mode opens with the schematic ON - the map is the first thing the panel is
+## asked to show. The manager calls this once after the signal is wired; the switch
+## (and every later press of it) still turns the schematic off.
+func set_minimap_shown(shown: bool) -> void:
+	if _minimap_switch != null and _minimap_switch.button_pressed != shown:
+		_minimap_switch.button_pressed = shown
 
 
 func _hotkey_section(column: VBoxContainer) -> void:
