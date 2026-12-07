@@ -154,7 +154,13 @@ jobs:
           # The same annotation channel as the spec capture: the strips and the run's two
           # ends travel as base64 parts, so the owner can review them in the checks view
           # without downloading the artifact (the video itself is artifact-only).
-          grep -hE "^ARTSHEET: " stills.log record.log 2>/dev/null > sheets.txt || true
+          # Only the run's ends travel inline here: the weight strips are the same
+          # frames the spec workflow publishes at full quality, and repeating them
+          # would push the ends past the notice budget.
+          grep -hE "^ARTSHEET: .*_ms_run_ends__" stills.log record.log 2>/dev/null > sheets.txt || true
+          if [ ! -s sheets.txt ]; then
+            echo "::warning title=close-up run ${{ matrix.name }}::the run published no end sheet"
+          fi
           : > parts.txt
           while read -r _ file data; do
             n=$(( (${#data} + 3999) / 4000 ))
@@ -181,9 +187,18 @@ jobs:
           sed -n '21,40p' parts.txt | while read -r file i n data; do
             echo "::notice title=close-up run crop ${file} part ${i}/${n}::${data}"
           done
+
+      - name: Publish frames (parts 41-60)
+        if: always()
+        shell: bash
+        run: |-
+          [ -s parts.txt ] || exit 0
+          sed -n '41,60p' parts.txt | while read -r file i n data; do
+            echo "::notice title=close-up run crop ${file} part ${i}/${n}::${data}"
+          done
           total=$(wc -l < parts.txt)
-          if [ "${total}" -gt 40 ]; then
-            echo "${total} parts queued, 40 published; the rest are only in the artifact"
+          if [ "${total}" -gt 60 ]; then
+            echo "${total} parts queued, 60 published; the rest are only in the artifact"
           fi
 
       - name: Encode the run
