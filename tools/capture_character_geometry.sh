@@ -4,25 +4,38 @@
 # restores the current runtime bytes.
 # No checkout of another branch/revision, no offline rendering, no generated portrait.
 # bash tools/capture_character_geometry.sh n 'face,hands,cloth' <prepared-baseline-dir>
+# bash tools/capture_character_geometry.sh compare_q 'cp_front,cp_grey_front,ms_run' <prepared-baseline-dir>
 set -euo pipefail
 
-group=${1:?n, student or protagonist}
+group=${1:?n, student, protagonist, q, compare_p or compare_q}
 frames=${2-}
 baseline=${3:?directory with selected .glb/.tres inputs and base-sha.txt}
 declare -A models
 motion=assets/characters/protagonist/protagonist_motion.tres
+# The native close-up groups (#384) run at 1920x1080; the older groups keep 1600x900.
+resolution=1600x900
 case "$group" in
   n|student)
     models=([n]=assets/models/teacher-n/teacher-n.glb [student]=assets/models/protagonist/protagonist.glb)
     motion= ;;
   protagonist) models=([protagonist]=assets/models/protagonist/Protagonist_Character.glb) ;;
+  # Q and the protagonist in the #384 close-up specification: the same head height
+  # solve, the grey model, the weight strips and the run still, each leg photographed
+  # with the real base GLB and then with the real head GLB in a fresh engine session.
+  compare_p)
+    models=([protagonist]=assets/models/protagonist/Protagonist_Character.glb)
+    resolution=1920x1080 ;;
+  compare_q)
+    models=([q]=assets/models/q/new-Q.glb)
+    motion=assets/characters/q/q_motion.tres
+    resolution=1920x1080 ;;
   *) echo "unsupported geometry group: $group" >&2; exit 2 ;;
 esac
 for label in "${!models[@]}"; do
   test -s "$baseline/$label.glb"
   test -s "$baseline/$label.tres"
 done
-if [ -n "$motion" ]; then test -s "$baseline/protagonist_motion.tres"; fi
+if [ -n "$motion" ]; then test -s "$baseline/$(basename "$motion")"; fi
 engine=${GODOT_BIN:-godot}
 python=${EVIDENCE_PYTHON:-python3}
 shots=docs/screenshots/character_integration
@@ -33,7 +46,7 @@ restore_models() {
   for label in "${!models[@]}"; do
     if [ -f "$vault/$label.glb" ]; then cp "$vault/$label.glb" "${models[$label]}"; fi
   done
-  if [ -f "$vault/protagonist_motion.tres" ]; then cp "$vault/protagonist_motion.tres" "$motion"; fi
+  if [ -f "$vault/$(basename "$motion")" ]; then cp "$vault/$(basename "$motion")" "$motion"; fi
   if [ -f "$vault/cache-paths.txt" ]; then
     while IFS= read -r cache; do cp "$vault/cache/$cache" "$cache"; done < "$vault/cache-paths.txt"
   fi
@@ -41,7 +54,7 @@ restore_models() {
 }
 trap restore_models EXIT
 for label in "${!models[@]}"; do cp "${models[$label]}" "$vault/$label.glb"; done
-if [ -n "$motion" ]; then cp "$motion" "$vault/protagonist_motion.tres"; fi
+if [ -n "$motion" ]; then cp "$motion" "$vault/$(basename "$motion")"; fi
 base_sha=$(cat "$baseline/base-sha.txt")
 head_sha=$(git rev-parse HEAD)
 engine_version=$("$engine" --version)
@@ -59,6 +72,7 @@ looks = {
     'n': 'teacher_n/teacher_n_look.tres',
     'student': 'classroom_student/student_look.tres',
     'protagonist': 'protagonist/protagonist_look.tres',
+    'q': 'q/q_look.tres',
 }
 def pair(before, after):
     return {k: hashlib.sha256(p.read_bytes()).hexdigest()
@@ -74,9 +88,12 @@ record = {
     'models': {k: pair(base / (k + '.glb'), head / (k + '.glb')) for k in roles},
     'looks': {k: pair(base / (k + '.tres'), Path('assets/characters') / looks[k]) for k in roles},
 }
-if group == 'protagonist':
-    name = 'protagonist_motion.tres'
-    record['motion_profiles'] = {'protagonist': pair(base / name, head / name)}
+if group == 'protagonist' or group == 'compare_q':
+    name = 'q_motion.tres' if group == 'compare_q' else 'protagonist_motion.tres'
+    role = 'q' if group == 'compare_q' else 'protagonist'
+    record['motion_profiles'] = {role: pair(base / name, head / name)}
+if group == 'compare_q':
+    record['columns'] = ['base GLB, look and motion profile', 'head GLB, look and motion profile']
 Path(f'docs/screenshots/character_integration/geometry_comparison_{group}.json').write_text(
     json.dumps(record, indent=2) + '\n')
 PY
@@ -87,8 +104,10 @@ capture_leg() {
   if [ -n "$frames" ]; then args+=("--frames=$frames"); fi
   if [ "$variant" = baseline ]; then args+=("--baseline-dir=$baseline"); fi
   local status=0
-  xvfb-run -a --server-args="-screen 0 1600x900x24" \
-    "$engine" --path . --resolution 1600x900 --rendering-driver opengl3 \
+  local width=${resolution%x*}
+  local height=${resolution#*x}
+  xvfb-run -a --server-args="-screen 0 ${resolution}x24" \
+    "$engine" --path . --resolution "$resolution" --rendering-driver opengl3 \
     --script res://tests/capture_character_integration.gd -- "${args[@]}" \
     > "geometry-$variant.log" 2>&1 || status=$?
   # Keep every original log in the artifact. Only remove the single-column base64
@@ -132,7 +151,7 @@ for model in sys.argv[1:]:
 PY_CACHE
 capture_leg after
 for label in "${!models[@]}"; do cp "$baseline/$label.glb" "${models[$label]}"; done
-if [ -n "$motion" ]; then cp "$baseline/protagonist_motion.tres" "$motion"; fi
+if [ -n "$motion" ]; then cp "$baseline/$(basename "$motion")" "$motion"; fi
 # A new engine process must actually import the changed files. Reusing the head's
 # imported meshes would produce a material-only comparison and is forbidden here.
 status=0

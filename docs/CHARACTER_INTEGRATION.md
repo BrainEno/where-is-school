@@ -487,3 +487,57 @@ The `refinement-protagonist` capture uses the actual base/current GLB, look and 
 profile, with the same classroom, lens and crop at walk phases 0%, 24%, 55% and 76%.
 It is a comparison of held poses, not a playability verdict. The studio comparisons are
 not viewport captures or owner acceptance.
+
+## 13. Close-up evidence for issue #384: structure, material, then motion
+
+**Scope.** Not new character art. This section fixes how a character close-up is
+produced and judged, so "looks rough / looks fine enough" becomes a re-checkable
+specification instead of a distant screenshot, a recoloured material or an upscaled
+small crop. Story, dialogue, portraits and every shipped look are unchanged.
+
+**Frames and their groups** (`tests/capture_character_integration.gd`):
+
+| Group | Frames | What it answers |
+|---|---|---|
+| `closeup_p`, `closeup_q` | `cp_front`, `cp_front_shade`, `cp_front_backlit`, `cp_tq_left`, `cp_tq_right`, `cp_side`, `cp_back`, `cp_grey_front`, `cp_gameplay`, `cp_blink`, `cp_states` | front, both three-quarters and a profile in the room's own sun and shade, back-lit, a flat grey model (no ink, no pigment noise), one untouched native game-camera frame, and the 0 / 0.5 / 1 weights of a blink and of one directed face state |
+| `motion_spec_p`, `motion_spec_q` | `ms_blink`, `ms_states`, `ms_run` | the same weight strips, and an animated close-up: the idle clip playing, a real head turn away and back through `NpcGaze`, a `friendly` to `listening` change through `CharacterLookApplier.set_face_state()`, and a turn round the head |
+| `compare_p`, `compare_q` | the front, a three-quarter, the grey model, both strips and the run still | the dual-session geometry comparison below |
+
+**Recorded with every frame** (`ARTNOTE`): the commit `CAPTURE_SHA`/`CAPTURE_BASE`, the
+engine string, renderer and driver, the viewport, the md5 of each source GLB and shipped
+`CharacterLook`, the camera (fov 45°, solved distance, spot, facing, orbit), the measured
+head span in pixels, and the pose/light condition. Frames are native 1920×1080 at the
+close-up scale (head about 600 ± 60 px, skull top `+0.12 m` to chin `-0.09 m` above/below
+the `head` bone) and are published at that size; nothing is cropped small and upscaled.
+**The 600 px scale, the angle set and the grey definition are a proposal** until the owner
+freezes them.
+
+**Deformation frames are written through the game's own channels**: `_set_blink()` for the
+lid and `set_face_state()` for a dialogued state, never by setting a blend shape from the
+capture. Each strip must move the drawn pixels at full weight (a channel that draws the
+same pixels is a `RESULT: FAILURE`), so a face that cannot deform cannot pass as evidence.
+The mesh is held still (`set_process(false)`) for a strip: this is a blend check, not motion.
+
+**Structure before material, material before motion.** `cp_grey_front` and the grey panels
+of the comparison answer structure; the painted frames answer material; `ms_*` and the
+recorded run answer motion. A passing pixel check never declares the art acceptable — the
+owner confirms the picture.
+
+**Dual-session geometry comparison** (`tools/capture_character_geometry.sh`,
+`character-integration-capture.yml` jobs `compare-protagonist` and `compare-q`): a real
+engine session with the PR base's GLB, look and motion profile, then a fresh session with
+the head's, both at 1920×1080 with the same scene, camera, shader and pose code. The
+artifact's `geometry_comparison_<group>.json` records the sha256 of every input and the
+two values must differ for a geometry change to be claimed; a look-only swap is not a
+geometry comparison. Q, who had no baseline leg before, now has one.
+
+**Run video** (`closeup-run-capture.yml`): `ms_run` under Godot's movie maker
+(`--write-movie`, `--fixed-fps 24`) records a fixed step, the workflow refuses anything
+outside 15–30 s (360–720 frames) and encodes it; the PNG stills and the verbatim log stay
+in the artifact. The recording is a real engine run, not a CPU render or a studio shot.
+
+**Status of this work.** Implemented and run in CI; the frames are proposals for the
+owner, not art approval. The contact sheets `docs/screenshots/character_integration/`
+remain artifacts and are never committed. Geometry changes must replace the real model,
+re-import it and record the inputs; no frame here claims a geometry change that the GLB
+does not have.

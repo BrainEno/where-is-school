@@ -33,6 +33,19 @@ extends SceneTree
 ##                conversation, from the game's own camera
 ##   student      the seated classroom student: face, clothing, own chair and game camera
 ##   motion       fixed game camera/crop across walk, lesson and A1 pose phases (`after`)
+##   closeup_p    issue #384's close-up spec for the protagonist: native 1920x1080 frames
+##                with the head at about 600 px - front in the sun, in the shade and
+##                back-lit, both three-quarters, a profile, the back of the head, a flat
+##                grey model, and the game's own camera for comparison; the same front
+##                view again with a blink held at 1.0 and with each directed face state
+##                held at full weight
+##   closeup_q    the same spec frames for Q (Q blinks and has the same three states, so
+##                the deformation frames are produced for him too)
+##   motion_spec  issue #384's run frames: one animated close-up of a moving head (idle,
+##                a short look away and back, the friendly-to-listening expression
+##                change, the camera turning round the head), held for a video capture,
+##                plus a fixed-camera strip of the blink and the expression at their
+##                0/0.5/1 weights
 ## `--frames=a,b` limits a group to some of its frame kinds. `--freeze-pose` holds the same
 ## idle/sit pose in each variant (not for motion/dialogue captures). For a new material
 ## change, `--variants=baseline,after --baseline-dir=<dir>` loads the matching looks
@@ -74,6 +87,25 @@ const GROUP_FRAMES := {
 	"lineup": ["lineup_sun", "lineup_shade", "lineup_game"],
 	"motion": ["cast_stride", "lectern_motion", "seat_motion"],
 	"dialogue": ["dialogue_q", "dialogue_n"],
+	"closeup_p": [
+		"cp_front", "cp_front_shade", "cp_front_backlit", "cp_tq_left", "cp_tq_right",
+		"cp_side", "cp_back", "cp_grey_front", "cp_gameplay", "cp_blink", "cp_states",
+	],
+	# Q gets the same front, light and angle set, plus the deformation frames: he blinks
+	# and carries the same three directed states, so #384's face checks apply to him.
+	"closeup_q": [
+		"cp_front", "cp_front_shade", "cp_front_backlit", "cp_tq_left", "cp_tq_right",
+		"cp_side", "cp_back", "cp_grey_front", "cp_gameplay", "cp_blink", "cp_states",
+	],
+	# The run frames are one subject per group: `--group=motion_spec_p|motion_spec_q`.
+	"motion_spec_p": ["ms_blink", "ms_states", "ms_run"],
+	"motion_spec_q": ["ms_blink", "ms_states", "ms_run"],
+	# What the dual-session geometry comparison photographs (`tools/
+	# capture_character_geometry.sh`): the same groups in a real base-GLB session and
+	# a real head-GLB session, so the geometry proof carries the front view, a
+	# three-quarter, the grey model and the moving head, not only stills of paint.
+	"compare_p": ["cp_front", "cp_tq_left", "cp_grey_front", "ms_blink", "ms_states", "ms_run"],
+	"compare_q": ["cp_front", "cp_tq_left", "cp_grey_front", "ms_blink", "ms_states", "ms_run"],
 }
 ## In front of the board, west aisle: the sun comes in low from the west windows (the
 ## classroom's `Sun`, -42 deg pitch, travelling +X), so this spot is in full light, and the
@@ -96,6 +128,28 @@ const GROUP_BUDGET := 184000
 const BODY_PANEL := Vector2i(240, 400)
 const FACE_PANEL := Vector2i(300, 300)
 const WIDE_PANEL := Vector2i(480, 300)
+## Issue #384's close-up spec: one vertical field of view for every staged frame, the
+## head at this height in the native 1920x1080 frame, and the fixed anatomical span the
+## distance is solved against (skull top +0.12 m above the head bone, chin -0.09 m
+## below it - the definition the spec freeze confirms against real silhouettes).
+const CLOSEUP_FOV := 45.0
+const CLOSEUP_HEAD_PX := 600.0
+const CLOSEUP_SKULL_TOP := 0.12
+const CLOSEUP_CHIN := 0.09
+## The solved frame fails outside this band (the spec's 600 +/- 50, with a little
+## slack for the first review round before the spec is frozen).
+const CLOSEUP_MIN_PX := 540.0
+const CLOSEUP_MAX_PX := 660.0
+const CLOSEUP_VIEWPORT := Vector2i(1920, 1080)
+## The directed face states the deformation strip walks, in this order: the weights the
+## close-up shows are 0 (rest), 0.5 (half blended, the number that reveals a bad blend)
+## and 1 (held), for the blink and for one expression change.
+const CLOSEUP_STATES := [&"friendly", &"listening"]
+## Frames the run capture holds after staging and after each beat. Under the movie
+## maker (`--write-movie`) these are rendered frames and set the length of the video;
+## in an ordinary window they are only pauses, and the stills come from `ms_blink`.
+const RUN_HOLD := 30
+const RUN_BEAT := 24
 
 var _group := "lineup"
 var _variants: Array[String] = ["before", "after"]
@@ -121,6 +175,12 @@ var _log: Array[String] = []
 var _temporary_camera: Camera3D = null
 ## Q's transform as the room authors it, for the frames that show the room as played.
 var _q_authored := Transform3D()
+## The run frames' staging: the mark the head turns to, the facing proxy a player's
+## gaze is measured from, and that gaze. Kept alive for the whole capture: a gaze that
+## outlives its target would keep processing a freed object.
+var _closeup_mark: Node3D = null
+var _closeup_proxy: Node3D = null
+var _closeup_gaze: NpcGaze = null
 
 
 func _initialize() -> void:
@@ -207,6 +267,9 @@ func _boot() -> bool:
 	if root.get_texture() == null or root.get_texture().get_image() == null:
 		_failures.append("The viewport has no image: this is not a real window.")
 		return false
+	if _is_spec_group() and root.size != CLOSEUP_VIEWPORT:
+		_failures.append("The close-up spec needs a native %s viewport; the window is %s." % [str(CLOSEUP_VIEWPORT), str(root.size)])
+		return false
 	if _host.get_current_path() != CLASSROOM or _host.get_current() == null:
 		if not _host.load_location(CLASSROOM, &"PlayerStart", _player):
 			_failures.append("The classroom could not be entered.")
@@ -262,15 +325,56 @@ func _boot() -> bool:
 		"CHARACTER_INTEGRATION renderer=%s driver=%s size=%s"
 		% [RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name(), str(root.size)]
 	)
+	if _is_spec_group():
+		_closeup_context()
 	return true
+
+
+## Everything issue #384 asks to record next to the pixels: the commit under test, the
+## engine build, the backend, and the md5 of every source GLB and shipped look feeding
+## these frames.
+func _closeup_context() -> void:
+	# pull_request runs stamp GITHUB_SHA with the synthetic merge commit, so the
+	# workflow passes the head/base SHAs it actually checked out explicitly.
+	var sha := OS.get_environment("CAPTURE_SHA")
+	if sha.is_empty():
+		sha = OS.get_environment("GITHUB_SHA")
+	var base := OS.get_environment("CAPTURE_BASE")
+	if base.is_empty():
+		base = OS.get_environment("GITHUB_BASE_SHA")
+	_note(
+		"closeup context: sha=%s base=%s engine=%s renderer=%s driver=%s viewport=%s"
+		% [
+			sha if sha != "" else "(local)", base if base != "" else "(local)",
+			String(Engine.get_version_info().get("string", "?")),
+			RenderingServer.get_current_rendering_method(),
+			RenderingServer.get_current_rendering_driver_name(), str(root.size),
+		]
+	)
+	for folder in ["res://assets/models/protagonist", "res://assets/models/q"]:
+		var dir := DirAccess.open(folder)
+		if dir == null:
+			continue
+		for file in dir.get_files():
+			if file.ends_with(".glb"):
+				_note("closeup input: %s/%s md5=%s" % [folder, file, FileAccess.get_md5(folder + "/" + file)])
+	for label: String in ["protagonist", "q"]:
+		var look := _shipped.get(label) as CharacterLook
+		if look != null and not look.resource_path.is_empty():
+			_note("closeup look: %s %s md5=%s" % [label, look.resource_path, FileAccess.get_md5(look.resource_path)])
 
 
 func _apply_variant(variant: String) -> bool:
 	var spec: Dictionary = VARIANTS[variant].duplicate()
 	if variant == "baseline":
-		var labels := ["protagonist"] if _group == "protagonist" else ["n", "student"]
-		for label: String in labels:
-			spec[label] = _baseline_dir.path_join(label + ".tres")
+		# A dual-session geometry comparison pairs the character's own base look with
+		# its base GLB (swapped by tools/capture_character_geometry.sh). closeup_p and
+		# motion_spec_p are the protagonist's groups; the n/student pair is the
+		# refinement comparison's.
+		var label := _subject_label()
+		var labels: Array = [label] if _group.begins_with("closeup_") or _group.begins_with("motion_spec_") or _group.begins_with("compare_") else ["n", "student"]
+		for entry: String in labels:
+			spec[entry] = _baseline_dir.path_join(entry + ".tres")
 	var ok := true
 	for label: String in _cast:
 		var applier: CharacterLookApplier = _cast[label]["applier"]
@@ -460,6 +564,15 @@ func _frame_lineup_game(variant: String) -> Image:
 
 ## Talking to Q: the click's own path, held on the first line while the focus settles.
 func _frame_dialogue_q(variant: String) -> Image:
+	var image := await _dialogue_q_native("%s_dialogue_q_%s" % [_group, variant])
+	if image == null:
+		return null
+	return _fit(image, Rect2i(Vector2i.ZERO, image.get_size()), WIDE_PANEL)
+
+
+## Q's conversation from the game's own camera, at native size - the #384 close-up
+## spec keeps an unmodified game frame next to its staged close-ups.
+func _dialogue_q_native(shot_name: String) -> Image:
 	_show_all()
 	await _stage_room()
 	_player.teleport(Transform3D(Basis(), Vector3(-3.3, 0.0, 4.2)))
@@ -474,11 +587,11 @@ func _frame_dialogue_q(variant: String) -> Image:
 	interaction.set_enabled(true)
 	interaction.request_activation(target)
 	await _wait(2.4)
-	var image := await _grab("%s_dialogue_q_%s" % [_group, variant])
+	var image := await _grab(shot_name)
 	await _quiet(20.0)
 	_set_ui(false)
 	_set_interaction(false)
-	return _fit(image, Rect2i(Vector2i.ZERO, image.get_size()), WIDE_PANEL)
+	return image
 
 
 ## N's class conversation with N at the lectern, from the game camera.
@@ -604,12 +717,509 @@ func _motion_strip(
 	return strip
 
 
+# --- #384 close-up specification frames ---------------------------------------
+
+
+## The groups that follow #384's native viewport: one 1920x1080 frame per job, no
+## cropping, no rescaling of the published pixels.
+func _is_spec_group() -> bool:
+	return _group.begins_with("closeup_") or _group.begins_with("motion_spec_")
+
+
+## The camera distance that puts the head span (skull top to chin) on CLOSEUP_HEAD_PX.
+## Shared by the still frames, the deformation strip and the run frames, so the scale
+## is one number everywhere.
+func _closeup_distance() -> float:
+	var span := CLOSEUP_SKULL_TOP + CLOSEUP_CHIN
+	return span * float(root.size.y) / (2.0 * CLOSEUP_HEAD_PX * tan(deg_to_rad(CLOSEUP_FOV * 0.5)))
+
+## One staged close-up frame: `spot` and `facing` place the character exactly like the
+## body frames do, the camera orbits `orbit` degrees round from the character's front
+## and solves its distance so the measured head span lands on CLOSEUP_HEAD_PX, and
+## `grey` swaps every material (look, outline, overlay, next pass) for one flat grey
+## override so structure can be judged without paint, line work or noise. The frame
+## comes back untouched at native size; the sheet machinery publishes it as-is.
+func _closeup_shot(kind: String, variant: String, spot: Vector3, facing: float, orbit: float, grey: bool) -> Image:
+	var subject := _subject_for_group()
+	await _solo(subject, spot, facing)
+	var head := _head_point(subject)
+	var direction := _forward(subject).rotated(Vector3.UP, deg_to_rad(orbit))
+	var centre := head + Vector3.UP * ((CLOSEUP_SKULL_TOP - CLOSEUP_CHIN) * 0.5)
+	var distance := _closeup_distance()
+	var shot_name := "%s_%s_%s" % [_group, kind, variant]
+	var saved: Array = []
+	if grey:
+		saved = _grey_on(subject)
+	var image: Image = null
+	var camera: Camera3D = null
+	var head_px := 0.0
+	for attempt in 4:
+		var frame := await _frame_from(centre + direction * distance, centre, CLOSEUP_FOV)
+		camera = frame["camera"]
+		image = frame["image"]
+		var top: Vector2 = camera.unproject_position(head + Vector3.UP * CLOSEUP_SKULL_TOP)
+		var bottom: Vector2 = camera.unproject_position(head - Vector3.UP * CLOSEUP_CHIN)
+		head_px = absf(top.y - bottom.y)
+		_note("%s: pass %d head span %.0f px at %.3f m" % [shot_name, attempt + 1, head_px, distance])
+		if head_px >= CLOSEUP_MIN_PX and head_px <= CLOSEUP_MAX_PX:
+			break
+		distance *= head_px / CLOSEUP_HEAD_PX
+	if head_px < CLOSEUP_MIN_PX or head_px > CLOSEUP_MAX_PX:
+		_failures.append("%s: head span solved to %.0f px, outside %d-%d." % [shot_name, head_px, int(CLOSEUP_MIN_PX), int(CLOSEUP_MAX_PX)])
+	await _measure_drawn(subject, camera, image, _head_screen_box(camera, head), shot_name)
+	_drop_camera()
+	if grey:
+		_grey_off(saved)
+	# A black frame would still pass the distance solve; publish nothing without
+	# proof something was actually on screen (the preview is the deliverable).
+	var total := 0.0
+	var count := 0
+	for y in range(0, image.get_height(), 16):
+		for x in range(0, image.get_width(), 16):
+			total += image.get_pixel(x, y).get_luminance()
+			count += 1
+	var mean := total / float(maxi(count, 1))
+	if mean < 0.04:
+		_failures.append("%s is black (mean luminance %.3f): nothing reached the frame." % [shot_name, mean])
+	image.save_png("%s/%s.png" % [SHOT_DIR, shot_name])
+	_note(
+		"%s: subject=%s spot=%s facing=%.0f orbit=%.0f fov=%.1f distance=%.3f head_px=%.0f span=skull%+.2f/chin-%.2fm grey=%s engine=%s/%s"
+		% [
+			shot_name, _subject_label(), str(spot), facing, orbit, CLOSEUP_FOV,
+			distance, head_px, CLOSEUP_SKULL_TOP, CLOSEUP_CHIN, str(grey),
+			RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name(),
+		]
+	)
+	return image
+
+
+## The two projection points the head span and its screen box are measured between.
+func _head_screen_box(camera: Camera3D, head: Vector3) -> Rect2i:
+	var top: Vector2 = camera.unproject_position(head + Vector3.UP * CLOSEUP_SKULL_TOP)
+	var bottom: Vector2 = camera.unproject_position(head - Vector3.UP * CLOSEUP_CHIN)
+	var half := maxf(absf(top.y - bottom.y), 40.0) * 0.8
+	var centre := Vector2((top.x + bottom.x) * 0.5, (top.y + bottom.y) * 0.5)
+	return Rect2i(
+		Vector2i(int(centre.x - half), int(centre.y - half)),
+		Vector2i(int(half * 2.0), int(half * 2.0))
+	)
+
+
+## One row of the deformation check: the same staged close-up with one face channel
+## held at 0, 0.5 and 1, laid side by side. The channel is written through the applier
+## that owns it in the game - `_hold_blink` for the lid, `set_face_state` for a directed
+## state - never by setting a blend shape here. Each step must move the drawn pixels
+## (a face that does not move is the failure this exists to catch), and the step is
+## photographed by the same staged camera as the still frames.
+func _face_weight_strip(
+	subject: CharacterVisualAnimation, variant: String, kind: String, channel: StringName,
+	state: StringName
+) -> Image:
+	var applier := _cast[_subject_label()]["applier"] as CharacterLookApplier
+	if applier == null:
+		_failures.append("%s: %s has no CharacterLookApplier to hold a face channel." % [_group, _subject_label()])
+		return null
+	if channel == &"state" and not (applier.look != null and (applier.look.face_states as Dictionary).has(String(state))):
+		_failures.append("%s: the %s look has no '%s' face state to photograph." % [_group, _subject_label(), state])
+		return null
+	if channel == &"blink" and (applier.look == null or applier.look.blink_shapes.is_empty()):
+		_failures.append("%s: the %s look has no blink shapes to photograph." % [_group, _subject_label()])
+		return null
+	await _solo(subject, SUN_SPOT, -90.0)
+	# A held channel needs a face that is not being animated under it.
+	subject.set_process(false)
+	var head := _head_point(subject)
+	var centre := head + Vector3.UP * ((CLOSEUP_SKULL_TOP - CLOSEUP_CHIN) * 0.5)
+	var frame := await _frame_from(centre + _forward(subject) * _closeup_distance(), centre, CLOSEUP_FOV)
+	var camera: Camera3D = frame["camera"]
+	var weights: Array[float] = [0.0, 0.5, 1.0]
+	var panels: Array = []
+	var previous: Image = null
+	var changed: Array[float] = []
+	var box := _head_screen_box(camera, head)
+	for weight: float in weights:
+		if not _hold_face_channel(applier, channel, state, weight):
+			_failures.append("%s: weight %.1f could not be written on %s." % [_group, weight, _subject_label()])
+			return null
+		await _frames(3)
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		if previous != null:
+			changed.append(_changed_share(previous, image, box))
+		previous = image
+		panels.append(_fit(image, Rect2i(Vector2i(160, 0), Vector2i(1920 - 320, 1080)), Vector2i(480, 270)))
+	# One row per channel: rest, half blend, held. The panels are the real frames.
+	var sheet := Image.create(480 * 3 + 16, 270, false, (panels[0] as Image).get_format())
+	sheet.fill(Color(0.04, 0.04, 0.04))
+	for index in panels.size():
+		sheet.blit_rect(panels[index], Rect2i(Vector2i.ZERO, Vector2i(480, 270)), Vector2i(index * 488, 0))
+	_hold_face_channel(applier, channel, state, 0.0)
+	subject.set_process(true)
+	_drop_camera()
+	var shot_name := "%s_%s__%s" % [_group, kind, variant]
+	sheet.save_png("%s/%s.png" % [SHOT_DIR, shot_name])
+	var what := "blink" if channel == &"blink" else String(state)
+	var largest := 0.0
+	for share: float in changed:
+		largest = maxf(largest, share)
+	_note(
+		"%s: %s weights 0/0.5/1 changed %.2f%% then %.2f%% of the head box"
+		% [shot_name, what, float(changed[0] if changed.size() > 0 else 0.0) * 100.0,
+			float(changed[1] if changed.size() > 1 else 0.0) * 100.0]
+	)
+	# A channel that draws the same pixels at every weight is the defect this frame
+	# exists to catch: report it instead of publishing a strip as evidence it moved.
+	if largest < 0.0015:
+		_failures.append(
+			"%s: %s moved %.3f%% of the head box at full weight - the face did not change."
+			% [shot_name, what, largest * 100.0]
+		)
+	return sheet
+
+
+## Writes `weight` on the channel through its owning API: the lid through the
+## applier's own blink channel, a directed state through `set_face_state` (0 clears,
+## 0.5 holds a half blend, 1 is the held state). Returns false when the channel does
+## not exist for this character, so the caller reports it rather than drawing nothing.
+func _hold_face_channel(applier: CharacterLookApplier, channel: StringName, state: StringName, weight: float) -> bool:
+	if channel == &"blink":
+		if applier.look == null or applier.look.blink_shapes.is_empty():
+			return false
+		applier.blinking = false
+		applier.call(&"_set_blink", weight)
+		return true
+	if weight <= 0.0:
+		applier.clear_face_state(0.0)
+		return true
+	if not applier.set_face_state(state, 0.0):
+		return false
+	if weight < 1.0:
+		# A half blend is written by the applier's own composition, at the weight the
+		# frame asks for: the state's target under the resting expression.
+		applier.set(&"_state_weight", weight)
+		applier.call(&"_write_state_shapes")
+	return true
+
+
+## The share of `box` whose pixels differ between two frames, sampled every third pixel
+## (the same step `_measure_drawn` uses).
+func _changed_share(before: Image, after: Image, box: Rect2i) -> float:
+	var area := box.intersection(Rect2i(Vector2i.ZERO, before.get_size()))
+	if area.size.x < 8 or area.size.y < 8:
+		return 0.0
+	var changed := 0
+	var total := 0
+	for y in range(area.position.y, area.end.y, 3):
+		for x in range(area.position.x, area.end.x, 3):
+			total += 1
+			var a := before.get_pixel(x, y)
+			var b := after.get_pixel(x, y)
+			if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.06:
+				changed += 1
+	return float(changed) / float(maxi(total, 1))
+
+
+## One flat grey StandardMaterial3D over every mesh, overlay (outline pass) cleared;
+## returns what has to be put back. Surface overrides are the level that renders -
+## material_override alone changed nothing against the look applier's paint - and
+## Godot 4 has no material_next_pass to clear.
+func _grey_on(subject: Node3D) -> Array:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.62, 0.62, 0.62)
+	material.roughness = 1.0
+	material.metallic = 0.0
+	var saved: Array = []
+	var meshes := 0
+	for node in subject.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh == null:
+			continue
+		meshes += 1
+		var surfaces: Array = []
+		for surface in mesh.get_surface_override_material_count():
+			surfaces.append(mesh.get_surface_override_material(surface))
+			# Both levels: the look applier paints through surface overrides, so a
+			# grey frame has to beat them wherever the renderer reads them from.
+			mesh.set_surface_override_material(surface, material)
+		saved.append([mesh, mesh.material_override, mesh.material_overlay, surfaces])
+		mesh.material_override = material
+		mesh.material_overlay = null
+	_note("grey: %d mesh(es) under %s overridden" % [meshes, subject.name])
+	if meshes == 0:
+		_failures.append("Grey frame found no MeshInstance3D under %s." % subject.name)
+	return saved
+
+
+func _grey_off(saved: Array) -> void:
+	for entry: Array in saved:
+		var mesh := entry[0] as MeshInstance3D
+		if not is_instance_valid(mesh):
+			continue
+		var surfaces: Array = entry[3]
+		for surface in surfaces.size():
+			mesh.set_surface_override_material(surface, surfaces[surface])
+		mesh.material_override = entry[1]
+		mesh.material_overlay = entry[2]
+
+
+func _frame_cp_front(variant: String) -> Image:
+	return await _closeup_shot("cp_front", variant, SUN_SPOT, -90.0, 0.0, false)
+
+
+## In the west wall's shade, facing into the room: the same distance maths, ambient
+## light only, so the form reads without the sun's modelling.
+func _frame_cp_front_shade(variant: String) -> Image:
+	return await _closeup_shot("cp_front_shade", variant, SHADE_SPOT, 90.0, 0.0, false)
+
+
+## Facing away from the windows with the camera on the room side: the sun rims the
+## silhouette from behind and the face falls to its shadow side.
+func _frame_cp_front_backlit(variant: String) -> Image:
+	return await _closeup_shot("cp_front_backlit", variant, SUN_SPOT, 90.0, 0.0, false)
+
+
+func _frame_cp_tq_left(variant: String) -> Image:
+	return await _closeup_shot("cp_tq_left", variant, SUN_SPOT, -90.0, 45.0, false)
+
+
+func _frame_cp_tq_right(variant: String) -> Image:
+	return await _closeup_shot("cp_tq_right", variant, SUN_SPOT, -90.0, -45.0, false)
+
+
+func _frame_cp_side(variant: String) -> Image:
+	return await _closeup_shot("cp_side", variant, SUN_SPOT, -90.0, 90.0, false)
+
+
+## Behind the head with the sun behind the camera: the hair and the back of the
+## skull in full light.
+func _frame_cp_back(variant: String) -> Image:
+	return await _closeup_shot("cp_back", variant, SUN_SPOT, -90.0, 180.0, false)
+
+
+func _frame_cp_grey_front(variant: String) -> Image:
+	return await _closeup_shot("cp_grey_front", variant, SUN_SPOT, -90.0, 0.0, true)
+
+
+## The game's own camera at native size: the normal framing the close-ups sit next
+## to - the conversation with Q as the game frames it, the protagonist at the start
+## desk otherwise.
+func _frame_cp_gameplay(variant: String) -> Image:
+	if _group == "closeup_q":
+		return await _dialogue_q_native("%s_cp_gameplay_%s" % [_group, variant])
+	_show_all()
+	await _stage_room()
+	return await _rig_panel("%s_cp_gameplay_%s" % [_group, variant], ["protagonist"], Vector2i.ZERO, 1.4)
+
+
+## The deformation frames: the same front close-up, one face channel held at each of
+## its 0 / 0.5 / 1 weights. Every weight is written through the applier that owns the
+## channel in the game (`_hold_blink`, `CharacterLookApplier.set_face_state`), never
+## by setting a blend shape here, and the picture is taken while the channel is held:
+## if the mesh did not move there is nothing to see and the frame is a failure.
+func _frame_cp_blink(variant: String) -> Image:
+	return await _face_weight_strip(_subject_for_group(), variant, "cp_blink", &"blink", CLOSEUP_STATES[0])
+
+
+func _frame_cp_states(variant: String) -> Image:
+	return await _face_weight_strip(_subject_for_group(), variant, "cp_states", &"state", CLOSEUP_STATES[0])
+
+
+# --- #384 run frames: an animated close-up, and the same channels as weights -----
+
+
+func _frame_ms_blink(variant: String) -> Image:
+	return await _face_weight_strip(_subject_for_group(), variant, "ms_blink", &"blink", CLOSEUP_STATES[0])
+
+
+func _frame_ms_states(variant: String) -> Image:
+	return await _face_weight_strip(_subject_for_group(), variant, "ms_states", &"state", CLOSEUP_STATES[0])
+
+
+## The animated close-up: the head is really moving while it is photographed - the idle
+## clip plays, a look away and back turns the head through the game's own `NpcGaze`,
+## the directed face changes from friendly to listening through the applier, and the
+## camera turns round the head as a last beat. The still is the first rendered frame;
+## held under the movie maker (`--write-movie`, `--fixed-fps`), the same beats are the
+## 15-30 s run video #384 asks for. Nothing is scrubbed here: no `_pose()` and no
+## `set_process(false)`, so the pixels come from the running scene.
+func _frame_ms_run(variant: String) -> Image:
+	var subject := _subject_for_group()
+	var applier := _cast[_subject_label()]["applier"] as CharacterLookApplier
+	await _solo(subject, SUN_SPOT, -90.0)
+	# The game's own state, not a frozen pose: locomotion and the idle layers run.
+	subject.set_process(true)
+	var player := subject.get_animation_player()
+	if player != null:
+		player.play("%s/idle" % String(CharacterAnimation.LIBRARY_NAME), 0.2)
+	# A real camera, held while the beats run, so every frame is a close-up.
+	var head := _head_point(subject)
+	var centre := head + Vector3.UP * ((CLOSEUP_SKULL_TOP - CLOSEUP_CHIN) * 0.5)
+	var distance := _closeup_distance()
+	var direction := _forward(subject)
+	var frame := await _frame_from(centre + direction * distance, centre, CLOSEUP_FOV)
+	var camera: Camera3D = frame["camera"]
+	var first: Image = frame["image"]
+	var start_clip := subject.get_current_clip()
+	var turned_degrees := 0.0
+	await _hold_frames(RUN_HOLD)
+	# Beat 1: the head turns away and comes back - the gaze the game uses to look at
+	# the player, on a mark beside the lens, then released.
+	var turn_target := _turn_mark(camera, 24.0, 2.0)
+	var ok_gaze := await _hold_gaze(subject, turn_target, 1.6)
+	if ok_gaze:
+		var gaze: NpcGaze = _gaze_of(subject)
+		if gaze == null:
+			gaze = _closeup_gaze
+		if gaze != null:
+			turned_degrees = gaze.get_measured_head_turn_degrees()
+			_note(
+				"%s: gaze turn applied %.1f deg of %.1f wanted, head bone turned %.1f deg"
+				% [_group, gaze.get_applied_yaw_degrees(), gaze.get_desired_yaw_degrees(), turned_degrees]
+			)
+	await _hold_frames(RUN_BEAT)
+	_release_gaze(subject)
+	await _hold_frames(RUN_BEAT)
+	# Beat 2: the expression change, through the single writer of face state.
+	if not applier.set_face_state(&"friendly", 0.35):
+		_failures.append("%s: the %s look has no 'friendly' state." % [_group, _subject_label()])
+		return first
+	await _hold_frames(RUN_BEAT)
+	var friendly := applier.get_face_state_weight()
+	if not applier.set_face_state(&"listening", 0.35):
+		_failures.append("%s: the %s look has no 'listening' state." % [_group, _subject_label()])
+		return first
+	await _hold_frames(RUN_BEAT * 2)
+	applier.clear_face_state(0.35)
+	await _hold_frames(RUN_BEAT)
+	# Beat 3: the camera turns round the head, the same distance solve kept.
+	var turned := await _frame_from(centre + direction.rotated(Vector3.UP, deg_to_rad(-45.0)) * distance, centre, CLOSEUP_FOV)
+	var last: Image = turned["image"]
+	_note(
+		"%s: run frames end to end - gaze ok=%s (%.1f deg measured), friendly weight %.2f, clip %s"
+		% [_group, str(ok_gaze), turned_degrees, friendly, start_clip]
+	)
+	# The head really moved: a run that never turns is not the motion #384 asks for.
+	if ok_gaze and absf(turned_degrees) < 5.0:
+		_failures.append("%s: the run's gaze left the head bone turned only %.1f deg." % [_group, turned_degrees])
+	_drop_camera()
+	_note(
+		"%s: run still is the first rendered frame at %dx%d; the video is the same run under --write-movie"
+		% [_group, first.get_width(), first.get_height()]
+	)
+	first.save_png("%s/%s_ms_run_%s.png" % [SHOT_DIR, _group, variant])
+	last.save_png("%s/%s_ms_run_end_%s.png" % [SHOT_DIR, _group, variant])
+	return first
+
+
+## Holds `count` rendered frames. Under the movie maker every `process_frame` renders
+## one output frame, so this is the video's length; in a window it is a pause.
+func _hold_frames(count: int) -> void:
+	for index in count:
+		await process_frame
+
+
+## A point about `degrees` off the lens, `metres` out: a mark the head can turn to
+## without leaving the close-up.
+func _turn_mark(camera: Camera3D, degrees: float, metres: float) -> Node3D:
+	var mark := Node3D.new()
+	mark.name = "CloseupTurnMark"
+	_room.add_child(mark)
+	var forward := -camera.global_basis.z
+	mark.global_position = camera.global_position + forward.rotated(Vector3.UP, deg_to_rad(degrees)) * metres
+	_closeup_mark = mark
+	return mark
+
+
+func _gaze_of(subject: CharacterVisualAnimation) -> NpcGaze:
+	for label: String in _cast:
+		if _cast[label]["animator"] == subject:
+			var holder: Node = _cast[label]["holder"]
+			if holder.has_method("get_gaze"):
+				return holder.call("get_gaze") as NpcGaze
+	return null
+
+
+## Turns `subject` to the mark with the game's own gaze and waits for the turn to land.
+## The player has no `NpcActor.watch()`: `NpcGaze` itself is the mechanism both the
+## holder and the player can use, so it is added under the skeleton the way
+## `NpcActor._ensure_gaze()` adds it, and the measured head turn is the proof.
+func _hold_gaze(subject: CharacterVisualAnimation, mark: Node3D, limit_seconds: float) -> bool:
+	var label := _subject_label()
+	var holder: Node = _cast.get(label, {}).get("holder")
+	var gaze: NpcGaze = _gaze_of(subject)
+	if holder != null and holder.has_method("watch"):
+		holder.call("watch", mark, mark.global_position.y)
+		gaze = _gaze_of(subject)
+	elif gaze == null:
+		var skeleton := subject.get_skeleton()
+		if skeleton == null:
+			_failures.append("%s: %s has no skeleton to turn." % [_group, label])
+			return false
+		# `NpcGaze` measures its turn from the actor's own `-Z`, which the player's
+		# pivot and the visual's 180 degree offset do not share. A proxy that points
+		# its `-Z` the way the model is drawn gives the modifier the same convention
+		# the NPC actors have, without touching the player's transforms.
+		var proxy := Node3D.new()
+		proxy.name = "CloseupFacingProxy"
+		_room.add_child(proxy)
+		var facing := _forward(subject)
+		proxy.global_position = subject.global_position
+		proxy.rotation.y = atan2(-facing.x, -facing.z)
+		_closeup_proxy = proxy
+		gaze = NpcGaze.new()
+		gaze.name = "CloseupGaze"
+		gaze.setup(proxy)
+		skeleton.add_child(gaze)
+		_closeup_gaze = gaze
+		gaze.look_at_node(mark, mark.global_position.y)
+	if gaze == null:
+		_failures.append("%s: no NpcGaze on %s's skeleton." % [_group, label])
+		return false
+	var arrived := await Harness.wait_until(
+		func() -> bool: return gaze.get_weight() > 0.99 and absf(gaze.get_applied_yaw_degrees()) > 8.0,
+		limit_seconds
+	)
+	if not arrived:
+		_failures.append(
+			"%s: the head did not turn to the mark (weight %.2f, applied %.1f deg)."
+			% [_group, gaze.get_weight(), gaze.get_applied_yaw_degrees()]
+		)
+	return arrived
+
+
+func _release_gaze(subject: CharacterVisualAnimation) -> void:
+	var label := _subject_label()
+	var holder: Node = _cast.get(label, {}).get("holder")
+	if holder != null and holder.has_method("stop_watching"):
+		holder.call("stop_watching")
+	var gaze := _gaze_of(subject)
+	if gaze != null and gaze.has_method("let_go"):
+		gaze.call("let_go")
+	for node in _room.get_children():
+		if node.name == "CloseupTurnMark" or node.name == "CloseupFacingProxy":
+			node.queue_free()
+
+
+
 # --- staging ------------------------------------------------------------------
 
 
 func _subject_for_group() -> CharacterVisualAnimation:
-	var label := _group if _cast.has(_group) else "protagonist"
+	var label := _subject_label()
+	if not _cast.has(label):
+		label = "protagonist"
 	return _cast[label]["animator"]
+
+
+## The cast label a group photographs: closeup_p and motion_spec_p are the
+## protagonist's groups, closeup_q and motion_spec_q are Q's.
+func _subject_label() -> String:
+	var label := _group
+	if label.begins_with("closeup_"):
+		label = label.trim_prefix("closeup_")
+	elif label.begins_with("motion_spec_"):
+		label = label.trim_prefix("motion_spec_")
+	return "protagonist" if label == "p" else label
 
 
 func _hide_nameplates() -> void:
@@ -805,7 +1415,11 @@ func _rig_panel(shot_name: String, labels: Array, size: Vector2i, margin: float)
 	_note("%s: %s cover %s of the %dx%d frame" % [shot_name, ",".join(labels), str(box), image.get_width(), image.get_height()])
 	if box.size.x < 6 or box.size.y < 6:
 		_failures.append("The game camera does not see %s in %s." % [",".join(labels), shot_name])
-		return _fit(image, Rect2i(Vector2i.ZERO, image.get_size()), size)
+		return image if size == Vector2i.ZERO else _fit(image, Rect2i(Vector2i.ZERO, image.get_size()), size)
+	# Vector2i.ZERO asks for the untouched native frame (the #384 close-up spec's
+	# game-camera comparison); every other caller wants the fitted panel.
+	if size == Vector2i.ZERO:
+		return image
 	return _fit(image, box.grow(int(box.size.y * margin)), size)
 
 
@@ -945,7 +1559,13 @@ func _sheet(sheet_name: String, panels: Array, columns: int) -> void:
 	var cell: Vector2i = (panels[0] as Image).get_size()
 	var gap := 4
 	var rows := int(ceil(float(panels.size()) / float(columns)))
-	var sheet := Image.create(columns * cell.x + (columns - 1) * gap, rows * cell.y + (rows - 1) * gap, false, Image.FORMAT_RGB8)
+	# blit_rect needs both sides in the same format: the fitted panels are RGB8,
+	# a close-up's native frame is whatever the viewport returns (RGBA8), and a
+	# format mismatch silently leaves the fill colour behind.
+	var sheet := Image.create(
+		columns * cell.x + (columns - 1) * gap, rows * cell.y + (rows - 1) * gap,
+		false, (panels[0] as Image).get_format()
+	)
 	sheet.fill(Color(0.04, 0.04, 0.04))
 	for index in panels.size():
 		var panel: Image = panels[index]
@@ -957,22 +1577,32 @@ func _sheet(sheet_name: String, panels: Array, columns: int) -> void:
 
 
 ## Every sheet as a JPEG small enough that the job's sheets together fit its budget.
+## A close-up group's sheet IS the native frame: it may spend the whole job's budget
+## and is only re-encoded (never resized), so the published pixels stay 1920x1080.
 func _print_sheets() -> void:
 	if _sheets.is_empty():
 		return
-	var share := GROUP_BUDGET / _sheets.size()
+	var native := _group.begins_with("closeup_") or _group.begins_with("motion_spec_") or _group.begins_with("compare_")
+	var share := GROUP_BUDGET if native else GROUP_BUDGET / _sheets.size()
+	# The whole job budget is only spent on one sheet when there is one sheet; the
+	# deformation strips are small, but a job that photographs several panels still
+	# has to fit its annotation parts inside the budget.
+	if _sheets.size() > 1:
+		share = GROUP_BUDGET / _sheets.size()
 	for entry: Dictionary in _sheets:
 		var image := (entry["image"] as Image).duplicate() as Image
 		var encoded := ""
 		for attempt in 9:
 			var quality: float = [0.8, 0.72, 0.64, 0.56, 0.5, 0.5, 0.45, 0.45, 0.4][attempt]
-			if attempt >= 5:
+			if native:
+				quality = [0.8, 0.72, 0.64, 0.56, 0.5, 0.45, 0.4, 0.35, 0.3][attempt]
+			elif attempt >= 5:
 				image.resize(int(image.get_width() * 0.85), int(image.get_height() * 0.85), Image.INTERPOLATE_LANCZOS)
 			encoded = Marshalls.raw_to_base64(image.save_jpg_to_buffer(quality))
 			if encoded.length() <= share:
 				break
 		print("ARTSHEET: %s.jpg %s" % [String(entry["name"]), encoded])
-		_note("published %s: %d base64 characters" % [String(entry["name"]), encoded.length()])
+		_note("published %s: %d base64 characters at %dx%d" % [String(entry["name"]), encoded.length(), image.get_width(), image.get_height()])
 
 
 # --- driving ------------------------------------------------------------------
