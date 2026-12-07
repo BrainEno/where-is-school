@@ -543,9 +543,11 @@ func _shot(shot_name: String, caption: String) -> void:
 		return
 	_note("screenshot %s: %s (%dx%d)" % [shot_name, caption, image.get_width(), image.get_height()])
 	var small := image.duplicate() as Image
-	small.resize(480, 270, Image.INTERPOLATE_LANCZOS)
+	# One annotation holds one whole frame (GitHub caps a message at 64 KB and
+	# the job at 50 annotations), so the preview stays small enough to fit.
+	small.resize(400, 225, Image.INTERPOLATE_LANCZOS)
 	# Godot's jpeg quality is 0.0-1.0 (an out-of-range value comes back empty).
-	var jpeg: PackedByteArray = small.save_jpg_to_buffer(0.6)
+	var jpeg: PackedByteArray = small.save_jpg_to_buffer(0.5)
 	_note("jpeg %s: %d bytes" % [shot_name, jpeg.size()])
 	print("DUTYJPEG %s %s" % [shot_name, Marshalls.raw_to_base64(jpeg)])
 
