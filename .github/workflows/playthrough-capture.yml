@@ -227,11 +227,28 @@ jobs:
           echo "--- exit ${code}"
           # Annotation text has `%` escaped (the runner drops undecodable commands).
           escape () { local text="$1"; text="${text//\%/%25}"; printf '%s' "${text}"; }
-          # One annotation per frame: the preview is already resized to 400x225,
-          # which keeps every base64 body well inside the 64 KB message limit.
+          # One annotation per frame: an annotation body is capped at 4096
+          # characters by the runner, so the preview is resized to 400x225 and
+          # sent whole - the readable copies go into the step summary below,
+          # which has a 1 MiB budget instead.
           grep -E "^DUTYJPEG " "${log}.raw" | head -n 6 | while read -r _ name data; do
             echo "::notice title=duty view ${name}::${data}"
           done
+          {
+            echo "### Duty-sheet loop frames"
+            echo ""
+            echo "Base64 JPEG previews (400x225), one block per frame:"
+            grep -E "^DUTYJPEG " "${log}.raw" | head -n 6 | while read -r _ name data; do
+              echo ""
+              echo "**${name}**"
+              echo '```'
+              echo "${data}"
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          # And the same lines in the job log, as a second channel for anyone
+          # reading the raw log of a public run.
+          grep -E "^DUTYJPEG " "${log}.raw" | head -n 6 | cut -c1-120
           rm -f "${log}.raw"
           {
             echo "### Duty-sheet loop views"
