@@ -733,7 +733,7 @@ func _closeup_shot(kind: String, variant: String, spot: Vector3, facing: float, 
 	_note(
 		"%s: subject=%s spot=%s facing=%.0f orbit=%.0f fov=%.1f distance=%.3f head_px=%.0f span=skull%+.2f/chin-%.2fm grey=%s engine=%s/%s"
 		% [
-			shot_name, _group.trim_prefix("closeup_"), str(spot), facing, orbit, CLOSEUP_FOV,
+			shot_name, _subject_label(), str(spot), facing, orbit, CLOSEUP_FOV,
 			distance, head_px, CLOSEUP_SKULL_TOP, CLOSEUP_CHIN, str(grey),
 			RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name(),
 		]
@@ -761,14 +761,25 @@ func _grey_on(subject: Node3D) -> Array:
 	material.roughness = 1.0
 	material.metallic = 0.0
 	var saved: Array = []
+	var meshes := 0
 	for node in subject.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		if mesh == null:
 			continue
-		saved.append([mesh, mesh.material_override, mesh.material_overlay, mesh.material_next_pass])
+		meshes += 1
+		var surfaces: Array = []
+		for surface in mesh.get_surface_override_material_count():
+			surfaces.append(mesh.get_surface_override_material(surface))
+			# Both levels: the look applier paints through surface overrides, so a
+			# grey frame has to beat them wherever the renderer reads them from.
+			mesh.set_surface_override_material(surface, material)
+		saved.append([mesh, mesh.material_override, mesh.material_overlay, mesh.material_next_pass, surfaces])
 		mesh.material_override = material
 		mesh.material_overlay = null
 		mesh.material_next_pass = null
+	_note("grey: %d mesh(es) under %s overridden" % [meshes, subject.name])
+	if meshes == 0:
+		_failures.append("Grey frame found no MeshInstance3D under %s." % subject.name)
 	return saved
 
 
@@ -777,6 +788,9 @@ func _grey_off(saved: Array) -> void:
 		var mesh := entry[0] as MeshInstance3D
 		if not is_instance_valid(mesh):
 			continue
+		var surfaces: Array = entry[4]
+		for surface in surfaces.size():
+			mesh.set_surface_override_material(surface, surfaces[surface])
 		mesh.material_override = entry[1]
 		mesh.material_overlay = entry[2]
 		mesh.material_next_pass = entry[3]
@@ -835,10 +849,16 @@ func _frame_cp_gameplay(variant: String) -> Image:
 
 
 func _subject_for_group() -> CharacterVisualAnimation:
-	var label := _group.trim_prefix("closeup_") if _group.begins_with("closeup_") else _group
+	var label := _subject_label()
 	if not _cast.has(label):
 		label = "protagonist"
 	return _cast[label]["animator"]
+
+
+## The cast label a group photographs: closeup_p is the protagonist's group.
+func _subject_label() -> String:
+	var label := _group.trim_prefix("closeup_") if _group.begins_with("closeup_") else _group
+	return "protagonist" if label == "p" else label
 
 
 func _hide_nameplates() -> void:
