@@ -148,8 +148,11 @@ const CLOSEUP_STATES := [&"friendly", &"listening"]
 ## Frames the run capture holds after staging and after each beat. Under the movie
 ## maker (`--write-movie`) these are rendered frames and set the length of the video;
 ## in an ordinary window they are only pauses, and the stills come from `ms_blink`.
-const RUN_HOLD := 30
-const RUN_BEAT := 24
+## The first recorded run came out at 12.5 s (301 frames), below the issue's 15 s
+## floor: the holds are longer now, so the beats plus the boot before them land inside
+## 15-30 s at 24 fps (the workflow still refuses anything outside it).
+const RUN_HOLD := 90
+const RUN_BEAT := 45
 
 var _group := "lineup"
 var _variants: Array[String] = ["before", "after"]
@@ -371,8 +374,11 @@ func _apply_variant(variant: String) -> bool:
 		# its base GLB (swapped by tools/capture_character_geometry.sh). closeup_p and
 		# motion_spec_p are the protagonist's groups; the n/student pair is the
 		# refinement comparison's.
-		var label := _subject_label()
-		var labels: Array = [label] if _group.begins_with("closeup_") or _group.begins_with("motion_spec_") or _group.begins_with("compare_") else ["n", "student"]
+		var labels: Array = ["n", "student"]
+		if _group == "protagonist":
+			labels = ["protagonist"]
+		elif _is_spec_group():
+			labels = [_subject_label()]
 		for entry: String in labels:
 			spec[entry] = _baseline_dir.path_join(entry + ".tres")
 	var ok := true
@@ -723,7 +729,8 @@ func _motion_strip(
 ## The groups that follow #384's native viewport: one 1920x1080 frame per job, no
 ## cropping, no rescaling of the published pixels.
 func _is_spec_group() -> bool:
-	return _group.begins_with("closeup_") or _group.begins_with("motion_spec_")
+	return _group.begins_with("closeup_") or _group.begins_with("motion_spec_") \
+		or _group.begins_with("compare_")
 
 
 ## The camera distance that puts the head span (skull top to chin) on CLOSEUP_HEAD_PX.
