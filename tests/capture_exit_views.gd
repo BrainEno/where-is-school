@@ -393,7 +393,11 @@ func _shot(shot_name: String, caption: String) -> void:
 	small.resize(480, 270, Image.INTERPOLATE_LANCZOS)
 	# `save_jpg_to_buffer` (Godot spells it jpg); explicit type because the
 	# engine rejects `:=` inference here even though gdparse accepts it.
-	var jpeg: PackedByteArray = small.save_jpg_to_buffer(60)
+	# Godot's jpeg quality is 0.0-1.0 (an out-of-range value comes back empty).
+	var jpeg: PackedByteArray = small.save_jpg_to_buffer(0.6)
+	# The byte count goes to the staged log too: if the inline relay ever comes
+	# up empty, the artifact says whether the encoder produced anything.
+	_note("jpeg %s: %d bytes" % [shot_name, jpeg.size()])
 	print("EXITJPEG %s %s" % [shot_name, Marshalls.raw_to_base64(jpeg)])
 
 
