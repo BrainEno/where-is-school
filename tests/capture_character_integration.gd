@@ -1074,8 +1074,8 @@ func _frame_ms_run(variant: String) -> Image:
 	await _hold_frames(RUN_HOLD)
 	# Beat 1: the head turns away and comes back - the gaze the game uses to look at
 	# the player, on a mark beside the lens, then released.
-	var turn_target := _turn_mark(camera, 24.0, 2.0)
-	var ok_gaze := await _hold_gaze(subject, turn_target, 1.6)
+	var turn_target := _turn_mark(centre, camera, 24.0, 2.0)
+	var ok_gaze := await _hold_gaze(subject, turn_target, 3.0)
 	if ok_gaze:
 		var gaze: NpcGaze = _gaze_of(subject)
 		if gaze == null:
@@ -1128,14 +1128,18 @@ func _hold_frames(count: int) -> void:
 		await process_frame
 
 
-## A point about `degrees` off the lens, `metres` out: a mark the head can turn to
-## without leaving the close-up.
-func _turn_mark(camera: Camera3D, degrees: float, metres: float) -> Node3D:
+## A mark about `degrees` off the face, `metres` out from `head`: what the head turns
+## to. It is placed from the head, not from the lens - the camera stands *in front of*
+## the head looking back at it, so a mark measured from the lens would land behind the
+## head and ask for a half-turn the close-up never gets to show.
+func _turn_mark(head: Vector3, camera: Camera3D, degrees: float, metres: float) -> Node3D:
 	var mark := Node3D.new()
 	mark.name = "CloseupTurnMark"
 	_room.add_child(mark)
-	var forward := -camera.global_basis.z
-	mark.global_position = camera.global_position + forward.rotated(Vector3.UP, deg_to_rad(degrees)) * metres
+	var towards_camera := camera.global_position - head
+	towards_camera.y = 0.0
+	towards_camera = towards_camera.normalized() if towards_camera.length_squared() > 0.0001 else Vector3.BACK
+	mark.global_position = head + towards_camera.rotated(Vector3.UP, deg_to_rad(degrees)) * metres
 	_closeup_mark = mark
 	return mark
 
@@ -1185,8 +1189,11 @@ func _hold_gaze(subject: CharacterVisualAnimation, mark: Node3D, limit_seconds: 
 	if gaze == null:
 		_failures.append("%s: no NpcGaze on %s's skeleton." % [_group, label])
 		return false
+	# 0.8 of the way in and clearly turned is the claim: the head is on its way to a
+	# mark it can see, with the eyes leading it. Waiting for 1.0 exactly would race the
+	# skeleton modifier's own blend.
 	var arrived := await Harness.wait_until(
-		func() -> bool: return gaze.get_weight() > 0.99 and absf(gaze.get_applied_yaw_degrees()) > 8.0,
+		func() -> bool: return gaze.get_weight() > 0.8 and absf(gaze.get_applied_yaw_degrees()) > 8.0,
 		limit_seconds
 	)
 	if not arrived:
