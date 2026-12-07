@@ -753,8 +753,10 @@ func _head_screen_box(camera: Camera3D, head: Vector3) -> Rect2i:
 	)
 
 
-## One flat grey StandardMaterial3D over every mesh, outline passes cleared; returns
-## what has to be put back (the look itself lives in surface overrides, untouched).
+## One flat grey StandardMaterial3D over every mesh, overlay (outline pass) cleared;
+## returns what has to be put back. Surface overrides are the level that renders -
+## material_override alone changed nothing against the look applier's paint - and
+## Godot 4 has no material_next_pass to clear.
 func _grey_on(subject: Node3D) -> Array:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(0.62, 0.62, 0.62)
@@ -773,10 +775,9 @@ func _grey_on(subject: Node3D) -> Array:
 			# Both levels: the look applier paints through surface overrides, so a
 			# grey frame has to beat them wherever the renderer reads them from.
 			mesh.set_surface_override_material(surface, material)
-		saved.append([mesh, mesh.material_override, mesh.material_overlay, mesh.material_next_pass, surfaces])
+		saved.append([mesh, mesh.material_override, mesh.material_overlay, surfaces])
 		mesh.material_override = material
 		mesh.material_overlay = null
-		mesh.material_next_pass = null
 	_note("grey: %d mesh(es) under %s overridden" % [meshes, subject.name])
 	if meshes == 0:
 		_failures.append("Grey frame found no MeshInstance3D under %s." % subject.name)
@@ -788,12 +789,11 @@ func _grey_off(saved: Array) -> void:
 		var mesh := entry[0] as MeshInstance3D
 		if not is_instance_valid(mesh):
 			continue
-		var surfaces: Array = entry[4]
+		var surfaces: Array = entry[3]
 		for surface in surfaces.size():
 			mesh.set_surface_override_material(surface, surfaces[surface])
 		mesh.material_override = entry[1]
 		mesh.material_overlay = entry[2]
-		mesh.material_next_pass = entry[3]
 
 
 func _frame_cp_front(variant: String) -> Image:
