@@ -39,7 +39,7 @@ const DIFFICULTY := 8
 const REPEAT_TEXT := "The boxes are stamped. The names have not been entered."
 const TIMEOUT_SECONDS := 240.0
 
-var _failures: Array[String] = []
+var _check := Harness.Checker.new()
 var _state: Node = null
 var _narrative: Node = null
 var _dialogue: DialogueController = null
@@ -81,16 +81,16 @@ func _run() -> void:
 		return
 	_catalog = JournalCatalog.build(dialogue_library, inspections_library)
 	for problem: String in _catalog.problems():
-		_failures.append("catalog: %s" % problem)
+		_check.fail("catalog: %s" % problem)
 
 	var check_content := _check_content()
 	if check_content.is_empty():
-		Harness.finish(self, _failures, "")
+		Harness.finish(self, _check.failures, "")
 		return
 
 	await _boot()
 	if _dialogue == null:
-		Harness.finish(self, _failures, "")
+		Harness.finish(self, _check.failures, "")
 		return
 
 	var resolver := CheckResolver.new()
@@ -99,30 +99,30 @@ func _run() -> void:
 
 	# 1. Baseline: no office look yet, so the modifier table contributes nothing.
 	_stage("1. baseline roll")
-	_expect(not bool(_state.get_flag(SEEN_FLAG, false)),
+	_check.expect(not bool(_state.get_flag(SEEN_FLAG, false)),
 		"A: the session did not start without the office look.")
 	var modifier_before := CheckResolver.modifier_for(
 		(check_content["check"] as Dictionary).get("modifiers", []), flag_lookup
 	)
-	_expect(modifier_before == 0,
+	_check.expect(modifier_before == 0,
 		"A: the modifier table already counted an unset flag (%d)." % modifier_before)
 	var baseline := resolver.roll(ABILITY, ability_value, DIFFICULTY, 0, CHECK_KEY)
 
 	# 2. The look, once, through the controller the player actually uses.
 	_stage("2. the office look")
 	var first_text := await _read_inspection(OFFICE_INSPECTION)
-	_expect(bool(_state.get_flag(SEEN_FLAG, false)),
+	_check.expect(bool(_state.get_flag(SEEN_FLAG, false)),
 		"B: the look did not set %s." % SEEN_FLAG)
-	_expect(_entry_count(OFFICE_ENTRY) == 1,
+	_check.expect(_entry_count(OFFICE_ENTRY) == 1,
 		"B: the look recorded %d entries, not one." % _entry_count(OFFICE_ENTRY))
-	_expect(first_text == String(_office_text()),
+	_check.expect(first_text == String(_office_text()),
 		"B: the first look is not the authored observation: '%s'." % first_text)
-	_expect(_comparison_rows().is_empty(),
+	_check.expect(_comparison_rows().is_empty(),
 		"B: the duty_sheets pair appeared with only one side known.")
 	var repeat_text := await _read_inspection(OFFICE_INSPECTION)
-	_expect(_entry_count(OFFICE_ENTRY) == 1,
+	_check.expect(_entry_count(OFFICE_ENTRY) == 1,
 		"B: the repeat look recorded the entry again (%d)." % _entry_count(OFFICE_ENTRY))
-	_expect(repeat_text == REPEAT_TEXT,
+	_check.expect(repeat_text == REPEAT_TEXT,
 		"B: the second look is not the authored repeat: '%s'." % repeat_text)
 
 	# 3. Prepared: the same key is +1, and the authored success effects land.
@@ -130,18 +130,18 @@ func _run() -> void:
 	var modifier_after := CheckResolver.modifier_for(
 		(check_content["check"] as Dictionary).get("modifiers", []), flag_lookup
 	)
-	_expect(modifier_after == 1,
+	_check.expect(modifier_after == 1,
 		"C: the office look is not worth +1 (%d)." % modifier_after)
 	var prepared := resolver.roll(ABILITY, ability_value, DIFFICULTY, modifier_after, CHECK_KEY)
-	_expect(int(prepared["die"]) == int(baseline["die"]),
+	_check.expect(int(prepared["die"]) == int(baseline["die"]),
 		"C: the fixed key rolled a different die (%s vs %s)."
 		% [str(prepared["die"]), str(baseline["die"])])
-	_expect(int(prepared["total"]) == int(baseline["total"]) + 1,
+	_check.expect(int(prepared["total"]) == int(baseline["total"]) + 1,
 		"C: the prepared roll is not exactly +1 (%s vs %s)."
 		% [str(prepared["total"]), str(baseline["total"])])
 
 	var effects: Array = (check_content["ok"] as Dictionary).get("effects", [])
-	_expect(effects.size() == 3
+	_check.expect(effects.size() == 3
 		and String((effects[0] as Dictionary).get("flag", "")) == "playground_rota_read"
 		and String((effects[1] as Dictionary).get("flag", "")) == "playground_checked"
 		and String((effects[2] as Dictionary).get("entry_id", "")) == String(ROTA_ENTRY),
@@ -162,12 +162,12 @@ func _run() -> void:
 				StringName(String(effect.get("speaker", "protagonist"))),
 				String(effect.get("text", ""))
 			)
-	_expect(bool(_state.get_flag(&"playground_rota_read", false)),
+	_check.expect(bool(_state.get_flag(&"playground_rota_read", false)),
 		"C: the success flag did not land.")
-	_expect(_entry_count(ROTA_ENTRY) == 1,
+	_check.expect(_entry_count(ROTA_ENTRY) == 1,
 		"C: the success record did not land (%d)." % _entry_count(ROTA_ENTRY))
 	var rows := _comparison_rows()
-	_expect(rows.size() == 2
+	_check.expect(rows.size() == 2
 		and rows[0] == OFFICE_ENTRY and rows[1] == ROTA_ENTRY,
 		"C: the duty_sheets pair did not appear in the authored order: %s" % str(rows))
 
@@ -178,9 +178,9 @@ func _run() -> void:
 	var recorded: Variant = _state.get_flag(
 		StoryFlags.check_record_flag(CHECK_CONV, CHECK_NODE), null
 	)
-	_expect(recorded is Dictionary, "D: the result was not recorded as a dictionary.")
+	_check.expect(recorded is Dictionary, "D: the result was not recorded as a dictionary.")
 	var replayed := CheckResolver.reuse(recorded as Dictionary)
-	_expect(bool(replayed.get("reused", false))
+	_check.expect(bool(replayed.get("reused", false))
 		and int(replayed["total"]) == int(prepared["total"]),
 		"D: the record does not replay the original result.")
 	# Clearing the modifier flag later must not re-price a past attempt.
@@ -188,9 +188,9 @@ func _run() -> void:
 	var modifier_now := CheckResolver.modifier_for(
 		(check_content["check"] as Dictionary).get("modifiers", []), flag_lookup
 	)
-	_expect(modifier_now == 0, "D: clearing the flag did not drop the modifier.")
+	_check.expect(modifier_now == 0, "D: clearing the flag did not drop the modifier.")
 	var replayed_after_clear := CheckResolver.reuse(recorded as Dictionary)
-	_expect(int(replayed_after_clear["total"]) == int(prepared["total"]),
+	_check.expect(int(replayed_after_clear["total"]) == int(prepared["total"]),
 		"D: a past attempt was re-priced after the flag changed (%s vs %s)."
 		% [str(replayed_after_clear["total"]), str(prepared["total"])])
 
@@ -200,7 +200,7 @@ func _run() -> void:
 	var encoded: Dictionary = payload
 	# The payload holds encoded values (`{t, v}`), not raw ones.
 	var seen_raw: Variant = encoded.get(String(SEEN_FLAG), null)
-	_expect(
+	_check.expect(
 		seen_raw == null
 		or (seen_raw is Dictionary and not bool((seen_raw as Dictionary).get("v", false))),
 		"E: the cleared office flag is still true in the payload."
@@ -208,56 +208,56 @@ func _run() -> void:
 	_state.set_flag(SEEN_FLAG, true)
 	payload = SaveCodec.encode_flags(_state.get_snapshot())
 	var entries_snapshot: Dictionary = _narrative.to_snapshot()
-	_expect(_entry_count(OFFICE_ENTRY) == 1 and _entry_count(ROTA_ENTRY) == 1,
+	_check.expect(_entry_count(OFFICE_ENTRY) == 1 and _entry_count(ROTA_ENTRY) == 1,
 		"E: the snapshot runs do not hold both entries.")
 	_state.clear()
 	_narrative.clear()
-	_expect(_comparison_rows().is_empty(),
+	_check.expect(_comparison_rows().is_empty(),
 		"E: the comparison survived a cleared log.")
 	var decoded := SaveCodec.decode_flags(payload)
-	_expect(bool(decoded.get("ok", false)),
+	_check.expect(bool(decoded.get("ok", false)),
 		"E: the flag payload did not decode: %s" % String(decoded.get("reason", "")))
 	if bool(decoded.get("ok", false)):
 		# The production load path: one replace, through the same migration the
 		# save manager applies.
 		_state.replace_snapshot(decoded["flags"])
 	_narrative.restore_snapshot(entries_snapshot)
-	_expect(bool(_state.get_flag(SEEN_FLAG, false)),
+	_check.expect(bool(_state.get_flag(SEEN_FLAG, false)),
 		"E: the office look did not come back from the payload.")
-	_expect(bool(_state.get_flag(&"playground_rota_read", false)),
+	_check.expect(bool(_state.get_flag(&"playground_rota_read", false)),
 		"E: the success flag did not come back from the payload.")
-	_expect(_entry_count(OFFICE_ENTRY) == 1 and _entry_count(ROTA_ENTRY) == 1,
+	_check.expect(_entry_count(OFFICE_ENTRY) == 1 and _entry_count(ROTA_ENTRY) == 1,
 		"E: the entries did not come back from the payload.")
 	var rows_again := _comparison_rows()
-	_expect(rows_again.size() == 2 and rows_again[0] == OFFICE_ENTRY
+	_check.expect(rows_again.size() == 2 and rows_again[0] == OFFICE_ENTRY
 		and rows_again[1] == ROTA_ENTRY,
 		"E: the duty_sheets pair is not visible after a restore: %s" % str(rows_again))
 	var modifier_restored := CheckResolver.modifier_for(
 		(check_content["check"] as Dictionary).get("modifiers", []), flag_lookup
 	)
-	_expect(modifier_restored == 1, "E: the restored modifier is not +1.")
+	_check.expect(modifier_restored == 1, "E: the restored modifier is not +1.")
 	var recorded_restored: Variant = _state.get_flag(
 		StoryFlags.check_record_flag(CHECK_CONV, CHECK_NODE), null
 	)
-	_expect(recorded_restored is Dictionary
+	_check.expect(recorded_restored is Dictionary
 		and int((recorded_restored as Dictionary).get("total", 0)) == int(prepared["total"]),
 		"E: the recorded attempt did not come back from the payload.")
 	var prepared_again := resolver.roll(
 		ABILITY, _abilities.get_value(ABILITY), DIFFICULTY, modifier_restored, CHECK_KEY
 	)
-	_expect(int(prepared_again["die"]) == int(prepared["die"])
+	_check.expect(int(prepared_again["die"]) == int(prepared["die"])
 		and int(prepared_again["total"]) == int(prepared["total"]),
 		"E: the restored roll disagrees with the recorded one (%s vs %s)."
 		% [str(prepared_again["total"]), str(prepared["total"])])
 	# The record flag was in the payload too: an attempt cannot be re-rolled by
 	# restoring, which is the same guarantee save_roundtrip checks for the seed.
-	_expect(payload.has(String(StoryFlags.check_record_flag(CHECK_CONV, CHECK_NODE))),
+	_check.expect(payload.has(String(StoryFlags.check_record_flag(CHECK_CONV, CHECK_NODE))),
 		"E: the recorded attempt is missing from the flag payload.")
 
-	if _failures.is_empty():
-		Harness.finish(self, [], "the duty-sheet loop held from look to restore.")
+	if _check.failures.is_empty():
+		Harness.finish(self, _check.failures, "the duty-sheet loop held from look to restore.")
 	else:
-		Harness.finish(self, _failures, "")
+		Harness.finish(self, _check.failures, "")
 
 
 # --- content ---------------------------------------------------------------------------------
@@ -268,16 +268,16 @@ func _check_content() -> Dictionary:
 	var text := FileAccess.get_file_as_string(PLAYGROUND_JSON)
 	var data: Variant = JSON.parse_string(text)
 	if not (data is Dictionary):
-		_failures.append("content: playground.json did not parse.")
+		_check.fail("content: playground.json did not parse.")
 		return {}
 	var conversations: Dictionary = (data as Dictionary).get("conversations", {})
 	var shed: Variant = conversations.get(String(CHECK_CONV), null)
 	if not (shed is Dictionary):
-		_failures.append("content: conversation pg_shed is missing.")
+		_check.fail("content: conversation pg_shed is missing.")
 		return {}
 	var node_list: Variant = (shed as Dictionary).get("nodes", null)
 	if not (node_list is Array):
-		_failures.append("content: pg_shed carries no node list.")
+		_check.fail("content: pg_shed carries no node list.")
 		return {}
 	var check_node: Variant = null
 	var ok_node: Variant = null
@@ -290,17 +290,17 @@ func _check_content() -> Dictionary:
 		elif node_id == "ps_ledger_ok":
 			ok_node = entry
 	if not (check_node is Dictionary) or not (ok_node is Dictionary):
-		_failures.append("content: ps_ledger_check / ps_ledger_ok nodes are missing.")
+		_check.fail("content: ps_ledger_check / ps_ledger_ok nodes are missing.")
 		return {}
 	var check: Variant = (check_node as Dictionary).get("check", null)
 	if not (check is Dictionary):
-		_failures.append("content: ps_ledger_check carries no check block.")
+		_check.fail("content: ps_ledger_check carries no check block.")
 		return {}
 	if int((check as Dictionary).get("difficulty", 0)) != DIFFICULTY:
-		_failures.append("content: the difficulty is no longer 8.")
+		_check.fail("content: the difficulty is no longer 8.")
 		return {}
 	if String((check as Dictionary).get("ability", "")) != String(ABILITY):
-		_failures.append("content: the ability is no longer scrutiny.")
+		_check.fail("content: the ability is no longer scrutiny.")
 		return {}
 	var inspection_text := FileAccess.get_file_as_string(INSPECTION_JSON)
 	var inspection_data: Variant = JSON.parse_string(inspection_text)
@@ -310,7 +310,7 @@ func _check_content() -> Dictionary:
 				((inspection_data as Dictionary)[String(OFFICE_INSPECTION)] as Dictionary
 				).get("repeat_text", "")
 			) != REPEAT_TEXT:
-		_failures.append("content: the office repeat line changed.")
+		_check.fail("content: the office repeat line changed.")
 		return {}
 	return {"check": check, "ok": ok_node}
 
@@ -321,7 +321,7 @@ func _check_content() -> Dictionary:
 func _boot() -> void:
 	var packed: PackedScene = load(MAIN_SCENE)
 	if packed == null:
-		_failures.append("boot: main.tscn could not be loaded.")
+		_check.fail("boot: main.tscn could not be loaded.")
 		return
 	_main = packed.instantiate()
 	var sequence := _main.get_node_or_null(^"OpeningSequence")
@@ -332,13 +332,13 @@ func _boot() -> void:
 	await _frames(3)
 	_dialogue = _main.get_node_or_null(^"DialogueController") as DialogueController
 	if _dialogue == null:
-		_failures.append("boot: DialogueController not found.")
+		_check.fail("boot: DialogueController not found.")
 		return
 	if sequence != null:
 		sequence.call("allow_player_control")
 	_panel = _dialogue.get_node_or_null(_dialogue.panel_path) as DialoguePanel
 	if _panel == null:
-		_failures.append("boot: DialoguePanel not found at %s." % str(_dialogue.panel_path))
+		_check.fail("boot: DialoguePanel not found at %s." % str(_dialogue.panel_path))
 		_dialogue = null
 
 
@@ -348,7 +348,7 @@ func _boot() -> void:
 func _read_inspection(inspection_id: StringName) -> String:
 	_panel.set_reveal_speed(0.0)
 	if not _dialogue.present_inspection(inspection_id):
-		_failures.append("look: %s could not be presented." % inspection_id)
+		_check.fail("look: %s could not be presented." % inspection_id)
 		return ""
 	await _frames(2)
 	var first_text := String(_dialogue.get_current_line().get("text", ""))
@@ -398,8 +398,3 @@ func _stage(label: String) -> void:
 func _frames(count: int) -> void:
 	for _index in count:
 		await process_frame
-
-
-func _expect(condition: bool, message: String) -> void:
-	if not condition:
-		_failures.append(message)
