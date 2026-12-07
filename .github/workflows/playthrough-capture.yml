@@ -227,28 +227,9 @@ jobs:
           echo "--- exit ${code}"
           # Annotation text has `%` escaped (the runner drops undecodable commands).
           escape () { local text="$1"; text="${text//\%/%25}"; printf '%s' "${text}"; }
-          # One annotation per frame: an annotation body is capped at 4096
-          # characters by the runner, so the preview is resized to 400x225 and
-          # sent whole - the readable copies go into the step summary below,
-          # which has a 1 MiB budget instead.
-          grep -E "^DUTYJPEG " "${log}.raw" | head -n 6 | while read -r _ name data; do
-            echo "::notice title=duty view ${name}::${data}"
-          done
-          {
-            echo "### Duty-sheet loop frames"
-            echo ""
-            echo "Base64 JPEG previews (400x225), one block per frame:"
-            grep -E "^DUTYJPEG " "${log}.raw" | head -n 6 | while read -r _ name data; do
-              echo ""
-              echo "**${name}**"
-              echo '```'
-              echo "${data}"
-              echo '```'
-            done
-          } >> "$GITHUB_STEP_SUMMARY"
-          # And the same lines in the job log, as a second channel for anyone
-          # reading the raw log of a public run.
-          grep -E "^DUTYJPEG " "${log}.raw" | head -n 6 | cut -c1-120
+          # The previews travel through the verify job's relay steps below:
+          # an annotation body is capped at 4096 characters, a step at 10
+          # notices and a job at 50, so this job only writes the frames.
           rm -f "${log}.raw"
           {
             echo "### Duty-sheet loop views"
@@ -891,6 +872,118 @@ jobs:
           find "${EVIDENCE}" -maxdepth 3 -mindepth 1 -print 2>/dev/null | sort | head -n 60 || true
           echo "end of staged evidence"
           exit 0
+
+      # The duty-sheet frames (#382) reach a reader through this job's own
+      # annotation budget: 6 previews split into <=4000-character parts, at most
+      # 10 notices per step and 48 parts for the job (GitHub keeps 50 per job).
+      # `title` carries `duty view <name> part <i>/<n>`; parts are reassembled
+      # the same way tools/dialogue_evidence_relay.py fetch does for #186.
+      - name: Relay duty-sheet frames (parts 1-10)
+        shell: bash
+        env:
+          EVIDENCE: ${{ runner.temp }}/evidence
+          PART_FROM: 1
+          PART_TO: 10
+        run: |
+          set -uo pipefail
+          python3 - <<'PY' > "${RUNNER_TEMP}/duty_queue.txt"
+          import base64, pathlib, os
+          root = pathlib.Path(os.environ["EVIDENCE"]) / "duty-views" / "preview"
+          files = sorted(root.glob("*.jpg")) if root.is_dir() else []
+          for f in files:
+              data = base64.b64encode(f.read_bytes()).decode()
+              n = (len(data) + 3999) // 4000
+              for i in range(n):
+                  print(f"{f.stem} {i+1}/{n} {data[i*4000:(i+1)*4000]}")
+          PY
+          count=$(wc -l < "${RUNNER_TEMP}/duty_queue.txt")
+          echo "duty relay queue: ${count} part(s)"
+          awk -v from="${PART_FROM}" -v to="${PART_TO}" 'NR>=from && NR<=to {print "::notice title=duty view " $1 " part " $2 "::" $3}' \
+            "${RUNNER_TEMP}/duty_queue.txt"
+
+      - name: Relay duty-sheet frames (parts 11-20)
+        shell: bash
+        env:
+          EVIDENCE: ${{ runner.temp }}/evidence
+          PART_FROM: 11
+          PART_TO: 20
+        run: |
+          set -uo pipefail
+          python3 - <<'PY' > "${RUNNER_TEMP}/duty_queue.txt"
+          import base64, pathlib, os
+          root = pathlib.Path(os.environ["EVIDENCE"]) / "duty-views" / "preview"
+          files = sorted(root.glob("*.jpg")) if root.is_dir() else []
+          for f in files:
+              data = base64.b64encode(f.read_bytes()).decode()
+              n = (len(data) + 3999) // 4000
+              for i in range(n):
+                  print(f"{f.stem} {i+1}/{n} {data[i*4000:(i+1)*4000]}")
+          PY
+          awk -v from="${PART_FROM}" -v to="${PART_TO}" 'NR>=from && NR<=to {print "::notice title=duty view " $1 " part " $2 "::" $3}' \
+            "${RUNNER_TEMP}/duty_queue.txt"
+
+      - name: Relay duty-sheet frames (parts 21-30)
+        shell: bash
+        env:
+          EVIDENCE: ${{ runner.temp }}/evidence
+          PART_FROM: 21
+          PART_TO: 30
+        run: |
+          set -uo pipefail
+          python3 - <<'PY' > "${RUNNER_TEMP}/duty_queue.txt"
+          import base64, pathlib, os
+          root = pathlib.Path(os.environ["EVIDENCE"]) / "duty-views" / "preview"
+          files = sorted(root.glob("*.jpg")) if root.is_dir() else []
+          for f in files:
+              data = base64.b64encode(f.read_bytes()).decode()
+              n = (len(data) + 3999) // 4000
+              for i in range(n):
+                  print(f"{f.stem} {i+1}/{n} {data[i*4000:(i+1)*4000]}")
+          PY
+          awk -v from="${PART_FROM}" -v to="${PART_TO}" 'NR>=from && NR<=to {print "::notice title=duty view " $1 " part " $2 "::" $3}' \
+            "${RUNNER_TEMP}/duty_queue.txt"
+
+      - name: Relay duty-sheet frames (parts 31-40)
+        shell: bash
+        env:
+          EVIDENCE: ${{ runner.temp }}/evidence
+          PART_FROM: 31
+          PART_TO: 40
+        run: |
+          set -uo pipefail
+          python3 - <<'PY' > "${RUNNER_TEMP}/duty_queue.txt"
+          import base64, pathlib, os
+          root = pathlib.Path(os.environ["EVIDENCE"]) / "duty-views" / "preview"
+          files = sorted(root.glob("*.jpg")) if root.is_dir() else []
+          for f in files:
+              data = base64.b64encode(f.read_bytes()).decode()
+              n = (len(data) + 3999) // 4000
+              for i in range(n):
+                  print(f"{f.stem} {i+1}/{n} {data[i*4000:(i+1)*4000]}")
+          PY
+          awk -v from="${PART_FROM}" -v to="${PART_TO}" 'NR>=from && NR<=to {print "::notice title=duty view " $1 " part " $2 "::" $3}' \
+            "${RUNNER_TEMP}/duty_queue.txt"
+
+      - name: Relay duty-sheet frames (parts 41-48)
+        shell: bash
+        env:
+          EVIDENCE: ${{ runner.temp }}/evidence
+          PART_FROM: 41
+          PART_TO: 48
+        run: |
+          set -uo pipefail
+          python3 - <<'PY' > "${RUNNER_TEMP}/duty_queue.txt"
+          import base64, pathlib, os
+          root = pathlib.Path(os.environ["EVIDENCE"]) / "duty-views" / "preview"
+          files = sorted(root.glob("*.jpg")) if root.is_dir() else []
+          for f in files:
+              data = base64.b64encode(f.read_bytes()).decode()
+              n = (len(data) + 3999) // 4000
+              for i in range(n):
+                  print(f"{f.stem} {i+1}/{n} {data[i*4000:(i+1)*4000]}")
+          PY
+          awk -v from="${PART_FROM}" -v to="${PART_TO}" 'NR>=from && NR<=to {print "::notice title=duty view " $1 " part " $2 "::" $3}' \
+            "${RUNNER_TEMP}/duty_queue.txt"
 
       - name: Verify the structure and the logs
         uses: ./.github/actions/evidence-check
