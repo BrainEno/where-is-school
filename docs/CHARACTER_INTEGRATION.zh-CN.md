@@ -361,3 +361,44 @@ B 的年龄特征及原表情偏移仍在。主角只收 `walk` 的上臂和前�
 抽样时的活动三角面。`refinement-protagonist` 使用两版实际的 GLB、外观与动作 profile，在同一教室、
 同焦距同裁幅下拍摄步行周期的 0%、24%、55%、76%。定格不等于连贯试玩；棚拍不是游戏视口，
 也不等于所有者验收。
+
+## 13. Issue #384 特写证据：先结构，再材质，再运动
+
+**范围。** 本轮不新增角色美术。这里固定"怎么拍、怎么判"一张角色特写，把"看着粗糙/够精细"
+变成可复现的检查规格，而不是远景截图、材质换色或小图放大。剧情、对白、2D 立绘与既有 Look 均未改动。
+
+**组与帧**（`tests/capture_character_integration.gd`）：
+
+| 组 | 帧 | 回答什么 |
+|---|---|---|
+| `closeup_p`、`closeup_q` | `cp_front`、`cp_front_shade`、`cp_front_backlit`、`cp_tq_left`、`cp_tq_right`、`cp_side`、`cp_back`、`cp_grey_front`、`cp_gameplay`、`cp_blink`、`cp_states` | 正面、左右三分之二侧面、正侧面，教室自有顺光与阴影、逆光，平灰灰模（无描边、无颜料噪声），一张未修饰的原生游戏镜头，以及眨眼与定向表情在 0 / 0.5 / 1 三个权重下的形变条 |
+| `motion_spec_p`、`motion_spec_q` | `ms_blink`、`ms_states`、`ms_run` | 同样的权重条，以及动态特写：idle 剪辑播放、经 `NpcGaze` 的转头与收回、经 `CharacterLookApplier.set_face_state()` 的 `friendly`→`listening` 表情转换，和绕头转动 |
+| `compare_p`、`compare_q` | 正面、三分之二、灰模、两条权重条与运动静帧 | 下方双会话几何对照 |
+
+**每帧记录的元数据**（`ARTNOTE`）：`CAPTURE_SHA`/`CAPTURE_BASE`、引擎字符串、渲染方法与驱动、
+视口、各源 GLB 与已发布 `CharacterLook` 的 md5、相机（FOV 45°、解算距离、站位、朝向、绕角）、
+实测头高像素与姿态/光照条件。帧为 1920×1080 原生尺寸、特写尺度（头高约 600 ± 60 px，头骨顶
+`+0.12 m`、下巴 `-0.09 m`），按该尺寸发布，不裁小再放大。**600 px 取景尺度、角度集与灰模定义
+仍属提案**，待所有者冻结。
+
+**形变帧只走游戏自有通道**：眼睑用 `_set_blink()`，剧情表情用 `set_face_state()`，不从捕获脚本
+直接写 blend shape。满权重必须真的改变绘制像素（同像素即 `RESULT: FAILURE`），否则"脸不能动"
+不能冒充证据。拍形变条时关闭网格自身更新（`set_process(false)`）：这是混合检查，不是运动证据。
+
+**结构→材质→运动。** `cp_grey_front` 与对照中的灰模回答结构；彩绘帧回答材质；`ms_*` 与实跑录像
+回答运动。像素检查通过不等于艺术合格，画面由所有者人工确认。
+
+**双会话几何对照**（`tools/capture_character_geometry.sh`，`character-integration-capture.yml`
+的 `compare-protagonist`、`compare-q`）：一个真实引擎会话用 PR 基线的 GLB、Look 与动作 profile，
+另一个全新会话用本 head 的，同为 1920×1080、同一场景/相机/着色器/姿态代码。产物
+`geometry_comparison_<group>.json` 记录每个输入的 sha256，主张几何变更必须两项不同；只换 Look
+不算几何对照。Q 过去没有基线腿，现在补上。
+
+**运行录像**（`closeup-run-capture.yml`）：`ms_run` 通过 Godot movie maker（`--write-movie`、
+`--fixed-fps 24`）固定步长录制，工作流拒绝 15–30 s（360–720 帧）以外的长度并编码；原尺寸 PNG
+与原始日志留在 artifact。该录像是真实引擎运行，不是 CPU 渲染或棚拍。
+
+**本轮状态。** 已实现并在 CI 实跑；画面是给所有者的提案，不是美术验收。接触表位于
+`docs/screenshots/character_integration/`，只作为产物，不回写 Git。几何变更必须真实更换模型、
+重新导入并记录输入；本文不主张任何 GLB 里不存在的几何变化。
+

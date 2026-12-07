@@ -1,0 +1,202 @@
+name: Close-up run capture
+
+# Issue #384's motion evidence: a 15-30 s recording of a *moving* close-up, plus the
+# deformation strip at the 0 / 0.5 / 1 weights. `tests/capture_character_integration.gd`
+# stages the head in the production classroom, holds a real 45 degree camera at the
+# close-up scale, and then plays the scene: the idle clip, a look away and back through
+# the game's own `NpcGaze`, a friendly-to-listening change through
+# `CharacterLookApplier.set_face_state`, and a camera turn round the head.
+#
+# Same recording pipeline as `face-closeup-capture.yml`: Godot's movie maker renders a
+# PNG sequence at a fixed step, so the run is frame-for-frame reproducible and the
+# frames themselves are the proof the recording happened; the workflow's duration check
+# is the issue's 15-30 s window. Full-size PNG stills and the log go into the artifact,
+# the encoded video and the weight strips into `evidence/`.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tests/capture_character_integration.gd"
+      - ".github/workflows/closeup-run-capture.yml"
+      - "scripts/actors/**"
+      - "assets/characters/protagonist/**"
+      - "assets/characters/q/**"
+      - "assets/models/protagonist/**"
+      - "assets/models/q/**"
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Run (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: p, group: motion_spec_p }
+          - { name: q, group: motion_spec_q }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: ./.github/actions/setup-godot
+
+      - name: Import project
+        shell: bash
+        run: |-
+          set -uo pipefail
+          # As in Godot CI, the first import may report the theme/font bootstrap error;
+          # keep its status, audit every import destination, then compile the imported
+          # editor once. Never hide a crash or replace the original log.
+          import_code=0
+          godot --headless --path . --import > import-1.log 2>&1 || import_code=$?
+          echo "Initial import exit=${import_code}"
+          grep -E "ERROR:|WARNING:|SCRIPT ERROR" import-1.log | head -n 20 || true
+          if [ "${import_code}" -ge 128 ]; then
+            echo "::error title=initial import crashed::exit ${import_code}; inspect import-1.log"
+            exit 1
+          fi
+          missing=0
+          while IFS= read -r sidecar; do
+            while IFS= read -r dest; do
+              if [ -n "${dest}" ] && [ ! -f "${dest#res://}" ]; then
+                echo "MISSING ${dest} (declared by ${sidecar})"
+                missing=1
+              fi
+            done < <(grep -o 'res://\.godot/imported/[^"]*' "${sidecar}" | sort -u)
+          done < <(find . -name '*.import' -not -path './.godot/*' | sort)
+          if [ "${missing}" -ne 0 ]; then
+            echo "::error title=import audit failed::a committed import destination is missing"
+            exit 1
+          fi
+          godot --headless --editor --path . --quit > import-2.log 2>&1
+          code=$?
+          if [ "${code}" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error" import-2.log; then
+            summary=$(grep -E "SCRIPT ERROR|Parse Error|ERROR:" import-2.log | head -n 10 | tr '\n' '|' | cut -c1-1500)
+            echo "::error title=import failed (exit ${code})::${summary:-no summary}"
+            exit 1
+          fi
+
+      - name: Transcoding tools
+        shell: bash
+        run: |-
+          if command -v ffmpeg > /dev/null 2>&1; then
+            ffmpeg -version | head -n 1
+            exit 0
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+          ffmpeg -version | head -n 1 || true
+
+      - name: Record the run and the weight strips
+        shell: bash
+        env:
+          CAPTURE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CAPTURE_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |-
+          set +e -uo pipefail
+          mkdir -p build/closeup_run docs/screenshots/character_integration
+          # One staged still pass first: the weight strips (ms_blink, ms_states) and
+          # the artifact PNGs, with the script's own assertions judging the run.
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" \
+            godot --path . --resolution 1920x1080 --rendering-driver opengl3 \
+            --script res://tests/capture_character_integration.gd -- \
+            --group=${{ matrix.group }} --variants=after \
+            --frames=ms_blink,ms_states --freeze-pose > stills.log 2>&1
+          stills_code=$?
+          grep -E "^ARTNOTE: |^CHARACTER_INTEGRATION|SCRIPT ERROR|ERROR:|SHADER ERROR" stills.log | cut -c1-400 | tail -n 80 || true
+          # Then the recording: the movie maker writes one PNG per rendered frame at a
+          # fixed step, and `ms_run` plays the beats at that pace.
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" \
+            godot --path . --resolution 1920x1080 --rendering-driver opengl3 \
+            --audio-driver Dummy --write-movie build/closeup_run/frame.png --fixed-fps 24 \
+            --script res://tests/capture_character_integration.gd -- \
+            --group=${{ matrix.group }} --variants=after --frames=ms_run > record.log 2>&1
+          record_code=$?
+          grep -E "^ARTNOTE: |^CHARACTER_INTEGRATION|SCRIPT ERROR|ERROR:|Movie" record.log | cut -c1-400 | tail -n 80 || true
+          frames=$(find build/closeup_run -name '*.png' | wc -l)
+          seconds=$(( frames / 24 ))
+          echo "recording: stills exit ${stills_code}, run exit ${record_code}, ${frames} frames (~${seconds}s)"
+          notes=$(grep -hE "^ARTNOTE: " stills.log record.log | sed 's/^ARTNOTE: \[[^]]*\] //' | grep -vE "^(published|sheet|grey) " | tr '\n' '|')
+          echo "::notice title=close-up run ${{ matrix.name }} notes 1::${notes:0:3900}"
+          [ "${#notes}" -gt 3900 ] && echo "::notice title=close-up run ${{ matrix.name }} notes 2::${notes:3900:3900}"
+          failed=0
+          for log in stills.log record.log; do
+            if grep -qE "SCRIPT ERROR|SHADER ERROR|RESULT: FAILURE" "${log}"; then
+              first=$(grep -E "SCRIPT ERROR|SHADER ERROR|FAILURE: " "${log}" | head -n 6 | tr '\n' '|' | cut -c1-1500)
+              echo "::error title=close-up run ${{ matrix.name }} failed in ${log}::${first}"
+              failed=1
+            fi
+          done
+          if ! grep -q "RESULT: SUCCESS" stills.log || ! grep -q "RESULT: SUCCESS" record.log; then
+            echo "::error title=close-up run ${{ matrix.name }} ended without a result::stills exit ${stills_code}, run exit ${record_code}"
+            failed=1
+          fi
+          # The issue's window is 15-30 s; a shorter clip would not cover the beats.
+          if [ "${frames}" -lt 360 ] || [ "${frames}" -gt 720 ]; then
+            echo "::error title=close-up run ${{ matrix.name }} length::${frames} frames at 24 fps is outside 15-30 s"
+            failed=1
+          fi
+          if [ "${failed}" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Encode the run
+        shell: bash
+        run: |-
+          encoded=""
+          : > ffmpeg.log
+          for spec in "libx264:mp4:-preset slow -crf 24" "libvpx-vp9:webm:-b:v 0 -crf 34 -row-mt 1" "mpeg4:mp4:-q:v 4"; do
+            codec=${spec%%:*}
+            rest=${spec#*:}
+            container=${rest%%:*}
+            options=${rest#*:}
+            out="build/closeup_run_${{ matrix.name }}.${container}"
+            mux=()
+            if [ "$container" = mp4 ]; then mux=(-movflags +faststart); fi
+            # shellcheck disable=SC2086
+            if ffmpeg -y -framerate 24 -pattern_type glob -i 'build/closeup_run/*.png' \
+                -c:v "${codec}" ${options} -pix_fmt yuv420p "${mux[@]}" "${out}" >> ffmpeg.log 2>&1 \
+                && [ -s "${out}" ]; then
+              encoded="${out}"
+              echo "::notice title=close-up run ${{ matrix.name }}::encoded with ${codec} ($(stat -c%s "${out}") bytes)"
+              break
+            fi
+            rm -f "${out}"
+          done
+          if [ -z "${encoded}" ]; then
+            ffmpeg -y -framerate 24 -pattern_type glob -i 'build/closeup_run/*.png' \
+              -vf "scale=640:-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" \
+              "build/closeup_run_${{ matrix.name }}.gif" >> ffmpeg.log 2>&1
+            if [ -s "build/closeup_run_${{ matrix.name }}.gif" ]; then
+              encoded="build/closeup_run_${{ matrix.name }}.gif"
+              echo "::warning title=close-up run ${{ matrix.name }}::no video encoder accepted the frames; the run is a GIF"
+            fi
+          fi
+          if [ -z "${encoded}" ]; then
+            echo "::error title=close-up run ${{ matrix.name }}::no encoder accepted the recording"
+            exit 1
+          fi
+          mkdir -p evidence/closeup_run
+          cp "${encoded}" evidence/closeup_run/
+          cp "$(find build/closeup_run -name '*.png' | sort | sed -n '1p')" "evidence/closeup_run/${{ matrix.name }}_first.png"
+          cp "$(find build/closeup_run -name '*.png' | sort | tail -n 1)" "evidence/closeup_run/${{ matrix.name }}_last.png"
+          cp stills.log record.log ffmpeg.log evidence/closeup_run/ 2>/dev/null || true
+          cp docs/screenshots/character_integration/*.png evidence/closeup_run/ 2>/dev/null || true
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 "${encoded}" || true
+
+      - name: Upload run
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: close-up-run-${{ matrix.name }}-${{ github.run_attempt }}
+          path: |
+            evidence/closeup_run/
+            import-*.log
+          if-no-files-found: warn
+          compression-level: 0
