@@ -29,6 +29,7 @@ on:
       - "tests/capture_playthrough.gd"
       - "tests/capture_dialogue_ui.gd"
       - "tests/capture_exit_views.gd"
+      - "tests/capture_duty_sheets_views.gd"
       - ".github/workflows/playthrough-capture.yml"
       - ".github/actions/evidence-check/**"
       - "scenes/**"
@@ -54,6 +55,7 @@ on:
       - "tests/capture_playthrough.gd"
       - "tests/capture_dialogue_ui.gd"
       - "tests/capture_exit_views.gd"
+      - "tests/capture_duty_sheets_views.gd"
       - ".github/workflows/playthrough-capture.yml"
       - ".github/actions/evidence-check/**"
       - "scenes/**"
@@ -595,6 +597,66 @@ jobs:
           fi
           echo "::notice title=exit view frames::$(ls "${frames}" | tr '\n' ' ')"
 
+      - name: Photograph the duty-sheet loop's six views
+        id: duty_views
+        if: always() && steps.import.outcome == 'success'
+        shell: bash
+        run: |
+          # Issue #382: the loop's six states - the office before the look, the shed's
+          # visible check with its +1, the success line, the notebook's Compare pair,
+          # the repeat line on re-entry, and the pair back after a reload. Every frame
+          # is verified from the game's own state inside the script, so a frame without
+          # what its caption claims fails instead of captioning a wish.
+          # See tests/capture_duty_sheets_views.gd. Frames go under duty-views/.
+          set +e -uo pipefail
+          EVIDENCE="${RUNNER_TEMP}/evidence"
+          frames="${EVIDENCE}/duty-views"
+          log="${EVIDENCE}/logs/duty-views.log"
+          mkdir -p "${frames}"
+          DUTY_VIEW_DIR="${frames}" \
+            timeout 300 xvfb-run -a --server-args="-screen 0 1600x900x24" \
+            godot --path . --resolution 1600x900 --rendering-method gl_compatibility \
+            --rendering-driver opengl3 \
+            --script res://tests/capture_duty_sheets_views.gd > "${log}.raw" 2>&1
+          code=$?
+          grep -v "^DUTYJPEG " "${log}.raw" > "${log}"
+          cat "${log}"
+          echo "--- exit ${code}"
+          # Annotation text has `%` escaped (the runner drops undecodable commands).
+          escape () { local text="$1"; text="${text//\%/%25}"; printf '%s' "${text}"; }
+          # One small JPEG per frame as annotations, split into numbered parts like the
+          # exit views: concatenate the parts of one file in order and decode them.
+          budget=30
+          grep -E "^DUTYJPEG " "${log}.raw" | head -n 6 | while read -r _ name data; do
+            parts=$(( (${#data} + 3999) / 4000 ))
+            if [ "${parts}" -gt "${budget}" ]; then
+              echo "skipping ${name}: ${parts} parts, ${budget} annotation(s) left"
+              continue
+            fi
+            for i in $(seq 1 "${parts}"); do
+              echo "::notice title=duty view ${name} part ${i}/${parts}::${data:$(( (i - 1) * 4000 )):4000}"
+            done
+            budget=$(( budget - parts ))
+          done
+          rm -f "${log}.raw"
+          why=$(grep -E "FAILURE: |TEST WATCHDOG|SCRIPT ERROR|Parse Error" "${log}" \
+            | head -n 12 | tr '\n' '|' | cut -c1-3500)
+          if [ -n "${why}" ]; then
+            echo "::error title=duty-sheet view capture failed::$(escape "${why}")"
+            exit 1
+          fi
+          if ! grep -qE "RESULT: " "${log}"; then
+            tail_lines=$(tail -n 8 "${log}" | tr '\n' '|' | cut -c1-1500)
+            echo "::error title=duty-sheet view capture failed::no verdict (exit ${code}) - tail: $(escape "${tail_lines}")"
+            exit 1
+          fi
+          staged=$(find "${frames}" -maxdepth 1 -name 'duty_*.png' | wc -l)
+          if [ "${staged}" -lt 6 ]; then
+            echo "::error title=duty-sheet view capture failed::only ${staged} frame(s) were written"
+            exit 1
+          fi
+          echo "::notice title=duty-sheet view frames::$(ls "${frames}" | tr '\n' ' ')"
+
       - name: Photograph substitute teacher N before, after and on re-entry
         id: n_presence
         if: always() && steps.import.outcome == 'success'
@@ -677,6 +739,7 @@ jobs:
             echo "| editor dock frames | ${EDITOR_CAPTURE_OUTCOME:-unknown} |"
             echo "| outline depth check | ${OUTLINE_OCCLUSION_OUTCOME:-unknown} |"
             echo "| N before / after / re-entry frames | ${N_PRESENCE_OUTCOME:-unknown} |"
+            echo "| duty-sheet loop frames | ${DUTY_VIEWS_OUTCOME:-unknown} |"
             echo ""
             echo "Screenshots: ${SHOT_COUNT:-0} frame file(s) staged in docs/screenshots."
             echo "Log and frames: download \`playthrough-evidence-${GITHUB_RUN_ATTEMPT}\` from this workflow run."
@@ -689,6 +752,7 @@ jobs:
           EDITOR_CAPTURE_OUTCOME: ${{ steps.editor_capture.outcome }}
           OUTLINE_OCCLUSION_OUTCOME: ${{ steps.outline_occlusion.outcome }}
           N_PRESENCE_OUTCOME: ${{ steps.n_presence.outcome }}
+          DUTY_VIEWS_OUTCOME: ${{ steps.duty_views.outcome }}
           SHOT_COUNT: ${{ steps.capture.outputs.shot_count }}
 
       - name: Upload the evidence
