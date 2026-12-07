@@ -833,8 +833,16 @@ func _face_weight_strip(
 		_failures.append("%s: the %s look has no blink shapes to photograph." % [_group, _subject_label()])
 		return null
 	await _solo(subject, SUN_SPOT, -90.0)
-	# A held channel needs a face that is not being animated under it.
+	# A held channel needs a body that is not being animated under it: the idle clip
+	# sways the whole skeleton, and a sway of a few pixels between panels would be
+	# counted as the channel moving. Stop the clip as well as the frame hook, so what
+	# the strip measures is the face and nothing else.
 	subject.set_process(false)
+	var player := subject.get_animation_player()
+	var resume_speed := 1.0
+	if player != null:
+		resume_speed = player.speed_scale
+		player.pause()
 	var head := _head_point(subject)
 	var centre := head + Vector3.UP * ((CLOSEUP_SKULL_TOP - CLOSEUP_CHIN) * 0.5)
 	var frame := await _frame_from(centre + _forward(subject) * _closeup_distance(), centre, CLOSEUP_FOV)
@@ -855,12 +863,28 @@ func _face_weight_strip(
 			changed.append(_changed_share(previous, image, box))
 		previous = image
 		panels.append(_fit(image, Rect2i(Vector2i(160, 0), Vector2i(1920 - 320, 1080)), Vector2i(480, 270)))
+	# The control: back at rest, the same frame again. If the body or the camera crept
+	# while the strip was taken, this pair differs as much as a weight step would and
+	# the numbers above would be measuring the creep, not the face.
+	_hold_face_channel(applier, channel, state, 0.0)
+	await _frames(3)
+	await RenderingServer.frame_post_draw
+	var rest_again: Image = root.get_texture().get_image()
+	var drift := _changed_share(panels[0] as Image, rest_again, box)
+	_note("%s_%s: rest frame drift between the first and last panel %.3f%% of the head box" % [_group, kind, drift * 100.0])
+	if drift > 0.0015:
+		_failures.append(
+			"%s_%s: the body moved %.3f%% between the rest frames - the strip is not a face comparison."
+			% [_group, kind, drift * 100.0]
+		)
 	# One row per channel: rest, half blend, held. The panels are the real frames.
 	var sheet := Image.create(480 * 3 + 16, 270, false, (panels[0] as Image).get_format())
 	sheet.fill(Color(0.04, 0.04, 0.04))
 	for index in panels.size():
 		sheet.blit_rect(panels[index], Rect2i(Vector2i.ZERO, Vector2i(480, 270)), Vector2i(index * 488, 0))
-	_hold_face_channel(applier, channel, state, 0.0)
+	if player != null:
+		player.speed_scale = resume_speed
+		player.play()
 	subject.set_process(true)
 	_drop_camera()
 	var shot_name := "%s_%s__%s" % [_group, kind, variant]
