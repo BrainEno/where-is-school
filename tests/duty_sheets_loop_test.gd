@@ -71,8 +71,17 @@ func _run() -> void:
 	if not _abilities.is_valid():
 		Harness.finish(self, ["abilities: " + _abilities.describe_errors()], "")
 		return
-	_catalog = JournalCatalog.new()
-	_catalog.call("set_state", _state)
+	var dialogue_library := DialogueLibrary.load_all(_abilities)
+	var inspections_library := InspectionLibrary.load_all()
+	if not dialogue_library.is_valid():
+		Harness.finish(self, ["dialogue: " + dialogue_library.describe_errors()], "")
+		return
+	if not inspections_library.is_valid():
+		Harness.finish(self, ["inspections: " + inspections_library.describe_errors()], "")
+		return
+	_catalog = JournalCatalog.build(dialogue_library, inspections_library)
+	for problem: String in _catalog.problems():
+		_failures.append("catalog: %s" % problem)
 
 	var check_content := _check_content()
 	if check_content.is_empty():
@@ -187,12 +196,17 @@ func _run() -> void:
 
 	# 5. Restored: the save codecs carry flags + entries, and the loop rebuilds.
 	_stage("5. the save payload")
-	var payload := SaveCodec.encode_flags(_state.flags)
+	var payload := SaveCodec.encode_flags(_state.get_snapshot())
 	var encoded: Dictionary = payload
-	_expect(not bool(encoded.get(String(SEEN_FLAG), false)),
-		"E: the cleared office flag is still true in the payload.")
+	# The payload holds encoded values (`{t, v}`), not raw ones.
+	var seen_raw: Variant = encoded.get(String(SEEN_FLAG), null)
+	_expect(
+		seen_raw == null
+		or (seen_raw is Dictionary and not bool((seen_raw as Dictionary).get("v", false))),
+		"E: the cleared office flag is still true in the payload."
+	)
 	_state.set_flag(SEEN_FLAG, true)
-	payload = SaveCodec.encode_flags(_state.flags)
+	payload = SaveCodec.encode_flags(_state.get_snapshot())
 	var entries_snapshot: Dictionary = _narrative.to_snapshot()
 	_expect(_entry_count(OFFICE_ENTRY) == 1 and _entry_count(ROTA_ENTRY) == 1,
 		"E: the snapshot runs do not hold both entries.")
@@ -203,8 +217,10 @@ func _run() -> void:
 	var decoded := SaveCodec.decode_flags(payload)
 	_expect(bool(decoded.get("ok", false)),
 		"E: the flag payload did not decode: %s" % String(decoded.get("reason", "")))
-	for key: Variant in (decoded["flags"] as Dictionary).keys():
-		_state.set_flag(StringName(String(key)), (decoded["flags"] as Dictionary)[key])
+	if bool(decoded.get("ok", false)):
+		# The production load path: one replace, through the same migration the
+		# save manager applies.
+		_state.replace_snapshot(decoded["flags"])
 	_narrative.restore_snapshot(entries_snapshot)
 	_expect(bool(_state.get_flag(SEEN_FLAG, false)),
 		"E: the office look did not come back from the payload.")
@@ -259,9 +275,20 @@ func _check_content() -> Dictionary:
 	if not (shed is Dictionary):
 		_failures.append("content: conversation pg_shed is missing.")
 		return {}
-	var nodes: Dictionary = (shed as Dictionary).get("nodes", {})
-	var check_node: Variant = nodes.get(String(CHECK_NODE), null)
-	var ok_node: Variant = nodes.get("ps_ledger_ok", null)
+	var node_list: Variant = (shed as Dictionary).get("nodes", null)
+	if not (node_list is Array):
+		_failures.append("content: pg_shed carries no node list.")
+		return {}
+	var check_node: Variant = null
+	var ok_node: Variant = null
+	for entry: Variant in (node_list as Array):
+		if not (entry is Dictionary):
+			continue
+		var node_id := String((entry as Dictionary).get("id", ""))
+		if node_id == String(CHECK_NODE):
+			check_node = entry
+		elif node_id == "ps_ledger_ok":
+			ok_node = entry
 	if not (check_node is Dictionary) or not (ok_node is Dictionary):
 		_failures.append("content: ps_ledger_check / ps_ledger_ok nodes are missing.")
 		return {}
