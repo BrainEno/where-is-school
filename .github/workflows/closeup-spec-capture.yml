@@ -94,6 +94,11 @@ jobs:
 
       - name: Capture
         shell: bash
+        env:
+          # pull_request's GITHUB_SHA is the synthetic merge commit; record the
+          # head/base SHAs the checkout actually represents.
+          CAPTURE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CAPTURE_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
           set +e -uo pipefail
           mkdir -p docs/screenshots/character_integration

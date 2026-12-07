@@ -300,8 +300,14 @@ func _boot() -> bool:
 ## engine build, the backend, and the md5 of every source GLB and shipped look feeding
 ## these frames.
 func _closeup_context() -> void:
-	var sha := OS.get_environment("GITHUB_SHA")
-	var base := OS.get_environment("GITHUB_BASE_SHA")
+	# pull_request runs stamp GITHUB_SHA with the synthetic merge commit, so the
+	# workflow passes the head/base SHAs it actually checked out explicitly.
+	var sha := OS.get_environment("CAPTURE_SHA")
+	if sha.is_empty():
+		sha = OS.get_environment("GITHUB_SHA")
+	var base := OS.get_environment("CAPTURE_BASE")
+	if base.is_empty():
+		base = OS.get_environment("GITHUB_BASE_SHA")
 	_note(
 		"closeup context: sha=%s base=%s engine=%s renderer=%s driver=%s viewport=%s"
 		% [
@@ -712,6 +718,17 @@ func _closeup_shot(kind: String, variant: String, spot: Vector3, facing: float, 
 	_drop_camera()
 	if grey:
 		_grey_off(saved)
+	# A black frame would still pass the distance solve; publish nothing without
+	# proof something was actually on screen (the preview is the deliverable).
+	var total := 0.0
+	var count := 0
+	for y in range(0, image.get_height(), 16):
+		for x in range(0, image.get_width(), 16):
+			total += image.get_pixel(x, y).get_luminance()
+			count += 1
+	var mean := total / float(maxi(count, 1))
+	if mean < 0.04:
+		_failures.append("%s is black (mean luminance %.3f): nothing reached the frame." % [shot_name, mean])
 	image.save_png("%s/%s.png" % [SHOT_DIR, shot_name])
 	_note(
 		"%s: subject=%s spot=%s facing=%.0f orbit=%.0f fov=%.1f distance=%.3f head_px=%.0f span=skull%+.2f/chin-%.2fm grey=%s engine=%s/%s"
@@ -1161,7 +1178,13 @@ func _sheet(sheet_name: String, panels: Array, columns: int) -> void:
 	var cell: Vector2i = (panels[0] as Image).get_size()
 	var gap := 4
 	var rows := int(ceil(float(panels.size()) / float(columns)))
-	var sheet := Image.create(columns * cell.x + (columns - 1) * gap, rows * cell.y + (rows - 1) * gap, false, Image.FORMAT_RGB8)
+	# blit_rect needs both sides in the same format: the fitted panels are RGB8,
+	# a close-up's native frame is whatever the viewport returns (RGBA8), and a
+	# format mismatch silently leaves the fill colour behind.
+	var sheet := Image.create(
+		columns * cell.x + (columns - 1) * gap, rows * cell.y + (rows - 1) * gap,
+		false, (panels[0] as Image).get_format()
+	)
 	sheet.fill(Color(0.04, 0.04, 0.04))
 	for index in panels.size():
 		var panel: Image = panels[index]
