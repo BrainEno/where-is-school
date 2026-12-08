@@ -22,6 +22,9 @@ on:
   pull_request:
     paths:
       - "tests/capture_character_art.gd"
+      - "tests/head_v2_test.py"
+      - "docs/CHARACTER_VISUAL_REVIEW_PROTOCOL.zh-CN.md"
+      - "art/protagonist_reconstruction_review/O_hair_restore_five_view_comparison.png"
       - ".github/workflows/character-art-capture.yml"
       - "assets/characters/**"
       - "assets/shaders/characters/**"
@@ -139,6 +142,42 @@ jobs:
             echo "::notice title=character art crop ${file} part ${i}/${n}::${data}"
           done
 
+      - name: Write reproducibility manifest
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          root = Path('docs/screenshots/character_art')
+          files = sorted(p for p in root.glob('*.png')) if root.exists() else []
+          models = [
+              Path('assets/models/protagonist/Protagonist_Character.glb'),
+              Path('assets/models/q/new-Q.glb'),
+              Path('assets/models/teacher-n/teacher-n.glb'),
+              Path('assets/models/teacher_b/teacher_b.glb'),
+              Path('assets/models/protagonist/protagonist.glb'),
+              Path('assets/models/classmates/thin_classmate.glb'),
+              Path('assets/models/classmates/gentle_classmate.glb'),
+              Path('assets/models/classmates/court_classmate.glb'),
+              Path('assets/models/classmates/weary_classmate.glb'),
+          ]
+          manifest = {
+              'commit': os.environ['GITHUB_SHA'],
+              'group': '${{ matrix.group }}',
+              'captured_at_utc': datetime.now(timezone.utc).isoformat(),
+              'engine_version': Path('.godot-version').read_text().strip(),
+              'renderer': 'Godot Compatibility (OpenGL3)',
+              'resolution': '1600x900',
+              'offline': False,
+              'camera': 'game scene camera or named fixed capture pose (see capture.log)',
+              'model_sha256': {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in models if p.exists()},
+              'screenshots': [{'path': str(p), 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()} for p in files],
+          }
+          Path('capture-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+          PY
+
       - name: Upload the frames
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -146,6 +185,7 @@ jobs:
           name: character-art-${{ matrix.group }}-${{ github.run_attempt }}
           path: |
             docs/screenshots/character_art/
+            capture-manifest.json
             capture.log
           if-no-files-found: warn
           retention-days: 14
