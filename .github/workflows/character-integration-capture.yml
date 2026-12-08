@@ -91,6 +91,18 @@ jobs:
             group: student
             variants: "baseline,after"
             frames: ""
+          # #384's geometry comparison, extended to Q: two real engine sessions, the
+          # base GLB/look/motion on the left and this head's on the right, at the
+          # close-up scale - front, three-quarter, the grey model, the blink and the
+          # expression strips and the run still. Q had no baseline leg at all before.
+          - name: compare-protagonist
+            group: compare_p
+            variants: ""
+            frames: ""
+          - name: compare-q
+            group: compare_q
+            variants: ""
+            frames: ""
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -99,7 +111,7 @@ jobs:
       - uses: ./.github/actions/setup-godot
 
       - name: Prepare exact character comparison inputs
-        if: startsWith(matrix.name, 'refinement-')
+        if: startsWith(matrix.name, 'refinement-') || startsWith(matrix.name, 'compare-')
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -107,7 +119,14 @@ jobs:
           set -euo pipefail
           git fetch --no-tags --depth=1 origin "${BASE_SHA}"
           mkdir -p "${RUNNER_TEMP}/character-look-baseline"
-          if [ "${{ matrix.group }}" = protagonist ]; then
+          if [ "${{ matrix.group }}" = compare_q ]; then
+            git show "${BASE_SHA}:assets/models/q/new-Q.glb" \
+              > "${RUNNER_TEMP}/character-look-baseline/q.glb"
+            git show "${BASE_SHA}:assets/characters/q/q_look.tres" \
+              > "${RUNNER_TEMP}/character-look-baseline/q.tres"
+            git show "${BASE_SHA}:assets/characters/q/q_motion.tres" \
+              > "${RUNNER_TEMP}/character-look-baseline/q_motion.tres"
+          elif [ "${{ matrix.group }}" = protagonist ] || [ "${{ matrix.group }}" = compare_p ]; then
             git show "${BASE_SHA}:assets/models/protagonist/Protagonist_Character.glb" \
               > "${RUNNER_TEMP}/character-look-baseline/protagonist.glb"
             git show "${BASE_SHA}:assets/characters/protagonist/protagonist_look.tres" \
@@ -173,8 +192,9 @@ jobs:
           mkdir -p docs/screenshots/character_integration
           args="--group=${{ matrix.group }} --variants=${{ matrix.variants }}"
           if [ -n "${{ matrix.frames }}" ]; then args="${args} --frames=${{ matrix.frames }}"; fi
-          if [[ "${{ matrix.name }}" == refinement-* ]]; then
+          if [[ "${{ matrix.name }}" == refinement-* || "${{ matrix.name }}" == compare-* ]]; then
             # The script's own diagnostics (which leg failed, and why) go to stderr;
+            # the compare groups are #384's, at the close-up workflow's 1920x1080.
             # tee them into capture.log so the failure branch below can quote them as
             # annotations instead of pointing at an artifact log this PR cannot read.
             EVIDENCE_PYTHON="${RUNNER_TEMP}/character-evidence-python/bin/python" \
