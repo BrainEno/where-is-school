@@ -822,8 +822,18 @@ jobs:
       - name: Import project resources
         shell: bash
         run: |
-          set -euo pipefail
-          godot --headless --path . --import
+          set -uo pipefail
+          # DEBUG (temporary): the job log is not reachable from the branch, so an abort here
+          # has to reach us as annotations or it is invisible.
+          godot --headless --path . --import > /tmp/import.log 2>&1
+          code=$?
+          if [ "${code}" -ne 0 ]; then
+            echo "::error title=import exit::godot --import exited ${code}"
+            tail -c 6000 /tmp/import.log | while IFS= read -r line; do
+              [ -n "${line}" ] && echo "::error::${line//[\r\n]/ }"
+            done
+            exit "${code}"
+          fi
           godot --headless --editor --path . --quit
 
       - name: Run display and device checks
