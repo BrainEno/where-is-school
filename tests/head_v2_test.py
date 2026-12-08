@@ -205,6 +205,33 @@ class V2Export(unittest.TestCase):
         digest = hashlib.sha256(self.v1).hexdigest()
         self.assertEqual(digest, head_v2.V1_SHA)
 
+    def test_owner_approved_hair_anchor_image_is_immutable(self):
+        # This is the owner-approved five-view silhouette baseline. A change to
+        # the reference must be an explicit visual redesign decision, not a
+        # by-product of regenerating captures or replacing a model.
+        reference = ROOT / "art/protagonist_reconstruction_review/O_hair_restore_five_view_comparison.png"
+        digest = hashlib.sha256(reference.read_bytes()).hexdigest()
+        self.assertEqual(
+            digest,
+            "45b09ffb7b8e0b47fe2fa76c261a8c70fea36f14c78cac298baf0ec47c295055",
+            "approved hair identity anchor changed; require explicit owner-approved redesign",
+        )
+
+    def test_hair_envelope_matches_the_approved_source(self):
+        # In addition to exact authored lock-vertex and scalp-boundary pins,
+        # retain the source envelope on all three orthographic coordinate planes.
+        # This is a coarse envelope guard, not a pixel-mask IoU claim.
+        source, _ = hair_lock_levels(self.v1_doc, self.v1_bin)
+        runtime, _ = hair_lock_levels(self.rt_doc, self.rt_bin)
+        # Bounds are deliberately tolerant to GLB float quantisation while still
+        # rejecting a flattened crown or clipped side/back spikes.
+        for axis in range(3):
+            with self.subTest(axis=axis):
+                self.assertAlmostEqual(
+                    float(runtime[:, axis].min()), float(source[:, axis].min()), delta=1e-5)
+                self.assertAlmostEqual(
+                    float(runtime[:, axis].max()), float(source[:, axis].max()), delta=1e-5)
+
     def test_contract_holds_and_the_committed_runtime_is_this_build(self):
         # check() re-exports from the archived V1 and fails unless the committed
         # runtime is byte-for-byte that build's output, then measures the V2
@@ -267,6 +294,34 @@ class V2Export(unittest.TestCase):
         np.testing.assert_allclose(
             runtime_cap[runtime_boundary], source_cap[source_boundary],
             rtol=0, atol=1e-6, err_msg="the original scalp/hairline boundary moved",
+        )
+
+    def test_crown_cap_clears_skull_surface_to_hide_exposed_scalp(self):
+        hair = self.rt_doc["meshes"][head_v2.HAIR_MESH]["primitives"][0]
+        hair_positions = read(self.rt_doc, self.rt_bin, hair["attributes"]["POSITION"]).astype(float)
+        hair_triangles = read(self.rt_doc, self.rt_bin, hair["indices"]).astype(np.int64).reshape(-1, 3)
+        _, cap_label, cap_boundary, labels = head_v2._hair_components(hair_positions, hair_triangles)
+        cap_vertices = np.flatnonzero(labels == cap_label)
+        boundary = hair_positions[cap_boundary]
+        interior = np.array([i for i in cap_vertices if i not in set(cap_boundary)], dtype=np.int64)
+        distance = np.linalg.norm(hair_positions[interior, None, :] - boundary[None, :, :], axis=2).min(axis=1)
+        skin_prim = self.v1_doc["meshes"][head_v2.HEAD_MESH]["primitives"][0]
+        skin = read(self.v1_doc, self.v1_bin, skin_prim["attributes"]["POSITION"]).astype(float)
+        skin_triangles = read(self.v1_doc, self.v1_bin, skin_prim["indices"]).astype(np.int64).reshape(-1, 3)
+        skin_normals = head_v2.vertex_normals(skin, skin_triangles)
+        points = hair_positions[interior]
+        sample = (distance >= 0.018) & (points[:, 1] >= 1.66)
+        self.assertGreater(int(sample.sum()), 10, "enough crown-cap samples are tested")
+        clearances = []
+        for start in range(0, int(sample.sum()), 64):
+            block = points[sample][start:start + 64]
+            delta = block[:, None, :] - skin[None, :, :]
+            nearest = np.einsum("ijk,ijk->ij", delta, delta).argmin(axis=1)
+            clearances.extend(np.einsum(
+                "ij,ij->i", block - skin[nearest], skin_normals[nearest]).tolist())
+        self.assertGreaterEqual(
+            min(clearances), 0.002,
+            "crown cap must stand at least 2 mm outside the archived scalp surface",
         )
 
     def test_skeleton_clips_and_untouched_prims_keep_their_v1_values(self):
