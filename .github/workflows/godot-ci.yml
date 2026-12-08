@@ -828,10 +828,14 @@ jobs:
           # the line before the abort is the only evidence there is.
           if ! stdbuf -oL -eL godot --headless --path . --import > /tmp/import.log 2>&1; then
             echo "::error title=probe::--import failed"
-            tail -n 12 /tmp/import.log | while IFS= read -r line; do
-              [ -n "${line}" ] && echo "::error::${line}"
+            # Frame [0] of the C++ backtrace names the function that aborted; the tail only
+            # showed the last frames.
+            grep -m 3 -E 'SCRIPT ERROR|^ERROR' /tmp/import.log | while IFS= read -r line; do
+              echo "::error::${line:0:200}"
             done
-            echo "::error::log bytes: $(wc -c < /tmp/import.log)"
+            grep -E '^\[[0-9]+\] ' /tmp/import.log | head -n 6 | while IFS= read -r line; do
+              echo "::error::${line:0:200}"
+            done
             exit 134
           fi
           echo "::notice title=probe::import ok, now editor boot"
