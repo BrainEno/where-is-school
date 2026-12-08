@@ -16,15 +16,36 @@ const Model := preload("res://addons/expressionist_rendering/core/rendering_conf
 const TAB_NAMES := ["profiles", "quality", "presets", "capabilities"]
 const TAB_TITLES := {"profiles": "Profile", "quality": "质量档", "presets": "人物预设", "capabilities": "能力"}
 
-var _model: RenderingConfigModel = Model.new()
+var _model: RefCounted = Model.new()
 var _tabs: TabContainer = null
 var _current := "profiles"
+var _built := false
 
 
 func _ready() -> void:
 	name = "RenderingConfigDock"
 	custom_minimum_size = Vector2(0, 260)
+	# 页面在第一次显示时才搭——见 `_ensure_built()`。导入期间不读任何资源。
+
+
+## 搭页面。**第一次显示时才调用**，这是刻意的：
+##
+## 编辑器在 `--import`（CI 的导入步骤）里也会实例化插件，而导入阶段文件系统扫描还没结束，
+## 此时 `load()` 一份 `.tres` 会撞上还在重建的导入产物，进程直接 abort（exit 134，日志里
+## 只有一行 backtrace）。面板没人在看的时候不该去读五个 Profile——所以 `_ready()` 什么都不做，
+## 等底部面板真的被打开、或截图脚本调用 `show_tab()` 时再搭。
+func _ensure_built() -> void:
+	if _built:
+		return
+	_built = true
 	_build()
+
+
+func _notification(what: int) -> void:
+	# 底部面板被打开 = 这个控件进入可见树。没有编辑器外框时（截图、测试），
+	# `show_tab()` 也会触发；两条路都走 `_ensure_built()`，重复调用是幂等的。
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree():
+		_ensure_built()
 
 
 func _build() -> void:
@@ -57,6 +78,7 @@ func _build() -> void:
 
 func show_tab(tab: String) -> void:
 	_current = tab if TAB_NAMES.has(tab) else "profiles"
+	_ensure_built()
 	if _tabs != null:
 		_tabs.current_tab = TAB_NAMES.find(_current)
 
