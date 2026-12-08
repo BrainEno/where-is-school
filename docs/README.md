@@ -92,6 +92,12 @@
 | [screenshots/classroom_art_review/logs/engine-noise-comparison.md](screenshots/classroom_art_review/logs/engine-noise-comparison.md) | 完整教室套件引擎噪声对照日志 | 证据/记录 | 证据 Agent | 2026-11-17 | 对照记录；边界见 [screenshots/README.md](screenshots/README.md) |
 | [screenshots/exploration/README.md](screenshots/exploration/README.md) | 序章可探索四帧 CI 取证 | 证据/记录 | 证据 Agent | 2026-11-29 | 由 Exploration evidence capture 工作流生成并提交；含义与 SHA-256 见该 README |
 | [screenshots/map_art/README.md](screenshots/map_art/README.md) | 地点美术前后对照证据 | 证据/记录 | 证据 Agent | 2026-11-17 | 对照记录；边界见 [screenshots/README.md](screenshots/README.md) |
+| [rendering/RENDERING_AUDIT.zh-CN.md](rendering/RENDERING_AUDIT.zh-CN.md) | 渲染系统技术审计报告：现有架构、配置分布、灯光与阴影、Shader 清单、视觉问题、技术债务、路线与阶段规划 | 现行 | 渲染工程 Agent | 2026-12-08 | 数字由 `tools/rendering_audit.py --report` 复核；本轮渲染框架的基线 |
+| [rendering/RENDERING_ARCHITECTURE.zh-CN.md](rendering/RENDERING_ARCHITECTURE.zh-CN.md) | 表现主义渲染框架架构：模块边界、帧数据流、切换与恢复机制、shader 调用关系、与现有系统的接口、不采用的方案 | 现行 | 渲染工程 Agent | 2026-12-08 | 与 [adr/0008-expressionist-rendering-framework.md](adr/0008-expressionist-rendering-framework.md) 一致；代码在 `scripts/rendering/` |
+| [rendering/RENDERING_USAGE.zh-CN.md](rendering/RENDERING_USAGE.zh-CN.md) | 表现主义渲染框架使用说明：五个 Profile、三档画质、逐字段含义、叙事接口、调试工具、边界与已知限制 | 现行 | 渲染工程 Agent | 2026-12-08 | 字段以 `scripts/rendering/settings/` 为准；示例 API 与控制器一致 |
+| [rendering/RENDERING_ACCEPTANCE.zh-CN.md](rendering/RENDERING_ACCEPTANCE.zh-CN.md) | 表现主义渲染框架验收与证据台账：逐功能状态（A/B/C/D/E）、测试结果、视觉证据缺口、性能「未测量」、复现命令 | 现行 | 渲染工程 Agent | 2026-12-08 | 状态等级按任务书第 12 条；未取得的证据标注为缺口，不冒充已完成 |
+| [adr/0008-expressionist-rendering-framework.md](adr/0008-expressionist-rendering-framework.md) | ADR 0008：表现主义渲染框架的五项决定（编排者/组合 Profile/canvas 合成层/材质副本/不做全局覆盖）与重新讨论条件 | 提案/待所有者 | 渲染工程 Agent | 2026-12-08 | 所有者视觉复核与采纳决定完成前保持提案 |
+
 <!-- docs-index:end -->
 
 ## 维护规则

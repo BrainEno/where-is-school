@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="RenderingProfile" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/rendering_profile.gd" id="1_profile"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_post_settings.gd" id="2_post"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_artistic_settings.gd" id="3_artistic"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_atmosphere_settings.gd" id="4_atmosphere"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_character_settings.gd" id="5_characters"]
+
+; Unstable Memory —— 不稳定的记忆。
+;
+; 画**记得**的地方，而不是**看见**的地方：饱和度被抽走，阴影偏冷，空间开始轻微流动，
+; 颗粒变重，人物皮肤透出一点充血的红（散射近似）。流动性很慢（0.004 的屏幕高度是一个
+; 像素级别的偏移），走动时才察觉——这是「记忆不可靠」而不是「画面坏了」。
+
+[sub_resource type="Resource" id="Post"]
+script = ExtResource("2_post")
+enabled = true
+tonemap_mode_enabled = true
+tonemap_mode = 2
+tonemap_exposure = 0.80
+exposure = 1.0
+saturation = 0.62
+contrast = 1.08
+temperature = -0.18
+shadow_tint = Color(0.05, 0.09, 0.14, 1)
+highlight_tint = Color(0.10, 0.06, 0.02, 1)
+split_strength = 0.18
+split_balance = 0.45
+
+[sub_resource type="Resource" id="Artistic"]
+script = ExtResource("3_artistic")
+enabled = true
+flow_strength = 0.004
+flow_scale = 4.5
+flow_speed = 0.05
+instability = 0.15
+grain = 0.16
+grain_scale = 900.0
+vignette = 0.24
+vignette_start = 0.52
+chroma = 0.0012
+ink = 0.10
+ink_color = Color(0.07, 0.07, 0.10, 1)
+
+[sub_resource type="Resource" id="Atmosphere"]
+script = ExtResource("4_atmosphere")
+enabled = true
+fog_enabled = true
+density_scale = 1.35
+fog_color = Color(0.60, 0.62, 0.68, 1)
+fog_color_mix = 0.35
+height_density_scale = 1.5
+
+[sub_resource type="Resource" id="Characters"]
+script = ExtResource("5_characters")
+enabled = true
+skin_scatter = 0.35
+skin_scatter_tint = Color(1, 1, 1, 1)
+scatter_wrap = 0.35
+hair_sheen = 0.12
+hair_rim = 0.10
+hair_rim_color = Color(1, 1, 1, 1)
+eye_cornea = 0.25
+world_tint_strength = 0.08
+world_tint = Color(0.92, 0.95, 1.0, 1)
+
+[resource]
+script = ExtResource("1_profile")
+profile_id = &"unstable_memory"
+display_name = "不稳定的记忆"
+intent = "回忆中的房间：颜色被抽走，阴影偏冷，空气比现实更厚，空间会缓慢地漂移。人物仍在，但皮肤透出记忆里的血色。"
+post = SubResource("Post")
+artistic = SubResource("Artistic")
+atmosphere = SubResource("Atmosphere")
+characters = SubResource("Characters")

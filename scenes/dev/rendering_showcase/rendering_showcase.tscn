@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/dev/rendering/rendering_showcase.gd" id="1_showcase"]
+[ext_resource type="Environment" path="res://scenes/dev/rendering_showcase/showcase_sky.tres" id="2_sky"]
+
+; 表现主义渲染框架的展台（不导出：export_presets.cfg 排除 scenes/dev/**）。
+;
+; 打开本场景按 F6 就在教室里；截图由 tests/capture_rendering_showcase.gd 通过
+; `-- --group=cast|classroom|corridor|memory|lighting` 驱动同一个脚本。
+;
+; 这里只有一个节点：展区、角色、房间、相机、灯光全部由 rendering_showcase.gd 在运行时
+; 搭建。理由不是「懒」，而是展区必须与截图脚本用**同一份**搭建代码——写成两份 tscn
+; 就会出现在编辑器里看的是一个样子、CI 拍的是另一个样子。
+
+[node name="RenderingShowcase" type="Node3D"]
+script = ExtResource("1_showcase")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("2_sky")

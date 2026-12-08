@@ -1,0 +1,191 @@
+name: Rendering showcase capture
+
+# Frames of the expressionist rendering framework (docs/rendering/): people, classroom,
+# corridor, the five profiles, the showcase chrome and the real game, on every renderer the
+# game ships on. `tests/capture_rendering_showcase.gd -- --group=<group>` stages the real
+# characters/rooms through `scenes/dev/rendering_showcase/` and photographs them; the
+# "original" column in every pair is `manager.restore_baseline()` — the values the scene had
+# when it was bound — not a second set of tuned numbers.
+#
+# The three-renderer matrix is also the compile check: a SHADER ERROR in the capture log
+# fails the job, so `artistic_composite.gdshader` (and its lite variant) is proven to build on
+# opengl3, Vulkan Forward+ and Vulkan Mobile, not just on the author's machine.
+#
+# Frames are published as base64 `::notice` annotations (40 parts per job) because the
+# artifact store is not reachable from every environment; each job also uploads the full-size
+# PNGs and the capture log.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/rendering-showcase-capture.yml"
+      - "assets/shaders/rendering/**"
+      - "assets/shaders/characters/character_material_extra.*"
+      - "assets/rendering/**"
+      - "scripts/rendering/**"
+      - "scripts/dev/rendering/**"
+      - "scenes/dev/rendering_showcase/**"
+      - "tests/capture_rendering_showcase.gd"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    name: frames (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # People: two frames per feature, same camera, framework off / on.
+          - group: cast
+            driver: opengl3
+            method: ""
+            publish: "a_framework_face a_framework_eyes a_cast_lineup_dreamlike"
+          # Classroom on the compatibility renderer: original + five profiles.
+          - group: classroom
+            driver: opengl3
+            method: ""
+            publish: "b_original b_pressure b_dreamlike"
+          # Classroom on Forward+: volumetric fog and SSAO actually exist here.
+          - group: classroom
+            driver: vulkan
+            method: forward_plus
+            publish: "b_quality_high b_quality_performance"
+          # Corridor: atmosphere, scattering, and a frame taken mid-transition.
+          - group: corridor
+            driver: vulkan
+            method: forward_plus
+            publish: "c_dreamlike c_pressure c_transition_mid"
+          # Memory: the four non-normal profiles switching in one run, plus a pulse.
+          - group: memory
+            driver: vulkan
+            method: forward_plus
+            publish: "d_unstable d_distorted d_pressure d_dreamlike d_pulse"
+          # Lighting: key/spot/shadow tiers/SSAO on the three real characters.
+          - group: lighting
+            driver: vulkan
+            method: forward_plus
+            publish: "e_key_spot e_shadows_performance e_ssao"
+          # Mobile (iOS renderer): the same profiles, so the degradation is visible.
+          - group: classroom
+            driver: vulkan
+            method: mobile
+            publish: "b_dreamlike"
+          # The editor panel and the real game.
+          - group: editor
+            driver: opengl3
+            method: ""
+            publish: "f_editor_profiles f_editor_capabilities"
+          - group: game
+            driver: opengl3
+            method: ""
+            publish: "g_game_original g_game_unstable"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: ./.github/actions/setup-godot
+
+      - name: Install a software Vulkan driver
+        if: matrix.driver == 'vulkan'
+        shell: bash
+        run: |
+          # The runner has no GPU. Forward+ and Mobile need Vulkan; lavapipe renders both.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers vulkan-tools
+          vulkaninfo --summary 2>&1 | head -n 20 || true
+
+      - name: Import
+        shell: bash
+        run: |
+          godot --headless --path . --import > "${RUNNER_TEMP}/import-1.log" 2>&1 || true
+          godot --headless --editor --path . --quit > "${RUNNER_TEMP}/import-2.log" 2>&1 || true
+          grep -E "SCRIPT ERROR|Parse Error" "${RUNNER_TEMP}/import-2.log" | head -n 20 || true
+
+      - name: Capture
+        shell: bash
+        env:
+          DRIVER: ${{ matrix.driver }}
+          METHOD: ${{ matrix.method }}
+          PUBLISH: ${{ matrix.publish }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          set +e -uo pipefail
+          method_args=()
+          if [ -n "${METHOD}" ]; then
+            method_args=(--rendering-method "${METHOD}")
+          fi
+          export LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a --server-args="-screen 0 1600x900x24" \
+            godot --path . --resolution 1600x900 --rendering-driver "${DRIVER}" "${method_args[@]}" \
+            --script res://tests/capture_rendering_showcase.gd -- --group="${GROUP}" \
+            > "${RUNNER_TEMP}/capture.log" 2>&1
+          code=$?
+          grep -E "PASS|FAIL|CAPTURE FAILURE|SCRIPT ERROR|SHADER ERROR|^ARTNOTE" "${RUNNER_TEMP}/capture.log" | head -n 80
+          status=0
+          if [ "${code}" -ne 0 ]; then
+            echo "::error title=rendering showcase ${GROUP}::capture exited ${code}"
+            grep -E "CAPTURE FAILURE|FAIL:|SCRIPT ERROR|TEST WATCHDOG" "${RUNNER_TEMP}/capture.log" | head -n 8 | cut -c1-600 \
+              | while IFS= read -r line; do echo "::error title=rendering showcase ${GROUP} log::${line}"; done
+            tail -n 30 "${RUNNER_TEMP}/capture.log" | cut -c1-400 || true
+            status=1
+          fi
+          if grep -q 'SHADER ERROR' "${RUNNER_TEMP}/capture.log"; then
+            grep -m3 -A6 'SHADER ERROR' "${RUNNER_TEMP}/capture.log"
+            echo "::error title=rendering showcase ${GROUP}::Shader compile error; see the capture log."
+            status=1
+          fi
+          out="docs/screenshots/rendering_showcase/${GROUP}"
+          mkdir -p "${RUNNER_TEMP}/frames"
+          cp "${out}"/*.png "${RUNNER_TEMP}/frames/" 2>/dev/null || true
+          cp "${out}"/*.jpg "${RUNNER_TEMP}/frames/" 2>/dev/null || true
+          queue="${RUNNER_TEMP}/queue.txt"
+          : > "${queue}"
+          for id in ${PUBLISH}; do
+            file="${out}/${id}.jpg"
+            [ -s "${file}" ] || { echo "::warning title=rendering showcase ${GROUP}::no ${id}.jpg"; continue; }
+            data=$(base64 -w0 "${file}")
+            parts=$(( (${#data} + 3999) / 4000 ))
+            for i in $(seq 1 "${parts}"); do
+              echo "${GROUP}_${id}.jpg ${i}/${parts} ${data:$(( (i - 1) * 4000 )):4000}" >> "${queue}"
+            done
+          done
+          echo "queued $(wc -l < "${queue}") annotation part(s)"
+          exit "${status}"
+
+      - name: Publish frames 1/4
+        if: always()
+        shell: bash
+        run: sed -n '1,10p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 2/4
+        if: always()
+        shell: bash
+        run: sed -n '11,20p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 3/4
+        if: always()
+        shell: bash
+        run: sed -n '21,30p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 4/4
+        if: always()
+        shell: bash
+        run: |
+          sed -n '31,40p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+          total=$(wc -l < "${RUNNER_TEMP}/queue.txt" 2>/dev/null || echo 0)
+          if [ "${total}" -gt 40 ]; then
+            echo "${total} parts queued, 40 published; the rest are only in the artifact"
+          fi
+
+      - name: Upload frames
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rendering-showcase-${{ strategy.job-index }}-${{ matrix.group }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/frames/
+            ${{ runner.temp }}/capture.log
+          if-no-files-found: warn

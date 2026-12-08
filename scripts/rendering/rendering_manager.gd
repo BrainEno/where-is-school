@@ -1,0 +1,404 @@
+class_name RenderingManager
+extends Node
+## 表现主义渲染框架的总入口：**编排者，不是实现者**。
+##
+## 它只做四件事，其余全部委托：
+##
+## 1. **绑定**当前场景的 `WorldEnvironment`、相机和灯光（`bind_scene`）；
+## 2. 把一份 `RenderingProfile` 按模块分发给 5 个控制器（环境 / 光照 / 大气 / 后处理 /
+##    人物），并汇总每个模块的报告；
+## 3. 持有画质档位，把档位削减后的 Profile 交给控制器（`set_quality`）；
+## 4. 提供叙事接口 `bridge()`（过渡、脉冲、恢复）与调试快照 `describe()`。
+##
+## 它**不认识**剧情、对话、任务、存档；也不持有任何场景角色。挂在 `main.tscn` 里即可，
+## 但**默认不指定 Profile**：没有被要求时，`_ready()` 后画面与加入框架之前相同。
+##
+## 模块边界（每个控制器一个文件、一份责任）：
+##
+## | 模块 | 控制器 | 写什么 |
+## |---|---|---|
+## | 环境 | `RenderingEnvironmentController` | `Environment` 的色调映射/辉光/遮蔽/反射/景深 |
+## | 光照 | `RenderingLightingController` | 灯的强度/阴影/环境光 |
+## | 大气 | `RenderingAtmosphereController` | `fog_*` / `volumetric_fog_*` |
+## | 后处理 | `RenderingPostProcessController` | 合成层节点 + 调色 + 艺术化 |
+## | 人物 | `CharacterMaterialSystem` | 角色表面的材质副本参数 |
+##
+## 恢复：`apply_profile(null)` 或 `restore_baseline()` 让所有控制器 `release()`，逐字段写回
+## 绑定时的原值。**这不是「看起来一样」，而是同一组值。**
+
+signal profile_applied(profile: RenderingProfile)
+signal quality_changed(tier: RenderingQualityTier)
+## 在一次过渡或切换开始时发出。叙事层可以据此暂停快进/等待画面稳定。
+signal transition_requested(profile_id: StringName, seconds: float)
+
+## 可切换的 Profile 清单。叙事层按 id 请求（`switch_to`），调试工具用它列菜单。
+## 留空时 `profile_by_id()` 仍会去 `assets/rendering/profiles/` 找同名文件。
+@export var available_profiles: Array[RenderingProfile] = []
+@export var default_profile: RenderingProfile = null
+@export var default_quality: RenderingQualityTier = null
+
+## Profile 的默认目录：`profile_by_id()` 的兜底查找路径。
+const PROFILE_DIR := "res://assets/rendering/profiles/"
+## 场景里要绑定的环境所在子树。为空时用 `get_parent()`（通常是 main 场景根）。
+@export var scene_root_path: NodePath = ^".."
+## 相机。为空时取 `scene_root_path` 下第一盏 current 的 Camera3D。
+@export var camera_path: NodePath = ^""
+
+var _environment_controller := RenderingEnvironmentController.new()
+var _lighting_controller := RenderingLightingController.new()
+var _atmosphere_controller := RenderingAtmosphereController.new()
+var _post_controller: RenderingPostProcessController = null
+var _character_system := CharacterMaterialSystem.new()
+var _bridge: NarrativeRenderBridge = null
+
+var _world_environment: WorldEnvironment = null
+var _camera: Camera3D = null
+var _scene_root: Node = null
+var _ready := false
+var _profile: RenderingProfile = null
+var _current: RenderingProfile = null
+var _quality: RenderingQualityTier = null
+var _pulse := 0.0
+var _force_quality: RenderingQualityTier = null
+var _last_report: Dictionary = {}
+var _transition_duration := 0.0
+var _transition_speed := 1.0
+
+
+func _ready() -> void:
+	_post_controller = RenderingPostProcessController.new(_environment_controller)
+	_post_controller.mount(self)
+	_bridge = NarrativeRenderBridge.new(self)
+	scene_root_path = scene_root_path if not scene_root_path.is_empty() else ^".."
+	_scene_root = get_node_or_null(scene_root_path)
+	_ready = true
+	if _scene_root != null:
+		bind_scene(_scene_root, _camera_at(camera_path) if not camera_path.is_empty() else _camera_for(_scene_root))
+	apply_quality(default_quality)
+	if default_profile != null:
+		apply_profile(default_profile)
+
+
+func _exit_tree() -> void:
+	release_all()
+
+
+func _process(delta: float) -> void:
+	if _bridge == null:
+		return
+	if _bridge.advance(delta):
+		_frame_reports += 1
+
+
+## 绑定一个场景：找到（或使用传入的）WorldEnvironment、相机、灯光子树。
+## 场景切换时可以再次调用；旧的绑定会先逐字段还原。
+func bind_scene(root: Node, camera: Camera3D = null) -> bool:
+	if not _ready:
+		# `_ready()` 之前的调用（例如测试里在 add_child 之后立刻 bind）直接接受，
+		# 因为控制器本身不需要节点生命周期，只有合成层挂载需要。
+		_ready = true
+	if root == null:
+		return false
+	_scene_root = root
+	replace_environment(_find_world_environment(root))
+	_camera = camera if camera != null else _camera_for(root)
+	return _world_environment != null
+
+
+## 换绑环境（房间切换时调用）。先把旧环境逐字段还原，再绑定新的。
+func replace_environment(world: WorldEnvironment) -> bool:
+	if _current != null:
+		release_all()
+	_world_environment = world
+	var environment: Environment = null if world == null else world.environment
+	_environment_controller.bind(world, _camera)
+	_atmosphere_controller.bind(environment)
+	_lighting_controller.bind(environment, _scene_root)
+	if _current != null:
+		# 保持当前画面：新房间立即得到同一个 Profile（不加过渡）。
+		apply_profile(_current)
+	return world != null
+
+
+func set_camera(camera: Camera3D) -> void:
+	_camera = camera
+	if _world_environment != null:
+		_environment_controller.rebind(_world_environment, _camera)
+
+
+func apply_quality(tier: RenderingQualityTier) -> void:
+	var previous := _quality
+	_quality = tier
+	if tier != null:
+		RenderingServer.directional_shadow_atlas_set_size(tier.directional_shadow_atlas, true)
+		var scale := tier.render_scale
+		if get_viewport() != null and not is_equal_approx(scale, 1.0):
+			get_viewport().scaling_3d_scale = scale
+		if _post_controller != null:
+			_post_controller.set_force_lite(tier.tier_id == &"performance")
+		_lighting_controller.apply_quality_budget(tier)
+	if previous != tier:
+		quality_changed.emit(tier)
+	if _current != null:
+		_apply_resolved(_current)
+
+
+## 立即应用一份 Profile（不做过渡）。`null` = 回到场景原样。
+func apply_profile(profile: RenderingProfile) -> Dictionary:
+	_profile = profile
+	var resolved := _resolve(profile)
+	_apply_resolved(resolved)
+	if _bridge != null:
+		transition_requested.emit(current_profile_id(), _transition_duration)
+	return _last_report
+
+
+## bridge 在开始一次过渡时调用，让 `transition_requested` 带上时长。
+func note_transition(seconds: float) -> void:
+	_transition_duration = seconds
+
+
+## 过渡用：应用 `a` 与 `b` 之间 `weight` 处的插值结果。不动 `_profile`（它表示目标）。
+func apply_blended(a: RenderingProfile, b: RenderingProfile, weight: float) -> Dictionary:
+	var blended: RenderingProfile = RenderingProfile.new().blend(a, b, weight)
+	var resolved := _resolve(blended)
+	_apply_resolved(resolved)
+	return _last_report
+
+
+## 回到绑定时的基线。
+func restore_baseline() -> void:
+	_profile = null
+	_current = null
+	release_all()
+
+
+## 让所有控制器释放写入，逐字段还原。
+func release_all() -> void:
+	_environment_controller.release()
+	_lighting_controller.release()
+	_atmosphere_controller.release()
+	if _post_controller != null:
+		_post_controller.shutdown()
+	if _scene_root != null:
+		_character_system.revert(_scene_root)
+	_last_report = {}
+
+
+## 按 id 切到某个 Profile（从 `available_profiles` 里找）。叙事层与调试工具用这个，
+## 因为它们通常只有 id（来自数据文件/命令行），没有加载好的资源。
+## 找不到时返回 false 并保留当前画面；`seconds <= 0` 表示立刻切换。
+func switch_to(profile_id: StringName, seconds: float = 1.0) -> bool:
+	var profile := profile_by_id(profile_id)
+	if profile == null:
+		return false
+	if seconds <= 0.0:
+		apply_profile(profile)
+		return true
+	return _bridge.request_profile(profile, seconds, "switch_to(%s)" % profile_id)
+
+
+## 按 id 找 Profile 资源（先查 `available_profiles`，再查默认目录）。
+func profile_by_id(profile_id: StringName) -> RenderingProfile:
+	for entry: RenderingProfile in available_profiles:
+		if entry != null and entry.profile_id == profile_id:
+			return entry
+	return load(PROFILE_DIR + String(profile_id) + ".tres") as RenderingProfile
+
+
+## `available_profiles` 里全部 id（调试工具/编辑器面板列菜单用）。
+func profile_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for entry: RenderingProfile in available_profiles:
+		if entry != null and not entry.profile_id.is_empty():
+			ids.append(entry.profile_id)
+	return ids
+
+
+## 艺术化层的瞬时额外强度（由 bridge 的 pulse 驱动）。
+func set_artistic_pulse(value: float) -> void:
+	_pulse = clampf(value, 0.0, 1.0)
+	if _current != null:
+		_apply_resolved(_current)
+
+
+## 当前目标 Profile 的副本（过渡中断时作为新的起点）。
+func current_profile_copy() -> RenderingProfile:
+	return null if _current == null else _current.duplicate_profile()
+
+
+func current_profile() -> RenderingProfile:
+	return _current
+
+
+func current_profile_id() -> StringName:
+	return &"" if _current == null else _current.profile_id
+
+
+func quality() -> RenderingQualityTier:
+	return _quality
+
+
+func bridge() -> NarrativeRenderBridge:
+	return _bridge
+
+
+func is_ready() -> bool:
+	return _ready
+
+
+func world_environment() -> WorldEnvironment:
+	return _world_environment
+
+
+func environment() -> Environment:
+	return null if _world_environment == null else _world_environment.environment
+
+
+func character_system() -> CharacterMaterialSystem:
+	return _character_system
+
+
+## 调试快照：不含节点引用，可以安全打印或写进日志。
+func describe() -> Dictionary:
+	return {
+		"ready": _ready,
+		"method": RenderFrameworkSupport.method_name(),
+		"capabilities": RenderFrameworkSupport.describe(),
+		"profile": current_profile_id(),
+		"profile_name": "" if _current == null else _current.display_name,
+		"quality": "" if _quality == null else String(_quality.tier_id),
+		"pulse": _pulse,
+		"bound_environment": _world_environment != null,
+		"bound_camera": _camera != null,
+		"lights": _lighting_controller.light_count(),
+		"characters": _character_system.overridden_count(),
+		"last_report": _last_report,
+		"bridge": null if _bridge == null else _bridge.describe(),
+		"support_notes": RenderFrameworkSupport.notes(),
+	}
+
+
+# --- 内部 -----------------------------------------------------------------------
+
+## 能力修正 + 档位削减。返回实际要兑现的 Profile。
+##
+## 顺序是固定的：**先按渲染方法关掉不可兑现的效果**（那是硬件事实），**再按档位削减**
+## （那是预算决定）。反过来会让档位削减记录里混入「本来就不支持」的条目，调试时无法分辨。
+func _resolve(profile: RenderingProfile) -> RenderingProfile:
+	if profile == null:
+		return null
+	var notes: Array[String] = []
+	var resolved := profile.enforce_capabilities(notes)
+	var tier := _force_quality if _force_quality != null else _quality
+	if tier != null:
+		resolved = tier.apply_to(resolved, notes)
+	_resolution_notes = notes
+	return resolved
+
+
+var _resolution_notes: Array[String] = []
+## 本帧是否有过渡在推进写入（调试面板读它，避免无谓的重绘）。
+var _frame_reports := 0
+
+
+func _apply_resolved(profile: RenderingProfile) -> void:
+	_current = profile
+	var report := {"profile": &"" if profile == null else profile.profile_id, "modules": {}}
+	var post: RenderPostSettings = null
+	var artistic: RenderArtisticSettings = null
+	if profile != null:
+		var lighting := profile.lighting
+		report["modules"]["lighting"] = _lighting_controller.apply(lighting)
+		var atmosphere := profile.atmosphere
+		report["modules"]["atmosphere"] = _atmosphere_controller.apply(atmosphere)
+		post = profile.post
+		artistic = profile.artistic
+		var characters := profile.characters
+		if characters != null and characters.has_any_effect() and _scene_root != null:
+			report["modules"]["characters"] = _character_system.apply_to(_scene_root, characters, _character_presets)
+		elif _scene_root != null:
+			_character_system.revert(_scene_root)
+	else:
+		release_all()
+	if _post_controller != null:
+		var post_with_pulse := _with_pulse(post, artistic)
+		var post_report := _post_controller.apply(post_with_pulse[0], post_with_pulse[1])
+		report["modules"]["post"] = post_report
+		report["modules"]["artistic"] = post_report
+	report["notes"] = _resolution_notes.duplicate()
+	report["support"] = RenderFrameworkSupport.notes()
+	_last_report = report
+	profile_applied.emit(profile)
+
+
+## 把脉冲叠加到艺术化层：脉冲只影响「不稳定」类参数（颗粒、流动、抖动），
+## 不改变颜色/曝光——否则一次剧情事件会把整个房间的调色改掉再改回来。
+func _with_pulse(post: RenderPostSettings, artistic: RenderArtisticSettings) -> Array:
+	if is_zero_approx(_pulse):
+		return [post, artistic]
+	var pulsed := artistic
+	if artistic == null:
+		pulsed = RenderArtisticSettings.new()
+		pulsed.enabled = true
+		pulsed.flow_strength = 0.0
+	else:
+		pulsed = artistic.duplicate(true) as RenderArtisticSettings
+	pulsed.grain = clampf(pulsed.grain + _pulse * 0.35, 0.0, 1.0)
+	pulsed.flow_strength = clampf(pulsed.flow_strength + _pulse * 0.012, 0.0, 0.05)
+	pulsed.instability = clampf(pulsed.instability + _pulse * 0.4, 0.0, 1.0)
+	if artistic == null:
+		pulsed.grain = clampf(_pulse * 0.35, 0.0, 1.0)
+		pulsed.flow_strength = clampf(_pulse * 0.012, 0.0, 0.05)
+		pulsed.instability = clampf(_pulse * 0.4, 0.0, 1.0)
+	return [post, pulsed]
+
+
+## 人物材质预设（部位 → 预设）。由场景/Showcase 通过 `set_character_presets` 注入；
+## 框架本身不内置一份「通用预设」，因为那等于替美术决定皮肤怎么画。
+var _character_presets: Dictionary = {}
+
+
+func set_character_presets(presets: Dictionary) -> void:
+	_character_presets = presets
+	if _current != null:
+		_apply_resolved(_current)
+
+
+func character_presets() -> Dictionary:
+	return _character_presets
+
+
+func _find_world_environment(root: Node) -> WorldEnvironment:
+	if root == null:
+		return null
+	var own := root as WorldEnvironment
+	if own != null:
+		return own
+	var found := root.find_children("*", "WorldEnvironment", true, false)
+	return found[0] as WorldEnvironment if not found.is_empty() else null
+
+
+## 从 `camera_path` 取相机（相对 `scene_root_path`）。路径失效时退回 `_camera_for()`，
+## 不报错：相机通常由 `CameraRig` 在运行时换，写死的路径过期是正常现象。
+func _camera_at(path: NodePath) -> Camera3D:
+	var direct := get_node_or_null(path)
+	if direct is Camera3D:
+		return direct as Camera3D
+	return _camera_for(_scene_root)
+
+
+func _camera_for(root: Node) -> Camera3D:
+	if root == null:
+		return null
+	var camera := root.get_viewport().get_camera_3d() if root.is_inside_tree() else null
+	if camera != null:
+		return camera
+	var found := root.find_children("*", "Camera3D", true, false)
+	if found.is_empty():
+		return null
+	for node in found:
+		var candidate := node as Camera3D
+		if candidate != null and candidate.current:
+			return candidate
+	return found[0] as Camera3D

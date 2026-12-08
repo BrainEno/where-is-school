@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="RenderingProfile" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/rendering_profile.gd" id="1_profile"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_post_settings.gd" id="2_post"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_artistic_settings.gd" id="3_artistic"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_atmosphere_settings.gd" id="4_atmosphere"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_character_settings.gd" id="5_characters"]
+
+; Dreamlike Reality —— 梦境现实。
+;
+; 梦不是「加了雾」：空间里的空气本身在移动（flow 0.012 的屏幕高度，比记忆强三倍），
+; 体积雾把光变成可见的光柱（仅 Forward+），颜色从青绿过渡到暖橙，人物皮肤在雾里发光
+; 一点点。这是唯一一个**主动使用体积雾**的 Profile，因为它表达的是「空气有厚度」。
+;
+; 体积雾在 Mobile / Compatibility 上会被能力探测关闭，画面仍然是梦境（流动 + 雾 + 颜色
+; 都来自合成层与 `fog_*`），只是少了光柱。
+
+[sub_resource type="Resource" id="Post"]
+script = ExtResource("2_post")
+enabled = true
+tonemap_mode_enabled = true
+tonemap_mode = 2
+tonemap_exposure = 1.05
+exposure = 1.0
+saturation = 1.12
+contrast = 0.96
+temperature = 0.10
+gain = Color(1.02, 1.0, 0.96, 1)
+lift = Color(0.02, 0.03, 0.05, 1)
+glow_enabled = true
+glow_intensity = 0.9
+glow_bloom = 0.12
+glow_hdr_threshold = 0.85
+glow_levels = 5
+
+[sub_resource type="Resource" id="Artistic"]
+script = ExtResource("3_artistic")
+enabled = true
+flow_strength = 0.012
+flow_scale = 2.4
+flow_speed = 0.11
+instability = 0.55
+grain = 0.12
+grain_scale = 700.0
+vignette = 0.28
+vignette_start = 0.48
+chroma = 0.0016
+ink = 0.05
+ink_color = Color(0.10, 0.09, 0.14, 1)
+edge = 0.08
+edge_threshold = 0.20
+
+[sub_resource type="Resource" id="Atmosphere"]
+script = ExtResource("4_atmosphere")
+enabled = true
+fog_enabled = true
+density_scale = 1.8
+fog_color = Color(0.52, 0.62, 0.60, 1)
+fog_color_mix = 0.55
+height_density_scale = 3.0
+aerial_perspective = 0.6
+volumetric_fog_enabled = true
+volumetric_density = 0.035
+volumetric_albedo = Color(0.78, 0.84, 0.82, 1)
+volumetric_emission = Color(0.03, 0.05, 0.04, 1)
+volumetric_anisotropy = 0.45
+volumetric_length = 56.0
+
+[sub_resource type="Resource" id="Characters"]
+script = ExtResource("5_characters")
+enabled = true
+skin_scatter = 0.45
+skin_scatter_tint = Color(1, 1, 1, 1)
+scatter_wrap = 0.5
+hair_sheen = 0.35
+hair_anisotropy = 0.5
+hair_rim = 0.30
+hair_rim_color = Color(1, 1, 1, 1)
+hair_depth = 0.20
+eye_cornea = 0.55
+eye_iris_depth = 0.2
+eye_wetness = 0.4
+cloth_sheen = 0.15
+world_tint_strength = 0.12
+world_tint = Color(0.92, 1.0, 0.96, 1)
+
+[resource]
+script = ExtResource("1_profile")
+profile_id = &"dreamlike_reality"
+display_name = "梦境现实"
+intent = "空气有厚度，光有形状，空间在呼吸；人物依旧认得出，只是比现实中亮一点、软一点。"
+post = SubResource("Post")
+artistic = SubResource("Artistic")
+atmosphere = SubResource("Atmosphere")
+characters = SubResource("Characters")

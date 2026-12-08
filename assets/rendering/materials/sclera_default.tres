@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CharacterMaterialPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/character_material_preset.gd" id="1_preset"]
+
+; sclera_default —— 见 docs/rendering/RENDERING_USAGE.zh-CN.md
+
+[resource]
+script = ExtResource("1_preset")
+preset_id = &"sclera_default"
+display_name = "眼白"
+part = 3
+; 湿润但不过分：眼白是判断「是不是假人」的地方，多给一点会变玻璃。
+eye_wetness = 0.45
