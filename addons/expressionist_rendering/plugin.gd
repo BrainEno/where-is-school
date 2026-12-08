@@ -17,13 +17,17 @@ var _dock: Control = null
 
 
 func _enter_tree() -> void:
+	# 无头编辑器（CI 的 `--import` 与 `--editor --quit`）没有面板，也没有人看。
+	# 关键不是「省一个控件」，而是导入阶段文件系统扫描还没结束：此刻实例化面板并读
+	# `assets/rendering/**` 的 `.tres`，引擎会直接 abort（exit 134，日志只剩一行 backtrace，
+	# CI 上表现为「Import project resources 失败、没有任何输出」）。所以无头时什么都不装。
+	if DisplayServer.get_name() == "headless":
+		return
 	_dock = Dock.new()
 	_dock.name = DOCK_NAME
 	add_control_to_bottom_panel(_dock, DOCK_TITLE)
 	# 作者启用插件就是为了用它，所以第一次显示出来；关掉后从底部面板选择器可以再打开。
-	# 无头编辑器（CI 的导入步骤）没有面板可显示。
-	if DisplayServer.get_name() != "headless":
-		call_deferred("_reveal_dock")
+	call_deferred("_reveal_dock")
 
 
 func _exit_tree() -> void:

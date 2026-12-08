@@ -822,28 +822,9 @@ jobs:
       - name: Import project resources
         shell: bash
         run: |
-          set -uo pipefail
-          echo "::notice title=probe::step 1 import"
-          # Block-buffered stdout is lost when the engine aborts, so force line buffering:
-          # the line before the abort is the only evidence there is.
-          if ! stdbuf -oL -eL godot --headless --path . --import > /tmp/import.log 2>&1; then
-            echo "::error title=probe::--import failed"
-            # The four lines above a GDScript backtrace carry the actual error text.
-            n=$(grep -n 'GDScript backtrace' /tmp/import.log | head -1 | cut -d: -f1)
-            if [ -n "${n}" ]; then
-              from=$((n > 9 ? n - 9 : 1))
-              sed -n "${from},$((n - 1))p" /tmp/import.log | cut -c1-220 | while IFS= read -r line; do
-                [ -n "${line}" ] && echo "::error::${line}"
-              done
-            fi
-            exit 134
-          fi
-          echo "::notice title=probe::import ok, now editor boot"
-          if ! godot --headless --editor --path . --quit; then
-            echo "::error title=probe::--editor --quit failed"
-            exit 134
-          fi
-          echo "::notice title=probe::both ok"
+          set -euo pipefail
+          godot --headless --path . --import
+          godot --headless --editor --path . --quit
 
       - name: Run display and device checks
         shell: bash
