@@ -19,6 +19,10 @@ extends CanvasLayer
 ## 本层必须低于所有已有世界滤镜：它们读的是 `hint_screen_texture`，读到的应当是
 ## 已经调过色的画面；反过来让本层去读它们，会把「叙事一瞬间的滤镜」固化进整幅画。
 ##
+## 本层是**世界滤镜**（group `world_filter`），和其它世界滤镜一样被断言「在 outline 之下」：
+## `tests/interaction_outline_content_test.gd` 用这个组区分「应当垫在 outline 下面的全屏滤镜」
+## 与「应当盖在 outline 上面的界面」。
+##
 ## **零开销关闭**：所有模块都是恒等变换时，`apply()` 把 `visible` 设为 false。
 ## 一个隐藏的 `CanvasLayer` 不绘制任何东西，`hint_screen_texture` 也不会被多采样一次。
 
@@ -39,6 +43,7 @@ var _animates := false
 
 func _ready() -> void:
 	layer = LAYER
+	add_to_group(&"world_filter")
 	_ensure_rect()
 	set_process(false)
 

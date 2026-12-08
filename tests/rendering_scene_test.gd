@@ -39,7 +39,7 @@ const CHARACTER_LOOKS := [
 	"res://assets/characters/protagonist/protagonist_look.tres",
 	"res://assets/characters/q/q_look.tres",
 	"res://assets/characters/teacher_n/teacher_n_look.tres",
-	"res://assets/characters/classroom_student/classroom_student_look.tres",
+	"res://assets/characters/classroom_student/student_look.tres",
 ]
 
 var checks := Harness.Checker.new()

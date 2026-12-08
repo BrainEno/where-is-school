@@ -146,6 +146,7 @@ func apply_quality(tier: RenderingQualityTier) -> void:
 ## 立即应用一份 Profile（不做过渡）。`null` = 回到场景原样。
 func apply_profile(profile: RenderingProfile) -> Dictionary:
 	_profile = profile
+	_ensure_bound()
 	var resolved := _resolve(profile)
 	_apply_resolved(resolved)
 	if _bridge != null:
@@ -160,6 +161,7 @@ func note_transition(seconds: float) -> void:
 
 ## 过渡用：应用 `a` 与 `b` 之间 `weight` 处的插值结果。不动 `_profile`（它表示目标）。
 func apply_blended(a: RenderingProfile, b: RenderingProfile, weight: float) -> Dictionary:
+	_ensure_bound()
 	var blended: RenderingProfile = RenderingProfile.new().blend(a, b, weight)
 	var resolved := _resolve(blended)
 	_apply_resolved(resolved)
@@ -219,6 +221,7 @@ func profile_ids() -> Array[StringName]:
 func set_artistic_pulse(value: float) -> void:
 	_pulse = clampf(value, 0.0, 1.0)
 	if _current != null:
+		_ensure_bound()
 		_apply_resolved(_current)
 
 
@@ -285,6 +288,25 @@ func describe() -> Dictionary:
 ##
 ## 顺序是固定的：**先按渲染方法关掉不可兑现的效果**（那是硬件事实），**再按档位削减**
 ## （那是预算决定）。反过来会让档位削减记录里混入「本来就不支持」的条目，调试时无法分辨。
+## 确保控制器处于「可以写」的状态。
+##
+## `release_all()` 会把三个控制器置为 inactive（还原写完的字段），但**不解除绑定**——
+## 它们仍然记得那份 Environment / WorldEnvironment / 相机。`restore_baseline()` 之后
+## 再 `apply_profile()` 是完全正常的一步（游玩过程中回到场景原样，然后剧情又切了一次），
+## 而曾经的实现只 release 不重新 arm：之后每一次 apply 都写进一个 inactive 的控制器，
+## **静默地什么都不做**，只有 `written_fields()` 为 0 这一条线索。
+##
+## 所以每个写入口先走这里：需要时按当前绑定的对象重新 bind 一次（bind 会重新采样基线，
+## 而这时环境已经被 release 还原成基线，采样结果与第一次 bind 相同）。
+func _ensure_bound() -> void:
+	if _world_environment == null:
+		return
+	if not _environment_controller.is_active():
+		_environment_controller.bind(_world_environment, _camera)
+		_atmosphere_controller.bind(_world_environment.environment)
+		_lighting_controller.bind(_world_environment.environment, _scene_root)
+
+
 func _resolve(profile: RenderingProfile) -> RenderingProfile:
 	if profile == null:
 		return null
