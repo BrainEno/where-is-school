@@ -838,6 +838,11 @@ func _face_weight_strip(
 	# counted as the channel moving. Stop the clip as well as the frame hook, so what
 	# the strip measures is the face and nothing else.
 	subject.set_process(false)
+	# The applier owns the face blend clock. Pause it too: otherwise its _process
+	# advances a requested 0.5 state toward 1.0 while the strip is being captured,
+	# making the half and full panels indistinguishable on a fast local renderer.
+	var applier_was_processing := applier.is_processing()
+	applier.set_process(false)
 	var player := subject.get_animation_player()
 	var resume_speed := 1.0
 	if player != null:
@@ -855,6 +860,12 @@ func _face_weight_strip(
 	for weight: float in weights:
 		if not _hold_face_channel(applier, channel, state, weight):
 			_failures.append("%s: weight %.1f could not be written on %s." % [_group, weight, _subject_label()])
+			applier.set_process(applier_was_processing)
+			subject.set_process(true)
+			if player != null:
+				player.speed_scale = resume_speed
+				player.play()
+			_drop_camera()
 			return null
 		await _frames(3)
 		await RenderingServer.frame_post_draw
@@ -886,6 +897,7 @@ func _face_weight_strip(
 		player.speed_scale = resume_speed
 		player.play()
 	subject.set_process(true)
+	applier.set_process(applier_was_processing)
 	_drop_camera()
 	var shot_name := "%s_%s__%s" % [_group, kind, variant]
 	sheet.save_png("%s/%s.png" % [SHOT_DIR, shot_name])
