@@ -162,7 +162,10 @@ func note_transition(seconds: float) -> void:
 ## 过渡用：应用 `a` 与 `b` 之间 `weight` 处的插值结果。不动 `_profile`（它表示目标）。
 func apply_blended(a: RenderingProfile, b: RenderingProfile, weight: float) -> Dictionary:
 	_ensure_bound()
-	var blended: RenderingProfile = RenderingProfile.new().blend(a, b, weight)
+	# `null` 表示「场景原样」，不是一个空结构体：用基线端点插值。
+	var left: RenderingProfile = a if a != null else baseline_profile()
+	var right: RenderingProfile = b if b != null else baseline_profile()
+	var blended: RenderingProfile = RenderingProfile.new().blend(left, right, weight)
 	var resolved := _resolve(blended)
 	_apply_resolved(resolved)
 	return _last_report
@@ -288,6 +291,14 @@ func describe() -> Dictionary:
 ##
 ## 顺序是固定的：**先按渲染方法关掉不可兑现的效果**（那是硬件事实），**再按档位削减**
 ## （那是预算决定）。反过来会让档位削减记录里混入「本来就不支持」的条目，调试时无法分辨。
+## 场景原样的 Profile 表示：过渡的 `null` 一侧（= 不指定 Profile）用它当端点，
+## 否则插值会从结构体默认值出发（`tonemap_exposure` 默认 0 = 「保持场景原值」），
+## 于是「从原样进入某个 Profile」的第一帧是一段亮度断崖。
+func baseline_profile() -> RenderingProfile:
+	_ensure_bound()
+	return _environment_controller.baseline_profile()
+
+
 ## 确保控制器处于「可以写」的状态。
 ##
 ## `release_all()` 会把三个控制器置为 inactive（还原写完的字段），但**不解除绑定**——
