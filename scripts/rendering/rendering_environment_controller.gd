@@ -35,6 +35,11 @@ var written_camera_count := 0
 var _last_notes: PackedStringArray = PackedStringArray()
 
 ## 本控制器管理的 `Environment` 字段。只认这些，避免误碰别的系统设置的属性。
+##
+## **雾不在列表里**（`fog_*` / `volumetric_fog_*`）：它们归
+## `RenderingAtmosphereController`。曾经这里也列了它们，于是「profile 关掉 post 模块」
+## 会让本控制器把 atmosphere 写下的雾一起按快照还原——模块边界失效，测试
+## `rendering_switch` 的 `单效果开关` 一条就是这么红的。同一个字段只能有一个写者。
 const MANAGED_FIELDS: Array[String] = [
 	"tonemap_mode",
 	"tonemap_exposure",
@@ -57,17 +62,6 @@ const MANAGED_FIELDS: Array[String] = [
 	"ssao_power",
 	"ssil_enabled",
 	"ssr_enabled",
-	"fog_enabled",
-	"fog_density",
-	"fog_light_color",
-	"fog_height_density",
-	"fog_aerial_perspective",
-	"volumetric_fog_enabled",
-	"volumetric_fog_density",
-	"volumetric_fog_albedo",
-	"volumetric_fog_emission",
-	"volumetric_fog_anisotropy",
-	"volumetric_fog_length",
 ]
 
 

@@ -169,10 +169,14 @@ func _check_rapid_chain() -> void:
 	checks.expect(_bridge.interrupted_count() >= interruptions + 5, "连发切换没有记录中断")
 	# 任何一帧的跳变都不应超过「一次完整过渡的跨度」——否则就是叠加了两份插值。
 	checks.expect(max_jump < 0.35, "连发切换出现大跳：%f（疑似两份 Profile 叠加）" % max_jump)
+	print("::notice::PROBE max_jump %f interruptions_delta %d" % [max_jump, _bridge.interrupted_count() - interruptions])
 	# 结束后停在最后一个目标上。
 	for i in 40:
 		_bridge.advance(0.05)
 	checks.expect(not _bridge.is_transitioning(), "连发之后过渡没有结束")
+	print("::notice::PROBE end exposure %f target %f last_request %s profile_id %s describe %s" % [
+		_exposure(), _load("distorted_reality").post.tonemap_exposure, ids[5 % ids.size()],
+		String(_manager.current_profile_id()), str(_bridge.describe())])
 	checks.expect(_manager.current_profile_id() == &"distorted_reality",
 		"连发之后停在 %s，期望 distorted_reality" % _manager.current_profile_id())
 
