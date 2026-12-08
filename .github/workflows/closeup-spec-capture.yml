@@ -48,6 +48,12 @@ jobs:
           - { name: q-back, group: closeup_q, frames: cp_back }
           - { name: q-grey, group: closeup_q, frames: cp_grey_front }
           - { name: q-gameplay, group: closeup_q, frames: cp_gameplay }
+          # #384's deformation frames: the same front close-up with the lid and one
+          # directed face state held at 0 / 0.5 / 1, for the protagonist and for Q.
+          - { name: p-blink, group: closeup_p, frames: cp_blink }
+          - { name: p-states, group: closeup_p, frames: cp_states }
+          - { name: q-blink, group: closeup_q, frames: cp_blink }
+          - { name: q-states, group: closeup_q, frames: cp_states }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:

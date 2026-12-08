@@ -25,6 +25,9 @@ MODELS = {"n": "assets/models/teacher-n/teacher-n.glb",
           "student": "assets/models/protagonist/protagonist.glb",
           "protagonist": "assets/models/protagonist/Protagonist_Character.glb"}
 MOTION = "assets/characters/protagonist/protagonist_motion.tres"
+Q_MODEL = "assets/models/q/new-Q.glb"
+Q_LOOK = "assets/characters/q/q_look.tres"
+Q_MOTION = "assets/characters/q/q_motion.tres"
 
 
 def write(path: Path, text: str, executable: bool = False) -> None:
@@ -36,7 +39,8 @@ def write(path: Path, text: str, executable: bool = False) -> None:
 
 class GeometryCaptureOrchestrationTest(unittest.TestCase):
     def fixture(self, folder: Path, fail: str = "", dense: bool = False,
-                group: str = "n") -> subprocess.CompletedProcess:
+                group: str = "n", frames: str = "face,hands",
+                same_models: bool = False) -> subprocess.CompletedProcess:
         baseline = folder / "baseline"
         shots = folder / "docs/screenshots/character_integration"
         shots.mkdir(parents=True, exist_ok=True)
@@ -45,13 +49,21 @@ class GeometryCaptureOrchestrationTest(unittest.TestCase):
         for label, relative in MODELS.items():
             write(folder / relative, "fixture-head-" + label)
             write(folder / (relative + ".import"), f'path="res://.godot/imported/{label}.scn"\n')
-            write(baseline / (label + ".glb"), "fixture-base-" + label)
+            base_model = "fixture-head-" + label if same_models else "fixture-base-" + label
+            write(baseline / (label + ".glb"), base_model)
             write(baseline / (label + ".tres"), "fixture-base-look-" + label)
         write(folder / "assets/characters/teacher_n/teacher_n_look.tres", "fixture-head-look-n")
         write(folder / "assets/characters/classroom_student/student_look.tres", "fixture-head-look-student")
         write(folder / "assets/characters/protagonist/protagonist_look.tres", "fixture-head-look-protagonist")
         write(folder / MOTION, "fixture-head-walk")
         write(baseline / "protagonist_motion.tres", "fixture-base-walk")
+        write(folder / Q_MODEL, "fixture-head-q")
+        write(folder / (Q_MODEL + ".import"), 'path="res://.godot/imported/q.scn"\n')
+        write(baseline / "q.glb", "fixture-base-q")
+        write(baseline / "q.tres", "fixture-base-look-q")
+        write(folder / Q_LOOK, "fixture-head-look-q")
+        write(folder / Q_MOTION, "fixture-head-q-walk")
+        write(baseline / "q_motion.tres", "fixture-base-q-walk")
         # The exact values identify synthetic test revisions, never a real evidence run.
         write(baseline / "base-sha.txt", "fixture-base-revision\n")
         tools = folder / "bin"
@@ -67,7 +79,8 @@ if '--version' in sys.argv:
     raise SystemExit(0)
 models = [('n', 'assets/models/teacher-n/teacher-n.glb'),
           ('student', 'assets/models/protagonist/protagonist.glb'),
-          ('protagonist', 'assets/models/protagonist/Protagonist_Character.glb')]
+          ('protagonist', 'assets/models/protagonist/Protagonist_Character.glb'),
+          ('q', 'assets/models/q/new-Q.glb')]
 base = any(Path(path).read_text().startswith('fixture-base') for _, path in models)
 if '--import' in sys.argv:
     if base and os.environ.get('FIXTURE_FAIL') == 'baseline-import':
@@ -81,11 +94,20 @@ if '--import' in sys.argv:
     raise SystemExit(0)
 variant = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('--variants='))
 group = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('--group='))
-if group == 'protagonist':
-    leg = 'base' if variant == 'baseline' else 'head'
+leg = 'base' if variant == 'baseline' else 'head'
+if group in ('protagonist', 'compare_p'):
     assert Path('assets/characters/protagonist/protagonist_motion.tres').read_text() == f'fixture-{leg}-walk'
-    assert Path('.godot/imported/protagonist.scn').read_text() == f'fixture-cache-fixture-{leg}-protagonist'
-    assert Path('assets/models/protagonist/protagonist.glb').read_text() == 'fixture-head-student'
+    protagonist_model = Path('assets/models/protagonist/Protagonist_Character.glb')
+    assert Path('.godot/imported/protagonist.scn').read_text() == 'fixture-cache-' + protagonist_model.read_text()
+    if group == 'compare_p':
+        expected_input = Path(os.environ['GEOMETRY_BASELINE' if variant == 'baseline' else 'GEOMETRY_VAULT']) / 'protagonist.glb'
+        assert protagonist_model.read_text() == expected_input.read_text()
+if group == 'compare_q':
+    # Q's own GLB, look and motion profile move together, and the imported mesh is the
+    # leg's own: a material-only swap would pass a look check and fail here.
+    assert Path('assets/models/q/new-Q.glb').read_text() == f'fixture-{leg}-q'
+    assert Path('assets/characters/q/q_motion.tres').read_text() == f'fixture-{leg}-q-walk'
+    assert Path('.godot/imported/q.scn').read_text() == f'fixture-cache-fixture-{leg}-q'
 if variant == 'baseline' and os.environ.get('FIXTURE_FAIL') == 'baseline-capture':
     print('ARTNOTE: RESULT: FAILURE')
     raise SystemExit(7)
@@ -93,6 +115,11 @@ folder = Path('docs/screenshots/character_integration')
 folder.mkdir(parents=True, exist_ok=True)
 dense = bool(os.environ.get('FIXTURE_DENSE'))
 kinds = ['face', 'hands', 'seated', 'cloth', 'profile', 'walk', 'lectern'] if dense else ['face', 'hands']
+# The real script photographs `--frames`; honour it so a fixture cannot claim a panel
+# the capture never asked for.
+asked = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--frames=')), '')
+if asked and not dense:
+    kinds = [kind for kind in asked.split(',') if kind]
 for kind in kinds:
     # Explicit high-entropy synthetic panels exercise annotation rounding and resizing.
     if dense:
@@ -108,7 +135,7 @@ print('ARTNOTE: RESULT: SUCCESS')
                    GODOT_BIN=str(tools / "fixture-engine"), EVIDENCE_PYTHON=sys.executable,
                    FIXTURE_FAIL=fail, FIXTURE_DENSE="1" if dense else "")
         return subprocess.run(["bash", str(ROOT / "tools/capture_character_geometry.sh"),
-                               group, "face,hands", str(baseline)], cwd=folder, env=env,
+                               group, frames, str(baseline)], cwd=folder, env=env,
                               text=True, capture_output=True, timeout=30)
 
     def assert_restored(self, folder: Path) -> None:
@@ -195,6 +222,75 @@ print('ARTNOTE: RESULT: SUCCESS')
             self.assertNotEqual(result.returncode, 0)
             self.assert_restored(folder)
             self.assertNotIn("ARTSHEET: ", (folder / "capture.log").read_text())
+
+
+    def test_q_native_comparison_swaps_q_glb_look_and_motion_and_restores_them(self) -> None:
+        """#384: Q's dual-session comparison, not only the protagonist's."""
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            result = self.fixture(folder, group="compare_q", frames="cp_front,ms_blink")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assert_restored(folder)
+            self.assertEqual((folder / Q_MODEL).read_text(), "fixture-head-q")
+            self.assertEqual((folder / Q_MOTION).read_text(), "fixture-head-q-walk")
+            shots = folder / "docs/screenshots/character_integration"
+            manifest = json.loads((shots / "geometry_comparison_compare_q.json").read_text())
+            self.assertEqual(set(manifest["models"]), {"q"})
+            self.assertTrue(manifest["has_model_asset_delta"])
+            self.assertEqual(manifest["model_asset_changes"], {"q": True})
+            self.assertEqual(manifest["models"]["q"]["baseline_sha256"],
+                             hashlib.sha256(b"fixture-base-q").hexdigest())
+            self.assertEqual(manifest["models"]["q"]["head_sha256"],
+                             hashlib.sha256(b"fixture-head-q").hexdigest())
+            self.assertEqual(manifest["looks"]["q"]["baseline_sha256"],
+                             hashlib.sha256(b"fixture-base-look-q").hexdigest())
+            self.assertEqual(manifest["motion_profiles"]["q"],
+                             {"baseline_sha256": hashlib.sha256(b"fixture-base-q-walk").hexdigest(),
+                              "head_sha256": hashlib.sha256(b"fixture-head-q-walk").hexdigest()})
+            self.assertNotEqual(manifest["models"]["q"]["baseline_sha256"],
+                                manifest["models"]["q"]["head_sha256"],
+                                "the artifact must prove the two GLBs really differ")
+            self.assertTrue((shots / "compare_q_cp_front__geometry_base_after.png").is_file())
+            self.assertTrue((shots / "compare_q_ms_blink__geometry_base_after.png").is_file())
+
+
+    def test_protagonist_native_comparison_records_model_and_motion_inputs(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            result = self.fixture(folder, group="compare_p", frames="cp_front,ms_blink")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assert_restored(folder)
+            shots = folder / "docs/screenshots/character_integration"
+            manifest = json.loads((shots / "geometry_comparison_compare_p.json").read_text())
+            self.assertEqual(set(manifest["models"]), {"protagonist"})
+            self.assertTrue(manifest["has_model_asset_delta"])
+            self.assertEqual(manifest["model_asset_changes"], {"protagonist": True})
+            self.assertEqual(manifest["motion_profiles"]["protagonist"], {
+                "baseline_sha256": hashlib.sha256(b"fixture-base-walk").hexdigest(),
+                "head_sha256": hashlib.sha256(b"fixture-head-walk").hexdigest(),
+            })
+            self.assertTrue((shots / "compare_p_cp_front__geometry_base_after.png").is_file())
+
+    def test_identical_protagonist_models_are_not_reported_as_geometry_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            result = self.fixture(
+                folder, group="compare_p", frames="cp_front,ms_blink", same_models=True
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assert_restored(folder)
+            manifest = json.loads(
+                (folder / "docs/screenshots/character_integration/geometry_comparison_compare_p.json").read_text()
+            )
+            self.assertEqual(manifest["models"]["protagonist"]["baseline_sha256"],
+                             manifest["models"]["protagonist"]["head_sha256"])
+            self.assertFalse(manifest["has_model_asset_delta"])
+            self.assertEqual(manifest["model_asset_changes"], {"protagonist": False})
+            self.assertIn("parity, not a geometry change", manifest["model_asset_delta_note"])
+            self.assertEqual(manifest["motion_profiles"]["protagonist"], {
+                "baseline_sha256": hashlib.sha256(b"fixture-base-walk").hexdigest(),
+                "head_sha256": hashlib.sha256(b"fixture-head-walk").hexdigest(),
+            })
 
 
 if __name__ == "__main__":
