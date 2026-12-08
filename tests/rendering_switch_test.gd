@@ -215,6 +215,14 @@ func _check_quality_switch() -> void:
 	await process_frame
 	checks.expect(_world.environment.volumetric_fog_enabled or not RenderFrameworkSupport.is_forward_plus(),
 		"高画质 + Dreamlike 在 Forward+ 上应打开体积雾")
+	print("::notice::PROBE fog method=%s fwd=%s vol=%s atm_on=%s fog_en=%s notes=%s" % [
+		RenderFrameworkSupport.method_name(), RenderFrameworkSupport.is_forward_plus(),
+		_world.environment.volumetric_fog_enabled,
+		profile.atmosphere != null and profile.atmosphere.enabled,
+		_world.environment.fog_enabled, str(_manager.describe().get("report", {}).get("notes", []))])
+	print("::notice::PROBE quality=%s force_lite tier=%s notes=%s" % [
+		String(_manager.quality().tier_id if _manager.quality() != null else &"none"),
+		str(_manager.describe().get("support", []))])
 	_manager.apply_quality(load(QUALITY[0]) as RenderingQualityTier)
 	_manager.restore_baseline()
 	await process_frame
