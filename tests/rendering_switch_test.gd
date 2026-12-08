@@ -220,9 +220,13 @@ func _check_quality_switch() -> void:
 		_world.environment.volumetric_fog_enabled,
 		profile.atmosphere != null and profile.atmosphere.enabled,
 		_world.environment.fog_enabled, str(_manager.describe().get("report", {}).get("notes", []))])
-	print("::error::PROBE quality=%s force_lite tier=%s notes=%s" % [
-		String(_manager.quality().tier_id if _manager.quality() != null else &"none"),
-		str(_manager.describe().get("support", []))])
+	var rep: Dictionary = _manager.describe().get("last_report", {})
+	var mods: Dictionary = rep.get("modules", {})
+	print("::error::PROBE report profile=%s atmosphere=%s post=%s res_notes=%s" % [
+		String(rep.get("profile", &"")), str(mods.get("atmosphere", {})), str(mods.get("post", {})),
+		str(rep.get("notes", []))])
+	print("::error::PROBE profile volatile=%s tier=%s" % [
+		str(profile.atmosphere.volumetric_fog_enabled), str(_manager.describe().get("quality", &"none"))])
 	_manager.apply_quality(load(QUALITY[0]) as RenderingQualityTier)
 	_manager.restore_baseline()
 	await process_frame

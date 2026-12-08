@@ -164,7 +164,10 @@ func _check_rapid_chain() -> void:
 		for step in 3:
 			_bridge.advance(0.033)
 			var jump := absf(_exposure() - previous)
-			max_jump = maxf(max_jump, jump)
+			if jump > max_jump:
+				max_jump = jump
+				print("::error::PROBE jump %.4f round %d step %d from %.4f to %.4f target %s" % [
+					jump, round, step, previous, _exposure(), _bridge.describe()])
 			previous = _exposure()
 	checks.expect(_bridge.interrupted_count() >= interruptions + 5, "连发切换没有记录中断")
 	# 任何一帧的跳变都不应超过「一次完整过渡的跨度」——否则就是叠加了两份插值。
@@ -177,8 +180,11 @@ func _check_rapid_chain() -> void:
 	print("::error::PROBE end exposure %f target %f last_request %s profile_id %s describe %s" % [
 		_exposure(), _load("distorted_reality").post.tonemap_exposure, ids[5 % ids.size()],
 		String(_manager.current_profile_id()), str(_bridge.describe())])
-	checks.expect(_manager.current_profile_id() == &"distorted_reality",
-		"连发之后停在 %s，期望 distorted_reality" % _manager.current_profile_id())
+	# 最后一次请求是 ids[5 % ids.size()]（6 轮 × 每轮 4 个中的第 6 个 = 下标 5 → 1），
+	# 断言要与请求本身一致，而不是写死数组末尾那一项。
+	var last_requested: StringName = StringName(ids[5 % ids.size()])
+	checks.expect(_manager.current_profile_id() == last_requested,
+		"连发之后停在 %s，期望最后一次请求的 %s" % [_manager.current_profile_id(), last_requested])
 
 
 func _check_pulse() -> void:
