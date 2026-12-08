@@ -823,18 +823,17 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          # DEBUG (temporary): the job log is not reachable from the branch, so an abort here
-          # has to reach us as annotations or it is invisible.
-          godot --headless --path . --import > /tmp/import.log 2>&1
-          code=$?
-          if [ "${code}" -ne 0 ]; then
-            echo "::error title=import exit::godot --import exited ${code}"
-            tail -c 6000 /tmp/import.log | while IFS= read -r line; do
-              [ -n "${line}" ] && echo "::error::${line//[\r\n]/ }"
-            done
-            exit "${code}"
+          echo "::notice title=probe::step 1 import"
+          if ! godot --headless --path . --import; then
+            echo "::error title=probe::--import failed"
+            exit 134
           fi
-          godot --headless --editor --path . --quit
+          echo "::notice title=probe::import ok, now editor boot"
+          if ! godot --headless --editor --path . --quit; then
+            echo "::error title=probe::--editor --quit failed"
+            exit 134
+          fi
+          echo "::notice title=probe::both ok"
 
       - name: Run display and device checks
         shell: bash
