@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharacterMaterialPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/character_material_preset.gd" id="1_preset"]
+
+; cloth_default —— 见 docs/rendering/RENDERING_USAGE.zh-CN.md
+
+[resource]
+script = ExtResource("1_preset")
+preset_id = &"cloth_default"
+display_name = "服装：默认"
+part = 4
+; 针织与棉布：几乎无高光，粗糙度高；对比只用来分开肩线与领口。
+cloth_sheen = 0.0
+cloth_roughness = 0.9
+cloth_contrast = 0.20

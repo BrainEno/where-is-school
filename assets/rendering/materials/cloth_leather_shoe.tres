@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharacterMaterialPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/character_material_preset.gd" id="1_preset"]
+
+; cloth_leather_shoe —— 见 docs/rendering/RENDERING_USAGE.zh-CN.md
+
+[resource]
+script = ExtResource("1_preset")
+preset_id = &"cloth_leather_shoe"
+display_name = "鞋：皮革"
+part = 4
+; 皮鞋是人物身上唯一的「硬」材质，允许一点高光；粗糙度低一些。
+cloth_sheen = 0.35
+cloth_roughness = 0.35
+cloth_contrast = 0.10

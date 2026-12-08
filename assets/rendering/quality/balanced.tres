@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="RenderingQualityTier" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/rendering_quality_tier.gd" id="1_tier"]
+
+; Balanced —— 笔记本 / 移动端 Forward+。保留识别度所需的一切，削减最贵的几项：
+; 阴影图集减半、辉光层数减半、同时投影的本地灯减到 4 盏、渲染缩放 0.9。
+; **不关**体积雾与流动：它们属于 Profile 的表达，关掉就不是同一幅画了。
+
+[resource]
+script = ExtResource("1_tier")
+tier_id = &"balanced"
+display_name = "平衡"
+summary = "笔记本与移动端：0.9 渲染缩放、2048 阴影图集、辉光 3 层、本地投影灯最多 4 盏；体积雾与流动保留。"
+render_scale = 0.9
+directional_shadow_atlas = 2048
+max_shadowed_local_lights = 4
+allow_glow = true
+max_glow_levels = 3
+allow_ssao = true
+allow_volumetric_fog = true
+allow_dof = false
+allow_screen_space_gi = false
+allow_expensive_composite = true
+grain_scale_cap = 1200.0

@@ -19,6 +19,7 @@ Record significant technical decisions here. Each record should include status, 
 | [0005 — Save Format, Versioning and Restore Policy](0005-saves.md) | 已接受 | 2026-11-17 | 菜单、存档槽或恢复策略改变时 |
 | [0006 — Painterly Rendering Prototype](0006-painterly-rendering.md) | 提案 | 2026-11-17 | Windows 视觉复核与所有者采纳决定完成时 |
 | [0007 — Large binaries and repository size](0007-large-binaries-and-repository-size.md) | 提案 | 2026-11-24 | 历史重写获得所有者授权或运行时音乐结论改变时 |
+| [0008 — Expressionist Rendering Framework](0008-expressionist-rendering-framework.md) | 提案 | 2026-12-08 | 所有者完成 Windows 视觉复核并采纳五份 Profile；移动端支持 CompositorEffect；人物材质所有权变更时 |
 <!-- adr-index:end -->
 
 ## 新增 ADR

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="RenderingQualityTier" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/rendering_quality_tier.gd" id="1_tier"]
+
+; Performance —— 低端机 / Compatibility。
+;
+; 这一档的取舍是**保住风格、砍掉成本**：关掉色差、屏幕边缘、套色抖动、体积雾、SSAO、
+; 景深与屏幕空间 GI，把辉光压到 1 层、渲染缩放降到 0.8，合成层换成 lite 变体。
+; 仍然保留：调色、墨色、颗粒、暗角、流动。理由写在 `artistic_composite_lite.gdshader`
+; 的头注释里：前四项决定「这是同一幅画」，流动是梦境/记忆唯一的空间表达。
+
+[resource]
+script = ExtResource("1_tier")
+tier_id = &"performance"
+display_name = "性能"
+summary = "低端机与 Compatibility：0.8 渲染缩放、1024 阴影图集、辉光 1 层、无 SSAO/体积雾/景深/GI；合成层用 lite 变体，保留调色、墨色、颗粒、暗角、流动。"
+render_scale = 0.8
+directional_shadow_atlas = 1024
+max_shadowed_local_lights = 2
+allow_glow = true
+max_glow_levels = 1
+allow_ssao = false
+allow_volumetric_fog = false
+allow_dof = false
+allow_screen_space_gi = false
+allow_expensive_composite = false
+grain_scale_cap = 700.0

@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="RenderingProfile" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/rendering_profile.gd" id="1_profile"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_post_settings.gd" id="2_post"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_lighting_settings.gd" id="3_lighting"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_artistic_settings.gd" id="4_artistic"]
+
+; Normal Reality —— 正常现实。
+;
+; 这是「默认现实」：不宣称改变了什么，只做两件极轻的事——把 23 个房间不一致的色调映射
+; 收到 Filmic、把曝光收到一条基线上（0.86），以及一层几乎看不见的纸张颗粒，让画面从
+; 「引擎渲染」变成「被印刷的影像」。它**不是**中性 Profile：中性 = 不指定任何 Profile。
+; 因此切换回基线用 `restore()`，而不是切到本 Profile。
+
+[sub_resource type="Resource" id="Post"]
+script = ExtResource("2_post")
+enabled = true
+tonemap_mode_enabled = true
+tonemap_mode = 2
+tonemap_exposure = 0.86
+exposure = 1.0
+saturation = 1.0
+contrast = 1.02
+gain = Color(1.0, 1.0, 1.0, 1)
+gamma = Color(1.0, 1.0, 1.0, 1)
+lift = Color(0, 0, 0, 1)
+
+[sub_resource type="Resource" id="Lighting"]
+script = ExtResource("3_lighting")
+enabled = true
+ambient_energy_scale = 1.0
+key_energy_scale = 1.0
+fill_energy_scale = 1.1
+shadow_opacity = 1.0
+light_hidden_lamps = false
+
+[sub_resource type="Resource" id="Artistic"]
+script = ExtResource("4_artistic")
+enabled = true
+grain = 0.05
+grain_scale = 1100.0
+vignette = 0.10
+vignette_start = 0.68
+flow_strength = 0.0
+ink = 0.04
+ink_color = Color(0.09, 0.08, 0.12, 1)
+
+[resource]
+script = ExtResource("1_profile")
+profile_id = &"normal_reality"
+display_name = "正常现实"
+intent = "走廊、教室、操场。光是普通的，颜色是作者画上去的，画面干净到近乎无事发生——这是其它四种状态的反面参照。"
+post = SubResource("Post")
+lighting = SubResource("Lighting")
+artistic = SubResource("Artistic")
