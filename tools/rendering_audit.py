@@ -245,6 +245,22 @@ def check() -> int:
             if not (ROOT / referenced).exists():
                 problems.append(f"{path}: 引用的资源不存在 res://{referenced}")
 
+    # `load_steps` must equal the number of resources the file declares plus one: Godot's
+    # loader reads it as the step budget and aborts (not a warning) on a mismatch. Four
+    # hand-written profiles had the wrong number and crashed the CI import pass.
+    for path in tracked("assets/rendering/profiles/*.tres") + tracked("assets/rendering/quality/*.tres") + tracked("assets/rendering/materials/*.tres"):
+        text = read(path)
+        declared = re.search(r"load_steps=(\d+)", text)
+        if declared is None:
+            continue
+        steps = (
+            len(re.findall(r"^\[ext_resource", text, re.MULTILINE))
+            + len(re.findall(r"^\[sub_resource", text, re.MULTILINE))
+            + 1
+        )
+        if int(declared.group(1)) != steps:
+            problems.append(f"{path}: load_steps={declared.group(1)} 但文件声明了 {steps} 个资源（Godot 会在导入时中止）")
+
     # A GDScript member may not share a name with an engine callback: `var _ready` next to
     # `func _ready()` parses under gdtoolkit and is a hard parse error in Godot, which turns
     # into every scene that instantiates the class failing to load. CI found that one; this
