@@ -391,7 +391,9 @@ B 的年龄特征及原表情偏移仍在。主角只收 `walk` 的上臂和前�
 **双会话几何对照**（`tools/capture_character_geometry.sh`，`character-integration-capture.yml`
 的 `compare-protagonist`、`compare-q`）：一个真实引擎会话用 PR 基线的 GLB、Look 与动作 profile，
 另一个全新会话用本 head 的，同为 1920×1080、同一场景/相机/着色器/姿态代码。产物
-`geometry_comparison_<group>.json` 记录每个输入的 sha256，主张几何变更必须两项不同；只换 Look
+`geometry_comparison_<group>.json` 记录每个输入的 sha256、主角与 Q 的动作 profile，并显式记录
+`model_asset_changes` / `has_model_asset_delta`。base/head 模型哈希相同，表示本轮只验证捕获对照一致性，
+不是宣称有几何改善；字节不同也只是候选资产变更，仍须检查具体内容才能称为几何变更。只换 Look
 不算几何对照。Q 过去没有基线腿，现在补上。
 
 **运行录像**（`closeup-run-capture.yml`）：`ms_run` 通过 Godot movie maker（`--write-movie`、

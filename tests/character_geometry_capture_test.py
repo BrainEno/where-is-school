@@ -39,7 +39,8 @@ def write(path: Path, text: str, executable: bool = False) -> None:
 
 class GeometryCaptureOrchestrationTest(unittest.TestCase):
     def fixture(self, folder: Path, fail: str = "", dense: bool = False,
-                group: str = "n", frames: str = "face,hands") -> subprocess.CompletedProcess:
+                group: str = "n", frames: str = "face,hands",
+                same_models: bool = False) -> subprocess.CompletedProcess:
         baseline = folder / "baseline"
         shots = folder / "docs/screenshots/character_integration"
         shots.mkdir(parents=True, exist_ok=True)
@@ -48,7 +49,8 @@ class GeometryCaptureOrchestrationTest(unittest.TestCase):
         for label, relative in MODELS.items():
             write(folder / relative, "fixture-head-" + label)
             write(folder / (relative + ".import"), f'path="res://.godot/imported/{label}.scn"\n')
-            write(baseline / (label + ".glb"), "fixture-base-" + label)
+            base_model = "fixture-head-" + label if same_models else "fixture-base-" + label
+            write(baseline / (label + ".glb"), base_model)
             write(baseline / (label + ".tres"), "fixture-base-look-" + label)
         write(folder / "assets/characters/teacher_n/teacher_n_look.tres", "fixture-head-look-n")
         write(folder / "assets/characters/classroom_student/student_look.tres", "fixture-head-look-student")
@@ -93,10 +95,13 @@ if '--import' in sys.argv:
 variant = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('--variants='))
 group = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('--group='))
 leg = 'base' if variant == 'baseline' else 'head'
-if group == 'protagonist':
+if group in ('protagonist', 'compare_p'):
     assert Path('assets/characters/protagonist/protagonist_motion.tres').read_text() == f'fixture-{leg}-walk'
-    assert Path('.godot/imported/protagonist.scn').read_text() == f'fixture-cache-fixture-{leg}-protagonist'
-    assert Path('assets/models/protagonist/protagonist.glb').read_text() == 'fixture-head-student'
+    protagonist_model = Path('assets/models/protagonist/Protagonist_Character.glb')
+    assert Path('.godot/imported/protagonist.scn').read_text() == 'fixture-cache-' + protagonist_model.read_text()
+    if group == 'compare_p':
+        expected_input = Path(os.environ['GEOMETRY_BASELINE' if variant == 'baseline' else 'GEOMETRY_VAULT']) / 'protagonist.glb'
+        assert protagonist_model.read_text() == expected_input.read_text()
 if group == 'compare_q':
     # Q's own GLB, look and motion profile move together, and the imported mesh is the
     # leg's own: a material-only swap would pass a look check and fail here.
@@ -231,6 +236,8 @@ print('ARTNOTE: RESULT: SUCCESS')
             shots = folder / "docs/screenshots/character_integration"
             manifest = json.loads((shots / "geometry_comparison_compare_q.json").read_text())
             self.assertEqual(set(manifest["models"]), {"q"})
+            self.assertTrue(manifest["has_model_asset_delta"])
+            self.assertEqual(manifest["model_asset_changes"], {"q": True})
             self.assertEqual(manifest["models"]["q"]["baseline_sha256"],
                              hashlib.sha256(b"fixture-base-q").hexdigest())
             self.assertEqual(manifest["models"]["q"]["head_sha256"],
@@ -245,6 +252,45 @@ print('ARTNOTE: RESULT: SUCCESS')
                                 "the artifact must prove the two GLBs really differ")
             self.assertTrue((shots / "compare_q_cp_front__geometry_base_after.png").is_file())
             self.assertTrue((shots / "compare_q_ms_blink__geometry_base_after.png").is_file())
+
+
+    def test_protagonist_native_comparison_records_model_and_motion_inputs(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            result = self.fixture(folder, group="compare_p", frames="cp_front,ms_blink")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assert_restored(folder)
+            shots = folder / "docs/screenshots/character_integration"
+            manifest = json.loads((shots / "geometry_comparison_compare_p.json").read_text())
+            self.assertEqual(set(manifest["models"]), {"protagonist"})
+            self.assertTrue(manifest["has_model_asset_delta"])
+            self.assertEqual(manifest["model_asset_changes"], {"protagonist": True})
+            self.assertEqual(manifest["motion_profiles"]["protagonist"], {
+                "baseline_sha256": hashlib.sha256(b"fixture-base-walk").hexdigest(),
+                "head_sha256": hashlib.sha256(b"fixture-head-walk").hexdigest(),
+            })
+            self.assertTrue((shots / "compare_p_cp_front__geometry_base_after.png").is_file())
+
+    def test_identical_protagonist_models_are_not_reported_as_geometry_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            result = self.fixture(
+                folder, group="compare_p", frames="cp_front,ms_blink", same_models=True
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assert_restored(folder)
+            manifest = json.loads(
+                (folder / "docs/screenshots/character_integration/geometry_comparison_compare_p.json").read_text()
+            )
+            self.assertEqual(manifest["models"]["protagonist"]["baseline_sha256"],
+                             manifest["models"]["protagonist"]["head_sha256"])
+            self.assertFalse(manifest["has_model_asset_delta"])
+            self.assertEqual(manifest["model_asset_changes"], {"protagonist": False})
+            self.assertIn("parity, not a geometry change", manifest["model_asset_delta_note"])
+            self.assertEqual(manifest["motion_profiles"]["protagonist"], {
+                "baseline_sha256": hashlib.sha256(b"fixture-base-walk").hexdigest(),
+                "head_sha256": hashlib.sha256(b"fixture-head-walk").hexdigest(),
+            })
 
 
 if __name__ == "__main__":
