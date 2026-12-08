@@ -393,12 +393,16 @@ class V2Export(unittest.TestCase):
         tris = np.asarray(accessor(self.rt_doc, self.rt_bin,
                                    self.rt_doc["meshes"][head_v2.HEAD_MESH]["primitives"][0]["indices"]), np.int64).reshape(-1, 3)
         residual = brow_seat.mirror_residuals(brow) * 1000
-        self.assertLessEqual(residual.mean(), 0.8, "aligned brow mirror mean (mm)")
-        self.assertLessEqual(residual.max(), 3.0, "aligned brow mirror max (mm)")
+        # Issue #385: the tube's ring sections used to lose a different diamond slot
+        # per side (the extrema dict collided), leaving a 2.45 mm mirror residual at
+        # the inner arch. Unique slot matching now mirrors exactly; the bands below
+        # are the tightened guarantee, not the old repair ceiling.
+        self.assertLessEqual(residual.mean(), 0.3, "aligned brow mirror mean (mm)")
+        self.assertLessEqual(residual.max(), 1.0, "aligned brow mirror max (mm)")
         arch = brow_seat.arch_profile(brow)
         for band in ("inner", "mid", "outer"):
             gap = abs(arch[("L", band)] - arch[("R", band)]) * 1000
-            self.assertLessEqual(gap, 0.8, f"arch {band} L-R height gap (mm)")
+            self.assertLessEqual(gap, 0.3, f"arch {band} L-R height gap (mm)")
         gap = brow_seat.surface_gap(skin, tris, brow) * 1000
         self.assertLessEqual(gap.mean(), 1.5, "brow-to-skin gap mean (mm)")
         self.assertLessEqual(gap.max(), 3.5, "brow-to-skin gap max (mm)")
