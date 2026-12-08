@@ -115,7 +115,7 @@ func enforce_capabilities(notes: Array[String]) -> RenderingProfile:
 		return self
 	var out := duplicate_profile()
 	for name in required_capabilities:
-		var supported := _capability_supported(name)
+		var supported: Variant = _capability_supported(name)
 		if supported == null:
 			notes.append("未知能力名：%s（Profile %s）" % [name, profile_id])
 			continue
