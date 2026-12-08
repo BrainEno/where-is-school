@@ -170,7 +170,7 @@ func _check_shaders() -> void:
 
 
 func _check_capabilities() -> void:
-	var described := RenderFrameworkSupport.describe()
+	var described: Dictionary = RenderFrameworkSupport.describe()
 	checks.expect(described.has("method"), "能力描述缺少渲染方法名")
 	var capabilities: Dictionary = described.get("capabilities", {})
 	for capability: int in RenderFrameworkSupport.Capability.values():

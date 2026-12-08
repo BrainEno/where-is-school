@@ -31,6 +31,7 @@ const Harness = preload("res://tests/test_harness.gd")
 const SHOWCASE := "res://scenes/dev/rendering_showcase/rendering_showcase.tscn"
 const OUT_ROOT := "res://docs/screenshots/rendering_showcase"
 const MAIN := "res://scenes/main/main.tscn"
+const CLASSROOM_SCENE := "res://scenes/locations/classroom/classroom.tscn"
 
 ## 每帧的拍摄参数（分辨率固定，不用相机缩放，保证对比帧一致）。
 const RESOLUTION := Vector2i(1600, 900)
@@ -252,18 +253,37 @@ func _capture_editor() -> void:
 # --- 真实游戏画面 ----------------------------------------------------------------
 
 func _capture_game() -> void:
+	# 与 `capture_prologue_art.gd` 相同的启动方式：先建 autoload，关掉开场的自动播放，
+	# 直接把玩家放进教室。少了这两步，画面会停在开场的黑场淡入里，拍到的不是游戏。
+	var autoloads := Harness.ensure_state_autoloads(self)
+	if not _autoloads_present(autoloads):
+		return
 	var packed := load(MAIN) as PackedScene
 	if packed == null:
 		_failures.append("main.tscn 加载失败")
 		return
 	var main := packed.instantiate()
+	var sequence := main.get_node_or_null("OpeningSequence")
+	if sequence != null:
+		sequence.set("autostart", false)
 	root.add_child(main)
-	await process_frame
+	for i in 3:
+		await process_frame
+	var host := main.get_node_or_null("LocationHost") as LocationHost
+	var player := main.get_node_or_null("Player") as PlayerController
 	var manager := main.get_node_or_null("%RenderingManager") as RenderingManager
 	if manager == null:
 		_failures.append("main.tscn 里没有 %RenderingManager：实际游戏画面无法验证框架")
 		return
-	# 关掉开场（与 `capture_prologue_art.gd` 的做法一致），直接进教室。
+	if host != null and player != null and host.get_current() == null:
+		if not host.load_location(CLASSROOM_SCENE, &"PlayerStart", player):
+			_failures.append("教室无法进入：真实游戏画面拍不到框架")
+			return
+	var ui := main.get_node_or_null("GameUI")
+	if ui is CanvasLayer:
+		(ui as CanvasLayer).visible = true
+	if sequence != null and sequence.has_method("allow_player_control"):
+		sequence.call("allow_player_control")
 	await _settle()
 	await _shot("g_game_original")
 	manager.switch_to(&"unstable_memory", 0.0)
@@ -272,6 +292,15 @@ func _capture_game() -> void:
 	manager.switch_to(&"dreamlike_reality", 1.0)
 	await _settle()
 	await _shot("g_game_transition")
+
+
+## 三个必须存在的 autoload；缺失时游戏起不来，拍不到任何画面。
+func _autoloads_present(autoloads: Dictionary) -> bool:
+	for key in ["game_state", "narrative_state", "save"]:
+		if autoloads.get(key) == null:
+			_failures.append("autoload %s 未能创建：真实游戏画面无法启动" % key)
+			return false
+	return true
 
 
 # --- 工具 ------------------------------------------------------------------------

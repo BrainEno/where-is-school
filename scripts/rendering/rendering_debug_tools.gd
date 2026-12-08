@@ -97,7 +97,7 @@ func refresh() -> void:
 func snapshot() -> Dictionary:
 	if _manager == null:
 		return {"attached": false}
-	var described := _manager.describe()
+	var described: Dictionary = _manager.describe()
 	var bridge: Dictionary = described.get("bridge", {}) if described.get("bridge") is Dictionary else {}
 	return {
 		"attached": true,

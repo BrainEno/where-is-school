@@ -138,7 +138,7 @@ func _snapshot() -> Dictionary:
 
 func _check_bind() -> void:
 	checks.expect(_manager.world_environment() == _world, "bind_scene 没有找到 WorldEnvironment")
-	var described := _manager.describe()
+	var described: Dictionary = _manager.describe()
 	checks.expect(described["bound_camera"], "bind_scene 没有找到相机")
 	checks.expect(int(described["lights"]) >= 3, "灯光控制器只登记了 %d 盏灯" % int(described["lights"]))
 	# 未指定 Profile 时不允许改动画面。
@@ -152,7 +152,7 @@ func _check_switching() -> void:
 		var profile := load(path) as RenderingProfile
 		if not checks.expect(profile != null, "Profile 加载失败：%s" % path):
 			continue
-		var report := _manager.apply_profile(profile)
+		var report: Dictionary = _manager.apply_profile(profile)
 		await process_frame
 		checks.expect(_manager.current_profile_id() == profile.profile_id,
 			"切换后 current_profile_id 是 %s，期望 %s" % [_manager.current_profile_id(), profile.profile_id])

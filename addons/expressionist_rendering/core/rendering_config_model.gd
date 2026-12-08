@@ -84,7 +84,7 @@ func preset_rows() -> Array[Dictionary]:
 ## 注意：编辑器跑 Forward+ 时看到的答案，与玩家的手机不同——页面顶部会写明这一点。
 func capability_rows() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
-	var described := RenderFrameworkSupport.describe()
+	var described: Dictionary = RenderFrameworkSupport.describe()
 	var capabilities: Dictionary = described.get("capabilities", {})
 	for key: Variant in capabilities:
 		rows.append({
@@ -96,7 +96,7 @@ func capability_rows() -> Array[Dictionary]:
 
 
 func method_line() -> String:
-	var described := RenderFrameworkSupport.describe()
+	var described: Dictionary = RenderFrameworkSupport.describe()
 	return "当前编辑器渲染方法：%s（%s）。玩家的设备可能不同：能力页显示的是本机答案。" % [
 		String(described.get("method", "?")),
 		String(described.get("driver", "?")),

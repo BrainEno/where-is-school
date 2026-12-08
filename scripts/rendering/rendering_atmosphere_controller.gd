@@ -14,21 +14,21 @@ extends RefCounted
 ## 与 `RenderingEnvironmentController` 的字段集合互斥：那边不写 `fog_*`/`volumetric_fog_*`。
 ## 两个控制器共享同一个 `Environment`，但每个字段只有一个写者。
 
-const FOG_FIELDS: PackedStringArray = PackedStringArray([
+const FOG_FIELDS: Array[String] = [
 	"fog_enabled",
 	"fog_density",
 	"fog_light_color",
 	"fog_height_density",
 	"fog_aerial_perspective",
-])
-const VOLUMETRIC_FIELDS: PackedStringArray = PackedStringArray([
+]
+const VOLUMETRIC_FIELDS: Array[String] = [
 	"volumetric_fog_enabled",
 	"volumetric_fog_density",
 	"volumetric_fog_albedo",
 	"volumetric_fog_emission",
 	"volumetric_fog_anisotropy",
 	"volumetric_fog_length",
-])
+]
 
 var _environment: Environment = null
 var _saved: Dictionary = {}
@@ -71,24 +71,24 @@ func apply(settings: RenderAtmosphereSettings) -> int:
 func _apply_fog(settings: RenderAtmosphereSettings) -> void:
 	var base_enabled: bool = bool(_saved.get("fog_enabled", false))
 	if settings.force_fog_off:
-		_set("fog_enabled", false)
+		_write_field("fog_enabled", false)
 	else:
-		_set("fog_enabled", base_enabled or settings.fog_enabled)
+		_write_field("fog_enabled", base_enabled or settings.fog_enabled)
 	var base_density: float = float(_saved.get("fog_density", 0.0))
 	if not is_zero_approx(base_density):
-		_set("fog_density", base_density * settings.density_scale)
+		_write_field("fog_density", base_density * settings.density_scale)
 	elif settings.fog_enabled:
 		# 场景原本没有雾，但 Profile 要求有：给一个有意义的起始密度，
 		# 否则「开启雾」在无雾场景里不会产生任何画面。
-		_set("fog_density", 0.12 * settings.density_scale)
+		_write_field("fog_density", 0.12 * settings.density_scale)
 	if settings.fog_color_mix > 0.0:
 		var base_color: Color = _saved.get("fog_light_color", Color(0.5, 0.55, 0.6))
-		_set("fog_light_color", base_color.lerp(settings.fog_color, settings.fog_color_mix))
+		_write_field("fog_light_color", base_color.lerp(settings.fog_color, settings.fog_color_mix))
 	if not is_equal_approx(settings.height_density_scale, 1.0):
 		var base_height: float = float(_saved.get("fog_height_density", 0.0))
-		_set("fog_height_density", base_height * settings.height_density_scale)
+		_write_field("fog_height_density", base_height * settings.height_density_scale)
 	if not is_zero_approx(settings.aerial_perspective):
-		_set("fog_aerial_perspective", settings.aerial_perspective)
+		_write_field("fog_aerial_perspective", settings.aerial_perspective)
 
 
 func _apply_volumetric(settings: RenderAtmosphereSettings) -> void:
@@ -102,12 +102,12 @@ func _apply_volumetric(settings: RenderAtmosphereSettings) -> void:
 		for field in VOLUMETRIC_FIELDS:
 			_restore_field(field)
 		return
-	_set("volumetric_fog_enabled", true)
-	_set("volumetric_fog_density", settings.volumetric_density)
-	_set("volumetric_fog_albedo", settings.volumetric_albedo)
-	_set("volumetric_fog_emission", settings.volumetric_emission)
-	_set("volumetric_fog_anisotropy", settings.volumetric_anisotropy)
-	_set("volumetric_fog_length", settings.volumetric_length)
+	_write_field("volumetric_fog_enabled", true)
+	_write_field("volumetric_fog_density", settings.volumetric_density)
+	_write_field("volumetric_fog_albedo", settings.volumetric_albedo)
+	_write_field("volumetric_fog_emission", settings.volumetric_emission)
+	_write_field("volumetric_fog_anisotropy", settings.volumetric_anisotropy)
+	_write_field("volumetric_fog_length", settings.volumetric_length)
 
 
 func release() -> void:
@@ -134,7 +134,7 @@ func last_notes() -> PackedStringArray:
 	return _last_notes
 
 
-func _set(field: String, value: Variant) -> void:
+func _write_field(field: String, value: Variant) -> void:
 	if _environment == null:
 		return
 	if _environment.get(field) == value:

@@ -116,7 +116,7 @@ func _check_rooms(scenes: Array[String]) -> void:
 		manager.default_quality = _quality
 		instance.add_child(manager)
 		checks.expect(manager.world_environment() != null, "%s 绑定后没有找到 WorldEnvironment" % path)
-		var report := manager.apply_profile(normal)
+		var report: Dictionary = manager.apply_profile(normal)
 		checks.expect(report.has("modules"), "%s 应用 Profile 后没有模块报告" % path)
 		manager.apply_profile(pressure)
 		await process_frame

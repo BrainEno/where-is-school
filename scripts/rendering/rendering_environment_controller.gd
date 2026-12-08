@@ -35,7 +35,7 @@ var written_camera_count := 0
 var _last_notes: PackedStringArray = PackedStringArray()
 
 ## 本控制器管理的 `Environment` 字段。只认这些，避免误碰别的系统设置的属性。
-const MANAGED_FIELDS: PackedStringArray = PackedStringArray([
+const MANAGED_FIELDS: Array[String] = [
 	"tonemap_mode",
 	"tonemap_exposure",
 	"tonemap_white",
@@ -68,7 +68,7 @@ const MANAGED_FIELDS: PackedStringArray = PackedStringArray([
 	"volumetric_fog_emission",
 	"volumetric_fog_anisotropy",
 	"volumetric_fog_length",
-])
+]
 
 
 ## 绑定当前活动的世界环境与相机。会先释放上一份绑定（如果还有写入）。
@@ -117,10 +117,10 @@ func apply(settings: RenderPostSettings) -> int:
 	_last_notes = PackedStringArray()
 
 	if settings.tonemap_mode_enabled:
-		_set("tonemap_mode", settings.tonemap_mode)
-		_set("tonemap_exposure", settings.tonemap_exposure if settings.tonemap_exposure > 0.0 else _saved.get("tonemap_exposure", 1.0))
+		_write_field("tonemap_mode", settings.tonemap_mode)
+		_write_field("tonemap_exposure", settings.tonemap_exposure if settings.tonemap_exposure > 0.0 else _saved.get("tonemap_exposure", 1.0))
 		if not is_zero_approx(settings.tonemap_white):
-			_set("tonemap_white", settings.tonemap_white)
+			_write_field("tonemap_white", settings.tonemap_white)
 	else:
 		_restore_field("tonemap_mode")
 		_restore_field("tonemap_exposure")
@@ -136,13 +136,13 @@ func apply(settings: RenderPostSettings) -> int:
 
 func _write_glow(settings: RenderPostSettings) -> void:
 	if settings.glow_enabled:
-		_set("glow_enabled", true)
-		_set("glow_intensity", settings.glow_intensity)
-		_set("glow_bloom", settings.glow_bloom)
-		_set("glow_hdr_threshold", settings.glow_hdr_threshold)
-		_set("glow_blend_mode", settings.glow_blend_mode)
+		_write_field("glow_enabled", true)
+		_write_field("glow_intensity", settings.glow_intensity)
+		_write_field("glow_bloom", settings.glow_bloom)
+		_write_field("glow_hdr_threshold", settings.glow_hdr_threshold)
+		_write_field("glow_blend_mode", settings.glow_blend_mode)
 		for level in range(1, 8):
-			_set("glow_levels/%d" % level, 1.0 if level <= settings.glow_levels else 0.0)
+			_write_field("glow_levels/%d" % level, 1.0 if level <= settings.glow_levels else 0.0)
 	else:
 		for field in ["glow_enabled", "glow_intensity", "glow_bloom", "glow_hdr_threshold", "glow_blend_mode"]:
 			_restore_field(field)
@@ -156,10 +156,10 @@ func _write_ssao(settings: RenderPostSettings) -> void:
 			RenderFrameworkSupport.note_unsupported(RenderFrameworkSupport.Capability.SSAO, "RenderPostSettings.ssao_enabled")
 			_last_notes.append("SSAO 不可用，已跳过")
 		else:
-			_set("ssao_enabled", true)
-			_set("ssao_radius", settings.ssao_radius)
-			_set("ssao_intensity", settings.ssao_intensity)
-			_set("ssao_power", settings.ssao_power)
+			_write_field("ssao_enabled", true)
+			_write_field("ssao_radius", settings.ssao_radius)
+			_write_field("ssao_intensity", settings.ssao_intensity)
+			_write_field("ssao_power", settings.ssao_power)
 	else:
 		_restore_field("ssao_enabled")
 		_restore_field("ssao_radius")
@@ -169,13 +169,13 @@ func _write_ssao(settings: RenderPostSettings) -> void:
 
 func _write_screen_space(settings: RenderPostSettings) -> void:
 	if settings.ssil_enabled and RenderFrameworkSupport.supports(RenderFrameworkSupport.Capability.SSIL):
-		_set("ssil_enabled", true)
+		_write_field("ssil_enabled", true)
 	elif settings.ssil_enabled:
 		RenderFrameworkSupport.note_unsupported(RenderFrameworkSupport.Capability.SSIL, "RenderPostSettings.ssil_enabled")
 	else:
 		_restore_field("ssil_enabled")
 	if settings.ssr_enabled and RenderFrameworkSupport.supports(RenderFrameworkSupport.Capability.SSR):
-		_set("ssr_enabled", true)
+		_write_field("ssr_enabled", true)
 	elif settings.ssr_enabled:
 		RenderFrameworkSupport.note_unsupported(RenderFrameworkSupport.Capability.SSR, "RenderPostSettings.ssr_enabled")
 	else:
@@ -245,7 +245,7 @@ func _has_field(field: String) -> bool:
 	return _environment != null and field in MANAGED_FIELDS and _environment.get(field) != null
 
 
-func _set(field: String, value: Variant) -> void:
+func _write_field(field: String, value: Variant) -> void:
 	if _environment == null:
 		return
 	if _environment.get(field) == value:
