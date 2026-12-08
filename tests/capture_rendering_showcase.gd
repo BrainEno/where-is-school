@@ -328,7 +328,7 @@ func _shot(id: String) -> void:
 	if image == null or image.is_empty():
 		_failures.append("%s 截图为空" % id)
 		return
-	var scaled := image.duplicate() as Image
+	var scaled: Image = image.duplicate() as Image
 	if scaled.get_width() > 1280:
 		scaled.resize(1280, int(round(scaled.get_height() * 1280.0 / scaled.get_width())), Image.INTERPOLATE_BILINEAR)
 	var jpg_path := path.get_basename() + ".jpg"

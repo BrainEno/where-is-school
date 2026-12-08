@@ -115,7 +115,7 @@ func _check_smooth_transition() -> void:
 	checks.expect(biggest <= span * 0.40, "过渡中单帧跳变过大：%f（总跨度 %f）" % [biggest, span])
 	# 单调：从起点向终点走，不来回。
 	for i in range(1, samples.size()):
-		var step := samples[i] - samples[i - 1]
+		var step: float = samples[i] - samples[i - 1]
 		if span > 0.0:
 			checks.expect(step * signf(to.post.tonemap_exposure - start) >= -0.0001,
 				"过渡出现反向变化：第 %d 帧 %f" % [i, step])

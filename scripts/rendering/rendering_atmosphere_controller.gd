@@ -69,12 +69,12 @@ func apply(settings: RenderAtmosphereSettings) -> int:
 
 
 func _apply_fog(settings: RenderAtmosphereSettings) -> void:
-	var base_enabled := bool(_saved.get("fog_enabled", false))
+	var base_enabled: bool = bool(_saved.get("fog_enabled", false))
 	if settings.force_fog_off:
 		_set("fog_enabled", false)
 	else:
 		_set("fog_enabled", base_enabled or settings.fog_enabled)
-	var base_density := float(_saved.get("fog_density", 0.0))
+	var base_density: float = float(_saved.get("fog_density", 0.0))
 	if not is_zero_approx(base_density):
 		_set("fog_density", base_density * settings.density_scale)
 	elif settings.fog_enabled:
@@ -85,7 +85,7 @@ func _apply_fog(settings: RenderAtmosphereSettings) -> void:
 		var base_color: Color = _saved.get("fog_light_color", Color(0.5, 0.55, 0.6))
 		_set("fog_light_color", base_color.lerp(settings.fog_color, settings.fog_color_mix))
 	if not is_equal_approx(settings.height_density_scale, 1.0):
-		var base_height := float(_saved.get("fog_height_density", 0.0))
+		var base_height: float = float(_saved.get("fog_height_density", 0.0))
 		_set("fog_height_density", base_height * settings.height_density_scale)
 	if not is_zero_approx(settings.aerial_perspective):
 		_set("fog_aerial_perspective", settings.aerial_perspective)
