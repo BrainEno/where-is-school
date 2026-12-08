@@ -527,9 +527,12 @@ owner confirms the picture.
 `character-integration-capture.yml` jobs `compare-protagonist` and `compare-q`): a real
 engine session with the PR base's GLB, look and motion profile, then a fresh session with
 the head's, both at 1920×1080 with the same scene, camera, shader and pose code. The
-artifact's `geometry_comparison_<group>.json` records the sha256 of every input and the
-two values must differ for a geometry change to be claimed; a look-only swap is not a
-geometry comparison. Q, who had no baseline leg before, now has one.
+artifact's `geometry_comparison_<group>.json` records the sha256 of every input, the
+protagonist's and Q's motion profiles, and explicit `model_asset_changes` /
+`has_model_asset_delta` fields. Identical base/head model hashes mean this PR is verifying
+capture parity, not claiming a geometry improvement; differing bytes are only a candidate
+asset change and still need inspection before they can be called geometric. A look-only
+swap is not a geometry comparison. Q, who had no baseline leg before, now has one.
 
 **Run video** (`closeup-run-capture.yml`): `ms_run` under Godot's movie maker
 (`--write-movie`, `--fixed-fps 24`) records a fixed step, the workflow refuses anything

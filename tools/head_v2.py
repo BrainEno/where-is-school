@@ -1138,13 +1138,15 @@ def whorl_relief(point: np.ndarray, crown: np.ndarray) -> float:
         + 0.0010 * arcs * back_w * arcs_f
 
 
-def whorl_cap(positions: np.ndarray, triangles: np.ndarray) -> np.ndarray:
-    """Relief the crown whorl and the back flow into the scalp cap.
+def whorl_cap(positions: np.ndarray, triangles: np.ndarray,
+              skin: np.ndarray, skin_triangles: np.ndarray) -> np.ndarray:
+    """Relief the crown and keep the scalp cap visibly outside the head skin.
 
-    The cap's boundary - the hairline the owner authored - is pinned vertex for vertex;
-    its interior takes the shared `whorl_relief` field along the vertex's own outward
-    direction, faded to nothing within 18 mm of the boundary so no ridge reaches the
-    edge. At most 1.3 mm, well inside the envelope.
+    The authored hairline boundary remains pinned vertex for vertex. The cap interior
+    takes the shallow whorl relief and a 2.5 mm signed-distance correction along the
+    head-surface normals, preventing the skin from showing through the sparse crown cap.
+    The correction fades to zero within 18 mm of the boundary so it cannot raise
+    the hairline. Spike geometry is never changed.
     """
     locks, cap_label, cap_boundary, labels = _hair_components(positions, triangles)
     del locks
@@ -1160,6 +1162,26 @@ def whorl_cap(positions: np.ndarray, triangles: np.ndarray) -> np.ndarray:
     edge = np.clip(distance / 0.018, 0.0, 1.0)
     edge = edge * edge * (3.0 - 2.0 * edge)
     moved = positions[interior] + outward * (relief * edge)[:, None]
+
+    # The old cap nearly coincided with the scalp around the crown, letting the
+    # skin win the depth test through gaps between locks. Offset only cap-interior
+    # vertices along the actual head-surface normals. A nearest-vertex signed
+    # distance is sufficient here because the corrective stand-off is much smaller
+    # than the cap spacing; fade it into the pinned hairline to avoid a raised rim.
+    skin_normals = vertex_normals(skin, skin_triangles)
+    nearest_all = np.empty(len(moved), dtype=np.int64)
+    signed = np.empty(len(moved), dtype=np.float64)
+    for start in range(0, len(moved), 64):
+        points = moved[start:start + 64]
+        delta = points[:, None, :] - skin[None, :, :]
+        distance_sq = np.einsum('ijk,ijk->ij', delta, delta)
+        nearest = distance_sq.argmin(axis=1)
+        nearest_all[start:start + len(points)] = nearest
+        signed[start:start + len(points)] = np.einsum(
+            'ij,ij->i', points - skin[nearest], skin_normals[nearest])
+    corrections = np.maximum(0.0025 - signed, 0.0) * edge
+    moved += skin_normals[nearest_all] * corrections[:, None]
+
     out = positions.copy()
     out[interior] = np.clip(moved, HAIR_BBOX_MIN, HAIR_BBOX_MAX)
     return out
@@ -1592,7 +1614,10 @@ def build() -> dict:
     # 6b. Enforce the original lock geometry and preserve the continuous scalp cap;
     #     never taper, bend, bury or merge the owner's authored spikes.
     hair_positions = reshape_locks(hair_positions, hair_triangles, positions)
-    hair_positions = whorl_cap(hair_positions, hair_triangles)
+    hair_positions = whorl_cap(
+        hair_positions, hair_triangles, head_arrays['POSITION'],
+        head_arrays['indices'].reshape(-1, 3).astype(np.int64),
+    )
     hair_uv_atlas = hair_uv(hair_positions, hair_triangles)
     hair_normals = welded_normals(hair_positions, hair_triangles)
 

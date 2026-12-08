@@ -86,6 +86,10 @@ func _run() -> void:
 		return
 	var manager := Entry.installed(root)
 	_check.expect(manager.call("is_panel_visible"), "The panel did not open with the mode")
+	_check.expect(
+		manager.call("is_minimap_visible"),
+		"The mode did not open with the schematic on"
+	)
 	_check.expect(not manager.call("is_overlay_visible"), "The information strip starts off")
 
 	Harness.stage = "F10 hides and shows the panel without touching the mode"
@@ -197,6 +201,17 @@ func _run() -> void:
 			coords.contains("X="),
 			"The schematic does not show the physical coordinates: %s" % coords
 		)
+		var fps := String(minimap.call("fps_text"))
+		_check.expect(
+			fps.contains("帧率") and fps.contains("FPS"),
+			"The schematic does not show the frame rate: %s" % fps
+		)
+		var compass := String(minimap.call("compass_text"))
+		for direction: String in ["北", "南", "西", "东"]:
+			_check.expect(
+				compass.contains(direction),
+				"The schematic is missing the %s cardinal: %s" % [direction, compass]
+			)
 		var title := String(minimap.call("title_text"))
 		_check.expect(
 			title.contains("方位示意图") and title.contains("（局部坐标）"),

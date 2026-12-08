@@ -77,7 +77,7 @@ looks = {
 def pair(before, after):
     return {k: hashlib.sha256(p.read_bytes()).hexdigest()
             for k, p in [('baseline_sha256', before), ('head_sha256', after)]}
-inputs = 'GLB, look and motion profile' if group == 'protagonist' else 'GLB and look'
+inputs = 'GLB, look and motion profile' if group in ('protagonist', 'compare_p') else 'GLB and look'
 record = {
     'schema': 'where-is-school/character-geometry-evidence/1',
     'status': 'inputs-only; not a completed capture',
@@ -88,12 +88,24 @@ record = {
     'models': {k: pair(base / (k + '.glb'), head / (k + '.glb')) for k in roles},
     'looks': {k: pair(base / (k + '.tres'), Path('assets/characters') / looks[k]) for k in roles},
 }
-if group == 'protagonist' or group == 'compare_q':
-    name = 'q_motion.tres' if group == 'compare_q' else 'protagonist_motion.tres'
+if group in ('protagonist', 'compare_p', 'compare_q'):
     role = 'q' if group == 'compare_q' else 'protagonist'
+    name = 'q_motion.tres' if role == 'q' else 'protagonist_motion.tres'
     record['motion_profiles'] = {role: pair(base / name, head / name)}
-if group == 'compare_q':
+if group in ('compare_p', 'compare_q'):
     record['columns'] = ['base GLB, look and motion profile', 'head GLB, look and motion profile']
+# A dual-session run is also useful when a task changes only the capture contract:
+# explicitly record an unchanged model instead of presenting it as a geometry gain.
+record['model_asset_changes'] = {
+    role: values['baseline_sha256'] != values['head_sha256']
+    for role, values in record['models'].items()
+}
+record['has_model_asset_delta'] = any(record['model_asset_changes'].values())
+record['model_asset_delta_note'] = (
+    'Model asset bytes differ; inspect the recorded payload before attributing a geometry change.'
+    if record['has_model_asset_delta']
+    else 'Model asset bytes are identical; this capture verifies parity, not a geometry change.'
+)
 Path(f'docs/screenshots/character_integration/geometry_comparison_{group}.json').write_text(
     json.dumps(record, indent=2) + '\n')
 PY
