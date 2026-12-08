@@ -769,52 +769,32 @@ def build_face_parts(document: dict, binary: bytes, skin: np.ndarray,
                      skin_triangles: np.ndarray | None = None) -> dict:
     """The eyes, the eyebrows and the mouth's interior, on the sculpted head.
 
-    The eyes are levelled (V1's right eye sits 2.5 mm above the left) and their flat iris and
-    pupil discs are domed, so they read as an eye behind an aperture rather than a painted
-    circle. The eyebrow — a strip V1 left 7-10 mm in front of the forehead — is seated on the
+    The eyes are copied verbatim from the archived V1 source - positions, normals and
+    indices untouched: no levelling, no corneal dome, no enlargement.
+    docs/CHARACTER_ART.md owner-locks "eye aperture, eyes" as part of the face baseline,
+    and the V4 transforms (level_eyes, dome_iris, IRIS_SCALE, PUPIL_SCALE,
+    SCLERA_SCALE_X) were never requested; they are the source of the ~4 mm eye
+    regression found in the 2026-12-08 audit. The eyebrow — a strip V1 left 7-10 mm in front of the forehead — is seated on the
     brow ridge and tapered. The mouth's interior follows the lips. Every part keeps its own
     morph targets, re-expressed against its new rest pose.
     """
     replacements = {}
-    sclera = glb.primitive_arrays(document, binary,
-                                  document['meshes'][EYE_MESH]['primitives'][0])['POSITION']
-    offsets = eye_offsets(sclera.astype(np.float64))
-    eye_plans = {0: (0.0, 0.0), 1: (0.0008, 0.0002), 2: (0.0006, 0.0004)}
-    eye_scales = {0: None, 1: IRIS_SCALE, 2: PUPIL_SCALE}
-    for primitive_index, (bulge, lift) in eye_plans.items():
+    # Eyes ship exactly as the archived V1 source authored them: positions,
+    # normals and indices untouched - no levelling (V1's right-eye-high
+    # asymmetry is part of the locked baseline), no sclera widening, no
+    # iris/pupil enlargement, no corneal dome. docs/CHARACTER_ART.md
+    # owner-locks "eye aperture, eyes" as part of the face baseline; the V4
+    # transforms (level_eyes, dome_iris, IRIS_SCALE, PUPIL_SCALE,
+    # SCLERA_SCALE_X) were never requested and are the source of the ~4 mm
+    # eye regression found in the 2026-12-08 audit.
+    for primitive_index in (0, 1, 2):
         primitive = document['meshes'][EYE_MESH]['primitives'][primitive_index]
         arrays = glb.primitive_arrays(document, binary, primitive)
-        positions = level_eyes(arrays['POSITION'].astype(np.float64), offsets)
+        positions = arrays['POSITION'].astype(np.float64)
         normals = arrays['NORMAL'].astype(np.float64)
-        if primitive_index == 0:
-            # V4: widen the sclera caps 4 % in x so eye width keeps its share of the
-            # face after the cheeks widen; warm the white off pure paper.
-            for side in (1.0, -1.0):
-                selected = np.sign(positions[:, 0]) == side
-                points = positions[selected]
-                centre = np.array([side * EYE_X, EYE_Y])
-                points[:, 0] = centre[0] + (points[:, 0] - centre[0]) * SCLERA_SCALE_X
-                positions[selected] = points
-        scale = eye_scales[primitive_index]
-        if scale is not None:
-            # V4: recentre the disc on the eye's axis (V1's sat 1.6 mm low) and
-            # scale it in its own plane - the larger iris the painted look asks for.
-            # The gaze sits straight ahead: a 0.4 mm outward bias keeps the pair from
-            # converging now that the eyes ride 2.6 mm inboard.
-            for side in (1.0, -1.0):
-                selected = np.sign(positions[:, 0]) == side
-                points = positions[selected]
-                centre = points.mean(axis=0)
-                target = np.array([side * (EYE_X + 0.0004), EYE_Y])
-                points[:, 0] = target[0] + (points[:, 0] - centre[0]) * scale
-                points[:, 1] = target[1] + (points[:, 1] - centre[1]) * scale
-                positions[selected] = points
-        if bulge > 0.0:
-            positions, normals = dome_iris(positions, bulge, lift)
-        if primitive_index == 2:
-            # The pupil rides above the iris dome (they are separate discs; without
-            # this offset their domes intersect and draw a ring at the pupil's rim).
-            positions[:, 2] += 0.00035
+        # V4 iris/pupil scaling and corneal dome are not applied: eyes ship
+        # exactly as V1 authored them (audit: ~4 mm of eye drift came from
+        # these transforms).
         attributes = {
             'POSITION': (positions.astype(np.float32), 5126, 'VEC3'),
             'NORMAL': (np.round(normals * 32767).astype(np.int16), 5122, 'VEC3', True),

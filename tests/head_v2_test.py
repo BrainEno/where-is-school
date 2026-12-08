@@ -201,6 +201,40 @@ class V2Export(unittest.TestCase):
         self.assertLessEqual(float(nearest.max()), 1e-7,
                              "runtime face vertices must remain on archived V1 geometry")
 
+    def test_eyes_keep_the_archived_v1_positions(self):
+        # Owner-locked baseline (docs/CHARACTER_ART.md): eyes — sclera / iris /
+        # pupil — must remain the archived V1 geometry. The V4 pass added
+        # level_eyes shifts, dome_iris bulge and IRIS_SCALE / PUPIL_SCALE
+        # enlargement; none of it was requested, and the audit found the current
+        # runtime eyes sit up to ~4.4 mm off V1 (see the 2026-12-08 audit report
+        # §2.3-2.4 and §7). The fix replaces only the three eye primitives'
+        # POSITIONs with V1's, keeping counts, indices, materials, morphs and
+        # skeleton untouched; this test is the guard that the replacement landed
+        # and that nothing re-introduces the offset.
+        def eye_positions(doc, data):
+            found = {}
+            for mesh_index, mesh in enumerate(doc["meshes"]):
+                if mesh.get("name") != "Protagonist_Eyes":
+                    continue
+                for prim_index, prim in enumerate(mesh["primitives"]):
+                    found[(mesh_index, prim_index)] = np.asarray(
+                        accessor(doc, data, prim["attributes"]["POSITION"])
+                    ).astype(np.float64)
+            if len(found) != 3:
+                raise AssertionError(
+                    f"expected 3 Protagonist_Eyes primitives, found {len(found)}"
+                )
+            return found
+
+        v1_eyes = eye_positions(self.v1_doc, self.v1_bin)
+        rt_eyes = eye_positions(self.rt_doc, self.rt_bin)
+        self.assertEqual(set(v1_eyes), set(rt_eyes), "eye primitive layout changed")
+        for key in v1_eyes:
+            np.testing.assert_allclose(
+                rt_eyes[key], v1_eyes[key], rtol=0, atol=1e-6,
+                err_msg=f"runtime eye primitive {key} moved off archived V1 positions",
+            )
+
     def test_v1_source_is_the_recorded_export(self):
         digest = hashlib.sha256(self.v1).hexdigest()
         self.assertEqual(digest, head_v2.V1_SHA)
