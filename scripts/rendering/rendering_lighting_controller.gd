@@ -151,7 +151,7 @@ func apply_quality_budget(tier: RenderingQualityTier) -> int:
 		shadowing.append(light)
 	var changed := 0
 	for index in shadowing.size():
-		var light := shadowing[index]
+		var light: Light3D = shadowing[index]
 		var wanted := index < budget
 		if light.shadow_enabled != wanted:
 			light.shadow_enabled = wanted

@@ -245,6 +245,17 @@ def check() -> int:
             if not (ROOT / referenced).exists():
                 problems.append(f"{path}: 引用的资源不存在 res://{referenced}")
 
+    # A GDScript member may not share a name with an engine callback: `var _ready` next to
+    # `func _ready()` parses under gdtoolkit and is a hard parse error in Godot, which turns
+    # into every scene that instantiates the class failing to load. CI found that one; this
+    # check is why it will not find the next one.
+    for path in tracked("scripts/rendering/*.gd") + tracked("scripts/rendering/settings/*.gd"):
+        text = read(path)
+        callbacks = set(re.findall(r"^func\s+(_(?:ready|process|physics_process|input|unhandled_input|enter_tree|exit_tree|draw|notification))\s*\(", text, re.MULTILINE))
+        for name in sorted(callbacks):
+            if re.search(rf"^(?:@[a-z_]+\s+)?var\s+{re.escape(name)}\s*(?::|:=|=|$)", text, re.MULTILINE):
+                problems.append(f"{path}: 同时声明了 var {name} 与 func {name}()：Godot 会报 parse error")
+
     if problems:
         print("RENDERING_AUDIT=failure")
         for problem in problems:

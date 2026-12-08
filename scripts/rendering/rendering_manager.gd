@@ -54,7 +54,7 @@ var _bridge: NarrativeRenderBridge = null
 var _world_environment: WorldEnvironment = null
 var _camera: Camera3D = null
 var _scene_root: Node = null
-var _ready := false
+var _is_ready := false
 var _profile: RenderingProfile = null
 var _current: RenderingProfile = null
 var _quality: RenderingQualityTier = null
@@ -71,7 +71,7 @@ func _ready() -> void:
 	_bridge = NarrativeRenderBridge.new(self)
 	scene_root_path = scene_root_path if not scene_root_path.is_empty() else ^".."
 	_scene_root = get_node_or_null(scene_root_path)
-	_ready = true
+	_is_ready = true
 	if _scene_root != null:
 		bind_scene(_scene_root, _camera_at(camera_path) if not camera_path.is_empty() else _camera_for(_scene_root))
 	apply_quality(default_quality)
@@ -93,10 +93,10 @@ func _process(delta: float) -> void:
 ## 绑定一个场景：找到（或使用传入的）WorldEnvironment、相机、灯光子树。
 ## 场景切换时可以再次调用；旧的绑定会先逐字段还原。
 func bind_scene(root: Node, camera: Camera3D = null) -> bool:
-	if not _ready:
+	if not _is_ready:
 		# `_ready()` 之前的调用（例如测试里在 add_child 之后立刻 bind）直接接受，
 		# 因为控制器本身不需要节点生命周期，只有合成层挂载需要。
-		_ready = true
+		_is_ready = true
 	if root == null:
 		return false
 	_scene_root = root
@@ -244,7 +244,7 @@ func bridge() -> NarrativeRenderBridge:
 
 
 func is_ready() -> bool:
-	return _ready
+	return _is_ready
 
 
 func world_environment() -> WorldEnvironment:
@@ -262,7 +262,7 @@ func character_system() -> CharacterMaterialSystem:
 ## 调试快照：不含节点引用，可以安全打印或写进日志。
 func describe() -> Dictionary:
 	return {
-		"ready": _ready,
+		"ready": _is_ready,
 		"method": RenderFrameworkSupport.method_name(),
 		"capabilities": RenderFrameworkSupport.describe(),
 		"profile": current_profile_id(),
@@ -391,7 +391,7 @@ func _camera_at(path: NodePath) -> Camera3D:
 func _camera_for(root: Node) -> Camera3D:
 	if root == null:
 		return null
-	var camera := root.get_viewport().get_camera_3d() if root.is_inside_tree() else null
+	var camera: Camera3D = root.get_viewport().get_camera_3d() if root.is_inside_tree() else null
 	if camera != null:
 		return camera
 	var found := root.find_children("*", "Camera3D", true, false)

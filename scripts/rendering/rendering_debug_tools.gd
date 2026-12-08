@@ -125,15 +125,16 @@ static func format_snapshot(data: Dictionary) -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("渲染方法 %s" % String(data.get("method", "?")))
 	var profile: Variant = data.get("profile", &"")
-	var profile_text := "基线（场景原样）" if String(profile).is_empty() else "%s（%s）" % [String(data.get("profile_name", "")), String(profile)]
+	var profile_text: String = "基线（场景原样）" if String(profile).is_empty() else "%s（%s）" % [String(data.get("profile_name", "")), String(profile)]
 	lines.append("Profile %s" % profile_text)
 	lines.append("画质 %s　灯 %d　人物表面 %d" % [String(data.get("quality", "?")), int(data.get("lights", 0)), int(data.get("characters", 0))])
 	if bool(data.get("transitioning", false)):
 		lines.append("过渡 → %s　%.0f%%" % [String(data.get("target", "")), float(data.get("progress", 0.0)) * 100.0])
-	var pulse := float(data.get("pulse", 0.0))
+	var pulse: float = float(data.get("pulse", 0.0))
 	if pulse > 0.001:
 		lines.append("脉冲 %.2f" % pulse)
-	var sample_data: Dictionary = data.get("sample", {}) if data.get("sample") is Dictionary else {}
+	var raw_sample: Variant = data.get("sample", {})
+	var sample_data: Dictionary = raw_sample if raw_sample is Dictionary else {}
 	if not sample_data.is_empty():
 		lines.append(
 			"帧 %.2f ms（%.0f fps）　主线程 %.2f ms　显存 %.0f MB"
@@ -258,7 +259,7 @@ func _apply_module_mask() -> void:
 func sample() -> Dictionary:
 	var frame_ms := 0.0
 	if not _frame_times.is_empty():
-		var sorted := _frame_times.duplicate()
+		var sorted: PackedFloat32Array = _frame_times.duplicate()
 		sorted.sort()
 		frame_ms = sorted[sorted.size() / 2] * 1000.0
 	var fps := 0.0 if frame_ms <= 0.0 else 1000.0 / frame_ms

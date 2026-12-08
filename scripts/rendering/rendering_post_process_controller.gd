@@ -79,7 +79,8 @@ func apply(post: RenderPostSettings, artistic: RenderArtisticSettings) -> Dictio
 		return _last_report
 
 	var use_lite := _force_lite or artistic_on and _wants_lite(artistic)
-	_layer.apply(artistic if artistic_on else null, use_lite)
+	var artistic_arg: RenderArtisticSettings = artistic if artistic_on else null
+	_layer.apply(artistic_arg, use_lite)
 	if grade_on:
 		_layer.apply_grade(post)
 	if not artistic_on and grade_on:
