@@ -150,11 +150,17 @@ add_child(tools)
 tools.attach(_render)        # 绑定管理器，开始采集
 tools.toggle_overlay(true)   # 屏幕左上角的性能/状态叠层
 tools.cycle_profile()        # 依次切五个 Profile（Showcase 用它）
-tools.set_effect_enabled("artistic", false)  # 单效果开关
+tools.set_module_enabled("artistic", false)  # 只关一个模块，其余照常
+tools.toggle_comparison()    # A/B：set_comparison(a, b) 之后在两份 Profile 之间翻
 tools.dump_state()           # 打印 describe()，用于贴进报告
 ```
 
-编辑器侧：**项目设置 → 插件 → Expressionist Rendering** 打开后，底部面板出现「渲染配置」页，可以浏览 Profile、切换质量档、在运行中的游戏里试切（远程调试时）、查看能力与降级说明。它只读写资源与远程场景，不改变游戏的启动行为。
+**`set_module_enabled()` 的语义**：它不改 Profile 资源，只把当前 Profile 复制一份、把该模块的
+settings 置空后重新应用；控制器因此 `release()` 该模块写过的字段，其它模块不受影响。可用的模块名
+是 `lighting`、`atmosphere`、`post`、`artistic`、`characters`，未知名字只记一条 warning 并返回
+`false`。`is_module_enabled(name)` 用来读回当前状态——同一个模块重复关闭是幂等的。
+
+编辑器侧：**项目设置 → 插件 → Expressionist Rendering** 打开后，底部面板出现「渲染配置」页，可以浏览五份 Profile、三个质量档、人物材质预设，以及**当前编辑器进程**能兑现哪些能力（能力页显示的是本机答案，玩家的手机可能不同）。面板**只读**：它不写任何资源，改数值请打开 `assets/rendering/profiles/*.tres`。页面在第一次显示时才搭，因此无头编辑器（CI 的导入步骤）里它什么都不加载。
 
 ## 边界与已知限制
 
