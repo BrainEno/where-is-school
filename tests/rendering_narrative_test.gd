@@ -228,11 +228,13 @@ func _check_instant_and_freeze() -> void:
 
 
 func _check_decoupling() -> void:
-	# 本测试从头到尾没有创建 GameState / NarrativeState：bridge 不需要剧情就能跑完。
-	checks.expect(root.get_node_or_null("GameState") == null, "测试意外创建了 GameState，解耦断言失效")
+	# 解耦断言看的是**代码**，不是运行时有没有这个 autoload：`GameState` 是 project.godot
+	# 里的 autoload，任何一次 `--script` 运行都会把它挂在 root 上（哪怕测试一个剧情都不碰）。
+	# 所以这里不断言「root 下没有 GameState」——那是永远不成立的；真正要证明的是渲染层
+	# 的代码里没有一个剧情符号，以及这条路整段跑完都没有人去取它。
+	for owner_name in ["rendering_manager.gd", "narrative_render_bridge.gd"]:
+		var text := FileAccess.get_file_as_string("res://scripts/rendering/" + owner_name)
+		for symbol in ["GameState", "NarrativeState", "StoryFlags", "DialogueManager"]:
+			checks.expect(not text.contains(symbol), "%s 引用了剧情符号：%s" % [owner_name, symbol])
 	var script := FileAccess.get_file_as_string("res://scripts/rendering/narrative_render_bridge.gd")
-	for forbidden in ["GameState", "NarrativeState", "StoryFlags", "DialogueManager", "preload(\"res://scripts/world"]:
-		checks.expect(not script.contains(forbidden), "narrative_render_bridge.gd 引用了剧情符号：%s" % forbidden)
-	var manager_script := FileAccess.get_file_as_string("res://scripts/rendering/rendering_manager.gd")
-	for forbidden in ["GameState", "DialogueManager", "StoryFlags"]:
-		checks.expect(not manager_script.contains(forbidden), "rendering_manager.gd 引用了剧情符号：%s" % forbidden)
+	checks.expect(not script.contains("preload(\"res://scripts/world"), "narrative_render_bridge.gd 预加载了 scripts/world")

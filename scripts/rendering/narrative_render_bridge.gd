@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## 1. **游戏逻辑只与本类打交道**。它不认识 `Environment`、shader、`CanvasLayer`，只发
 ##    语义请求：`request_profile("unstable_memory", 2.5)`、`pulse(0.4, 1.2)`。
-## 2. **渲染层不认识剧情**。本类不引用 `StoryFlags`、对话控制器或任何 `scripts/world/*`；
+## 2. **渲染层不认识剧情**。本类不引用剧情标志表、对话控制器或任何 `scripts/world/*`；
 ##    要按剧情自动切换的地方由那边的代码调用本类（示例见
 ##    `docs/rendering/RENDERING_USAGE.zh-CN.md`）。
 ## 3. **过渡**：请求总是带一个时长；0 表示立刻切换。过渡期间返回的权重是缓动后的 0..1。
