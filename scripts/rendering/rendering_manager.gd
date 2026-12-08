@@ -301,10 +301,15 @@ func describe() -> Dictionary:
 func _ensure_bound() -> void:
 	if _world_environment == null:
 		return
-	if not _environment_controller.is_active():
-		_environment_controller.bind(_world_environment, _camera)
-		_atmosphere_controller.bind(_world_environment.environment)
-		_lighting_controller.bind(_world_environment.environment, _scene_root)
+	# 三个控制器一起判断、一起重新绑定：`release_all()` 总是三个一起释放，
+	# 所以「有一个 idle」就等于「三个都 idle」。分开判断会在某个控制器单独
+	# 释放时留下「一半 active」的状态，那比全 idle 更难查。
+	if _environment_controller.is_active() and _atmosphere_controller.is_active() \
+			and _lighting_controller.is_active():
+		return
+	_environment_controller.bind(_world_environment, _camera)
+	_atmosphere_controller.bind(_world_environment.environment)
+	_lighting_controller.bind(_world_environment.environment, _scene_root)
 
 
 func _resolve(profile: RenderingProfile) -> RenderingProfile:
