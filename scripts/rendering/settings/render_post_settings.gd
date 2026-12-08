@@ -108,7 +108,17 @@ func blend(a: RenderPostSettings, b: RenderPostSettings, weight: float) -> Rende
 	# 离散的枚举与开关：过半切换，避免「两种色调映射各混一半」这种没有视觉含义的中间态。
 	out.tonemap_mode_enabled = b.tonemap_mode_enabled if w > 0.0 else a.tonemap_mode_enabled
 	out.tonemap_mode = b.tonemap_mode if w >= 0.5 else a.tonemap_mode
-	out.tonemap_exposure = lerpf(a.tonemap_exposure, b.tonemap_exposure, w)
+	# `tonemap_exposure` 的 0 表示「保持场景原值」（见字段注释），不是一个亮度值。
+	# 直接 lerp 会造出一个介于 0 和真实值之间的假曝光：控制器随后把它读成「未设置」，
+	# 画面从场景原值跳到基线再跳回来——过渡的第一帧就是一整段亮度断崖。
+	# 所以一侧未设置时，用另一侧的值作为插值端点（等价于「从当前画面已有的曝光出发」）。
+	var exposure_a := a.tonemap_exposure
+	var exposure_b := b.tonemap_exposure
+	if is_zero_approx(exposure_a):
+		exposure_a = exposure_b
+	if is_zero_approx(exposure_b):
+		exposure_b = exposure_a
+	out.tonemap_exposure = lerpf(exposure_a, exposure_b, w)
 	out.tonemap_white = lerpf(a.tonemap_white, b.tonemap_white, w)
 	out.glow_enabled = b.glow_enabled if w >= 0.5 else a.glow_enabled
 	out.glow_intensity = lerpf(a.glow_intensity, b.glow_intensity, w)

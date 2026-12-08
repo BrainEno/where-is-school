@@ -97,6 +97,29 @@ func bind(world: WorldEnvironment, camera: Camera3D) -> bool:
 	return true
 
 
+## 场景原样在「Profile 语言」里的样子：用绑定时记录的快照拼出一份 Profile，
+## 让过渡可以把 `null`（= 不指定 Profile）当作一个有具体数值的端点。
+##
+## 只用能得到真实数值的字段：雾的开关/密度/颜色（大气控制器的快照同源）、
+## 色调映射算子与曝光。没绑定时返回 `null`。
+func baseline_profile() -> RenderingProfile:
+	if _environment == null:
+		return null
+	var out := RenderingProfile.new()
+	var post := RenderPostSettings.new()
+	post.enabled = true
+	post.tonemap_mode_enabled = true
+	post.tonemap_mode = int(_saved.get("tonemap_mode", _environment.tonemap_mode))
+	post.tonemap_exposure = float(_saved.get("tonemap_exposure", _environment.tonemap_exposure))
+	post.tonemap_white = float(_saved.get("tonemap_white", _environment.tonemap_white))
+	post.glow_enabled = bool(_saved.get("glow_enabled", _environment.glow_enabled))
+	post.ssao_enabled = bool(_saved.get("ssao_enabled", _environment.ssao_enabled))
+	post.ssil_enabled = bool(_saved.get("ssil_enabled", _environment.ssil_enabled))
+	post.ssr_enabled = bool(_saved.get("ssr_enabled", _environment.ssr_enabled))
+	out.post = post
+	return out
+
+
 ## 把 `settings` 写进绑定的 Environment（外加相机景深）。
 ## 返回实际写入的字段数；未绑定或 `settings` 未启用时返回 0 且不写。
 func apply(settings: RenderPostSettings) -> int:

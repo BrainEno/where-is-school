@@ -211,23 +211,13 @@ func _check_quality_switch() -> void:
 			# 体积雾在性能档下必须真的没被打开。
 			checks.expect(not _world.environment.volumetric_fog_enabled,
 				"性能档下体积雾仍被写入：档位削减没有落到 Environment 上")
+	# 循环把档位留在了最后一档（performance），而 performance 本来就要关掉体积雾。
+	# 「高画质 + Dreamlike」这句话要求先把档位换回高质量档，否则断言测的是循环的残留状态。
+	_manager.apply_quality(load(QUALITY[0]) as RenderingQualityTier)
 	_manager.apply_profile(profile)
 	await process_frame
 	checks.expect(_world.environment.volumetric_fog_enabled or not RenderFrameworkSupport.is_forward_plus(),
 		"高画质 + Dreamlike 在 Forward+ 上应打开体积雾")
-	print("::error::PROBE fog method=%s fwd=%s vol=%s atm_on=%s fog_en=%s notes=%s" % [
-		RenderFrameworkSupport.method_name(), RenderFrameworkSupport.is_forward_plus(),
-		_world.environment.volumetric_fog_enabled,
-		profile.atmosphere != null and profile.atmosphere.enabled,
-		_world.environment.fog_enabled, str(_manager.describe().get("report", {}).get("notes", []))])
-	var rep: Dictionary = _manager.describe().get("last_report", {})
-	var mods: Dictionary = rep.get("modules", {})
-	print("::error::PROBE report profile=%s atmosphere=%s post=%s res_notes=%s" % [
-		String(rep.get("profile", &"")), str(mods.get("atmosphere", {})), str(mods.get("post", {})),
-		str(rep.get("notes", []))])
-	print("::error::PROBE profile volatile=%s tier=%s" % [
-		str(profile.atmosphere.volumetric_fog_enabled), str(_manager.describe().get("quality", &"none"))])
-	_manager.apply_quality(load(QUALITY[0]) as RenderingQualityTier)
 	_manager.restore_baseline()
 	await process_frame
 
