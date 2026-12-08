@@ -304,7 +304,7 @@ var _frame_reports := 0
 
 func _apply_resolved(profile: RenderingProfile) -> void:
 	_current = profile
-	var report := {"profile": &"" if profile == null else profile.profile_id, "modules": {}}
+	var report: Dictionary = {"profile": &"" if profile == null else profile.profile_id, "modules": {}}
 	var post: RenderPostSettings = null
 	var artistic: RenderArtisticSettings = null
 	if profile != null:
@@ -323,7 +323,7 @@ func _apply_resolved(profile: RenderingProfile) -> void:
 		release_all()
 	if _post_controller != null:
 		var post_with_pulse := _with_pulse(post, artistic)
-		var post_report := _post_controller.apply(post_with_pulse[0], post_with_pulse[1])
+		var post_report: Dictionary = _post_controller.apply(post_with_pulse[0], post_with_pulse[1])
 		report["modules"]["post"] = post_report
 		report["modules"]["artistic"] = post_report
 	report["notes"] = _resolution_notes.duplicate()
