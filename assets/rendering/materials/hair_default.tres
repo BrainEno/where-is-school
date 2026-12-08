@@ -4,12 +4,12 @@
 
 ; hair_default —— 见 docs/rendering/RENDERING_USAGE.zh-CN.md
 
+; 96 束尖刺发型：高光带窄（anisotropy 小），轮廓光给一点，层次只沿 Y。
 [resource]
 script = ExtResource("1_preset")
 preset_id = &"hair_default"
 display_name = "头发：默认"
 part = 1
-; 96 束尖刺发型：高光带窄（anisotropy 小），轮廓光给一点，层次只沿 Y。
 hair_sheen = 0.45
 hair_anisotropy = 0.22
 hair_rim = 0.35

@@ -4,10 +4,10 @@
 
 ; sclera_default —— 见 docs/rendering/RENDERING_USAGE.zh-CN.md
 
+; 湿润但不过分：眼白是判断「是不是假人」的地方，多给一点会变玻璃。
 [resource]
 script = ExtResource("1_preset")
 preset_id = &"sclera_default"
 display_name = "眼白"
 part = 3
-; 湿润但不过分：眼白是判断「是不是假人」的地方，多给一点会变玻璃。
 eye_wetness = 0.45
