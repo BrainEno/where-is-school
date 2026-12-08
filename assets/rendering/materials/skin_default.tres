@@ -4,12 +4,12 @@
 
 ; skin_default —— 见 docs/rendering/RENDERING_USAGE.zh-CN.md
 
+; 哑光、无高光；散射由 Profile 的强度控制，预设只给颜色和基础比例。
 [resource]
 script = ExtResource("1_preset")
 preset_id = &"skin_default"
 display_name = "皮肤：默认"
 part = 0
-; 哑光、无高光；散射由 Profile 的强度控制，预设只给颜色和基础比例。
 skin_scatter = 0.55
 skin_scatter_tint = Color(0.86, 0.42, 0.36, 1)
 scatter_wrap = 0.35

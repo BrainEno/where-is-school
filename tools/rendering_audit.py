@@ -261,6 +261,29 @@ def check() -> int:
         if int(declared.group(1)) != steps:
             problems.append(f"{path}: load_steps={declared.group(1)} 但文件声明了 {steps} 个资源（Godot 会在导入时中止）")
 
+    # A `;` comment is legal between resource sections but not inside one: Godot's resource
+    # loader stops at the stray token and the whole import pass aborts. Six hand-written
+    # material presets carried a note under `part = 0` and did exactly that.
+    scene_like = (
+        tracked("assets/rendering/profiles/*.tres")
+        + tracked("assets/rendering/quality/*.tres")
+        + tracked("assets/rendering/materials/*.tres")
+        + tracked("scenes/dev/rendering_showcase/*")
+    )
+    for path in scene_like:
+        if not path.endswith((".tres", ".tscn")):
+            continue
+        lines = read(path).splitlines()
+        for index, line in enumerate(lines):
+            if not line.lstrip().startswith(";"):
+                continue
+            previous = index - 1
+            while previous >= 0 and not lines[previous].strip():
+                previous -= 1
+            before = lines[previous].strip() if previous >= 0 else ""
+            if before and not before.startswith(("[", ";")):
+                problems.append(f"{path}:{index + 1}: 注释写在资源体内（上一行是 {before[:30]}）：Godot 会中止导入")
+
     # A GDScript member may not share a name with an engine callback: `var _ready` next to
     # `func _ready()` parses under gdtoolkit and is a hard parse error in Godot, which turns
     # into every scene that instantiates the class failing to load. CI found that one; this

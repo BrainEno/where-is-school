@@ -4,11 +4,11 @@
 
 ; eye_default —— 见 docs/rendering/RENDERING_USAGE.zh-CN.md
 
+; 角膜高光锐利但很小；虹膜外缘压暗给深度。
 [resource]
 script = ExtResource("1_preset")
 preset_id = &"eye_default"
 display_name = "眼睛：虹膜"
 part = 2
-; 角膜高光锐利但很小；虹膜外缘压暗给深度。
 eye_cornea = 0.85
 eye_iris_depth = 0.30

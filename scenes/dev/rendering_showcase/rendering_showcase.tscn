@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/dev/rendering/rendering_showcase.gd" id="1_showcase"]
 [ext_resource type="Environment" path="res://scenes/dev/rendering_showcase/showcase_sky.tres" id="2_sky"]
