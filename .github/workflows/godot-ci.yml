@@ -586,6 +586,19 @@ jobs:
           # four character looks resolve to ShaderMaterials in the parts the material system
           # classifies them into.
           run_check rendering_scene 420 godot --headless --path . --script res://tests/rendering_scene_test.gd || status=1
+          # The shader's parameters themselves, not the manager's report: five named sequences
+          # (Dreamlike -> Normal, Pressure -> Memory, Full -> Lite -> Full, all modules off
+          # then on, an interrupted transition) must leave every uniform at the value the
+          # current profile asks for. Also checks the code's uniform list against the
+          # declarations in artistic_composite.gdshaderinc, because a uniform missing from
+          # the list is a uniform that never gets reset.
+          run_check rendering_shader_state 180 godot --headless --path . --script res://tests/rendering_shader_state_test.gd || status=1
+          # The real main.tscn lifecycle, not a room built by the test: the manager boots
+          # before the first room exists, then LocationHost loads two rooms in turn. At every
+          # step the bound WorldEnvironment must be the current room's, the old room's fields
+          # must be restored, the new room must inherit the profile and the quality tier, and
+          # the camera must still be CameraRig/Camera3D.
+          run_check rendering_main_lifecycle 300 godot --headless --path . --script res://tests/rendering_main_lifecycle_test.gd || status=1
           # The editor panel's data layer (addons/expressionist_rendering/): the five profiles,
           # three tiers, character presets and this machine's capability table come from the
           # real resources, not from a copy typed into the panel. The panel's own pixels are
