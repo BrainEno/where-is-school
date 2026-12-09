@@ -67,6 +67,15 @@ jobs:
           python3 tests/q_model_prepare_test.py
           python3 art/characters/build_character_looks.py --check
 
+      # 任务书点名「摇头晃脑 / 读书 / 手指 / 面部 / 六层动作」必须保留。这份审计把
+      # 「保留了吗」变成可重复验证的结论；配套测试用假仓库证明它在缺失时会真的失败，
+      # 而不是无论输入都输出成功。
+      - name: Check Q's migrated actions are still wired up
+        shell: bash
+        run: |
+          python3 tools/q_migration_audit.py --check
+          python3 tests/q_migration_audit_test.py
+
       - name: Check the model library against the pipeline contract
         shell: bash
         run: |
