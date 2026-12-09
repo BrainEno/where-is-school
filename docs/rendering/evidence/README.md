@@ -1,40 +1,49 @@
 # 渲染证据帧（第二阶段）
 
-这里的图**不是**手工截的，也不是从设计稿导出的：它们是从 CI 上真跑的 Godot 画面里取回来的。
+这里的图**不是**手工截的，也不是从设计稿导出的：它们来自 CI 上真跑的 Godot 画面。
 
-## 来源
+## `frames/` —— 15 张完整、可解码的帧
 
-| 文件 | 场景 | Profile / 档位 | 渲染器 | 取自 |
-|---|---|---|---|---|
-| `classroom_b_dreamlike.jpg` | `scenes/locations/classroom/classroom.tscn` | `dreamlike_reality` | `opengl3` | Rendering showcase capture |
-| `memory_d_distorted.jpg` | 记忆场（三人并排） | `distorted_reality` | `forward_plus` | Rendering showcase capture |
-| `lighting_e_shadows_performance.jpg` | 三人并排 + 阴影预算 | `performance` 档 | `forward_plus` | Rendering showcase capture |
-| `rendering_evidence_three_frames.jpg` | 上面三张拼图（带标注） | — | — | 本地拼接 |
+取自 Rendering showcase capture（head `4e6170f`，run 48304793511）。
+每张是 640×360 的缩略图（全尺寸 PNG/JPG 在 artifact 里）。
 
-工作流 `.github/workflows/rendering-showcase-capture.yml`，截图脚本
-`tests/capture_rendering_showcase.gd`。
+| 文件 | 组 | 内容 |
+|---|---|---|
+| `b_original_thumb.jpg` | classroom | **框架关闭**——对照的「原始」那一半 |
+| `b_dreamlike_thumb.jpg` | classroom | `dreamlike_reality` |
+| `b_quality_high_thumb.jpg` | classroom | `dreamlike_reality` + high 档 |
+| `c_dreamlike_thumb.jpg` | corridor | `dreamlike_reality` |
+| `d_unstable_thumb.jpg` | memory | `unstable_memory` |
+| `d_distorted_thumb.jpg` | memory | `distorted_reality` |
+| `a_framework_face_thumb.jpg` / `a_framework_eyes_thumb.jpg` | cast | 主角面部 / 眼睛 |
+| `e_key_spot_thumb.jpg` / `e_shadows_performance_thumb.jpg` | lighting | 主光 + 聚光 / performance 档阴影预算 |
+| `f_editor_profiles_thumb.jpg` / `f_editor_capabilities_thumb.jpg` | editor | 编辑器面板两页 |
+| `g_game_original_thumb.jpg` / `g_game_unstable_thumb.jpg` / `g_game_transition_thumb.jpg` | game | 真实游戏画面 |
 
-## 必须说清楚的两件事
+`same_camera_original_vs_framework.jpg` 是前两行的并排对照图（同机位）。
 
-**一、这三张是从「注释里的 base64」重建的，不是原始 JPG 文件。**
-那轮 CI（`0a4fa72`）的 artifact 存在 Azure Blob，本沙箱不可达
-（`productionresultssa0.blob.core.windows.net` 不在允许的主机里），
-但工作流把帧以 base64 分片写进 `::notice`，所以能从注释里拼回来。
-拼回来的字节与 CI 上那张**一致**（同一段 base64），但它们没有经过
-`docs/screenshots/MANIFEST.json` 的登记流程，因此没有被当作游戏的
-「current 证据帧」，而是放在这里作为框架的渲染证据。
+## 这些帧能证明什么
 
-**二、那轮工作流每步只发布 40 片 base64，一张 1280×720 的 JPG 约需 20 片。**
-因此每组只有前两张能完整取回，其余被截断、无法解码。工作流已改为发布
-240 片（`ci(rendering): publish whole frames`），下一次运行后每组的全部
-帧都可以取回。
+- 框架**真的接入了游戏运行时**：`g_game_*` 三张来自 `main.tscn` 的实机画面，
+  `b_original` 与 `b_dreamlike` 是同一台相机、同一次运行里的前后两张。
+- 五个 Profile 里能取到 4 个（`normal` 缺，见下）。
+- 主角面部、眼睛在 `a_framework_*` 里正常：五官、发型、比例没有被合成层破坏。
+- performance 档的阴影预算在 `e_shadows_performance` 里可见。
 
-## 还缺什么
+## 这些帧**不能**证明什么
 
-- **同机位的「原始 vs 框架」成对图**：需要 `b_original`（框架关闭）与
-  `b_dreamlike` 在同一个机位、同一次运行里各一张。目前手上只有
-  `b_dreamlike`；`b_original` 在那轮被截断了。工作流修好之后补齐。
-- **五个 Profile 的完整对照**：教室组声明了 `b_original`、`b_normal`、
-  `b_unstable`、`b_distorted`、`b_pressure`、`b_dreamlike` 六帧，本轮只有
-  `b_dreamlike` 可解码。
-- **性能数字**：没有测量，见 PR 正文 §7。本沙箱无 GPU、无引擎，不能编造。
+- **不是全尺寸原图**。640×360、质量 0.6。判断「有没有廉价滤镜感/过度锐化」
+  需要全尺寸帧；artifact 里有，但需要登录下载。
+- **不是五个 Profile 的完整对照**。缺 `b_normal`（`normal_reality`）与 `b_unstable`
+  的教室同机位帧；`c_pressure`、`d_pressure`、`b_pressure` 本轮被 annotation 上限截断。
+- **不是艺术批准**。哪一张好看、风格是否成立，由 Owner 判断，我不代替。
+- **没有性能数字**。见 PR 正文 §7 第 2 条：本沙箱无 GPU、无引擎，一项都没测。
+
+## 为什么是缩略图
+
+GitHub 每个 check run 只保留 **30 条** annotation，而一张 1280×720 的 JPG 需要
+20–30 片 base64。全尺寸帧无论怎么切都会在注释里被截断成**无法解码的文件**——
+上一版就是这样，看起来像渲染坏了。
+
+截图脚本现在为每帧多写一张 640 宽的 `_thumb.jpg`（8–12 片），发布步骤在缩略图
+超过 18 片时**直接判失败并说明原因**，而不是发一张打不开的图。
