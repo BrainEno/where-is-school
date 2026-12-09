@@ -54,6 +54,10 @@ var _bridge: NarrativeRenderBridge = null
 var _world_environment: WorldEnvironment = null
 var _camera: Camera3D = null
 var _scene_root: Node = null
+## 当前活动房间（`LocationHost` 的 `_current`）。环境、灯光与角色的作用域。
+var _location: Node = null
+## 房间宿主，监听它的 `location_entered`。
+var _location_host: Node = null
 var _is_ready := false
 var _profile: RenderingProfile = null
 var _current: RenderingProfile = null
@@ -73,13 +77,22 @@ func _ready() -> void:
 	_scene_root = get_node_or_null(scene_root_path)
 	_is_ready = true
 	if _scene_root != null:
+		# 先绑主场景（找到 CameraRig 下的相机、记下 LocationHost），再绑**已经在**的那个房间。
+		# `_ready()` 通常早于第一个房间加载：那时 `bind_location(null)` 只是把相机接好，
+		# 真正的环境绑定由 `location_entered` 触发。
 		bind_scene(_scene_root, _camera_at(camera_path) if not camera_path.is_empty() else _camera_for(_scene_root))
+		var current := _current_location()
+		if current != null:
+			bind_location(current)
 	apply_quality(default_quality)
 	if default_profile != null:
 		apply_profile(default_profile)
 
 
 func _exit_tree() -> void:
+	if _location_host != null and is_instance_valid(_location_host) \
+			and _location_host.location_entered.is_connected(_on_location_entered):
+		_location_host.location_entered.disconnect(_on_location_entered)
 	release_all()
 
 
@@ -100,9 +113,139 @@ func bind_scene(root: Node, camera: Camera3D = null) -> bool:
 	if root == null:
 		return false
 	_scene_root = root
+	_watch_location_host()
 	replace_environment(_find_world_environment(root))
 	_camera = camera if camera != null else _camera_for(root)
 	return _world_environment != null
+
+
+## 绑定**当前活动的房间**，这是真实游戏里唯一正确的绑定方式。
+##
+## 为什么不能只用 `bind_scene(Main)`：房间不是 `Main` 的子节点，而是
+## `Main/LocationHost/<room>`；`WorldEnvironment` 与灯光都长在房间里。用 `Main` 去
+## `find_children()` 在房间还没进来时找到的是别的房间／什么也找不到，而房间切走之后
+## `Main` 下已经没有它了。所以：
+##
+## - **环境与灯光的作用域是房间**（`scope` = 活动 location）；
+## - **相机的作用域是主场景**（`CameraRig/Camera3D` 在 `Main` 下，不随房间重建）；
+## - 角色系统的作用域也是房间（人物在房间里）。
+##
+## 旧房间的还原由 `replace_environment()` 里的 `release_all()` 完成，并且发生在
+## **绑定新房间之前**——那时旧房间的节点还在（`LocationHost` 是 `location_entered`
+## 发出之后再 `queue_free` 吗？不是：它在 emit 之前就 `remove_child` 了）。所以
+## 这里额外做一件事：`location_entered` 发出时旧房间已经被移出树，控制器持有的
+## 旧环境指针可能已经失效，`release()` 因此必须能安全地作用于「已离开树的 Environment
+## 资源」——`Environment` 是 Resource，节点没了它仍然有效，写回是安全的。
+func bind_location(location: Node) -> bool:
+	if location == null:
+		if _scene_root == null:
+			return false
+		return bind_scene(_scene_root)
+	if _scene_root == null:
+		_scene_root = location
+	_location = location
+	_watch_location_host()
+	# 环境一定在房间里找；找不到才退回主场景（有些房间把环境放在父级）。
+	var world := _find_world_environment(location)
+	if world == null:
+		world = _find_world_environment(_scene_root)
+	if _camera == null:
+		_camera = _camera_at(camera_path) if not camera_path.is_empty() else _camera_for(_scene_root)
+	replace_environment_for(world, location)
+	return world != null
+
+
+## `replace_environment()` 的实现，额外指定「灯光与角色的作用域」。
+## 房间切换与场景绑定共用这一条路径，保证两处的还原/重放顺序一致。
+func replace_environment_for(world: WorldEnvironment, scope: Node) -> bool:
+	# 1) 先还原旧环境（逐字段写回场景原值）。此时旧房间可能已离开树，
+	#    但 Environment 是 Resource，指针仍然有效。
+	if _current != null:
+		release_all()
+	elif _environment_controller.is_active() or _lighting_controller.is_active():
+		# 即使没有 Profile，只要写过就要还原（例如默认 Profile 被清空之后）。
+		release_all()
+	_world_environment = world
+	var environment: Environment = null if world == null else world.environment
+	# 2) 再绑定新环境。灯光的根用房间，而不是 Main：否则新房间的灯一颗也拿不到。
+	_environment_controller.bind(world, _camera)
+	_atmosphere_controller.bind(environment)
+	_lighting_controller.bind(environment, scope if scope != null else _scene_root)
+	# 3) 新场景继承**当前有效**的 Profile，并把 QualityTier 重新应用一遍
+	#    （灯光阴影预算只存在于控制器里，重新 bind 会把它们丢掉）。
+	if _quality != null:
+		_lighting_controller.apply_quality_budget(_quality)
+		if _post_controller != null:
+			_post_controller.set_force_lite(_quality.tier_id == &"performance")
+	if _current != null:
+		_apply_resolved(_current)
+	return world != null
+
+
+## 找到 `LocationHost` 并监听 `location_entered`。
+##
+## 这是「真实游戏里房间切换」唯一的接线点：管理器的 `_ready()` 早于第一个房间加载，
+## 而房间此后还会换两次、三次。没有这条监听，控制器会一直指着第一个房间的
+## `WorldEnvironment`——而那个节点在第一次换房时就被 `queue_free` 了。
+func _watch_location_host() -> void:
+	if _location_host != null and is_instance_valid(_location_host):
+		return
+	var root: Node = _scene_root if _scene_root != null else get_parent()
+	if root == null:
+		return
+	# 不按脚本类名找（`LocationHost` 是脚本类，`find_children` 的类型参数认引擎类），
+	# 而是按「有 load_location() 且有 location_entered 信号」这个能力契约找：
+	# 这是一条鸭子类型契约，测试替身也能满足它。
+	var host: Node = root if _is_location_host(root) else null
+	if host == null:
+		for node: Node in root.find_children("*", "Node3D", true, false):
+			if _is_location_host(node):
+				host = node
+				break
+	if host == null:
+		return
+	_location_host = host
+	if not _location_host.location_entered.is_connected(_on_location_entered):
+		_location_host.location_entered.connect(_on_location_entered)
+	# 监听上之后立刻补一次：`_ready()` 绑定时房间可能已经在了，也可能还没。
+	var current: Variant = _location_host.get_current() if _location_host.has_method("get_current") else null
+	if current is Node and is_instance_valid(current):
+		_location = current
+
+
+func _on_location_entered(location: Node, _spawn_id: StringName) -> void:
+	bind_location(location)
+
+
+func _is_location_host(node: Node) -> bool:
+	return node != null and node.has_method("load_location") and node.has_signal("location_entered")
+
+
+## `LocationHost` 现在挂着的房间；宿主还没找到或还没加载时返回 null。
+func _current_location() -> Node:
+	if _location_host == null or not is_instance_valid(_location_host):
+		return null
+	if not _location_host.has_method("get_current"):
+		return null
+	var current: Variant = _location_host.get_current()
+	return current if current is Node and is_instance_valid(current) else null
+
+
+## 当前绑定的房间（调试与测试读）。
+func current_location() -> Node:
+	return _location
+
+
+## 合成层（调试与测试读）。测试直接读它的 shader 参数，而不是信管理器的报告。
+func artistic_layer() -> RenderingArtisticLayer:
+	if _post_controller == null:
+		return null
+	return _post_controller.layer()
+
+
+## 当前绑定的相机（调试与测试读）。相机不随房间重建，始终是 `CameraRig/Camera3D`。
+func camera() -> Camera3D:
+	return _camera
 
 
 ## 换绑环境（房间切换时调用）。先把旧环境逐字段还原，再绑定新的。
@@ -353,10 +496,14 @@ func _apply_resolved(profile: RenderingProfile) -> void:
 		post = profile.post
 		artistic = profile.artistic
 		var characters := profile.characters
-		if characters != null and characters.has_any_effect() and _scene_root != null:
-			report["modules"]["characters"] = _character_system.apply_to(_scene_root, characters, _character_presets)
-		elif _scene_root != null:
-			_character_system.revert(_scene_root)
+		# 人物模型长在房间里。用 `_scene_root`（Main）遍历既找不到、也会在换房后
+		# 把旧房间的材质改回来——那时旧房间已经不在树上。
+		var character_scope: Node = _location if _location != null else _scene_root
+		if characters != null and characters.has_any_effect() and character_scope != null:
+			report["modules"]["characters"] = _character_system.apply_to(
+				character_scope, characters, _character_presets)
+		elif character_scope != null:
+			_character_system.revert(character_scope)
 	else:
 		release_all()
 	if _post_controller != null:
