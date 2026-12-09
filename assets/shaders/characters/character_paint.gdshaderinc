@@ -2,6 +2,12 @@
 // and character_paint_two_sided.gdshader. Its notes are in character_paint.gdshader.
 
 #include "res://assets/shaders/characters/character_shape.gdshaderinc"
+// 表现主义渲染框架的人物附加层（皮肤散射近似/头发高光/眼睛/服装）。
+// 只有在 `character_material_extra.gdshader` 定义了 CHARACTER_RENDER_EXTRA 时才存在；
+// 默认的 character_paint.gdshader 不定义它，因此生成代码与加入本钩子之前相同。
+#ifdef CHARACTER_RENDER_EXTRA
+#include "res://assets/shaders/characters/character_material_extra.gdshaderinc"
+#endif
 
 uniform vec3 albedo : source_color = vec3(0.5);
 // Opt in for meshes with painted-in detail (e.g. the Teacher B review asset).
@@ -285,6 +291,9 @@ void fragment() {
 		NORMAL_MAP = texture(detail_normal, UV).rgb;
 		NORMAL_MAP_DEPTH = detail_normal_strength;
 	}
+#ifdef CHARACTER_RENDER_EXTRA
+	colour = character_extra_surface(colour, paint_position);
+#endif
 	ALBEDO = clamp(colour, vec3(0.0), vec3(1.0));
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
@@ -302,4 +311,9 @@ void light() {
 	lit = mix(lit, 1.0, light_band) * light_strength;
 	vec3 tint = mix(shade_tint * shadow_fill, light_tint, lit);
 	DIFFUSE_LIGHT += tint * ATTENUATION * LIGHT_COLOR / PI;
+#ifdef CHARACTER_RENDER_EXTRA
+	// 附加层只往当前光源上加辐照度，不改变原有的色带结果。
+	DIFFUSE_LIGHT += character_extra_light(ndl, ATTENUATION, LIGHT_COLOR,
+		NORMAL, VIEW, LIGHT) / PI;
+#endif
 }

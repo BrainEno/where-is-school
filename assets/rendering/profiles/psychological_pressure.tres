@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="RenderingProfile" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/rendering_profile.gd" id="1_profile"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_post_settings.gd" id="2_post"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_artistic_settings.gd" id="3_artistic"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_lighting_settings.gd" id="4_lighting"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_character_settings.gd" id="5_characters"]
+
+; Psychological Pressure —— 心理压迫。
+;
+; 用**结构**而不是特效制造压迫：暗角收紧到能看见、画面整体欠曝一点、灯光对比拉开、
+; 环境光被压到只剩轮廓，墨色把阴影收进黑色。人物在这里最受关注：皮肤的阴影侧收缩、
+; 眼睛的角膜高光变得锐利（人在被注视时更「亮」）。
+;
+; 不流动。压迫不是晕眩；画面应当是**静止且逼近**的。
+
+[sub_resource type="Resource" id="Post"]
+script = ExtResource("2_post")
+enabled = true
+tonemap_mode_enabled = true
+tonemap_mode = 2
+tonemap_exposure = 0.72
+exposure = 1.0
+saturation = 0.82
+contrast = 1.22
+temperature = -0.12
+shadow_tint = Color(0.02, 0.03, 0.05, 1)
+highlight_tint = Color(0.12, 0.08, 0.04, 1)
+split_strength = 0.26
+split_balance = 0.42
+ssao_enabled = true
+ssao_radius = 1.8
+ssao_intensity = 2.6
+ssao_power = 1.8
+
+[sub_resource type="Resource" id="Artistic"]
+script = ExtResource("3_artistic")
+enabled = true
+vignette = 0.52
+vignette_start = 0.36
+ink = 0.30
+ink_color = Color(0.03, 0.03, 0.045, 1)
+grain = 0.08
+grain_scale = 800.0
+flow_strength = 0.0
+instability = 0.0
+
+[sub_resource type="Resource" id="Lighting"]
+script = ExtResource("4_lighting")
+enabled = true
+ambient_energy_scale = 0.45
+ambient_color_tint = Color(0.55, 0.58, 0.72, 1)
+ambient_color_mix = 0.5
+key_energy_scale = 1.5
+fill_energy_scale = 0.35
+shadow_opacity = 1.0
+shadow_distance_scale = 0.8
+light_hidden_lamps = true
+hidden_lamp_energy = 0.22
+
+[sub_resource type="Resource" id="Characters"]
+script = ExtResource("5_characters")
+enabled = true
+skin_scatter = 0.12
+skin_scatter_tint = Color(1, 1, 1, 1)
+scatter_wrap = 0.18
+eye_cornea = 0.9
+eye_iris_depth = 0.45
+eye_wetness = 0.3
+cloth_contrast = 0.25
+world_tint_strength = 0.18
+world_tint = Color(0.82, 0.86, 1.0, 1)
+
+[resource]
+script = ExtResource("1_profile")
+profile_id = &"psychological_pressure"
+display_name = "心理压迫"
+intent = "被看着的走廊。不是幻觉，而是空间本身的重量：暗角靠近、光只剩一条、人物在暗处仍然能被认出来。"
+post = SubResource("Post")
+artistic = SubResource("Artistic")
+lighting = SubResource("Lighting")
+characters = SubResource("Characters")

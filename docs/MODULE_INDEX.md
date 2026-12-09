@@ -43,6 +43,36 @@ file; descriptions state the responsibility/boundary rather than copying APIs th
 
 <!-- class-name-index:start -->
 
+### Expressionist rendering framework
+
+模块边界见 [RENDERING_ARCHITECTURE.zh-CN.md](rendering/RENDERING_ARCHITECTURE.zh-CN.md)。总则是：
+Profile 只描述「画面应该是什么样」，控制器只写自己负责的那一组字段，人物材质只覆盖材质副本，
+所有写入都能逐字段还原。渲染层不认识剧情；剧情侧只调用 `NarrativeRenderBridge`。
+
+| Public type | Source | Responsibility / reuse boundary |
+|---|---|---|
+| `RenderingManager` | [`scripts/rendering/rendering_manager.gd`](../scripts/rendering/rendering_manager.gd) | 渲染框架入口：绑定场景、按模块分发 Profile、应用画质档位、提供 `bridge()` 与 `describe()`。不实现任何效果，不认识剧情；挂在 `main.tscn`，默认不指定 Profile 即不改变画面。 |
+| `RenderingRoomTracker` | [`scripts/rendering/rendering_room_tracker.gd`](../scripts/rendering/rendering_room_tracker.gd) | 房间跟踪：按能力契约（`load_location()` + `location_entered`）找到 `LocationHost`、只接一次信号、离树时断开，并把已释放的节点变成 `null`。从 `RenderingManager` 拆出，不读 Profile、不碰 `Environment`、不认识剧情。 |
+| `RenderingProfile` | [`scripts/rendering/rendering_profile.gd`](../scripts/rendering/rendering_profile.gd) | 一份可切换的画面配置（五个子资源）；提供模块内插值 `blend()`、能力降级 `enforce_capabilities()` 与深拷贝。五个出货 Profile 在 `assets/rendering/profiles/`。 |
+| `RenderingQualityTier` | [`scripts/rendering/rendering_quality_tier.gd`](../scripts/rendering/rendering_quality_tier.gd) | 画质档位：阴影图集、渲染缩放、辉光层数、SSAO/体积雾/景深/GI 的预算。只削减不增加；三个档位在 `assets/rendering/quality/`。 |
+| `RenderFrameworkSupport` | [`scripts/rendering/render_framework_support.gd`](../scripts/rendering/render_framework_support.gd) | 渲染能力探测的唯一入口（Forward+ / Mobile / Compatibility）。控制器与 Profile 的降级都通过它判断，不要在别处写 `if OS...`。 |
+| `RenderLightingSettings` | [`scripts/rendering/settings/render_lighting_settings.gd`](../scripts/rendering/settings/render_lighting_settings.gd) | 光照模块配置：环境光/关键光/补光倍率、阴影、是否点亮被作者关掉的室内灯。默认恒等。 |
+| `RenderAtmosphereSettings` | [`scripts/rendering/settings/render_atmosphere_settings.gd`](../scripts/rendering/settings/render_atmosphere_settings.gd) | 大气模块配置：雾密度/染色/高度雾、空气透视、体积雾（仅 Forward+）。默认恒等。 |
+| `RenderPostSettings` | [`scripts/rendering/settings/render_post_settings.gd`](../scripts/rendering/settings/render_post_settings.gd) | 后处理配置：引擎侧色调映射/辉光/遮蔽/景深 + 合成层调色（曝光、lift/gamma/gain、饱和度、对比度、色温、分离色调）。 |
+| `RenderArtisticSettings` | [`scripts/rendering/settings/render_artistic_settings.gd`](../scripts/rendering/settings/render_artistic_settings.gd) | 艺术化层配置：墨色、屏幕边缘、颗粒、色差、流动扰动、暗角、套色抖动。每项对应合成 shader 的一个 `#ifdef` 模块。 |
+| `RenderCharacterSettings` | [`scripts/rendering/settings/render_character_settings.gd`](../scripts/rendering/settings/render_character_settings.gd) | 人物模块配置：皮肤散射近似、头发高光/轮廓光、眼睛角膜与虹膜、服装高光的环境强度。全 0 时不触碰任何材质。 |
+| `RenderingEnvironmentController` | [`scripts/rendering/rendering_environment_controller.gd`](../scripts/rendering/rendering_environment_controller.gd) | 把 `RenderPostSettings` 的引擎侧字段写进当前 `WorldEnvironment`，并逐字段记录/还原。不拥有雾（大气控制器拥有）。 |
+| `RenderingLightingController` | [`scripts/rendering/rendering_lighting_controller.gd`](../scripts/rendering/rendering_lighting_controller.gd) | 灯强度/阴影/环境光的倍率与还原；`render_key`/`render_fill` 组标记；显式点亮被作者关掉的室内灯；阴影预算。不创建、不删除灯。 |
+| `RenderingAtmosphereController` | [`scripts/rendering/rendering_atmosphere_controller.gd`](../scripts/rendering/rendering_atmosphere_controller.gd) | `fog_*` 与 `volumetric_fog_*` 的唯一写者；场景原雾为基线做倍率与染色，不可用时记录原因。 |
+| `RenderingPostProcessController` | [`scripts/rendering/rendering_post_process_controller.gd`](../scripts/rendering/rendering_post_process_controller.gd) | 组合引擎后处理与合成层：调色与艺术化在同一个 pass 内完成，返回是否绘制、用哪个变体。 |
+| `RenderingArtisticLayer` | [`scripts/rendering/rendering_artistic_layer.gd`](../scripts/rendering/rendering_artistic_layer.gd) | 合成层节点本身（`CanvasLayer` −4 + 全屏 `ColorRect`）：持有 full/lite 两个 shader 变体、推进 `flow_time`、只在需要时显示。调色与艺术化在同一个 pass 内完成，不额外叠加滤镜。 |
+| `CharacterMaterialSystem` | [`scripts/rendering/character_material_system.gd`](../scripts/rendering/character_material_system.gd) | 在 `CharacterLookApplier` 之后对角色材质做副本覆盖；不改几何/骨骼/look 资源；`revert()` 恢复原材质引用。 |
+| `CharacterMaterialPreset` | [`scripts/rendering/character_material_preset.gd`](../scripts/rendering/character_material_preset.gd) | 按部位（皮肤/头发/眼/眼白/服装）的材质参数预设，供所有角色共享；预设资源在 `assets/rendering/materials/`。 |
+| `ArtisticShaderLibrary` | [`scripts/rendering/artistic_shader_library.gd`](../scripts/rendering/artistic_shader_library.gd) | 框架 shader 的唯一登记处（路径、变体、include 校验）。别处不要重复 `preload` 同一个 shader 路径。 |
+| `NarrativeRenderBridge` | [`scripts/rendering/narrative_render_bridge.gd`](../scripts/rendering/narrative_render_bridge.gd) | 叙事 → 渲染的唯一接口：带时长、可中断、可恢复的 Profile 过渡，以及会精确归零的瞬时扰动 `pulse()`。不认识剧情数据。 |
+| `RenderingDebugTools` | [`scripts/rendering/rendering_debug_tools.gd`](../scripts/rendering/rendering_debug_tools.gd) | 运行时调试工具（叠层/切 Profile/单模块开关/原画对比/采样）。不是 autoload，不进玩家构建；只读与切画面，不改进度。GPU 帧时间不采集（引擎不提供），因此不伪造该栏。 |
+| `RenderingConfigModel` | [`addons/expressionist_rendering/core/rendering_config_model.gd`](../addons/expressionist_rendering/core/rendering_config_model.gd) | 编辑器配置面板的数据层：只读整理五份 Profile、三个档位、人物预设与本机能力。不写资源、不碰编辑器 API，因此能在 headless 测试与截图里直接用真实数据跑。 |
+
 ### UI presentation and shared style
 
 | Public type | Source | Responsibility / reuse boundary |

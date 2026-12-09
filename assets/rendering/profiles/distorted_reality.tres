@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="RenderingProfile" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/rendering_profile.gd" id="1_profile"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_post_settings.gd" id="2_post"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_artistic_settings.gd" id="3_artistic"]
+[ext_resource type="Script" path="res://scripts/rendering/settings/render_lighting_settings.gd" id="4_lighting"]
+
+; Distorted Reality —— 扭曲的现实。
+;
+; 不是「画面倾斜」，而是**印刷套色出了错**：红版与蓝版错位、屏幕空间边缘被墨线勾重、
+; 对比度拉开、色温偏黄。它借用的是学校本身的语言——练习册、试卷、投影仪——所以看起来
+; 像一个被印坏了的世界，而不是一个被滤镜丢掉的世界。
+;
+; 这里的 `ssao_enabled` 只在 Forward+ 兑现；其余渲染方法会记录降级（见
+; `RenderFrameworkSupport.notes()`），而不是让 Profile 失败。
+
+[sub_resource type="Resource" id="Post"]
+script = ExtResource("2_post")
+enabled = true
+tonemap_mode_enabled = true
+tonemap_mode = 2
+tonemap_exposure = 0.95
+exposure = 1.0
+saturation = 1.28
+contrast = 1.16
+temperature = 0.22
+gain = Color(1.04, 0.99, 0.92, 1)
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 2.0
+ssao_power = 1.6
+
+[sub_resource type="Resource" id="Artistic"]
+script = ExtResource("3_artistic")
+enabled = true
+misregistration = 0.0018
+chroma = 0.0035
+edge = 0.30
+edge_color = Color(0.05, 0.04, 0.06, 1)
+edge_threshold = 0.10
+grain = 0.10
+grain_scale = 1200.0
+vignette = 0.18
+vignette_start = 0.60
+ink = 0.16
+ink_color = Color(0.06, 0.05, 0.07, 1)
+
+[sub_resource type="Resource" id="Lighting"]
+script = ExtResource("4_lighting")
+enabled = true
+ambient_energy_scale = 0.85
+key_energy_scale = 1.35
+fill_energy_scale = 0.7
+shadow_opacity = 1.0
+shadow_distance_scale = 0.9
+light_hidden_lamps = true
+hidden_lamp_energy = 0.42
+
+[resource]
+script = ExtResource("1_profile")
+profile_id = &"distorted_reality"
+display_name = "扭曲的现实"
+intent = "同一间教室，印坏了：套色错位、边缘被墨线勾重、明暗被拉开，像一张反复被复印的练习册。"
+post = SubResource("Post")
+artistic = SubResource("Artistic")
+lighting = SubResource("Lighting")

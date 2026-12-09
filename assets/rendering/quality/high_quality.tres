@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RenderingQualityTier" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/rendering_quality_tier.gd" id="1_tier"]
+
+; High Quality —— 桌面 Forward+ 的默认档位。不削减任何 Profile 要求的效果。
+
+[resource]
+script = ExtResource("1_tier")
+tier_id = &"high_quality"
+display_name = "高画质"
+summary = "桌面 Forward+：原生分辨率、4096 阴影图集、全部 Profile 效果、full 合成变体。"
+render_scale = 1.0
+directional_shadow_atlas = 4096
+max_shadowed_local_lights = 12
+allow_glow = true
+max_glow_levels = 7
+allow_ssao = true
+allow_volumetric_fog = true
+allow_dof = true
+allow_screen_space_gi = true
+allow_expensive_composite = true
+grain_scale_cap = 2000.0

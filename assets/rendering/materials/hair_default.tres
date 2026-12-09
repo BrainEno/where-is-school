@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CharacterMaterialPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rendering/character_material_preset.gd" id="1_preset"]
+
+; hair_default —— 见 docs/rendering/RENDERING_USAGE.zh-CN.md
+
+; 96 束尖刺发型：高光带窄（anisotropy 小），轮廓光给一点，层次只沿 Y。
+[resource]
+script = ExtResource("1_preset")
+preset_id = &"hair_default"
+display_name = "头发：默认"
+part = 1
+hair_sheen = 0.45
+hair_anisotropy = 0.22
+hair_rim = 0.35
+hair_rim_color = Color(0.95, 0.88, 0.78, 1)
+hair_depth = 0.35
