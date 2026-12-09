@@ -127,6 +127,19 @@ jobs:
           mapfile -t files < <(find scripts scenes tests addons -name '*.gd' | sort)
           .venv/bin/gdparse "${files[@]}"
 
+      - name: Check GDScript calls against definitions
+        shell: bash
+        env:
+          SYMBOL_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          # 引擎以外唯一能发现「调用了不存在的方法」的检查：改名漏改一处、
+          # 通过 class_name 引用不存在的常量、写错的 res:// 路径。
+          # 上一轮 `_push_grade()` 就是这样让整个渲染模块编译失败、截图全红的。
+          .venv/bin/python tools/check_gdscript_symbols.py --base "${SYMBOL_BASE}"
+          # 检查器自己也要被检查：它必须真的会在缺陷上变红，也必须不误报。
+          .venv/bin/python tests/gdscript_symbols_test.py
+
       - name: Gate new GDScript quality debt
         shell: bash
         env:
