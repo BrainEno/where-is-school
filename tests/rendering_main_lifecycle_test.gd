@@ -185,11 +185,18 @@ func _check_bound_to_current_room(label: String) -> void:
 
 
 func _room_environment(location: Node) -> WorldEnvironment:
+	if location == null or not is_instance_valid(location):
+		return null
 	var own := location as WorldEnvironment
 	if own != null:
 		return own
 	var found := location.find_children("*", "WorldEnvironment", true, false)
-	return found[0] as WorldEnvironment if not found.is_empty() else null
+	if found.is_empty():
+		return null
+	# 用 `Object` 中转：房间刚被换掉时这里可能拿到失效实例，
+	# 直接 `as WorldEnvironment` 赋给返回值会触发引擎错误。
+	var recorded: Object = found[0]
+	return null if not is_instance_valid(recorded) else recorded as WorldEnvironment
 
 
 func _environment_of_current_room() -> Environment:

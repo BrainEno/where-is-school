@@ -57,7 +57,7 @@ var _scene_root: Node = null
 ## 当前活动房间（`LocationHost` 的 `_current`）。环境、灯光与角色的作用域。
 var _location: Node = null
 ## 房间宿主，监听它的 `location_entered`。
-var _location_host: Node = null
+var _room_tracker := RenderingRoomTracker.new()
 var _is_ready := false
 var _profile: RenderingProfile = null
 var _current: RenderingProfile = null
@@ -90,9 +90,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if _location_host != null and is_instance_valid(_location_host) \
-			and _location_host.location_entered.is_connected(_on_location_entered):
-		_location_host.location_entered.disconnect(_on_location_entered)
+	_room_tracker.disconnect_host(_on_location_entered)
 	release_all()
 
 
@@ -113,7 +111,7 @@ func bind_scene(root: Node, camera: Camera3D = null) -> bool:
 	if root == null:
 		return false
 	_scene_root = root
-	_watch_location_host()
+	_adopt_room_host()
 	replace_environment(_find_world_environment(root))
 	_camera = camera if camera != null else _camera_for(root)
 	return _world_environment != null
@@ -143,7 +141,7 @@ func bind_location(location: Node) -> bool:
 		return bind_scene(_scene_root)
 	if _scene_root == null:
 		_scene_root = location
-	_watch_location_host()
+	_adopt_room_host()
 	# 环境一定在房间里找；找不到才退回主场景（有些房间把环境放在父级）。
 	var world := _find_world_environment(location)
 	if world == null:
@@ -156,6 +154,7 @@ func bind_location(location: Node) -> bool:
 	# 所以先还原（此时 `_location` 还是旧的），再换指针。
 	replace_environment_for(world, location)
 	_location = location
+	_room_tracker.set_location(location)
 	return world != null
 
 
@@ -186,53 +185,25 @@ func replace_environment_for(world: WorldEnvironment, scope: Node) -> bool:
 	return world != null
 
 
-## 找到 `LocationHost` 并监听 `location_entered`。
-##
-## 这是「真实游戏里房间切换」唯一的接线点：管理器的 `_ready()` 早于第一个房间加载，
-## 而房间此后还会换两次、三次。没有这条监听，控制器会一直指着第一个房间的
-## `WorldEnvironment`——而那个节点在第一次换房时就被 `queue_free` 了。
-func _watch_location_host() -> void:
-	if _location_host != null and is_instance_valid(_location_host):
-		return
+## 找到宿主并接信号。管理器的 `_ready()` 早于第一个房间加载，而房间此后还会换；
+## 没有这条监听，控制器会一直指着第一个房间的 `WorldEnvironment`。
+func _adopt_room_host() -> void:
 	var root: Node = _scene_root if _scene_root != null else get_parent()
-	if root == null:
+	if _room_tracker.adopt(root) == null:
 		return
-	# 不按脚本类名找（`LocationHost` 是脚本类，`find_children` 的类型参数认引擎类），
-	# 而是按「有 load_location() 且有 location_entered 信号」这个能力契约找：
-	# 这是一条鸭子类型契约，测试替身也能满足它。
-	var host: Node = root if _is_location_host(root) else null
-	if host == null:
-		for node: Node in root.find_children("*", "Node3D", true, false):
-			if _is_location_host(node):
-				host = node
-				break
-	if host == null:
-		return
-	_location_host = host
-	if not _location_host.location_entered.is_connected(_on_location_entered):
-		_location_host.location_entered.connect(_on_location_entered)
-	# 监听上之后立刻补一次：`_ready()` 绑定时房间可能已经在了，也可能还没。
-	var current: Variant = _location_host.get_current() if _location_host.has_method("get_current") else null
-	if current is Node and is_instance_valid(current):
-		_location = current
+	_room_tracker.connect_host(_on_location_entered)
+	# 宿主上可能已经挂着房间了（`_ready()` 早于/晚于首个房间两种情况都要覆盖）。
+	_room_tracker.set_location(_room_tracker.current())
+	_location = _room_tracker.location()
 
 
 func _on_location_entered(location: Node, _spawn_id: StringName) -> void:
 	bind_location(location)
 
 
-func _is_location_host(node: Node) -> bool:
-	return node != null and node.has_method("load_location") and node.has_signal("location_entered")
-
-
 ## `LocationHost` 现在挂着的房间；宿主还没找到或还没加载时返回 null。
 func _current_location() -> Node:
-	if _location_host == null or not is_instance_valid(_location_host):
-		return null
-	if not _location_host.has_method("get_current"):
-		return null
-	var current: Variant = _location_host.get_current()
-	return current if current is Node and is_instance_valid(current) else null
+	return _room_tracker.current()
 
 
 ## 当前绑定的房间（调试与测试读）。
@@ -338,7 +309,7 @@ func release_all() -> void:
 	if _post_controller != null:
 		_post_controller.shutdown()
 	# 人物材质在房间里；用 Main 遍历既找不到，也会在换房后写到已经不存在的树上。
-	var character_scope: Node = _location if _location != null else _scene_root
+	var character_scope := RenderingRoomTracker.live_scope(_location) if _location != null else RenderingRoomTracker.live_scope(_scene_root)
 	if character_scope != null:
 		_character_system.revert(character_scope)
 	_last_report = {}
@@ -509,7 +480,7 @@ func _apply_resolved(profile: RenderingProfile) -> void:
 		var characters := profile.characters
 		# 人物模型长在房间里。用 `_scene_root`（Main）遍历既找不到、也会在换房后
 		# 把旧房间的材质改回来——那时旧房间已经不在树上。
-		var character_scope: Node = _location if _location != null else _scene_root
+		var character_scope := RenderingRoomTracker.live_scope(_location) if _location != null else RenderingRoomTracker.live_scope(_scene_root)
 		if characters != null and characters.has_any_effect() and character_scope != null:
 			report["modules"]["characters"] = _character_system.apply_to(
 				character_scope, characters, _character_presets)
