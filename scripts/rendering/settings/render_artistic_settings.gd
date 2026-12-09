@@ -18,13 +18,19 @@ extends Resource
 
 ## 墨色压缩：把最暗的几档亮度压向一个墨色（不是纯黑），让画面像印刷品。
 @export_range(0.0, 1.0, 0.01) var ink: float = 0.0
-@export var ink_color: Color = Color(0.09, 0.08, 0.12)
+## 墨色：与边缘墨色同一个理由，只在这里写一次。
+const DEFAULT_INK_COLOR := Color(0.09, 0.08, 0.12)
+
+@export var ink_color: Color = DEFAULT_INK_COLOR
 
 ## 屏幕空间边缘强调（亮度 Sobel）。**不是**几何轮廓：几何轮廓由
 ## `assets/shaders/characters/character_outline.gdshader` 与
 ## `assets/shaders/painterly/environment_outline.gdshader` 负责。
+## 边缘墨色：整份渲染代码里只写这一次，合成层的「中性值」表引用它。
+const DEFAULT_EDGE_COLOR := Color(0.06, 0.05, 0.07)
+
 @export_range(0.0, 1.0, 0.01) var edge: float = 0.0
-@export var edge_color: Color = Color(0.06, 0.05, 0.07)
+@export var edge_color: Color = DEFAULT_EDGE_COLOR
 ## 边缘只在亮度梯度超过这个阈值的地方出现；太低会把噪声当边缘。
 @export_range(0.0, 1.0, 0.01) var edge_threshold: float = 0.12
 
