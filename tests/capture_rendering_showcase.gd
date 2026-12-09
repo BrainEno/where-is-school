@@ -374,6 +374,17 @@ func _shot(id: String) -> void:
 	var data := Marshalls.raw_to_base64(bytes)
 	print("ARTSHEET: %s/%s.png %dx%d %s" % [_group, id, image.get_width(), image.get_height(), data])
 	print("ARTNOTE: %s %dx%d %dKB" % [id, image.get_width(), image.get_height(), bytes.size() / 1024])
+	# 另存一张「注释版」：GitHub 每个 check run 只保留 30 条 annotation，
+	# 一张 1280x720 的 JPG 约需 20~30 片 base64，正好会被截断。
+	# 640 宽、质量 0.6 的缩略图约 8~12 片，整张能放进注释里——
+	# 尺寸小了，但那是**完整的一帧**，看构图、配色、颗粒、暗角都够用；
+	# 全尺寸 JPG 与 PNG 仍在 artifact 里。
+	var thumb: Image = scaled.duplicate() as Image
+	thumb.resize(640, int(round(scaled.get_height() * 640.0 / scaled.get_width())), Image.INTERPOLATE_BILINEAR)
+	var thumb_path := "%s/%s/%s_thumb.jpg" % [OUT_ROOT, _group, id]
+	if thumb.save_jpg(thumb_path, 0.6) == OK:
+		var thumb_bytes := FileAccess.get_file_as_bytes(thumb_path)
+		print("ARTTHUMB: %s %d" % [id, thumb_bytes.size()])
 
 
 ## Profile id → 帧名后缀。必须与文件头的 `SHEET` 表（以及工作流 `publish:` 清单）
