@@ -87,7 +87,13 @@ func apply_to(root: Node, settings: RenderCharacterSettings, presets: Dictionary
 					_report["skipped"].append("%s/%d: 材质无法复制" % [mesh_instance.name, surface])
 					continue
 				_ensure_variant_shader(copy)
-				_overridden[key] = {"original": shader_material, "copy": copy, "part": part}
+				_overridden[key] = {
+					"original": shader_material,
+					"copy": copy,
+					"part": part,
+					"node": mesh_instance,
+					"surface": surface,
+				}
 			else:
 				copy = override_holder["copy"] as ShaderMaterial
 			_write(copy, part, settings, preset)
@@ -101,28 +107,29 @@ func apply_to(root: Node, settings: RenderCharacterSettings, presets: Dictionary
 	return _report
 
 
-## 把 `root` 下被本系统覆盖过的表面恢复成覆盖前的材质引用。
+## 把本系统覆盖过的表面恢复成覆盖前的材质引用。
 ## 关闭框架、切换 Profile 到中性、以及场景销毁前都应调用。
-func revert(root: Node) -> void:
+##
+## `root` 只用来限定范围（在指定子树里找）。**还原本身按记录走**：每个被覆盖的
+## 表面在记录里带着自己的节点指针。这样房间切走、旧树被 `queue_free` 之后，
+## 还原仍然作用于正确的节点；已经不存在的节点（整棵树被释放）直接丢弃——
+## 那些表面随节点一起没了，不存在「留在 Profile 材质上」的问题。
+func revert(root: Node = null) -> void:
 	if _overridden.is_empty():
 		return
-	var meshes := root.find_children("*", "MeshInstance3D", true, false) if root != null else []
-	for node in meshes:
-		var mesh_instance := node as MeshInstance3D
-		var mesh := mesh_instance.mesh
-		if mesh == null:
+	for key: String in _overridden.keys():
+		var holder: Dictionary = _overridden[key]
+		var mesh_instance: MeshInstance3D = holder.get("node", null)
+		var surface := int(holder.get("surface", -1))
+		var copy: Material = holder.get("copy", null)
+		if mesh_instance == null or not is_instance_valid(mesh_instance) or surface < 0:
 			continue
-		for surface in mesh.get_surface_count():
-			var key := _key(mesh_instance, surface)
-			if not _overridden.has(key):
-				continue
-			var holder: Dictionary = _overridden[key]
-			var original: Material = holder["original"]
-			var copy: ShaderMaterial = holder["copy"]
-			# 只在表面仍是本系统的副本时还原：如果别的系统（look 重装）已经换过，
-			# 强行写回旧引用会把它的结果覆盖掉。
-			if mesh_instance.get_surface_override_material(surface) == copy:
-				mesh_instance.set_surface_override_material(surface, original)
+		if root != null and not root.is_ancestor_of(mesh_instance) and root != mesh_instance:
+			continue
+		# 只在表面仍是本系统的副本时还原：如果别的系统（look 重装）已经换过，
+		# 强行写回旧引用会把它的结果覆盖掉。
+		if mesh_instance.get_surface_override_material(surface) == copy:
+			mesh_instance.set_surface_override_material(surface, holder.get("original", null))
 	_overridden.clear()
 
 

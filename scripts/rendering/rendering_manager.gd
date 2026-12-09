@@ -143,7 +143,6 @@ func bind_location(location: Node) -> bool:
 		return bind_scene(_scene_root)
 	if _scene_root == null:
 		_scene_root = location
-	_location = location
 	_watch_location_host()
 	# 环境一定在房间里找；找不到才退回主场景（有些房间把环境放在父级）。
 	var world := _find_world_environment(location)
@@ -151,7 +150,12 @@ func bind_location(location: Node) -> bool:
 		world = _find_world_environment(_scene_root)
 	if _camera == null:
 		_camera = _camera_at(camera_path) if not camera_path.is_empty() else _camera_for(_scene_root)
+	# 顺序要紧：`replace_environment_for()` 第一件事是 `release_all()`，而它按
+	# `_location` 找人物质材来还原。如果先把 `_location` 换成新房间，还原就会写到
+	# 新房间上，旧房间的人物材质**永远**留在 Profile 写的那个材质上。
+	# 所以先还原（此时 `_location` 还是旧的），再换指针。
 	replace_environment_for(world, location)
+	_location = location
 	return world != null
 
 
@@ -178,7 +182,7 @@ func replace_environment_for(world: WorldEnvironment, scope: Node) -> bool:
 		if _post_controller != null:
 			_post_controller.set_force_lite(_quality.tier_id == &"performance")
 	if _current != null:
-		_apply_resolved(_current)
+		_apply_resolved(_resolve(_profile if _profile != null else _current))
 	return world != null
 
 
@@ -259,7 +263,9 @@ func replace_environment(world: WorldEnvironment) -> bool:
 	_lighting_controller.bind(environment, _scene_root)
 	if _current != null:
 		# 保持当前画面：新房间立即得到同一个 Profile（不加过渡）。
-		apply_profile(_current)
+		# 走 `apply_profile()` 而不是 `_apply_resolved(_current)`：后者会跳过
+		# 质量档重解析，新房间就拿不到当前档位的预算。
+		apply_profile(_profile if _profile != null else _current)
 	return world != null
 
 
@@ -283,7 +289,10 @@ func apply_quality(tier: RenderingQualityTier) -> void:
 	if previous != tier:
 		quality_changed.emit(tier)
 	if _current != null:
-		_apply_resolved(_current)
+		# 必须重新走 `_resolve()`：`_current` 是上一档位削减**之后**的 Profile，
+		# 直接重放它等于把旧档位的削减结果又写一遍——切到 performance 也不会
+		# 关掉体积雾/SSAO，切回 high 也不会把它们还回来。
+		_apply_resolved(_resolve(_profile if _profile != null else _current))
 
 
 ## 立即应用一份 Profile（不做过渡）。`null` = 回到场景原样。
@@ -328,8 +337,10 @@ func release_all() -> void:
 	_atmosphere_controller.release()
 	if _post_controller != null:
 		_post_controller.shutdown()
-	if _scene_root != null:
-		_character_system.revert(_scene_root)
+	# 人物材质在房间里；用 Main 遍历既找不到，也会在换房后写到已经不存在的树上。
+	var character_scope: Node = _location if _location != null else _scene_root
+	if character_scope != null:
+		_character_system.revert(character_scope)
 	_last_report = {}
 
 
@@ -368,7 +379,7 @@ func set_artistic_pulse(value: float) -> void:
 	_pulse = clampf(value, 0.0, 1.0)
 	if _current != null:
 		_ensure_bound()
-		_apply_resolved(_current)
+		_apply_resolved(_resolve(_profile if _profile != null else _current))
 
 
 ## 当前目标 Profile 的副本（过渡中断时作为新的起点）。
@@ -547,7 +558,7 @@ var _character_presets: Dictionary = {}
 func set_character_presets(presets: Dictionary) -> void:
 	_character_presets = presets
 	if _current != null:
-		_apply_resolved(_current)
+		_apply_resolved(_resolve(_profile if _profile != null else _current))
 
 
 func character_presets() -> Dictionary:
