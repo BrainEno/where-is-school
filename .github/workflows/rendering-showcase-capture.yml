@@ -180,17 +180,31 @@ jobs:
         if: always()
         shell: bash
         run: |
-          # 只取第一个文件的全部片段（`queue.txt` 按帧顺序写入）。
-          first=$(awk 'NR==1{print $1}' "${RUNNER_TEMP}/queue.txt" 2>/dev/null)
-          if [ -z "${first}" ]; then
-            echo "::notice title=frames ${GROUP}::no frame was queued"
+          # 只发布第一个文件的全部片段（`queue.txt` 按帧顺序写入）。
+          #
+          # 这里每一步都显式处理失败：这是个「锦上添花」的步骤，不该让一个
+          # 已经成功拍了帧的 job 变红。上一版 `grep | while read` 在没有匹配时
+          # 退出码是 1，而 `bash -e` 的步骤以最后一条命令的状态判定，于是
+          # 两组明明拍完的 job 被判成失败。
+          queue="${RUNNER_TEMP}/queue.txt"
+          if [ ! -s "${queue}" ]; then
+            echo "::notice title=frames ${GROUP}::nothing was queued for publishing"
             exit 0
           fi
-          grep " ${first} " "${RUNNER_TEMP}/queue.txt" | while read -r file part data; do
+          first=$(awk 'NR==1{print $1}' "${queue}" 2>/dev/null || true)
+          if [ -z "${first}" ]; then
+            echo "::notice title=frames ${GROUP}::queue has no frame name"
+            exit 0
+          fi
+          matched=0
+          while read -r file part data; do
+            [ "${file}" = "${first}" ] || continue
+            matched=$((matched + 1))
             echo "::notice title=frame ${file} part ${part}::${data}"
-          done
-          total=$(wc -l < "${RUNNER_TEMP}/queue.txt" 2>/dev/null || echo 0)
-          echo "::notice title=frames ${GROUP}::published ${first} in full; the other frames of this job are in the artifact (${total} part(s) queued in total)"
+          done < "${queue}"
+          total=$(wc -l < "${queue}" 2>/dev/null || echo 0)
+          echo "::notice title=frames ${GROUP}::published ${first} in ${matched} part(s); the other frames of this job are in the artifact (${total} part(s) queued in total)"
+          exit 0
 
       - name: Upload frames
         if: always()
