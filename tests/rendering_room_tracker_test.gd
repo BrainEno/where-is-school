@@ -84,9 +84,13 @@ func _check_adopt() -> void:
 	# 已经是宿主本身时直接采用
 	var direct := RenderingRoomTracker.new()
 	checks.expect(direct.adopt(host) == host, "宿主自己作为根时没有被采用")
-	# 找不到就是 null，不许乱猜
+	# 找不到就是 null，不许乱猜。注意 `outer` 的子树此刻**有**宿主（上面那个），
+	# 所以「没有宿主」的树必须另建一棵——上一版用了同一棵，测试自己把自己绊倒。
+	var bare := Node3D.new()
+	_root.add_child(bare)
 	var none := RenderingRoomTracker.new()
-	checks.expect(none.adopt(outer) == null, "在没有宿主的树里找到了宿主")
+	checks.expect(none.adopt(bare) == null, "在没有宿主的树里找到了宿主")
+	bare.free()
 
 
 func _check_signals() -> void:
