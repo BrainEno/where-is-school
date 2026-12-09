@@ -236,6 +236,11 @@ func _set_light(light: Light3D, property: String, value: Variant) -> void:
 
 func _restore_all() -> void:
 	for light in _lights:
+		# 房间切换时 `LocationHost` 先把旧房间 `remove_child` 再 `queue_free`，
+		# 所以这里通常还拿得到节点；但 `free()` 是立刻的，别让还原路径依赖
+		# 「先 queue_free」这个细节。
+		if not is_instance_valid(light):
+			continue
 		var saved: Dictionary = _saved.get(light.get_instance_id(), {})
 		if saved.is_empty():
 			continue
