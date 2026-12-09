@@ -53,6 +53,47 @@ def png_size(buf: bytes):
         return list(struct.unpack(">II", buf[16:24]))
     return None
 
+def webp_size(buf: bytes):
+    """(width, height) from a WebP bitstream, or None if the layout is not recognised.
+
+    Covers the three encodings: extended (VP8X), lossy (VP8 ) and lossless (VP8L).
+    Returns None for anything else instead of guessing.
+    """
+    if len(buf) < 21 or buf[:4] != b"RIFF" or buf[8:12] != b"WEBP":
+        return None
+    fourcc = buf[12:16]
+    if fourcc == b"VP8X":
+        if len(buf) < 30:
+            return None
+        w = int.from_bytes(buf[24:27], "little") + 1
+        h = int.from_bytes(buf[27:30], "little") + 1
+        return [w, h]
+    if fourcc == b"VP8 ":
+        # frame tag (3) + magic (3) + width (2, low 14 bits) + height (2)
+        if len(buf) < 30 or buf[23:26] != b"\x9d\x01\x2a":
+            return None
+        w = struct.unpack_from("<H", buf, 26)[0] & 0x3FFF
+        h = struct.unpack_from("<H", buf, 28)[0] & 0x3FFF
+        return [w, h] if w > 0 and h > 0 else None
+    if fourcc == b"VP8L":
+        if len(buf) < 25 or buf[20] != 0x2F:
+            return None
+        packed = struct.unpack_from("<I", buf, 21)[0]
+        return [(packed & 0x3FFF) + 1, ((packed >> 14) & 0x3FFF) + 1]
+    return None
+
+def image_info(buf: bytes, mime):
+    """(format, size_or_None, status) for one embedded image buffer."""
+    if buf[:8] == b"\x89PNG\r\n\x1a\n":
+        size = png_size(buf)
+        return ("png", size, "ok" if size else "unrecognized_png")
+    if buf[:4] == b"RIFF" and buf[8:12] == b"WEBP":
+        size = webp_size(buf)
+        return ("webp", size, "ok" if size else "unsupported_webp_layout")
+    if mime == "image/webp":
+        return ("webp", None, "unsupported_webp_layout")
+    return ("unknown", None, "unrecognized_format")
+
 def inspect(args) -> dict:
     glb = Path(args.glb)
     errors = []
@@ -102,12 +143,14 @@ def inspect(args) -> dict:
     if bad_targets: errors.append(f"animation targets outside skeleton: {sorted(bad_targets)}")
     textures = []
     for im in doc.get("images", []):
-        size = None
+        fmt, size, status, nbytes = "unknown", None, "unrecognized_format", None
         if "bufferView" in im:
             bv = doc["bufferViews"][im["bufferView"]]
             start = bv.get("byteOffset", 0)
-            size = png_size(binary[start:start+bv["byteLength"]])
-        textures.append({"mime": im.get("mimeType"), "size": size})
+            nbytes = bv["byteLength"]
+            fmt, size, status = image_info(binary[start:start+nbytes], im.get("mimeType"))
+        textures.append({"mime": im.get("mimeType"), "format": fmt, "size": size,
+                         "size_status": status, "bytes": nbytes})
     files = {"glb": {"path": str(glb), "bytes": glb.stat().st_size, "sha256": sha256(glb)}}
     if args.fbx:
         p = Path(args.fbx)
