@@ -165,64 +165,32 @@ jobs:
           echo "queued $(wc -l < "${queue}") annotation part(s)"
           exit "${status}"
 
-      # 帧以 base64 `::notice` 发布，因为注释长度有限（每行 4000 字符）。
-      # 上一版只发前 40 片并写了一行「其余的只在 artifact 里」，而一张 1280x720 的
-      # JPG 大约 20 片——于是每组只有前两张图是完整的，其余都被截断成无法解码的文件。
-      # 那种「发布了但打不开」的帧比没有更糟：看图的人会以为渲染坏了。
-      # 现在按 20 片一组发到 240 片；超过 240 片的部分才落回 artifact。
-      - name: Publish frames 1/12
-        if: always()
-        shell: bash
-        run: sed -n '1,20p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 2/12
-        if: always()
-        shell: bash
-        run: sed -n '21,40p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 3/12
-        if: always()
-        shell: bash
-        run: sed -n '41,60p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 4/12
-        if: always()
-        shell: bash
-        run: sed -n '61,80p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 5/12
-        if: always()
-        shell: bash
-        run: sed -n '81,100p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 6/12
-        if: always()
-        shell: bash
-        run: sed -n '101,120p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 7/12
-        if: always()
-        shell: bash
-        run: sed -n '121,140p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 8/12
-        if: always()
-        shell: bash
-        run: sed -n '141,160p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 9/12
-        if: always()
-        shell: bash
-        run: sed -n '161,180p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 10/12
-        if: always()
-        shell: bash
-        run: sed -n '181,200p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 11/12
-        if: always()
-        shell: bash
-        run: sed -n '201,220p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 12/12
+      # 帧以 base64 `::notice` 发布：artifact 里的图需要登录才能下，而注释里的
+      # 分片是可复制的文本，看图的人不必下载 60 MB。
+      #
+      # 两个硬限制决定了这里能发多少：
+      # 1. GitHub 每个 check run 只保留 **30 条** annotation，多出来的直接丢弃。
+      #    所以「按 20 片一步发到 240 片」是错的——那会让尾部的帧消失。
+      # 2. 一张 1280x720 的 JPG 大约 20 片 base64。
+      #
+      # 结论：一个 job 最多完整发布 **一张** 图（约 20 条注释），再多就必然残缺。
+      # 因此只发布清单里的**第一张**完整帧，其余交给 artifact；并在注释里写清楚
+      # 「本 job 只发了哪一张、其余在 artifact」，不让残缺帧被当成渲染坏了。
+      - name: Publish the first frame
         if: always()
         shell: bash
         run: |
-          sed -n '221,240p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-          total=$(wc -l < "${RUNNER_TEMP}/queue.txt" 2>/dev/null || echo 0)
-          if [ "${total}" -gt 240 ]; then
-            echo "${total} parts queued, 240 published; the rest are only in the artifact"
+          # 只取第一个文件的全部片段（`queue.txt` 按帧顺序写入）。
+          first=$(awk 'NR==1{print $1}' "${RUNNER_TEMP}/queue.txt" 2>/dev/null)
+          if [ -z "${first}" ]; then
+            echo "::notice title=frames ${GROUP}::no frame was queued"
+            exit 0
           fi
+          grep " ${first} " "${RUNNER_TEMP}/queue.txt" | while read -r file part data; do
+            echo "::notice title=frame ${file} part ${part}::${data}"
+          done
+          total=$(wc -l < "${RUNNER_TEMP}/queue.txt" 2>/dev/null || echo 0)
+          echo "::notice title=frames ${GROUP}::published ${first} in full; the other frames of this job are in the artifact (${total} part(s) queued in total)"
 
       - name: Upload frames
         if: always()
