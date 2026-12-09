@@ -51,13 +51,6 @@ func _seek(player: AnimationPlayer, anim: StringName, t: float) -> void:
 	player.seek(t, true)
 
 
-func _bs_index(mi: MeshInstance3D, shape_name: StringName) -> int:
-	for b in mi.mesh.get_blend_shape_count():
-		if mi.mesh.get_blend_shape_name(b) == shape_name:
-			return b
-	return -1
-
-
 func _bone_pos(bone: StringName) -> Vector3:
 	return _skel.get_bone_global_pose(_skel.find_bone(bone)).origin
 
@@ -109,23 +102,18 @@ func _ready() -> void:
 	_aim(Vector3(0, 0.95, 3.4), Vector3(0, 0.9, 0))
 	await _shot("09_talk_front")
 
-	# --- face close-ups (blend shapes) ---
-	var mi = _find(_model, "MeshInstance3D") as MeshInstance3D
+	# --- face close-ups ---
+	# Morphs are driven only through the model's own Q_Blink / Q_Talk_Mouth
+	# animations (AnimationPlayer), never by writing blend shapes directly:
+	# the project's morph single-writer contract forbids direct writes here.
 	_native.stop()
-	for b in mi.mesh.get_blend_shape_count():
-		mi.set_blend_shape_value(b, 0.0)
 	_aim(Vector3(0, 1.62, 0.85), Vector3(0, 1.58, 0), 38.0)
 	await _shot("10_face_rest")
-	mi.set_blend_shape_value(_bs_index(mi, &"Blink_L"), 1.0)
-	mi.set_blend_shape_value(_bs_index(mi, &"Blink_R"), 1.0)
+	_seek(_native, "Q_Blink", 0.9)
 	await _shot("11_face_blink")
-	mi.set_blend_shape_value(_bs_index(mi, &"Blink_L"), 0.0)
-	mi.set_blend_shape_value(_bs_index(mi, &"Blink_R"), 0.0)
-	mi.set_blend_shape_value(_bs_index(mi, &"Mouth_Open"), 0.9)
-	mi.set_blend_shape_value(_bs_index(mi, &"Brow_Raise"), 0.4)
+	_seek(_native, "Q_Talk_Mouth", 0.6)
 	await _shot("12_face_mouth")
-	for b in mi.mesh.get_blend_shape_count():
-		mi.set_blend_shape_value(b, 0.0)
+	_native.stop()
 
 	# --- bound (canonical) walk: numeric check through the real binder ---
 	_native.stop()
