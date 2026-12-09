@@ -6,7 +6,10 @@
 ## 资源位置
 
 - 测试模型：`scenes/dev/q_new_test/q_new.glb`（单 Mesh / 单 Surface / 贴图 PBR；
-  模型自带动画与 morph，纹理已内嵌于 GLB，无外部纹理依赖）
+  模型自带动画与 morph，纹理已内嵌于 GLB，无外部纹理依赖）。
+  注：为满足本仓库单文件 12 MiB 上限，仓库内测试模型为同一骨架的轻量导出档
+  （几何×0.4、纹理 1024 WebP、不含 morph 法线目标，约 10.1 MiB）；
+  全精度资产（41 MB）保留在生产管线侧，不入本仓库。
 - 测试场景：`scenes/dev/q_new_test/q_test.tscn`（脚本 `q_test.gd`）
 - 资产校验工具：`tools/prepare_q_new.py`（与生产侧 `Production/Tools/prepare_q_asset.py` 逐字节同步）
 

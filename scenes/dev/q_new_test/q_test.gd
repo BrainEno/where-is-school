@@ -9,7 +9,7 @@ const CA = preload("res://scripts/actors/character_animation.gd")
 # Screenshots go to the per-user Godot data dir (portable, no machine-specific paths).
 # Override with the q_new_out command-line user arg, e.g.:
 #   godot --path . res://scenes/dev/q_new_test/q_test.tscn -- --out=D:/tmp/qshots
-var SHOT_DIR := "user://q_new_test_shots"
+var shot_dir := "user://q_new_test_shots"
 
 var _cam: Camera3D
 var _skel: Skeleton3D
@@ -31,8 +31,8 @@ func _shot(name: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var img = get_viewport().get_texture().get_image()
-	var path = SHOT_DIR + "/" + name + ".png"
-	var dir_abs = ProjectSettings.globalize_path(SHOT_DIR)
+	var path = shot_dir + "/" + name + ".png"
+	var dir_abs = ProjectSettings.globalize_path(shot_dir)
 	DirAccess.make_dir_recursive_absolute(dir_abs)
 	img.save_png(path)
 	print("SHOT ", path)
@@ -65,7 +65,7 @@ func _bone_pos(bone: StringName) -> Vector3:
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
-			SHOT_DIR = arg.trim_prefix("--out=")
+			shot_dir = arg.trim_prefix("--out=")
 	_cam = get_node("Camera3D") as Camera3D
 	var packed = load("res://scenes/dev/q_new_test/q_new.glb") as PackedScene
 	_model = packed.instantiate() as Node3D
