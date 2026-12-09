@@ -599,6 +599,10 @@ jobs:
           # must be restored, the new room must inherit the profile and the quality tier, and
           # the camera must still be CameraRig/Camera3D.
           run_check rendering_main_lifecycle 300 godot --headless --path . --script res://tests/rendering_main_lifecycle_test.gd || status=1
+          # The room tracker on its own: finding a host by capability rather than by class
+          # name, connecting once, and turning freed nodes into null instead of handing an
+          # invalid instance to a typed variable (which is a script error, not a warning).
+          run_check rendering_room_tracker 120 godot --headless --path . --script res://tests/rendering_room_tracker_test.gd || status=1
           # The editor panel's data layer (addons/expressionist_rendering/): the five profiles,
           # three tiers, character presets and this machine's capability table come from the
           # real resources, not from a copy typed into the panel. The panel's own pixels are
