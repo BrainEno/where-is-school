@@ -47,6 +47,10 @@ func _run() -> void:
 	Harness.stage = "first_room"
 	await _enter(CLASSROOM, &"PlayerStart", "classroom")
 	_check_bound_to_current_room("第一个房间（教室）")
+	# 教室在**任何 Profile 写进去之前**的样子。换房之后旧房间必须回到这里，
+	# 而不是回到「Dreamlike 写过之后」的样子。
+	var classroom := _environment_of_current_room()
+	var classroom_original := _snapshot(classroom)
 
 	Harness.stage = "profile_switch"
 	_manager.switch_to(&"dreamlike_reality", 0.0)
@@ -57,20 +61,19 @@ func _run() -> void:
 	_check_composite_is_writing("教室 + dreamlike")
 
 	Harness.stage = "to_corridor"
-	var before := _environment_of_current_room()
-	var before_snapshot := _snapshot(before)
 	await _enter(CORRIDOR, &"FromClassroom", "corridor")
 
 	_check_bound_to_current_room("第二个房间（走廊）")
 	# 2：旧房间的环境必须被还原成它自己的原值，而不是留着 dreamlike 写过的值。
-	var after := _snapshot(before)
-	var restored := 0
-	for key in before_snapshot.keys():
-		if str(after[key]) == str(before_snapshot[key]):
-			restored += 1
-	checks.expect(restored == before_snapshot.size(),
-		"旧房间有 %d/%d 个字段没有被还原（残留被写到了已释放的场景上）"
-		% [before_snapshot.size() - restored, before_snapshot.size()])
+	var after := _snapshot(classroom)
+	var stale: Array[String] = []
+	for key: String in classroom_original.keys():
+		if str(after.get(key)) != str(classroom_original[key]):
+			stale.append("%s: %s → %s"
+				% [key, str(classroom_original[key]), str(after.get(key))])
+	checks.expect(stale.is_empty(),
+		"旧房间有 %d/%d 个字段没有被还原：%s"
+		% [stale.size(), classroom_original.size(), "; ".join(stale)])
 
 	# 3：新房间继承当前 Profile。
 	checks.expect(_manager.current_profile_id() == &"dreamlike_reality",

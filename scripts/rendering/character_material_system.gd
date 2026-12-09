@@ -119,10 +119,15 @@ func revert(root: Node = null) -> void:
 		return
 	for key: String in _overridden.keys():
 		var holder: Dictionary = _overridden[key]
-		var mesh_instance: MeshInstance3D = holder.get("node", null)
+		# 先用 `Object` 接：记录里的节点可能已经被释放，直接赋给 `MeshInstance3D`
+		# 会触发 "Trying to assign invalid previously freed instance"。
+		var recorded: Object = holder.get("node", null)
 		var surface := int(holder.get("surface", -1))
 		var copy: Material = holder.get("copy", null)
-		if mesh_instance == null or not is_instance_valid(mesh_instance) or surface < 0:
+		if recorded == null or not is_instance_valid(recorded) or surface < 0:
+			continue
+		var mesh_instance := recorded as MeshInstance3D
+		if mesh_instance == null:
 			continue
 		if root != null and not root.is_ancestor_of(mesh_instance) and root != mesh_instance:
 			continue
