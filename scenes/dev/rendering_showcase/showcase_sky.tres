@@ -1,0 +1,17 @@
+[gd_resource type="Environment" load_steps=2 format=3]
+
+; 展台的**自有**环境：只提供一块中性背景，不参与任何对比。
+;
+; 为什么要它：A（人物）与 E（光照）两个展区没有房间，如果背景是纯黑，人物边缘会消失、
+; 阴影无处落地，观感判断全部失效。这里给一块低饱和的灰蓝渐变（天空 + 地面），亮度刻意
+; 压到中间调——太高会盖过表现主义层的暗角，太低会让「原始 vs 新框架」的对比看不出差别。
+;
+; B（教室）与 C（走廊）两个展区不使用它：那两个区拍的就是真实房间自己的环境，框架只在
+; 上面叠加 Profile，这正是「原生 vs 新框架」要证明的东西。
+
+[resource]
+background_mode = 2
+background_color = Color(0.42, 0.44, 0.48, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.64, 0.7, 1)
+ambient_light_energy = 0.85

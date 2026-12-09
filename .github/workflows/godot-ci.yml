@@ -580,6 +580,46 @@ jobs:
           run_check location_art 540 godot --headless --path . --script res://tests/location_art_test.gd || status=1
           # This lab is isolated from the shipping scene; still compile and assert its actual resources in CI.
           run_check painterly_rendering 240 godot --headless --path . --script res://tests/painterly_rendering_test.gd || status=1
+          # Expressionist rendering framework (docs/rendering/): the five profiles and three
+          # quality tiers load with legal values, the character hooks exist without changing
+          # the base shader, capability answers match the rendering method, and profile
+          # blending is exact at both ends.
+          run_check rendering_framework 180 godot --headless --path . --script res://tests/rendering_framework_test.gd || status=1
+          # Runtime switching on a synthetic room: every profile really writes the Environment
+          # and lights, a single module can be turned off without touching the others, the
+          # quality tier budget reaches the Environment, and restore_baseline returns all nine
+          # sampled fields to the values they had at bind time.
+          run_check rendering_switch 180 godot --headless --path . --script res://tests/rendering_switch_test.gd || status=1
+          # The narrative bridge on a fake clock: smooth monotonic transitions, interruption
+          # from the current picture, pulses that reach exactly zero, restore to baseline, and
+          # no story symbol anywhere in the bridge or the manager.
+          run_check rendering_narrative 180 godot --headless --path . --script res://tests/rendering_narrative_test.gd || status=1
+          # Every shipped room can be bound, switched and restored under the framework, and the
+          # four character looks resolve to ShaderMaterials in the parts the material system
+          # classifies them into.
+          run_check rendering_scene 420 godot --headless --path . --script res://tests/rendering_scene_test.gd || status=1
+          # The shader's parameters themselves, not the manager's report: five named sequences
+          # (Dreamlike -> Normal, Pressure -> Memory, Full -> Lite -> Full, all modules off
+          # then on, an interrupted transition) must leave every uniform at the value the
+          # current profile asks for. Also checks the code's uniform list against the
+          # declarations in artistic_composite.gdshaderinc, because a uniform missing from
+          # the list is a uniform that never gets reset.
+          run_check rendering_shader_state 180 godot --headless --path . --script res://tests/rendering_shader_state_test.gd || status=1
+          # The real main.tscn lifecycle, not a room built by the test: the manager boots
+          # before the first room exists, then LocationHost loads two rooms in turn. At every
+          # step the bound WorldEnvironment must be the current room's, the old room's fields
+          # must be restored, the new room must inherit the profile and the quality tier, and
+          # the camera must still be CameraRig/Camera3D.
+          run_check rendering_main_lifecycle 300 godot --headless --path . --script res://tests/rendering_main_lifecycle_test.gd || status=1
+          # The room tracker on its own: finding a host by capability rather than by class
+          # name, connecting once, and turning freed nodes into null instead of handing an
+          # invalid instance to a typed variable (which is a script error, not a warning).
+          run_check rendering_room_tracker 120 godot --headless --path . --script res://tests/rendering_room_tracker_test.gd || status=1
+          # The editor panel's data layer (addons/expressionist_rendering/): the five profiles,
+          # three tiers, character presets and this machine's capability table come from the
+          # real resources, not from a copy typed into the panel. The panel's own pixels are
+          # photographed by rendering-showcase-capture.yml (group=editor).
+          run_check rendering_editor_model 120 godot --headless --path . --script res://tests/rendering_editor_model_test.gd || status=1
           # The standalone visual experiments lab (scenes/dev/visual_experiments/, never
           # exported): under a real renderer so its four shaders are parsed; the lab's
           # structure, the corridor loop, the medium switch and its teardown; and that

@@ -118,10 +118,7 @@ jobs:
 
       - name: Import
         shell: bash
-        run: |
-          godot --headless --path . --import > "${RUNNER_TEMP}/import-1.log" 2>&1 || true
-          godot --headless --editor --path . --quit > "${RUNNER_TEMP}/import-2.log" 2>&1 || true
-          grep -E "SCRIPT ERROR|Parse Error" "${RUNNER_TEMP}/import-2.log" | head -n 20 || true
+        run: bash tools/ci_import_assets.sh "${RUNNER_TEMP}"
 
       - name: Capture
         shell: bash

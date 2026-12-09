@@ -57,10 +57,12 @@ window/handheld/orientation=4
 
 [editor_plugins]
 
-; The narrative editor dock (addons/narrative_editor). Editor only: the plugin is loaded
-; when this project is opened in the editor and never by the running game, and the whole
-; folder is excluded from the export preset.
-enabled=PackedStringArray("res://addons/narrative_editor/plugin.cfg")
+; Two docks, both editor only (the folders are excluded from every export preset and no
+; runtime script preloads them):
+;   narrative_editor     - the bilingual dialogue/inspection/voice text editor.
+;   expressionist_rendering - a read-only overview of the five profiles, three quality
+;                          tiers, character presets and this machine's capabilities.
+enabled=PackedStringArray("res://addons/narrative_editor/plugin.cfg", "res://addons/expressionist_rendering/plugin.cfg")
 
 [input]
 
