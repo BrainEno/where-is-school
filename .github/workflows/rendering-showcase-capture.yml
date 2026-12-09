@@ -165,26 +165,63 @@ jobs:
           echo "queued $(wc -l < "${queue}") annotation part(s)"
           exit "${status}"
 
-      - name: Publish frames 1/4
+      # 帧以 base64 `::notice` 发布，因为注释长度有限（每行 4000 字符）。
+      # 上一版只发前 40 片并写了一行「其余的只在 artifact 里」，而一张 1280x720 的
+      # JPG 大约 20 片——于是每组只有前两张图是完整的，其余都被截断成无法解码的文件。
+      # 那种「发布了但打不开」的帧比没有更糟：看图的人会以为渲染坏了。
+      # 现在按 20 片一组发到 240 片；超过 240 片的部分才落回 artifact。
+      - name: Publish frames 1/12
         if: always()
         shell: bash
-        run: sed -n '1,10p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 2/4
+        run: sed -n '1,20p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 2/12
         if: always()
         shell: bash
-        run: sed -n '11,20p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 3/4
+        run: sed -n '21,40p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 3/12
         if: always()
         shell: bash
-        run: sed -n '21,30p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
-      - name: Publish frames 4/4
+        run: sed -n '41,60p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 4/12
+        if: always()
+        shell: bash
+        run: sed -n '61,80p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 5/12
+        if: always()
+        shell: bash
+        run: sed -n '81,100p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 6/12
+        if: always()
+        shell: bash
+        run: sed -n '101,120p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 7/12
+        if: always()
+        shell: bash
+        run: sed -n '121,140p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 8/12
+        if: always()
+        shell: bash
+        run: sed -n '141,160p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 9/12
+        if: always()
+        shell: bash
+        run: sed -n '161,180p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 10/12
+        if: always()
+        shell: bash
+        run: sed -n '181,200p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 11/12
+        if: always()
+        shell: bash
+        run: sed -n '201,220p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+      - name: Publish frames 12/12
         if: always()
         shell: bash
         run: |
-          sed -n '31,40p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
+          sed -n '221,240p' "${RUNNER_TEMP}/queue.txt" 2>/dev/null | while read -r file part data; do echo "::notice title=frame ${file} part ${part}::${data}"; done
           total=$(wc -l < "${RUNNER_TEMP}/queue.txt" 2>/dev/null || echo 0)
-          if [ "${total}" -gt 40 ]; then
-            echo "${total} parts queued, 40 published; the rest are only in the artifact"
+          if [ "${total}" -gt 240 ]; then
+            echo "${total} parts queued, 240 published; the rest are only in the artifact"
           fi
 
       - name: Upload frames
