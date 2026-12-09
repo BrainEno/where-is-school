@@ -52,6 +52,7 @@ Profile 只描述「画面应该是什么样」，控制器只写自己负责的
 | Public type | Source | Responsibility / reuse boundary |
 |---|---|---|
 | `RenderingManager` | [`scripts/rendering/rendering_manager.gd`](../scripts/rendering/rendering_manager.gd) | 渲染框架入口：绑定场景、按模块分发 Profile、应用画质档位、提供 `bridge()` 与 `describe()`。不实现任何效果，不认识剧情；挂在 `main.tscn`，默认不指定 Profile 即不改变画面。 |
+| `RenderingRoomTracker` | [`scripts/rendering/rendering_room_tracker.gd`](../scripts/rendering/rendering_room_tracker.gd) | 房间跟踪：按能力契约（`load_location()` + `location_entered`）找到 `LocationHost`、只接一次信号、离树时断开，并把已释放的节点变成 `null`。从 `RenderingManager` 拆出，不读 Profile、不碰 `Environment`、不认识剧情。 |
 | `RenderingProfile` | [`scripts/rendering/rendering_profile.gd`](../scripts/rendering/rendering_profile.gd) | 一份可切换的画面配置（五个子资源）；提供模块内插值 `blend()`、能力降级 `enforce_capabilities()` 与深拷贝。五个出货 Profile 在 `assets/rendering/profiles/`。 |
 | `RenderingQualityTier` | [`scripts/rendering/rendering_quality_tier.gd`](../scripts/rendering/rendering_quality_tier.gd) | 画质档位：阴影图集、渲染缩放、辉光层数、SSAO/体积雾/景深/GI 的预算。只削减不增加；三个档位在 `assets/rendering/quality/`。 |
 | `RenderFrameworkSupport` | [`scripts/rendering/render_framework_support.gd`](../scripts/rendering/render_framework_support.gd) | 渲染能力探测的唯一入口（Forward+ / Mobile / Compatibility）。控制器与 Profile 的降级都通过它判断，不要在别处写 `if OS...`。 |
