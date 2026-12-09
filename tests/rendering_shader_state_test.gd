@@ -98,9 +98,12 @@ func _check_uniform_contract() -> void:
 	listed.append_array(RenderingArtisticLayer.ARTISTIC_UNIFORMS)
 	listed.append_array(RenderingArtisticLayer.TIME_UNIFORMS)
 	listed.append_array(RenderingArtisticLayer.VIEWPORT_UNIFORMS)
+	# `screen` 是引擎每帧注入的屏幕纹理（`hint_screen_texture`），不是状态：
+	# 它没有「中性值」，也不归 `apply()` 管。其余每一个都必须在清单里。
+	var engine_injected := ["screen"]
 	var missing: Array[String] = []
 	for name: String in declared:
-		if not listed.has(name):
+		if not listed.has(name) and not engine_injected.has(name):
 			missing.append(name)
 	var extra: Array[String] = []
 	for name: String in listed:
