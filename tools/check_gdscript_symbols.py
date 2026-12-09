@@ -37,6 +37,8 @@ CALL = re.compile(r"(?<![\w.])_[A-Za-z_][A-Za-z_0-9]*\s*\(")
 CONST_DEF = re.compile(r"^\s*const\s+([A-Z][A-Z0-9_]*)", re.MULTILINE)
 QUALIFIED = re.compile(r"\b([A-Z][A-Za-z0-9_]*)\.([A-Z][A-Z0-9_]+)\b")
 RES_PATH = re.compile(r'"(res://[^"]+)"')
+# 这些目录是运行/CI 产物，源码里的引用不代表「文件应该在仓库里」。
+OUTPUT_DIRS = ("docs/screenshots/", "builds/", "build/", ".godot/")
 COMMENT = re.compile(r"#[^\n]*")
 STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 
@@ -109,6 +111,9 @@ def check_file(path: Path, known: dict[str, set[str]], errors: list[str],
     if strict_paths:
         for res in RES_PATH.findall(raw):
             target = res[len("res://"):].rstrip("/")
+            # 截图/构建产物目录在 CI 里才创建，不算「引用错误」。
+            if any(part in target for part in OUTPUT_DIRS):
+                continue
             if target and "%" not in target and not (ROOT / target).exists():
                 errors.append(f"{relative}: 引用了不存在的路径 {res}")
 

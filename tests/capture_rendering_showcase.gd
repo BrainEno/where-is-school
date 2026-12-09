@@ -376,8 +376,17 @@ func _shot(id: String) -> void:
 	print("ARTNOTE: %s %dx%d %dKB" % [id, image.get_width(), image.get_height(), bytes.size() / 1024])
 
 
+## Profile id → 帧名后缀。必须与文件头的 `SHEET` 表（以及工作流 `publish:` 清单）
+## 完全一致，否则帧写到了 A 名字、发布步骤找的是 B 名字，看起来就是「缺帧」。
+## `psychological_pressure` 曾在这里变成 `psychologicalpressure`，
+## 于是 `c_pressure` / `d_pressure` / `b_pressure` 全部不存在——而当时的
+## 「缺帧只 warning」把这个错误变成了一条警告。
 func _short(id: String) -> String:
-	return id.replace("_reality", "").replace("_quality", "").replace("_pressure", "pressure")
+	if id == "psychological_pressure":
+		return "pressure"
+	if id == "unstable_memory":
+		return "unstable"
+	return id.replace("_reality", "").replace("_quality", "")
 
 
 func _argument(key: String, fallback: String) -> String:
@@ -388,9 +397,25 @@ func _argument(key: String, fallback: String) -> String:
 	return fallback
 
 
+## 脚本自己核对「声明要拍的帧」与「实际拍到的帧」。
+##
+## 工作流的 `publish:` 清单是第三个副本，改一个名字就会让发布步骤找不到文件。
+## 与其让 CI 在发布阶段才发现，不如在这里先失败并说清楚少了哪一张。
+func _missing_shots() -> Array[String]:
+	var declared: Array = GROUP_FRAMES.get(_group, [])
+	var missing: Array[String] = []
+	for id: String in declared:
+		if not _shots.has(id):
+			missing.append(id)
+	return missing
+
+
 func _finish(failures: Array[String]) -> void:
 	if _showcase != null and is_instance_valid(_showcase):
 		_showcase.queue_free()
+	for id: String in _missing_shots():
+		failures.append("声明的帧 %s 没有产出（实际 %d 张：%s）"
+			% [id, _shots.size(), ", ".join(_shots)])
 	if failures.is_empty():
 		print("PASS: %d 帧（%s）写入 %s/%s/" % [_shots.size(), _group, OUT_ROOT, _group])
 		quit(0)
