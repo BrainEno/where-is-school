@@ -28,7 +28,10 @@ static func is_location_host(node: Node) -> bool:
 ## "Trying to assign invalid previously freed instance"——房间切走之后这件事一定会发生，
 ## 所以每一条从 `LocationHost` 或旧记录里取节点的路径都要经过这里。
 static func live_scope(value: Variant) -> Node:
-	if not (value is Object):
+	# 顺序不能反：对**已释放**的实例做 `value is Object` 会报
+	# "Left operand of 'is' is a previously freed instance"。
+	# 先问「它是不是对象」（用 `typeof`，不碰对象本身），再问「它还活着」。
+	if typeof(value) != TYPE_OBJECT:
 		return null
 	if not is_instance_valid(value):
 		return null
