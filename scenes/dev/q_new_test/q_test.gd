@@ -105,6 +105,15 @@ func _seek(player: AnimationPlayer, anim: StringName, t: float, label: String) -
 		label + ": playing " + String(anim))
 
 
+## Seek and freeze: measurements must not depend on how far playback advances
+## during the next (machine-speed-dependent) frame.
+func _seek_paused(player: AnimationPlayer, anim: StringName, t: float) -> void:
+	player.stop()
+	player.play(anim)
+	player.seek(t, true)
+	player.pause()
+
+
 func _bone_pos(bone: StringName) -> Vector3:
 	return _skel.get_bone_global_pose(_skel.find_bone(bone)).origin
 
@@ -203,11 +212,9 @@ func _ready() -> void:
 	_aim(Vector3(0, 0.95, 3.4), Vector3(0, 0.9, 0))
 	await _shot("04_idle_front")
 
-	_seek(_native, "Q_Walk", 0.0, "native walk baseline")
-	await get_tree().process_frame
+	_seek_paused(_native, "Q_Walk", 0.0)
 	var w0 = _bone_pos("Shin_L")
-	_seek(_native, "Q_Walk", 0.25, "native walk phase")
-	await get_tree().process_frame
+	_seek_paused(_native, "Q_Walk", 0.25)
 	var native_walk_move = w0.distance_to(_bone_pos("Shin_L"))
 	print("QTEST native_walk shin_move_m=", snapped(native_walk_move, 0.001))
 	_check(native_walk_move > MIN_WALK_MOVE_M,
@@ -219,7 +226,7 @@ func _ready() -> void:
 	await _shot("06_jog_side")
 
 	_seek(_native, "Q_Sit_Idle", 0.6, "native sit")
-	await get_tree().process_frame
+	_seek_paused(_native, "Q_Sit_Idle", 0.6)
 	var sit_move = shin_rest.distance_to(_bone_pos("Shin_L"))
 	print("QTEST native_sit shin_move_m=", snapped(sit_move, 0.001))
 	_check(sit_move > MIN_SIT_MOVE_M,
@@ -246,12 +253,9 @@ func _ready() -> void:
 	# --- bound (canonical) walk through the real binder ---
 	_native.stop()
 	_check(bound.has_animation("char/walk"), "bound walk present")
-	bound.play("char/walk")
-	bound.seek(0.0, true)
-	await get_tree().process_frame
+	_seek_paused(bound, "char/walk", 0.0)
 	var p0 = _bone_pos("Shin_L")
-	bound.seek(0.25, true)
-	await get_tree().process_frame
+	_seek_paused(bound, "char/walk", 0.25)
 	var bound_move = p0.distance_to(_bone_pos("Shin_L"))
 	print("QTEST bound_walk shin_move_m=", snapped(bound_move, 0.001))
 	_check(bound_move > MIN_WALK_MOVE_M,
@@ -279,13 +283,10 @@ func _ready() -> void:
 			if lib_ok:
 				bound.add_animation_library("old", lib)
 				_check(bound.has_animation("old/Q_Casual_Hand_Gesture"), "retarget library added")
-				bound.play("old/Q_Casual_Hand_Gesture")
-				bound.seek(0.0, true)
-				await get_tree().process_frame
+				_seek_paused(bound, "old/Q_Casual_Hand_Gesture", 0.0)
 				var f0 = _bone_pos("Forearm_R")
 				var h0 = _bone_pos("Hand_R")
-				bound.seek(0.8, true)
-				await get_tree().process_frame
+				_seek_paused(bound, "old/Q_Casual_Hand_Gesture", 0.8)
 				var fmove = f0.distance_to(_bone_pos("Forearm_R"))
 				var hmove = h0.distance_to(_bone_pos("Hand_R"))
 				print("QTEST retarget_gesture forearm_move_m=", snapped(fmove, 0.001),
