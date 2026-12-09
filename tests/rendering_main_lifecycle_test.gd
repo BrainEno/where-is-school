@@ -97,7 +97,7 @@ func _run() -> void:
 	Harness.stage = "camera"
 	var described: Dictionary = _manager.describe()
 	checks.expect(described["bound_camera"], "换房后相机绑定丢了")
-	checks.expect((_manager.camera() as Node).get_path().ends_with("CameraRig/Camera3D"),
+	checks.expect(str((_manager.camera() as Node).get_path()).ends_with("CameraRig/Camera3D"),
 		"相机不是 CameraRig/Camera3D：%s" % _manager.camera())
 
 	# 6：换房不闪（没有黑帧）：合成层的颜色始终有画面，环境背景不是纯黑。
