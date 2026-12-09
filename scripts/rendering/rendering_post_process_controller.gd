@@ -79,14 +79,9 @@ func apply(post: RenderPostSettings, artistic: RenderArtisticSettings) -> Dictio
 		return _last_report
 
 	var use_lite := _force_lite or artistic_on and _wants_lite(artistic)
-	var artistic_arg: RenderArtisticSettings = artistic if artistic_on else null
-	_layer.apply(artistic_arg, use_lite)
-	if grade_on:
-		_layer.apply_grade(post)
-	if not artistic_on and grade_on:
-		# 只有调色时，也需要强度与层显示（apply(null) 会隐藏它）。
-		_layer.visible = true
-		_layer.material().set_shader_parameter("strength", 1.0)
+	# 调色与艺术化在**同一次** apply() 里交给层：层内部先归零再写这一帧生效的项，
+	# 因此「关掉调色」= 调色参数回到中性值，而不是留着上一份 Profile 的值。
+	_layer.apply(artistic if artistic_on else null, post if grade_on else null, use_lite)
 	var viewport := _viewport_size()
 	if viewport != Vector2.ZERO:
 		_layer.set_viewport_size(viewport)
