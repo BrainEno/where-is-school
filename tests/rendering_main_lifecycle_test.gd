@@ -141,8 +141,12 @@ func _boot() -> bool:
 		return false
 	if not checks.expect(_manager != null, "main.tscn 里没有 %RenderingManager"):
 		return false
-	checks.expect(_manager.current_location() == null,
-		"启动时还没有房间，管理器却声称绑定了 %s" % _manager.current_location())
+	# 真实 Main 一进来就已经有房间了：`OpeningSequence` 在 `_ready` 里就调用
+	# `load_location()` 装载起始房间（`autostart = false` 只是关掉演出，不是关掉装载）。
+	# 这正是要验证的路径——管理器必须在这条路径上就已经绑好，而不是等玩家走门。
+	var start := _host.get_current()
+	if checks.expect(start != null, "Main 启动后没有起始房间"):
+		_check_bound_to_current_room("启动后的起始房间")
 	return true
 
 
