@@ -603,15 +603,34 @@ def reshape_brow(brow: np.ndarray, head: np.ndarray,
             # Each vertex keeps the side of the tube it was already on: the highest goes to
             # the top, the deepest to the back, and so on. Sorting by angle instead would let
             # the section rotate from one ring to the next and twist the tube.
-            slots = {
-                'top': max(others, key=lambda local: section[local, 0]),
-                'bottom': min(others, key=lambda local: section[local, 0]),
-                'back': max(others, key=lambda local: section[local, 1]),
-                'front': min(others, key=lambda local: section[local, 1]),
-            }
-            for name, local in slots.items():
-                offset_y = half_height if name == 'top' else (-half_height if name == 'bottom' else 0.0)
-                offset_z = half_depth if name == 'back' else (-half_depth if name == 'front' else 0.0)
+            #
+            # One vertex per ideal slot, matched uniquely. The extrema dict this replaced
+            # could hand two slots to the same vertex when V1's raw section is skewed
+            # (one vertex holding both the top and the back extreme): the dict then held
+            # three keys, one ideal slot was never written, and a fourth vertex kept its
+            # raw V1 position. Both tubes came out missing a different side of the
+            # diamond - the left lost its bottom, the right its top - which is the 2.4 mm
+            # mirror residual and the one-brow-reads-higher of issue #385. Nearest-first
+            # unique matching is deterministic and mirror-safe: a mirrored ring gets the
+            # mirrored assignment.
+            ideal = ((+half_height, 0.0),   # top
+                     (-half_height, 0.0),   # bottom
+                     (0.0, +half_depth),    # back
+                     (0.0, -half_depth))    # front
+            pairs = sorted(
+                (float(np.linalg.norm(section[local] - np.asarray(target))), local, slot)
+                for local in others for slot, target in enumerate(ideal))
+            slot_of: dict[int, int] = {}
+            taken: set[int] = set()
+            for _, local, slot in pairs:
+                if local in taken or slot in slot_of:
+                    continue
+                slot_of[slot] = local
+                taken.add(local)
+                if len(slot_of) == len(ideal):
+                    break
+            for slot, local in slot_of.items():
+                offset_y, offset_z = ideal[slot]
                 points[ring_index[local]] = (ring[local, 0], centre_y + offset_y,
                                              centre_z + offset_z)
             if cap >= 0:
@@ -621,12 +640,12 @@ def reshape_brow(brow: np.ndarray, head: np.ndarray,
                                            centre_z)
             # Ring stations can carry more vertices than the four slots plus the cap
             # (a fan whose end shares a station with the last full ring). Any vertex
-            # the slots did not place keeps V1's floating position - at the inner end
+            # the matching did not place keeps V1's floating position - at the inner end
             # of one brow that was a 3.9 mm droop off the tube, the last residue of
             # V1's 7-10 mm float, and the reason one brow read lower than the other.
             # Pull such stragglers into the tube's centre: their station, its profile
             # height and its skin seating, no offset.
-            placed = set(slots.values()) | ({cap} if cap >= 0 else set())
+            placed = set(slot_of.values()) | ({cap} if cap >= 0 else set())
             for local in range(len(ring)):
                 if local not in placed:
                     points[ring_index[local]] = (ring[local, 0], centre_y, centre_z)
