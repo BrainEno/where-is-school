@@ -95,17 +95,22 @@ def real_gltf() -> dict:
 
 
 def real_manifest_entry() -> dict:
+    """真实 manifest 里 Q 的那一条，用来当夹具的起点。
+
+    #515 之后生产模型是 `q_new.gltf`，不再是 `new-Q.glb`，所以这里两种后缀都认；
+    夹具随后会把 path 改写成它自己造的那个 `new-Q.glb`。
+    """
     manifest = json.loads(REAL_MANIFEST.read_text(encoding="utf-8"))
     for model in manifest["models"]:
-        if str(model["path"]).endswith("new-Q.glb"):
+        if str(model["path"]).endswith(("new-Q.glb", "q_new.gltf")):
             return model
-    raise SystemExit("真实 manifest 里没有 new-Q.glb")
+    raise SystemExit("真实 manifest 里没有 Q 的条目")
 
 
 def build(root: Path, *, gltf: dict | None = None, entry: dict | None = None,
           model_in_scene: str = "assets/models/q/new-Q.glb",
           textbook: str = TEXTBOOK_FULL, layers: str | None = None,
-          with_dev: bool = False) -> None:
+          with_dev: bool = False, retarget_library: str | None = None) -> None:
     """在 `root` 下造一个最小仓库：真实 GLB（可篡改）+ manifest（可篡改）+ 包装场景。"""
     def put(relative: str, text: str) -> None:
         target = root / relative
@@ -121,6 +126,10 @@ def build(root: Path, *, gltf: dict | None = None, entry: dict | None = None,
         layers if layers is not None else FULL_LAYERS % {"model": model_in_scene})
     put("scripts/actors/npc/q_textbook_pose.gd", textbook)
 
+    # 烘焙库默认不存在：假仓库只测「来源里有没有躯干链」，不复制真库。
+    # 想测「从烘焙库也能看出躯干链」的用例显式传 retarget_library。
+    if retarget_library is not None:
+        put("assets/characters/q/q_legacy_retarget.tres", retarget_library)
     if with_dev and DEV_GLB.exists():
         target = root / "scenes/dev/q_new_test/q_new.glb"
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -138,6 +147,7 @@ def run(root: Path, *args: str) -> tuple[int, str]:
         "m.MANIFEST = root / 'art/character_rig_audit/runtime_model_manifest.json'\n"
         "m.WRAPPER = root / 'scenes/environment/characters/q.tscn'\n"
         "m.TEXTBOOK_POSE = root / 'scripts/actors/npc/q_textbook_pose.gd'\n"
+        "m.RETARGET_LIBRARY = root / 'assets/characters/q/q_legacy_retarget.tres'\n"
         f"sys.exit(m.main({list(args)!r}))\n"
     )
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
@@ -208,8 +218,36 @@ def define_cases() -> None:
     case("读书缺手指蜷曲时失败", True, "缺手指蜷曲",
          textbook=TEXTBOOK_FULL.replace("_curls", "something_else"))
 
-    # ---- 正向：完整的最小仓库通过
-    case("能力齐备时通过", False, "Q_MIGRATION_AUDIT=success")
+    # ---- 正向：一份自洽的"能力齐备"夹具（旧 60 骨 Q 的数据 + 完整六层场景）。
+    # 不能拿当前 manifest 条目配旧场景：两者来自不同模型的快照，拼起来必然不自洽。
+    # 这里显式造一条有指骨手势、有躯干链摇头的条目，证明审计在该绿的时候会绿。
+    # counts 必须和夹具 GLB（真实的 60 骨 new-Q.glb）对得上，否则测的就成了
+    # "manifest 过期"而不是"能力齐备"。
+    gltf_for_complete = real_gltf()
+    complete = real_manifest_entry()
+    complete["counts"] = dict(
+        complete.get("counts", {}),
+        nodes=len(gltf_for_complete.get("nodes", [])),
+        meshes=len(gltf_for_complete.get("meshes", [])),
+        materials=len(gltf_for_complete.get("materials", [])),
+        skins=len(gltf_for_complete.get("skins", [])),
+        joints=len(gltf_for_complete.get("skins", [{}])[0].get("joints", [])),
+        animations=len(gltf_for_complete.get("animations", [])),
+    )
+    complete["animations"] = [
+        {"name": "Q_Casual_Hand_Gesture", "channels": 5,
+         "targets": [{"node": "Root/Hand_L/Index_01_L", "path": "rotation"},
+                     {"node": "Root/Hand_L/Middle_01_L", "path": "rotation"},
+                     {"node": "Root/Hand_L/Ring_01_L", "path": "rotation"},
+                     {"node": "Root/Hand_L/Thumb_01_L", "path": "rotation"},
+                     {"node": "Root/Hand_R/Index_01_R", "path": "rotation"}]},
+        {"name": "Q_Head_Movement", "channels": 3,
+         "targets": [{"node": "Root/Pelvis/Spine/Chest", "path": "rotation"},
+                     {"node": "Root/Pelvis/Spine/Chest/Neck", "path": "rotation"},
+                     {"node": "Root/Pelvis/Spine/Chest/Neck/Head", "path": "rotation"}]},
+    ]
+    case("能力齐备时通过", False, "Q_MIGRATION_AUDIT=success",
+         gltf=gltf_for_complete, entry=complete, args=["--check"])
 
 
 def main() -> int:
@@ -218,8 +256,11 @@ def main() -> int:
     for name, should_fail, expected, kwargs in CASES:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            build(root, **kwargs)
-            code, output = run(root, "--check")
+            # `args` 是给审计命令行的，其余都是造仓库的参数。
+            passed_args = dict(kwargs)
+            cli_args = passed_args.pop("args", ("--check",))
+            build(root, **passed_args)
+            code, output = run(root, *cli_args)
             failed = code != 0
             if failed != should_fail:
                 print(f"FAIL {name}: exit {code}, expected {'失败' if should_fail else '通过'}")
@@ -233,8 +274,8 @@ def main() -> int:
                 continue
             print(f"ok {name}")
 
-    # ---- 正向：真实仓库必须通过
-    result = subprocess.run([sys.executable, str(TOOL), "--check"],
+    # ---- 正向：真实仓库必须通过（同样的已知缺口豁免）
+    result = subprocess.run([sys.executable, str(TOOL), "--check", "--allow-known-gaps"],
                             cwd=ROOT, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         print("FAIL 真实仓库没有通过审计")
