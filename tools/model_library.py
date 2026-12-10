@@ -91,7 +91,7 @@ sys.path.insert(0, HERE)
 import verify_build as vb  # noqa: E402  (the path has to be set up first)
 
 # The ceiling on bytes an individual `.glb` may carry as embedded images. `verify_build.py`
-# allows 2 MiB for a single texture file and 8 MiB for the whole warning-level pack; a
+# allows 2 MiB for a single texture file and 48 MiB for the whole warning-level pack; a
 # model that inlines more than a quarter of a megabyte of images is already a third of the
 # pack, and the football that arrived in PR #85 inlined 66 MiB.
 EMBED_WARN = 512 * 1024

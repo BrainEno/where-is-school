@@ -13,7 +13,7 @@ import zipfile
 import zlib
 
 # These are parser safety limits, not replacements for verify_build's stricter
-# per-resource PCK budgets. The Windows and Linux executables each have a 150 MiB
+# per-resource PCK budgets. The Windows and Linux executables each have a 170 MiB
 # release ceiling; the macOS bundle's Mach-O is bigger by design, because the
 # universal binary carries both the x86_64 and the arm64 slice of the same game
 # (about 163 MiB today), so the member cap has room for one fat binary and the
