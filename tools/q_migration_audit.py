@@ -75,7 +75,12 @@ FINGERS = ("Thumb", "Index", "Middle", "Ring", "Little")
 
 
 def _read_glb(path: Path) -> dict:
-    """读 GLB 的 JSON chunk。不依赖 model_library，免得测试夹具要造完整仓库。"""
+    """读模型的 JSON。不依赖 model_library，免得测试夹具要造完整仓库。
+
+    分离式 `.gltf` 直接就是 JSON，没有 GLB 容器；#515 之后生产 Q 是这种。
+    """
+    if path.suffix == ".gltf":
+        return json.loads(path.read_text(encoding="utf-8"))
     data = path.read_bytes()
     if len(data) < 12 or data[:4] != b"glTF":
         raise ValueError(f"{path} 不是 GLB")
@@ -127,9 +132,13 @@ def _measure_glb(path: Path) -> dict:
 
 
 def wrapper_model() -> str:
-    """生产包装场景里 `Model` 节点实例化的 GLB。"""
+    """生产包装场景里 `Model` 节点实例化的模型。
+
+    #515 把生产 Q 从 `.glb` 换成了分离式 `.gltf`，所以这里不能只认 `.glb`：
+    认 `PackedScene` 的 model 引用，两种后缀都接受。
+    """
     text = WRAPPER.read_text(encoding="utf-8")
-    match = re.search(r'path="res://([^"]+\.glb)"', text)
+    match = re.search(r'path="res://([^"]+\.(?:glb|gltf))"', text)
     return match.group(1) if match else ""
 
 
@@ -146,12 +155,17 @@ def wrapper_layers() -> dict[str, list[str]]:
     return layers
 
 
-def manifest_model() -> dict:
+def manifest_model() -> dict | None:
+    """manifest 里记的那条生产 Q 是不是还在。
+
+    #515 换了模型但没更新 manifest。这里返回 None 让调用方按「manifest 落后」
+    报告，而不是直接 SystemExit —— 那会掩盖掉其它还能审计的项。
+    """
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for model in manifest["models"]:
-        if str(model["path"]).endswith("new-Q.glb"):
+        if str(model["path"]).endswith(("new-Q.glb", "q_new.gltf")):
             return model
-    raise SystemExit("runtime_model_manifest.json 里没有 new-Q.glb：无法审计")
+    return None
 
 
 def channel_targets(model: dict, name: str) -> list[str]:
@@ -185,13 +199,15 @@ def audit() -> tuple[list[str], list[str]]:
     # ---- 1. 生产模型 vs manifest：路径必须一致
     scene_model = wrapper_model()
     manifest = manifest_model()
-    manifest_path = str(manifest["path"])
+    manifest_path = str(manifest["path"]) if manifest else ""
 
     say("== 生产模型与 manifest ==")
     say(f"  生产包装实际引用 : res://{scene_model}")
     say(f"  manifest 记录     : {manifest_path}")
     if not scene_model:
-        problems.append("生产包装场景里找不到 GLB 引用：无法确认 Q 用的是哪个模型")
+        problems.append("生产包装场景里找不到模型引用：无法确认 Q 用的是哪个模型")
+    elif not manifest:
+        problems.append("runtime_model_manifest.json 里没有 Q 的条目：manifest 落后于生产包装")
     elif scene_model != manifest_path:
         problems.append(
             f"生产包装引用的是 `{scene_model}`，manifest 记的是 `{manifest_path}`："

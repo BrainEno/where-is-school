@@ -83,6 +83,16 @@ jobs:
         shell: bash
         run: python3 tests/q_leg_posture_test.py
 
+      # Q 的手垂在大腿旁边（手指到 y=0.68，大腿面在 x≈0.20），当初的邻近求解器
+      # 把大腿顶点判给了手：大腿区平均 34% 权重挂在 Hand_L/Fingers_L 上，走路时
+      # 手臂一摆就把那块腿肉拖走 —— Owner 看到的就是"大腿上部像被拧过"。
+      # 这条断言大腿由腿骨驱动、且手仍然拥有手自己。
+      - name: Check Q's legs are skinned to the legs
+        shell: bash
+        run: |
+          python3 tools/fix_q_leg_weights.py --check
+          python3 tests/q_leg_weights_test.py
+
       - name: Check the model library against the pipeline contract
         shell: bash
         run: |
