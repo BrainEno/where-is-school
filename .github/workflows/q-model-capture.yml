@@ -16,7 +16,7 @@ on:
       - "tests/q_legacy_retarget_test.gd"
       - "tools/bake_q_legacy_retarget.gd"
       - "tests/q_production_asset_test.py"
-      - "tests/q_production_replacement_test.gd"
+      - "tests/q_production_replacement_support.gd"
       - "tests/q_production_replacement_test.tscn"
       - "tools/split_q_new_gltf.py"
       - ".github/workflows/q-model-capture.yml"
