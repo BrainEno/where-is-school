@@ -73,6 +73,7 @@
 | [Q_MODEL_MIGRATION.md](Q_MODEL_MIGRATION.md) | Q 正式模型迁移记录 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行来源台账见 [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md)；现行头部编辑见 [B/Q 头部精修](../art/character_models/sculpt/README.md) |
 | [Q_MODEL_MIGRATION_AUDIT.zh-CN.md](Q_MODEL_MIGRATION_AUDIT.zh-CN.md) | Q 迁移状态审计：任务书前提核对、六层动作/手指/面部逐项证据与缺口 | 现行 | 仓库所有者 | 2026-12-08 | 结论是迁移已于 PR #202 完成；含 6 项未解决缺口与待 Owner 决定事项，可用 `tools/q_migration_audit.py` 复核 |
 | [Q_NEW_MIGRATION_GAP_AUDIT.zh-CN.md](Q_NEW_MIGRATION_GAP_AUDIT.zh-CN.md) | 昨天新 Q（29 骨/4 形变）与生产 Q（60 骨/13 形变）的能力差距审计 | 现行 | 仓库所有者 | 2026-12-08 | 结论：新 Q 结构性不具备生产资格；含手指重绑可行性、9 个缺失形变与 CharacterLook 单 Surface 问题 |
+| [Q_NEW_MODEL_RETARGET.md](Q_NEW_MODEL_RETARGET.md) | 新 Q 语义重定向与生产接入说明（29 骨、legacy 动作烘焙成 q_legacy_retarget.tres、QLegacyAnimationBridge 接线方式） | 现行 | 仓库所有者 | 2026-12-10 | 生产 Q 已换成 q_new.gltf；含 60→29 骨的 rest-relative 语义重定向策略与未映射骨骼清单 |
 | [Q_SOURCE_ASSET_RECOVERY.zh-CN.md](Q_SOURCE_ASSET_RECOVERY.zh-CN.md) | 阶段 A：新 Q 源资产恢复与真实性审计 | 现行 | 仓库所有者 | 2026-12-08 | 结论：仓库内无 41 MB 全精度资产、无 LFS；4 个形变全缺 NORMAL 目标；本沙箱无法执行 Blender |
 | [RELEASE.md](RELEASE.md) | 双平台发布与导出验证流程 | 现行 | 工程 Agent | 2026-11-18 | 发行审计见 [ASSET_LICENSE_AUDIT.md](ASSET_LICENSE_AUDIT.md) |
 | [STORY_DOCS.zh-CN.md](STORY_DOCS.zh-CN.md) | 故事文档（台本）格式与 Google 文档往返流程 | 现行 | 内容 Agent | 2026-11-23 | 工具 `tools/story_doc.py`；内容契约见 [data/dialogue_schema/README.md](../data/dialogue_schema/README.md) |
