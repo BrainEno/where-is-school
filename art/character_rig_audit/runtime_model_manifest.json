@@ -3,7 +3,7 @@
   "schema_version": 1,
   "description": "The structural record of the rigged models the game instantiates at run time. tools/model_library.py --check compares every registered model against it on every run; a difference fails the check and the manifest is updated on purpose, by tools/model_library.py --update-manifest, so the change shows up in review.",
   "scope": "Runtime characters only. art/character_rigging/ (Blender working files and the unrigged Q source), scenes/dev/animation_retarget_test/ (a development retarget asset) and art/character_rig_audit/*_rig_audit.json (Blender-side audits of other stages) are deliberately not covered: they are different stages of the same character, and mixing them is how a manifest starts describing a file nobody ships.",
-  "measured_from": "The .glb files as committed, read by tools/model_library.py. Not the Blender sources, not the rig audits.",
+  "measured_from": "q_new.gltf 与 new-Q.glb 均可；Q 的条目按当前生产模型 q_new.gltf 实测",
   "models": [
     {
       "path": "assets/models/protagonist/protagonist.glb",
@@ -1145,952 +1145,2555 @@
       "animations": []
     },
     {
-      "path": "assets/models/q/new-Q.glb",
-      "wrapper": "scenes/environment/characters/q.tscn",
-      "note": "The approved new Q, prepared deterministically from art/character_models/q/new-Q_source.glb by tools/prepare_q.py. One 60-joint skin, 30 weighted finger bones, 9 skinned meshes, 16 primitives, 12 materials, 13 facial morphs and all six supplied actions. Source preview mesh is omitted; only constant-at-rest animation channels are removed. Native idle/talk and shared locomotion use one runtime animator; old Q resources are retired.",
+      "path": "assets/models/q/q_new.gltf",
+      "role": "Q 的当前生产模型（#515 接入，29 骨）",
       "counts": {
-        "nodes": 70,
-        "meshes": 9,
-        "primitives": 16,
-        "materials": 12,
+        "nodes": 31,
+        "meshes": 1,
+        "materials": 1,
         "skins": 1,
-        "joints": 60,
-        "animations": 6,
-        "animation_channels": 70
+        "joints": 29,
+        "animations": 9
       },
-      "scene_roots": [
-        "Q_Armature"
-      ],
-      "nodes": [
-        {
-          "path": "Q_Armature",
-          "name": "Q_Armature",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Q_Body",
-          "name": "Q_Body",
-          "mesh": "Q_Body",
-          "skin": 0
-        },
-        {
-          "path": "Q_Armature/Q_Eyes",
-          "name": "Q_Eyes",
-          "mesh": "Q_Eyes",
-          "skin": 0
-        },
-        {
-          "path": "Q_Armature/Q_Feet",
-          "name": "Q_Feet",
-          "mesh": "Q_Feet",
-          "skin": 0
-        },
-        {
-          "path": "Q_Armature/Q_Hair",
-          "name": "Q_Hair",
-          "mesh": "Q_Hair",
-          "skin": 0
-        },
-        {
-          "path": "Q_Armature/Q_Hands",
-          "name": "Q_Hands",
-          "mesh": "Q_Hands",
-          "skin": 0
-        },
-        {
-          "path": "Q_Armature/Q_Head",
-          "name": "Q_Head",
-          "mesh": "Q_Head",
-          "skin": 0
-        },
-        {
-          "path": "Q_Armature/Q_Hood",
-          "name": "Q_Hood",
-          "mesh": "Q_Hood",
-          "skin": 0
-        },
-        {
-          "path": "Q_Armature/Q_Hoodie",
-          "name": "Q_Hoodie",
-          "mesh": "Q_Hoodie",
-          "skin": 0
-        },
-        {
-          "path": "Q_Armature/Q_HoodieDetails",
-          "name": "Q_HoodieDetails",
-          "mesh": "Q_HoodieDetails",
-          "skin": 0
-        },
-        {
-          "path": "Q_Armature/Root",
-          "name": "Root",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/IK_Foot_L",
-          "name": "IK_Foot_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/IK_Foot_R",
-          "name": "IK_Foot_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/IK_Hand_L",
-          "name": "IK_Hand_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/IK_Hand_R",
-          "name": "IK_Hand_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis",
-          "name": "Pelvis",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine",
-          "name": "Spine",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01",
-          "name": "Spine_01",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
-          "name": "Spine_02",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
-          "name": "Chest",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
-          "name": "Clavicle_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
-          "name": "UpperArm_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
-          "name": "Forearm_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
-          "name": "Hand_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L",
-          "name": "Index_01_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L/Index_02_L",
-          "name": "Index_02_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L/Index_02_L/Index_03_L",
-          "name": "Index_03_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Little_01_L",
-          "name": "Little_01_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Little_01_L/Little_02_L",
-          "name": "Little_02_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Little_01_L/Little_02_L/Little_03_L",
-          "name": "Little_03_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L",
-          "name": "Middle_01_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L/Middle_02_L",
-          "name": "Middle_02_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L/Middle_02_L/Middle_03_L",
-          "name": "Middle_03_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L",
-          "name": "Ring_01_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L/Ring_02_L",
-          "name": "Ring_02_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L/Ring_02_L/Ring_03_L",
-          "name": "Ring_03_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L",
-          "name": "Thumb_01_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L/Thumb_02_L",
-          "name": "Thumb_02_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L/Thumb_02_L/Thumb_03_L",
-          "name": "Thumb_03_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
-          "name": "Clavicle_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
-          "name": "UpperArm_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
-          "name": "Forearm_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
-          "name": "Hand_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R",
-          "name": "Index_01_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R/Index_02_R",
-          "name": "Index_02_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R/Index_02_R/Index_03_R",
-          "name": "Index_03_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Little_01_R",
-          "name": "Little_01_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Little_01_R/Little_02_R",
-          "name": "Little_02_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Little_01_R/Little_02_R/Little_03_R",
-          "name": "Little_03_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R",
-          "name": "Middle_01_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R/Middle_02_R",
-          "name": "Middle_02_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R/Middle_02_R/Middle_03_R",
-          "name": "Middle_03_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R",
-          "name": "Ring_01_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R/Ring_02_R",
-          "name": "Ring_02_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R/Ring_02_R/Ring_03_R",
-          "name": "Ring_03_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R",
-          "name": "Thumb_01_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R/Thumb_02_R",
-          "name": "Thumb_02_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R/Thumb_02_R/Thumb_03_R",
-          "name": "Thumb_03_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
-          "name": "Neck",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
-          "name": "Head",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
-          "name": "Eye_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
-          "name": "Eye_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Thigh_L",
-          "name": "Thigh_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
-          "name": "Shin_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
-          "name": "Foot_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
-          "name": "Toe_L",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Thigh_R",
-          "name": "Thigh_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
-          "name": "Shin_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
-          "name": "Foot_R",
-          "mesh": null,
-          "skin": null
-        },
-        {
-          "path": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
-          "name": "Toe_R",
-          "mesh": null,
-          "skin": null
-        }
-      ],
-      "meshes": [
-        {
-          "name": "Q_Body",
-          "primitives": [
-            {
-              "material": "Q_Mat_SkinBody",
-              "skinned": true
-            },
-            {
-              "material": "Q_Mat_Trousers",
-              "skinned": true
-            }
-          ]
-        },
-        {
-          "name": "Q_Eyes",
-          "primitives": [
-            {
-              "material": "Q_Mat_Sclera",
-              "skinned": true
-            },
-            {
-              "material": "Q_Mat_Iris",
-              "skinned": true
-            },
-            {
-              "material": "Q_Mat_Pupil",
-              "skinned": true
-            }
-          ]
-        },
-        {
-          "name": "Q_Feet",
-          "primitives": [
-            {
-              "material": "Q_Mat_Shoes",
-              "skinned": true
-            },
-            {
-              "material": "Q_Mat_Sole",
-              "skinned": true
-            }
-          ]
-        },
-        {
-          "name": "Q_Hair",
-          "primitives": [
-            {
-              "material": "Q_Mat_Hair",
-              "skinned": true
-            }
-          ]
-        },
-        {
-          "name": "Q_Hands",
-          "primitives": [
-            {
-              "material": "Q_Mat_SkinBody",
-              "skinned": true
-            }
-          ]
-        },
-        {
-          "name": "Q_Head",
-          "primitives": [
-            {
-              "material": "Q_Mat_Skin",
-              "skinned": true
-            },
-            {
-              "material": "Q_Mat_Hair",
-              "skinned": true
-            },
-            {
-              "material": "Q_Mat_MouthInner",
-              "skinned": true
-            }
-          ]
-        },
-        {
-          "name": "Q_Hood",
-          "primitives": [
-            {
-              "material": "Q_Mat_Hoodie",
-              "skinned": true
-            }
-          ]
-        },
-        {
-          "name": "Q_Hoodie",
-          "primitives": [
-            {
-              "material": "Q_Mat_Hoodie",
-              "skinned": true
-            },
-            {
-              "material": "Q_Mat_HoodieRib",
-              "skinned": true
-            }
-          ]
-        },
-        {
-          "name": "Q_HoodieDetails",
-          "primitives": [
-            {
-              "material": "Q_Mat_Hoodie",
-              "skinned": true
-            }
-          ]
-        }
-      ],
-      "materials": [
-        "Q_Mat_Hair",
-        "Q_Mat_Hoodie",
-        "Q_Mat_HoodieRib",
-        "Q_Mat_Iris",
-        "Q_Mat_MouthInner",
-        "Q_Mat_Pupil",
-        "Q_Mat_Sclera",
-        "Q_Mat_Shoes",
-        "Q_Mat_Skin",
-        "Q_Mat_SkinBody",
-        "Q_Mat_Sole",
-        "Q_Mat_Trousers"
-      ],
-      "skins": [
-        {
-          "name": "Q_Armature",
-          "skeleton": null,
-          "joints": [
-            "Q_Armature/Root",
-            "Q_Armature/Root/IK_Foot_L",
-            "Q_Armature/Root/IK_Foot_R",
-            "Q_Armature/Root/IK_Hand_L",
-            "Q_Armature/Root/IK_Hand_R",
-            "Q_Armature/Root/Pelvis",
-            "Q_Armature/Root/Pelvis/Spine",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L/Index_02_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L/Index_02_L/Index_03_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Little_01_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Little_01_L/Little_02_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Little_01_L/Little_02_L/Little_03_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L/Middle_02_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L/Middle_02_L/Middle_03_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L/Ring_02_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L/Ring_02_L/Ring_03_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L/Thumb_02_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L/Thumb_02_L/Thumb_03_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R/Index_02_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R/Index_02_R/Index_03_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Little_01_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Little_01_R/Little_02_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Little_01_R/Little_02_R/Little_03_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R/Middle_02_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R/Middle_02_R/Middle_03_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R/Ring_02_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R/Ring_02_R/Ring_03_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R/Thumb_02_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R/Thumb_02_R/Thumb_03_R",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
-            "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
-            "Q_Armature/Root/Pelvis/Thigh_L",
-            "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
-            "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
-            "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
-            "Q_Armature/Root/Pelvis/Thigh_R",
-            "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
-            "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
-            "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R"
-          ]
-        }
+      "joint_names": [
+        "Root",
+        "Pelvis",
+        "Spine",
+        "Spine_01",
+        "Spine_02",
+        "Chest",
+        "Clavicle_L",
+        "UpperArm_L",
+        "Forearm_L",
+        "Hand_L",
+        "Fingers_L",
+        "Clavicle_R",
+        "UpperArm_R",
+        "Forearm_R",
+        "Hand_R",
+        "Fingers_R",
+        "Neck",
+        "Head",
+        "Eye_L",
+        "Eye_R",
+        "Jaw",
+        "Thigh_L",
+        "Shin_L",
+        "Foot_L",
+        "Toe_L",
+        "Thigh_R",
+        "Shin_R",
+        "Foot_R",
+        "Toe_R"
       ],
       "animations": [
         {
-          "name": "Q_Casual_Hand_Gesture",
-          "channels": 21,
-          "targets": [
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R/Index_02_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R/Index_02_R/Index_03_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Little_01_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Little_01_R/Little_02_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Little_01_R/Little_02_R/Little_03_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R/Middle_02_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R/Middle_02_R/Middle_03_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R/Ring_02_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R/Ring_02_R/Ring_03_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R/Thumb_02_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R/Thumb_02_R/Thumb_03_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
-              "path": "rotation"
-            }
-          ]
-        },
-        {
-          "name": "Q_Face_Test",
-          "channels": 1,
-          "targets": [
-            {
-              "node": "Q_Armature/Q_Head",
-              "path": "weights"
-            }
-          ]
-        },
-        {
-          "name": "Q_Head_Movement",
-          "channels": 3,
-          "targets": [
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
-              "path": "rotation"
-            }
-          ]
-        },
-        {
           "name": "Q_Idle_Breathing",
-          "channels": 7,
+          "channels": 87,
           "targets": [
             {
-              "node": "Q_Armature/Root/Pelvis/Spine",
+              "node": "Q_Armature/Root",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root",
               "path": "rotation"
             },
             {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
-              "path": "rotation"
+              "node": "Q_Armature/Root",
+              "path": "scale"
             },
             {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
-              "path": "rotation"
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "translation"
             },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
-              "path": "rotation"
-            }
-          ]
-        },
-        {
-          "name": "Q_Pose_Preview",
-          "channels": 29,
-          "targets": [
             {
               "node": "Q_Armature/Root/Pelvis",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
               "path": "rotation"
             },
             {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L",
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
               "path": "rotation"
             },
             {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L/Index_02_L",
-              "path": "rotation"
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "scale"
             },
             {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L/Index_02_L/Index_03_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Little_01_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Little_01_L/Little_02_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Little_01_L/Little_02_L/Little_03_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L/Middle_02_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L/Middle_02_L/Middle_03_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L/Ring_02_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L/Ring_02_L/Ring_03_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L/Thumb_02_L",
-              "path": "rotation"
-            },
-            {
-              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L/Thumb_02_L/Thumb_03_L",
-              "path": "rotation"
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "scale"
             }
           ]
         },
         {
-          "name": "Q_Slight_Body_Lean",
-          "channels": 9,
+          "name": "Q_Jog",
+          "channels": 87,
           "targets": [
+            {
+              "node": "Q_Armature/Root",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "translation"
+            },
             {
               "node": "Q_Armature/Root/Pelvis",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "translation"
             },
             {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
               "path": "rotation"
             },
             {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "translation"
+            },
+            {
               "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
               "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "scale"
             }
+          ]
+        },
+        {
+          "name": "Q_Sit_Idle",
+          "channels": 87,
+          "targets": [
+            {
+              "node": "Q_Armature/Root",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "scale"
+            }
+          ]
+        },
+        {
+          "name": "Q_Stand_Up",
+          "channels": 87,
+          "targets": [
+            {
+              "node": "Q_Armature/Root",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "scale"
+            }
+          ]
+        },
+        {
+          "name": "Q_Talk_Gesture",
+          "channels": 87,
+          "targets": [
+            {
+              "node": "Q_Armature/Root",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "scale"
+            }
+          ]
+        },
+        {
+          "name": "Q_Turn_Beat",
+          "channels": 87,
+          "targets": [
+            {
+              "node": "Q_Armature/Root",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "scale"
+            }
+          ]
+        },
+        {
+          "name": "Q_Walk",
+          "channels": 87,
+          "targets": [
+            {
+              "node": "Q_Armature/Root",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_L/UpperArm_L/Forearm_L/Hand_L/Fingers_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Clavicle_R/UpperArm_R/Forearm_R/Hand_R/Fingers_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Eye_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Spine/Spine_01/Spine_02/Chest/Neck/Head/Jaw",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_L/Shin_L/Foot_L/Toe_L",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R",
+              "path": "scale"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "translation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "rotation"
+            },
+            {
+              "node": "Q_Armature/Root/Pelvis/Thigh_R/Shin_R/Foot_R/Toe_R",
+              "path": "scale"
+            }
+          ]
+        },
+        {
+          "name": "Q_Blink",
+          "channels": 1,
+          "targets": [
+            {
+              "node": "Q_Armature/q_ci_mesh",
+              "path": "weights"
+            }
+          ]
+        },
+        {
+          "name": "Q_Talk_Mouth",
+          "channels": 1,
+          "targets": [
+            {
+              "node": "Q_Armature/q_ci_mesh",
+              "path": "weights"
+            }
+          ]
+        }
+      ],
+      "morph_targets": [
+        {
+          "mesh": "Q_Body.001",
+          "targets": [
+            "Blink_L",
+            "Blink_R",
+            "Brow_Raise",
+            "Mouth_Open"
           ]
         }
       ]
