@@ -177,9 +177,13 @@ def check(root: Path) -> Audit:
             audit.errors.append(f"{relative}: cannot read source ({type(error).__name__})")
             continue
         code = NON_CODE.sub(lambda match: re.sub(r"[^\n]", " ", match[0]), text)
-        if not EXTENDS.search(code) or not ENTRY.search(code):
-            audit.errors.append(f"{relative}: standalone tests must extend SceneTree and declare _initialize/_init; "
-                                "rename preload-only helpers to *_support.gd")
+        # 场景测试（`x_test.gd` + 同名 `x_test.tscn`，用 `godot --path` 加载场景跑）是
+        # 合法的第二种入口：它 extends Node3D，不写 _initialize。只有既不是 SceneTree
+        # 又没有配套场景的，才算名字取错、其实是 helper。
+        scene = Path(relative).with_suffix(".tscn")
+        if (not EXTENDS.search(code) or not ENTRY.search(code)) and not (root / scene).exists():
+            audit.errors.append(f"{relative}: standalone tests must extend SceneTree and declare _initialize/_init, "
+                                "or ship a matching .tscn scene; rename preload-only helpers to *_support.gd")
         if EXPECT.search(code):
             helpers.add(relative)
             if relative not in legacy:
@@ -208,6 +212,12 @@ def check(root: Path) -> Audit:
                         target = arguments[index + 1]
                     elif argument.startswith("--script="):
                         target = argument.split("=", 1)[1]
+                    elif relative_hint := argument[6:] if argument.startswith("res://") else "":
+                        # 场景入口：场景文件对应的测试脚本也算被 CI 跑到。
+                        if relative_hint.endswith("_test.tscn"):
+                            script = relative_hint[:-5] + ".gd"
+                            if script in inventory:
+                                audit.registrations.setdefault(script, set()).add(f"{origin}:{line}")
                     relative = relative_path(root, target) if target else None
                     if relative and Path(relative).parent == Path("tests") and relative.endswith("_test.gd"):
                         if relative not in inventory:
