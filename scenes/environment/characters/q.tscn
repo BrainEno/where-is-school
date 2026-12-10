@@ -1,23 +1,32 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
-[ext_resource type="PackedScene" path="res://assets/models/q/new-Q.glb" id="1_model"]
+[ext_resource type="PackedScene" path="res://assets/models/q/q_new.gltf" id="1_model"]
 [ext_resource type="Script" path="res://scripts/actors/character_visual_animation.gd" id="2_animation"]
 [ext_resource type="Resource" path="res://assets/characters/q/q_motion.tres" id="3_motion"]
 [ext_resource type="Script" path="res://scripts/actors/character_look_applier.gd" id="4_look_applier"]
 [ext_resource type="Resource" path="res://assets/characters/q/q_look.tres" id="5_look"]
 [ext_resource type="PackedScene" path="res://scenes/environment/props/classroom_art/biology_textbook.tscn" id="6_book"]
 [ext_resource type="Script" path="res://scripts/actors/npc/q_textbook_cues.gd" id="7_cues"]
+[ext_resource type="Script" path="res://scripts/actors/q_legacy_animation_bridge.gd" id="8_legacy_bridge"]
 
 [node name="Q" type="Node3D"]
 script = ExtResource("2_animation")
 motion_profile = ExtResource("3_motion")
 authored_clip_layers = Dictionary[String, PackedStringArray]({
-"idle": PackedStringArray("Q_Idle_Breathing", "Q_Slight_Body_Lean"),
-"talk": PackedStringArray("Q_Casual_Hand_Gesture", "Q_Idle_Breathing"),
-"head_movement": PackedStringArray("Q_Head_Movement"),
-"hand_gesture": PackedStringArray("Q_Casual_Hand_Gesture"),
-"body_lean": PackedStringArray("Q_Slight_Body_Lean"),
-"pose_preview": PackedStringArray("Q_Pose_Preview")
+"idle": PackedStringArray("Q_Idle_Breathing"),
+"walk": PackedStringArray("Q_Walk"),
+"jog": PackedStringArray("Q_Jog"),
+"sit_idle": PackedStringArray("Q_Sit_Idle"),
+"sit_talk": PackedStringArray("Q_Sit_Idle"),
+"get_up": PackedStringArray("Q_Stand_Up"),
+"wave": PackedStringArray("Q_Talk_Gesture"),
+"talk": PackedStringArray("Q_Talk_Gesture", "Q_Idle_Breathing"),
+"head_movement": PackedStringArray("legacy_retarget/Q_Head_Movement"),
+"hand_gesture": PackedStringArray("Q_Talk_Gesture"),
+"legacy_hand_gesture": PackedStringArray("legacy_retarget/Q_Casual_Hand_Gesture"),
+"body_lean": PackedStringArray("legacy_retarget/Q_Slight_Body_Lean"),
+"pose_preview": PackedStringArray("legacy_retarget/Q_Pose_Preview"),
+"legacy_idle": PackedStringArray("legacy_retarget/Q_Idle_Breathing")
 })
 dialogue_clip = "talk"
 
@@ -26,6 +35,7 @@ dialogue_clip = "talk"
 [node name="Look" type="Node" parent="."]
 script = ExtResource("4_look_applier")
 look = ExtResource("5_look")
+rest_paint_blend_shapes = true
 
 [node name="InteractionAnchor" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
@@ -33,3 +43,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 [node name="TextbookPerformance" type="Node" parent="."]
 script = ExtResource("7_cues")
 textbook_scene = ExtResource("6_book")
+
+[node name="LegacyAnimationBridge" type="Node" parent="."]
+script = ExtResource("8_legacy_bridge")
