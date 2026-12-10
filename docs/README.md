@@ -105,6 +105,7 @@
 | [rendering/CHARACTER_RENDERING.zh-CN.md](rendering/CHARACTER_RENDERING.zh-CN.md) | 人物渲染：皮肤散射近似、眼睛四项、头发各向异性/轮廓光/层次、服装预设的实现与能力边界；所有权与 `#ifdef` 接入方式 | 现行 | 渲染工程 Agent | 2026-12-08 | 代码在 `assets/shaders/characters/character_material_extra.*`；「近似」与「未实现」逐项标注 |
 | [rendering/CONTRIBUTING.zh-CN.md](rendering/CONTRIBUTING.zh-CN.md) | 渲染框架贡献规则：改哪里、会被门禁拒绝的七种做法、会被作者退回的六种做法、改完要跑的命令、改 `.tscn` 的注意 | 现行 | 渲染工程 Agent | 2026-12-08 | 门禁行为以 `tools/*.py --check` 为准 |
 | [rendering/evidence/README.md](rendering/evidence/README.md) | 渲染证据帧：从 CI 真跑的 Godot 画面里取回的帧、来源与取回方式、以及**还缺哪几帧**（同机位原图对照、五档完整对照、性能数字）| 现行 | 渲染工程 Agent | 2026-12-09 | 帧取自 Rendering showcase capture；为什么是重建的、缺什么，见文档正文 |
+| [evidence/q_leg_posture/README.md](evidence/q_leg_posture/README.md) | Q 腿部站姿修复前后的正视图对比（两踝间距 0.414 → 0.340 m）与这张图的确切来源 | 证据/记录 | 角色 Agent | 2026-12-10 | **不是 Godot 渲染**：用与 bind() 相同的矩阵+LBS 数学逐顶点算出；真实截图仍缺 |
 | [adr/0008-expressionist-rendering-framework.md](adr/0008-expressionist-rendering-framework.md) | ADR 0008：表现主义渲染框架的五项决定（编排者/组合 Profile/canvas 合成层/材质副本/不做全局覆盖）与重新讨论条件 | 提案/待所有者 | 渲染工程 Agent | 2026-12-08 | 所有者视觉复核与采纳决定完成前保持提案 |
 
 <!-- docs-index:end -->
