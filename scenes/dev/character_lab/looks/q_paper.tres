@@ -1,8 +1,11 @@
-[gd_resource type="Resource" script_class="CharacterLook" load_steps=20 format=3]
+[gd_resource type="Resource" script_class="CharacterLook" load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://scripts/actors/character_look.gd" id="1_look"]
 [ext_resource type="Shader" path="res://assets/shaders/characters/character_paint.gdshader" id="2_paint"]
 [ext_resource type="Shader" path="res://assets/shaders/characters/character_outline.gdshader" id="3_outline"]
+[ext_resource type="Texture2D" path="res://assets/models/q/q_new_Image_0.webp" id="9_q_albedo"]
+[ext_resource type="Texture2D" path="res://assets/models/q/q_new_Image_1.webp" id="10_q_normal"]
+[ext_resource type="Script" path="res://scripts/actors/character_detail_maps.gd" id="11_q_maps"]
 
 [sub_resource type="ShaderMaterial" id="outline"]
 resource_name = "character_ink_outline"
@@ -11,6 +14,28 @@ shader_parameter/ink = Color(0.1608, 0.1412, 0.2000, 1)
 shader_parameter/width = 0.013
 shader_parameter/wobble = 0.2
 shader_parameter/wobble_scale = 16
+
+[sub_resource type="ShaderMaterial" id="m_material_0"]
+resource_name = "material_0 (painted)"
+next_pass = SubResource("outline")
+shader = ExtResource("2_paint")
+shader_parameter/albedo = Color(0.8078, 0.6039, 0.4392, 1)
+shader_parameter/edge_break = 0.18
+shader_parameter/edge_softness = 0.03
+shader_parameter/half_tone = 0.62
+shader_parameter/light_edge = 0.42
+shader_parameter/light_strength = 0.72
+shader_parameter/light_tint = Color(1.0000, 0.9373, 0.8471, 1)
+shader_parameter/pigment_a = Color(0.8392, 0.5412, 0.4157, 1)
+shader_parameter/pigment_b = Color(0.7098, 0.6000, 0.4078, 1)
+shader_parameter/pigment_mix = 0.36
+shader_parameter/pigment_scale = 20
+shader_parameter/pigment_steps = 4
+shader_parameter/pigment_stretch = Vector3(1, 1.4, 1)
+shader_parameter/pigment_value = 0.1
+shader_parameter/shade_tint = Color(0.7098, 0.7216, 0.5569, 1)
+shader_parameter/shadow_edge = -0.05
+shader_parameter/shadow_fill = 0.36
 
 [sub_resource type="ShaderMaterial" id="m_q_mat_skin"]
 resource_name = "q_mat_skin (painted)"
@@ -360,9 +385,17 @@ shader_parameter/shade_tint = Color(0.6902, 0.6039, 0.5255, 1)
 shader_parameter/shadow_edge = 0.05
 shader_parameter/shadow_fill = 0.4
 
+[sub_resource type="Resource" id="q_new_maps"]
+script = ExtResource("11_q_maps")
+albedo = ExtResource("9_q_albedo")
+albedo_mix = 1
+normal = ExtResource("10_q_normal")
+normal_strength = 0.45
+
 [resource]
 script = ExtResource("1_look")
 materials = {
+"material_0": SubResource("m_material_0"),
 "q_mat_skin": SubResource("m_q_mat_skin"),
 "q_mat_skinbody": SubResource("m_q_mat_skinbody"),
 "q_hands/q_mat_skinbody": SubResource("m_q_hands__q_mat_skinbody"),
@@ -378,6 +411,9 @@ materials = {
 "q_mat_shoes": SubResource("m_q_mat_shoes"),
 "q_mat_sole": SubResource("m_q_mat_sole"),
 "q_body/q_mat_skinbody": SubResource("m_q_body__q_mat_skinbody")
+}
+detail_maps = {
+"material_0": SubResource("q_new_maps")
 }
 expression = {}
 face_states = {
