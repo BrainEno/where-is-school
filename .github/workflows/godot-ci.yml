@@ -201,6 +201,17 @@ jobs:
           # the real model file are parsed, unknowns must stay explicit.
           python3 tests/prepare_q_new_webp_test.py
 
+      - name: Check the Q clip-merge and parity tools
+        shell: bash
+        run: |
+          # Q29 production upgrade (art/character_models/q/Q29_PRODUCTION_SPEC.md):
+          # the Blender side iterates with these two tools instead of a Godot run —
+          # merge moves the six authored clips byte-for-byte onto the candidate by
+          # bone name, parity re-checks the structural contract q_model_test.gd
+          # enforces in-engine. The 29-bone dev asset is the negative fixture and
+          # must fail loudly, naming every gap.
+          python3 tests/q_parity_tools_test.py
+
       - name: Check the Godot UID declarations
         shell: bash
         run: |
@@ -686,6 +697,9 @@ jobs:
           # The approved replacement Q: imported skin/morph/material paths, native hands,
           # reset-complete cross-state tracks and the real dialogue presentation.
           run_check q_model 240 godot --headless --resolution 1600x900 --path . --script res://tests/q_model_test.gd || status=1
+          # The five bone-only clips from the former Q are baked to the new 29-bone
+          # rig through rest-relative semantic mapping; merged fingers stay native.
+          run_check q_legacy_retarget 180 godot --headless --path . --script res://tests/q_legacy_retarget_test.gd || status=1
           # Synthetic rigs exercise semantic mapping and rest-relative playback without
           # importing third-party motion or keeping a committed bake in the tree.
           run_check animation_retarget 45 godot --headless --path . --script res://tests/animation_retarget_test.gd || status=1

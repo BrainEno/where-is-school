@@ -13,6 +13,12 @@ on:
       - "scenes/actors/npc/companion.tscn"
       - "tests/capture_q_migration.gd"
       - "tests/q_model_test.gd"
+      - "tests/q_legacy_retarget_test.gd"
+      - "tools/bake_q_legacy_retarget.gd"
+      - "tests/q_production_asset_test.py"
+      - "tests/q_production_replacement_test.gd"
+      - "tests/q_production_replacement_test.tscn"
+      - "tools/split_q_new_gltf.py"
       - ".github/workflows/q-model-capture.yml"
   workflow_dispatch:
 
@@ -97,6 +103,40 @@ jobs:
           cat compile.log
           if [ "$code" -ne 0 ] || grep -qE 'SCRIPT ERROR|Parse Error' compile.log; then exit 1; fi
 
+      - name: Rebuild and verify the legacy Q retarget library
+        if: matrix.phase == 'after'
+        shell: bash
+        run: |
+          set -euo pipefail
+          library="assets/characters/q/q_legacy_retarget.tres"
+          before=$(sha256sum "$library" | cut -d' ' -f1)
+          timeout 120 godot --headless --path . --script res://tools/bake_q_legacy_retarget.gd
+          after=$(sha256sum "$library" | cut -d' ' -f1)
+          test "$before" = "$after"
+          timeout 120 godot --headless --path . --script res://tests/q_legacy_retarget_test.gd
+
+      - name: Validate split production Q asset and runtime wrapper
+        if: matrix.phase == 'after'
+        shell: bash
+        env:
+          PROJECT: ${{ steps.project.outputs.path }}
+        run: |
+          set -euo pipefail
+          python3 "$PROJECT/tests/q_production_asset_test.py"
+          log="$RUNNER_TEMP/q-production-replacement.log"
+          code=0
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 240 xvfb-run -a --server-args="-screen 0 1280x720x24" \
+            godot --path "$PROJECT" --resolution 1280x720 --fixed-fps 24 --audio-driver Dummy \
+              --rendering-method gl_compatibility --rendering-driver opengl3 \
+              res://tests/q_production_replacement_test.tscn > "$log" 2>&1 || code=$?
+          cat "$log"
+          if [ "$code" -ne 0 ] || grep -qE 'SCRIPT ERROR|Parse Error|^ERROR:|QCHECK FAIL|QTEST_FAILED' "$log" \
+            || ! grep -q '^QTEST_DONE$' "$log"; then
+            summary=$(grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|QCHECK FAIL|QTEST_FAILED' "$log" | head -n 12 | tr '\n' '|' | cut -c1-3000)
+            echo "::error title=Production Q replacement::exit=$code; ${summary:-missing QTEST_DONE}"
+            exit 1
+          fi
+
       - name: Capture real game frames and walking sequence
         id: capture
         shell: bash
@@ -128,14 +168,14 @@ jobs:
               count = (len(data) + 3999) // 4000
               parts.extend(f'{name} {i + 1} {count} {data[i*4000:(i+1)*4000]}' for i in range(count))
           if len(parts) > 40:
-              print(f'::error title=Q 预览转发超限::{len(parts)} 个分段；上限 40')
+              print(f'::error title=Q preview forwarding limit::{len(parts)} segments; maximum 40')
               raise SystemExit(1)
           Path('parts.txt').write_text('\n'.join(parts) + '\n')
           PY
           if [ "$code" -ne 0 ] || grep -qE 'SCRIPT ERROR|Parse Error|^ERROR:|Q_CAPTURE_FAILURE:' capture.log \
             || ! grep -q '^Q_CAPTURE_RESULT: PASS' capture.log; then
             summary=$(grep -E 'SCRIPT ERROR|Parse Error|^ERROR:|Q_CAPTURE_FAILURE:|Q_CAPTURE_RESULT:' capture.log | sed -n '1,10p' | tr '\n' '|' | cut -c1-3000)
-            echo "::error title=Q 实际渲染失败::引擎退出码 $code；${summary:-没有结果行}"
+            echo "::error title=Q render failed::exit=$code; ${summary:-no result line}"
             exit 1
           fi
 
@@ -200,12 +240,12 @@ jobs:
             --path "$PROJECT" --script res://tests/q_model_test.gd || true
           if grep -q '^ERROR:' "$CI_LOG_DIR/q_model.log"; then
             summary=$(grep '^ERROR:' "$CI_LOG_DIR/q_model.log" | head -n 8 | tr '\n' '|' | cut -c1-3000)
-            echo "::error title=Q 测试引擎错误::$summary"
+            echo "::error title=Q test engine error::$summary"
             status=1
           fi
           if [ "$status" -eq 0 ]; then
             metrics=$(grep '^Q_MODEL_NOTE: real Q recitation:' "$CI_LOG_DIR/q_model.log")
-            echo "::notice title=Q 课本动作采样::$metrics"
+            echo "::notice title=Q textbook action sample::$metrics"
           fi
           run_check_summary
 
@@ -236,7 +276,7 @@ jobs:
             run_check_summary
           fi
 
-      - name: Publish previews 1–10
+      - name: Publish previews 1-10
         if: always()
         shell: bash
         run: |
@@ -245,7 +285,7 @@ jobs:
             echo "::notice title=Q migration ${{ matrix.phase }} ${file} part ${i}/${n}::${data}"
           done
 
-      - name: Publish previews 11–20
+      - name: Publish previews 11-20
         if: always()
         shell: bash
         run: |
@@ -254,7 +294,7 @@ jobs:
             echo "::notice title=Q migration ${{ matrix.phase }} ${file} part ${i}/${n}::${data}"
           done
 
-      - name: Publish previews 21–30
+      - name: Publish previews 21-30
         if: always()
         shell: bash
         run: |
@@ -263,7 +303,7 @@ jobs:
             echo "::notice title=Q migration ${{ matrix.phase }} ${file} part ${i}/${n}::${data}"
           done
 
-      - name: Publish previews 31–40
+      - name: Publish previews 31-40
         if: always()
         shell: bash
         run: |
