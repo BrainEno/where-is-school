@@ -681,6 +681,9 @@ jobs:
           # The approved replacement Q: imported skin/morph/material paths, native hands,
           # reset-complete cross-state tracks and the real dialogue presentation.
           run_check q_model 240 godot --headless --resolution 1600x900 --path . --script res://tests/q_model_test.gd || status=1
+          # The five bone-only clips from the former Q are baked to the new 29-bone
+          # rig through rest-relative semantic mapping; merged fingers stay native.
+          run_check q_legacy_retarget 180 godot --headless --path . --script res://tests/q_legacy_retarget_test.gd || status=1
           # Synthetic rigs exercise semantic mapping and rest-relative playback without
           # importing third-party motion or keeping a committed bake in the tree.
           run_check animation_retarget 45 godot --headless --path . --script res://tests/animation_retarget_test.gd || status=1

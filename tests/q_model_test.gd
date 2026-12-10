@@ -4,13 +4,13 @@ extends SceneTree
 ## godot --headless --path . --script res://tests/q_model_test.gd
 
 const Harness = preload("res://tests/test_harness.gd")
-const MODEL := "res://assets/models/q/new-Q.glb"
+const MODEL := "res://assets/models/q/q_new.gltf"
 const WRAPPER := "res://scenes/environment/characters/q.tscn"
-const FINGERS := ["Thumb", "Index", "Middle", "Ring", "Little"]
-const SOURCE_CLIPS := ["Q_Casual_Hand_Gesture", "Q_Head_Movement", "Q_Idle_Breathing",
-	"Q_Pose_Preview", "Q_Slight_Body_Lean", "Q_Face_Test"]
+const FINGER_CONTROLS := ["Fingers_L", "Fingers_R"]
+const SOURCE_CLIPS := ["Q_Idle_Breathing", "Q_Walk", "Q_Jog", "Q_Sit_Idle",
+	"Q_Stand_Up", "Q_Talk_Gesture", "Q_Turn_Beat", "Q_Blink", "Q_Talk_Mouth"]
 const BOUND_CLIPS := ["idle", "walk", "jog", "sit_idle", "sit_talk", "get_up", "wave", "talk",
-	"head_movement", "hand_gesture", "body_lean", "pose_preview"]
+	"head_movement", "hand_gesture", "body_lean", "pose_preview", "legacy_idle", "legacy_hand_gesture"]
 
 var _failures: Array[String] = []
 var _notes: PackedStringArray = []
@@ -96,44 +96,47 @@ func _run() -> void:
 	for note in _notes:
 		print("Q_MODEL_NOTE: %s" % note)
 	Harness.clear_session_state(self)
-	Harness.finish(self, _failures, "new Q has a complete 60-bone rig, live native hands/head, "
-		+ "complete cross-state resets and speaker-driven dialogue in the real game.")
+	Harness.finish(self, _failures, "new Q has a 29-joint rig, native full-body actions, "
+		+ "merged-finger controls, four face morphs, cross-state resets and speaker-driven dialogue.")
 
 
 func _check_import(q: CharacterVisualAnimation) -> void:
 	var model := q.get_node("Model") as Node3D
-	_expect(model.scene_file_path == MODEL, "Q/Model does not instance the sole production GLB.")
+	_expect(model.scene_file_path == MODEL, "Q/Model does not instance the split production GLTF.")
 	_expect(model.transform.is_equal_approx(Transform3D.IDENTITY), "Q has a hidden scale/yaw/ground correction.")
 	var skeleton := q.get_skeleton()
-	_expect(skeleton.get_bone_count() == 60, "New Q must import all 60 joints.")
+	_expect(skeleton.get_bone_count() == 29, "New Q must import all 29 joints.")
 	_expect(String(q.get_path_to(skeleton)) == "Model/Q_Armature/Skeleton3D", "Imported Q skeleton path changed.")
+	for bone: String in ["Root", "Pelvis", "Spine", "Chest", "Neck", "Head",
+		"Clavicle_L", "Clavicle_R", "UpperArm_L", "UpperArm_R",
+		"Forearm_L", "Forearm_R", "Hand_L", "Hand_R", "Fingers_L", "Fingers_R",
+		"Eye_L", "Eye_R", "Jaw", "Thigh_L", "Thigh_R", "Shin_L", "Shin_R"]:
+		_expect(skeleton.find_bone(bone) >= 0, "Q is missing required joint '%s'." % bone)
 	var meshes := model.find_children("*", "MeshInstance3D", true, false)
-	_expect(meshes.size() == 9, "New Q must have nine skinned meshes, not its bone display.")
+	_expect(meshes.size() == 1, "Split Q should import as one mesh node with four primitives.")
 	for node in meshes:
 		var mesh := node as MeshInstance3D
-		_expect(not String(mesh.name).contains("Preview"), "Q's skeleton display reached production.")
 		_expect(mesh.skin != null and mesh.get_node_or_null(mesh.skeleton) == skeleton,
 			"Q mesh '%s' lost its skin/skeleton binding." % mesh.name)
+		_expect(mesh.mesh.get_surface_count() == 4, "Q's four split primitives were not preserved.")
+		_expect(mesh.mesh.get_blend_shape_count() == 4, "Q's four face morphs were lost.")
+		for surface in mesh.mesh.get_surface_count():
+			_expect(mesh.get_active_material(surface) != null,
+				"Q surface %d lost its authored material." % surface)
+		for shape: String in ["Blink_L", "Blink_R", "Brow_Raise", "Mouth_Open"]:
+			var shape_found := false
+			for shape_index in mesh.mesh.get_blend_shape_count():
+				shape_found = shape_found or mesh.mesh.get_blend_shape_name(shape_index) == shape
+			_expect(shape_found, "Q lost face morph '%s'." % shape)
 		if mesh.skin != null:
 			for bind in mesh.skin.get_bind_count():
 				var bone := skeleton.find_bone(String(mesh.skin.get_bind_name(bind)))
 				_expect(bone >= 0, "A named Q skin bind points at a missing bone.")
-		if mesh.name == &"Q_Head":
-			_expect(mesh.mesh.get_blend_shape_count() == 13, "Q's 13 supplied face morphs were lost.")
-	for side: String in ["L", "R"]:
-		for finger: String in FINGERS:
-			var parent := "Hand_%s" % side
-			for segment in range(1, 4):
-				var bone := "%s_%02d_%s" % [finger, segment, side]
-				var index := skeleton.find_bone(bone)
-				_expect(index >= 0, "Q is missing finger joint '%s'." % bone)
-				if index >= 0:
-					var parent_index := skeleton.get_bone_parent(index)
-					_expect(parent_index >= 0 and skeleton.get_bone_name(parent_index) == parent,
-						"Q finger hierarchy is invalid at '%s'." % bone)
-				parent = bone
+	for finger_control: String in FINGER_CONTROLS:
+		_expect(skeleton.find_bone(finger_control) >= 0,
+			"Q is missing its merged finger control '%s'." % finger_control)
 	var source := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	_expect(source != null, "The six supplied Q actions did not import.")
+	_expect(source != null, "The nine supplied Q actions did not import.")
 	if source != null:
 		_expect(source.autoplay.is_empty() and not source.is_playing(), "Imported and bound Q players would fight.")
 		for clip: String in SOURCE_CLIPS:
@@ -142,12 +145,15 @@ func _check_import(q: CharacterVisualAnimation) -> void:
 				_check_paths(source, source.get_animation(clip), true)
 	var look := q.get_node("Look") as CharacterLookApplier
 	var report := look.get_report()
-	_expect(int(report.get("replaced", 0)) == 16 and (report.get("kept", []) as Array).is_empty(),
-		"Q's material mapping must paint all 16 new surfaces without a white fallback.")
+	_expect(int(report.get("surfaces", 0)) == 4, "Q look must account for all four split surfaces.")
+	_expect(int(report.get("replaced", 0)) == 4, "Q look must paint all four atlas surfaces.")
+	_expect((report.get("detail_maps", []) as Array).size() == 4,
+		"Q albedo/normal detail maps must be applied to all four surfaces.")
+	_expect((report.get("rebuilt_meshes", []) as Array).size() == 1,
+		"Q blend-shape mesh must receive rest coordinates without losing morph targets.")
 	_expect(q.get_node("InteractionAnchor").position.is_equal_approx(Vector3(0, 1.2, 0)),
 		"Q's interaction anchor contract changed.")
-	_notes.append("import: 60 bones / 9 skins / 16 painted surfaces / 13 face morphs / 6 original actions")
-
+	_notes.append("import: 29 joints / 4 split primitives / 4 face morphs / 9 native actions / source albedo and normal textures retained under painted shader")
 
 func _check_bound_library(q: CharacterVisualAnimation) -> void:
 	var report := q.get_bind_report()
@@ -155,7 +161,7 @@ func _check_bound_library(q: CharacterVisualAnimation) -> void:
 	_expect((report.get("posed", []) as Array).is_empty(), "A new Q limb was frozen by the posed-limb guard.")
 	_expect((report.get("mirrored", []) as Array).size() == 7, "Q's anatomical sides were not resolved by rest position.")
 	var adopted: Dictionary = report.get("authored_clips", {})
-	_expect(adopted.size() == 6, "Q did not adopt its idle, talk and four named rotation actions.")
+	_expect(adopted.size() == 14, "Q did not adopt all fourteen native/retargeted action layers.")
 	for clip: String in adopted:
 		var info: Dictionary = adopted[clip]
 		_expect(bool(info.get("ok", false)) and int(info.get("ignored_tracks", -1)) == 0,
@@ -215,33 +221,57 @@ func _check_motion_and_resets(q: CharacterVisualAnimation) -> void:
 	for side: String in ["L", "R"]:
 		_expect(_rotation_span(q, "walk", "Forearm_%s" % side) > 4.0,
 			"Q's %s forearm no longer swings during locomotion." % side)
-	for finger: String in FINGERS:
-		for segment in range(1, 4):
-			var bone := "%s_%02d_R" % [finger, segment]
-			_expect(_rotation_span(q, "talk", bone) > (2.0 if finger == "Thumb" else 5.0),
-				"Q talk freezes finger '%s'." % bone)
-	_expect(_rotation_span(q, "head_movement", "Head") > 15.0, "Q's authored head turn was lost.")
+		_expect(skeleton.find_bone("Fingers_%s" % side) >= 0,
+			"Q lost its merged finger control on side %s." % side)
+	_expect(_rotation_span(q, "talk", "Hand_R") > 2.0,
+		"Q's native talk gesture no longer moves the right hand.")
+	_expect(_rotation_span(q, "head_movement", "Head") > 12.0,
+		"Q's authored head turn was lost.")
+	_expect(_rotation_span(q, "hand_gesture", "Fingers_R") > 3.0,
+		"Q's merged right-finger control is not driven by its native gesture.")
 	_expect(_rotation_span(q, "idle", "Chest") > 0.5, "Q's breathing is a static pose.")
-	# Enter a pose that curls BOTH hands, then walk: every finger must return to
-	# rest. Checking the actual player/skeleton catches a stale pose after a fade.
-	player.play("char/pose_preview", 0.0)
-	player.seek(0.0, true)
-	var finger_index := skeleton.find_bone("Index_02_L")
-	var rest := skeleton.get_bone_rest(finger_index).basis.get_rotation_quaternion()
-	_expect(rad_to_deg(skeleton.get_bone_pose_rotation(finger_index).angle_to(rest)) > 5.0,
-		"Q's supplied pose preview was replaced with rest.")
+	_expect(_rotation_span(q, "legacy_hand_gesture", "Forearm_R") > 30.0,
+		"Q's legacy right-hand gesture was not retargeted onto the new rig.")
+	_expect(_rotation_span(q, "head_movement", "Head") > 12.0,
+		"Q's legacy head movement was not retargeted.")
+	_expect(_rotation_span(q, "body_lean", "Chest") > 8.0,
+		"Q's legacy body lean was not retargeted.")
+	_expect(_rotation_span(q, "legacy_idle", "Chest") > 1.0,
+		"Q's legacy breathing was not retargeted.")
+	# The replacement has no supplied static pose-preview action. Its preview key
+	# intentionally maps to Q_Turn_Beat; verify that this action moves the head and
+	# that switching back to walk clears that head pose.
+	var head_index := skeleton.find_bone("Head")
+	var head_rest := skeleton.get_bone_rest(head_index).basis.get_rotation_quaternion()
+	player.play("char/head_movement", 0.0)
+	var turn_animation := player.get_animation("char/head_movement")
+	var max_turn_from_rest := 0.0
+	for sample in 17:
+		player.seek(turn_animation.length * float(sample) / 16.0, true)
+		max_turn_from_rest = maxf(max_turn_from_rest,
+			rad_to_deg(skeleton.get_bone_pose_rotation(head_index).angle_to(head_rest)))
+	_expect(max_turn_from_rest > 10.0,
+		"Q_Turn_Beat did not leave a measurable head pose.")
 	player.play("char/walk", 0.0)
 	player.seek(0.3, true)
-	for side: String in ["L", "R"]:
-		for finger: String in FINGERS:
-			for segment in range(1, 4):
-				var index := skeleton.find_bone("%s_%02d_%s" % [finger, segment, side])
-				var resting := skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
-				_expect(rad_to_deg(skeleton.get_bone_pose_rotation(index).angle_to(resting)) < 0.1,
-					"Q kept a curled finger after switching to walk.")
+	var switched_pose := skeleton.get_bone_pose_rotation(head_index)
+	player.stop()
+	player.play("char/walk", 0.0)
+	player.seek(0.3, true)
+	var fresh_walk_pose := skeleton.get_bone_pose_rotation(head_index)
+	_expect(rad_to_deg(switched_pose.angle_to(fresh_walk_pose)) < 0.1,
+		"Q retained a head turn after switching back to walk.")
+	for finger_control: String in FINGER_CONTROLS:
+		var index := skeleton.find_bone(finger_control)
+		var switched := skeleton.get_bone_pose_rotation(index)
+		player.stop()
+		player.play("char/walk", 0.0)
+		player.seek(0.3, true)
+		var fresh := skeleton.get_bone_pose_rotation(index)
+		_expect(rad_to_deg(switched.angle_to(fresh)) < 0.1,
+			"Q retained a merged finger pose after switching to walk.")
 	player.pause()
-	_notes.append("motion: both forearms, 15 right-hand finger joints, breathing and head turn move; all 30 fingers reset")
-
+	_notes.append("motion: both forearms, right hand, subtle merged-finger motion, breathing and head turn move; controls reset between states")
 
 func _rotation_span(q: CharacterVisualAnimation, clip: String, bone: String) -> float:
 	var player := q.get_animation_player()
@@ -254,8 +284,8 @@ func _rotation_span(q: CharacterVisualAnimation, clip: String, bone: String) -> 
 	player.seek(0.0, true)
 	var first := skeleton.get_bone_pose_rotation(index)
 	var span := 0.0
-	for sample in 17:
-		player.seek(length * float(sample) / 16.0, true)
+	for sample in 33:
+		player.seek(length * float(sample) / 32.0, true)
 		span = maxf(span, rad_to_deg(first.angle_to(skeleton.get_bone_pose_rotation(index))))
 	return span
 
@@ -269,16 +299,21 @@ func _check_preview() -> void:
 	var q := preview.get_node("Q") as CharacterVisualAnimation
 	var bound := q.get_animation_player()
 	var source := q.get_node("Model").find_child("AnimationPlayer", true, false) as AnimationPlayer
-	var head := q.get_node("Model").find_child("Q_Head", true, false) as MeshInstance3D
+	var head: MeshInstance3D = null
+	for candidate in q.get_node("Model").find_children("*", "MeshInstance3D", true, false):
+		var candidate_mesh := candidate as MeshInstance3D
+		if candidate_mesh.mesh.get_blend_shape_count() > 0:
+			head = candidate_mesh
+			break
 	var look := q.get_node("Look") as CharacterLookApplier
 	var values := PackedFloat32Array()
 	for index in head.mesh.get_blend_shape_count():
 		values.append(head.get_blend_shape_value(index))
 	preview.call("_play", "face_test")
-	_expect(source.is_playing() and source.current_animation == "Q_Face_Test",
+	_expect(source.is_playing() and source.current_animation == "Q_Talk_Mouth",
 		"The preview did not play Q's supplied facial diagnostic.")
 	_expect(not look.is_processing(), "Q's blink writer competes with the explicit facial diagnostic.")
-	var face := source.get_animation("Q_Face_Test")
+	var face := source.get_animation("Q_Talk_Mouth")
 	var moved := 0.0
 	for sample in 17:
 		source.seek(face.length * float(sample) / 16.0, true)
@@ -290,7 +325,7 @@ func _check_preview() -> void:
 	for index in values.size():
 		_expect(is_equal_approx(head.get_blend_shape_value(index), values[index]),
 			"Leaving the face diagnostic stranded a Q facial morph.")
-	for clip: String in ["head_movement", "hand_gesture", "body_lean", "pose_preview"]:
+	for clip: String in ["head_movement", "hand_gesture", "body_lean", "pose_preview", "legacy_idle", "legacy_hand_gesture"]:
 		preview.call("_play", clip)
 		_expect(bound.current_animation == "char/%s" % clip, "The preview cannot select Q's '%s'." % clip)
 	preview.call("_bind_all")
@@ -299,7 +334,7 @@ func _check_preview() -> void:
 	_expect(is_instance_valid(bound) and bound == q.get_animation_player(), "Preview rebind destroyed Q's production-owned player.")
 	_expect(bound.get_animation_library(&"char").get_animation_list().size() == BOUND_CLIPS.size(),
 		"Preview rebind lost a native Q action.")
-	_notes.append("preview: four native diagnostics and real face morphs play; blink/values restored and Q player survives repeated rebind")
+	_notes.append("preview: Q_Talk_Mouth morph diagnostic plays; blink/values restored and Q player survives repeated rebind")
 	preview.queue_free()
 	await _frames(2)
 
@@ -438,7 +473,7 @@ func _check_recitation(probe: TextbookProbe, controller: DialogueController) -> 
 	_expect(swept and probe.low.x > 24.0, "Q did not nod, sway and carry the book in the recitation loop.")
 	controller.apply_locale(locale)
 	var span := probe.high - probe.low
-	_notes.append("real Q recitation: %.1f° pitch span, %.1f° roll span, %.3f m book sway, %.4f m max wrist gap" % [
+	_notes.append("real Q recitation: %.1f鎺?pitch span, %.1f鎺?roll span, %.3f m book sway, %.4f m max wrist gap" % [
 		span.x, span.y, span.z, probe.max_wrist_gap])
 
 

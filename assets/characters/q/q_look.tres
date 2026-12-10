@@ -1,8 +1,11 @@
-[gd_resource type="Resource" script_class="CharacterLook" load_steps=20 format=3]
+[gd_resource type="Resource" script_class="CharacterLook" load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://scripts/actors/character_look.gd" id="1_look"]
 [ext_resource type="Shader" path="res://assets/shaders/characters/character_paint.gdshader" id="2_paint"]
 [ext_resource type="Shader" path="res://assets/shaders/characters/character_outline.gdshader" id="3_outline"]
+[ext_resource type="Script" path="res://scripts/actors/character_detail_maps.gd" id="4_detail_maps"]
+[ext_resource type="Texture2D" path="res://assets/models/q/q_new_Image_0.webp" id="5_q_albedo"]
+[ext_resource type="Texture2D" path="res://assets/models/q/q_new_Image_1.webp" id="6_q_normal"]
 
 [sub_resource type="ShaderMaterial" id="outline"]
 resource_name = "character_ink_outline"
@@ -355,9 +358,40 @@ shader_parameter/shadow_edge = -0.05
 shader_parameter/shadow_fill = 0.52
 shader_parameter/shadow_fill_lift = 0.45
 
+[sub_resource type="ShaderMaterial" id="m_q_new_atlas"]
+resource_name = "q_new_atlas (painted)"
+next_pass = SubResource("outline")
+shader = ExtResource("2_paint")
+shader_parameter/albedo = Color(1, 1, 1, 1)
+shader_parameter/edge_break = 0.095
+shader_parameter/edge_softness = 0.15
+shader_parameter/half_tone = 0.62
+shader_parameter/light_edge = 0.35
+shader_parameter/light_strength = 0.74
+shader_parameter/light_tint = Color(1, 0.91, 0.78, 1)
+shader_parameter/pigment_a = Color(0.78, 0.66, 0.53, 1)
+shader_parameter/pigment_b = Color(0.52, 0.55, 0.47, 1)
+shader_parameter/pigment_mix = 0.12
+shader_parameter/pigment_scale = 20
+shader_parameter/pigment_steps = 4
+shader_parameter/pigment_stretch = Vector3(1, 1.8, 0.6)
+shader_parameter/pigment_value = 0.035
+shader_parameter/shade_tint = Color(0.66, 0.62, 0.65, 1)
+shader_parameter/shadow_edge = -0.05
+shader_parameter/shadow_fill = 0.52
+shader_parameter/shadow_fill_lift = 0.45
+
+[sub_resource type="Resource" script_class="CharacterDetailMaps" id="q_new_detail_maps"]
+script = ExtResource("4_detail_maps")
+albedo = ExtResource("5_q_albedo")
+albedo_mix = 1.0
+normal = ExtResource("6_q_normal")
+normal_strength = 0.45
+
 [resource]
 script = ExtResource("1_look")
 materials = {
+"material_0": SubResource("m_q_new_atlas"),
 "q_mat_skin": SubResource("m_q_mat_skin"),
 "q_mat_skinbody": SubResource("m_q_mat_skinbody"),
 "q_hands/q_mat_skinbody": SubResource("m_q_hands__q_mat_skinbody"),
@@ -374,13 +408,16 @@ materials = {
 "q_mat_sole": SubResource("m_q_mat_sole"),
 "q_body/q_mat_skinbody": SubResource("m_q_body__q_mat_skinbody")
 }
+detail_maps = {
+"material_0": SubResource("q_new_detail_maps")
+}
 expression = {}
 face_states = {
-"listening": {"Brow_Raise": 0.14, "Mouth_Close": 0.08},
-"attention": {"Brow_Raise": 0.22, "Brow_Compress": 0.05},
-"friendly": {"Brow_Raise": 0.08, "Jaw_Open": 0.05, "Mouth_Close": 0.03}
+"listening": {"Brow_Raise": 0.14},
+"attention": {"Brow_Raise": 0.22},
+"friendly": {"Brow_Raise": 0.08, "Mouth_Open": 0.08}
 }
-blink_shapes = PackedStringArray("Eye_Blink_L", "Eye_Blink_R")
+blink_shapes = PackedStringArray("Blink_L", "Blink_R")
 blink_interval = Vector2(2.5, 5)
 blink_duration = 0.16
-label = "Q: oil (integrated)"
+label = "Q: new imported model"

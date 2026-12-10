@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## The two characters have independently resolved rigs; Q instances its sole production
 ## wrapper, including native hand/finger actions. No old-Q development copy is loaded.
-## Keys 1–7 select the shared states. Q-only: 8 head, 9 hands, 0 lean, P pose, F face.
+## Keys 1-7 select the shared states. Q-only: 8 head, 9 hands, 0 lean, P pose, F face.
 ## Space pauses, R re-binds. `get_up` is a one-shot; use sit_idle before it.
 
 const CLIP_KEYS := {
@@ -80,7 +80,7 @@ func _bind_all() -> void:
 		var report := CharacterAnimation.bind(model, player)
 		_entries.append({"label": String(spec["label"]), "player": player, "report": report, "owned": true})
 		print(
-			"animation_preview: %s — %s"
+			"animation_preview: %s -> %s"
 			% [String(spec["label"]), CharacterAnimation.describe(report)]
 		)
 	_update_status()
@@ -153,14 +153,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_play(_clip)
 
 
-## The supplied face diagnostic is a morph-only source clip. It may run beside a
+## The supplied Q_Talk_Mouth morph diagnostic is a morph-only source clip. It may run beside a
 ## bound idle because it writes no bones. Temporarily pause the dev wrapper's blink
 ## writer so two systems never compete for the same eyelid, then restore exact values.
 func _preview_face() -> void:
 	var q := get_node("Q") as CharacterVisualAnimation
 	var model := q.get_node("Model")
 	_face_player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if _face_player == null or not _face_player.has_animation("Q_Face_Test"):
+	if _face_player == null or not _face_player.has_animation("Q_Talk_Mouth"):
 		push_error("animation_preview: approved Q has no supplied facial diagnostic.")
 		return
 	for node in model.find_children("*", "MeshInstance3D", true, false):
@@ -171,7 +171,7 @@ func _preview_face() -> void:
 		if not values.is_empty():
 			_face_values[mesh] = values
 	q.get_node("Look").set_process(false)
-	_face_player.play("Q_Face_Test", 0.0)
+	_face_player.play("Q_Talk_Mouth", 0.0)
 	if _paused:
 		_face_player.pause()
 
