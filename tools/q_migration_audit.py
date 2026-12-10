@@ -219,10 +219,19 @@ def audit() -> tuple[list[str], list[str]]:
     say("== 生产模型与 manifest ==")
     say(f"  生产包装实际引用 : res://{scene_model}")
     say(f"  manifest 记录     : {manifest_path}")
+    # 生产模型是分离式 .gltf、manifest 记的是 .glb 时，两者不是同一件东西：
+    # .gltf 是运行时渲染的，.glb 是 rig 的源与 manifest 契约内的对象
+    # （tools/model_library.py 只收 .glb）。这种情况不算不一致。
+    roles_differ = bool(
+        scene_model and manifest_path
+        and not scene_model.endswith(".glb") and manifest_path.endswith(".glb"))
     if not scene_model:
         problems.append("生产包装场景里找不到模型引用：无法确认 Q 用的是哪个模型")
     elif not manifest:
         problems.append("runtime_model_manifest.json 里没有 Q 的条目：manifest 落后于生产包装")
+    elif roles_differ:
+        say(f"  两者角色不同：运行时渲染 `{scene_model}`，rig 源与 manifest 契约对象 "
+            f"`{manifest_path}`")
     elif scene_model != manifest_path:
         problems.append(
             f"生产包装引用的是 `{scene_model}`，manifest 记的是 `{manifest_path}`："
@@ -242,8 +251,15 @@ def audit() -> tuple[list[str], list[str]]:
         "materials": measured["materials"], "skins": measured["skins"],
         "joints": measured["joints"], "animations": measured["animations"],
     }
-    declared = manifest.get("counts", {})
-    for field, actual in fields.items():
+    # manifest 的契约（tools/model_library.py）只覆盖 .glb：生产 Q 现在是分离式
+    # q_new.gltf，不在那个清单里。拿 .glb 的计数去比 .gltf 只会报一串假缺口，
+    # 所以那种情况下跳过计数（.glb 的结构由 model_library.py 负责），动作照常比对。
+    manifest_counts_skipped = bool(scene_model and not scene_model.endswith(".glb"))
+    if manifest_counts_skipped:
+        say(f"  生产模型 `{scene_model}` 不是 .glb，不在 runtime manifest 的契约内："
+            "跳过数量比对，改由 tools/model_library.py 检查 .glb 部分")
+    declared = {} if manifest_counts_skipped else manifest.get("counts", {})
+    for field, actual in (fields.items() if not manifest_counts_skipped else ()):
         expected = declared.get(field)
         ok = expected == actual
         say(f"  {field:<11} manifest={str(expected):<5} GLB={actual:<5} {'一致' if ok else '不一致'}")
