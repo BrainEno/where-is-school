@@ -381,11 +381,11 @@ materials = {
 }
 expression = {}
 face_states = {
-"listening": {"Brow_Raise": 0.14, "Mouth_Close": 0.08},
-"attention": {"Brow_Raise": 0.22, "Brow_Compress": 0.05},
-"friendly": {"Brow_Raise": 0.08, "Jaw_Open": 0.05, "Mouth_Close": 0.03}
+"listening": {"Brow_Raise": 0.14},
+"attention": {"Brow_Raise": 0.22},
+"friendly": {"Brow_Raise": 0.08, "Mouth_Open": 0.08}
 }
-blink_shapes = PackedStringArray("Eye_Blink_L", "Eye_Blink_R")
+blink_shapes = PackedStringArray("Blink_L", "Blink_R")
 blink_interval = Vector2(2.5, 5)
 blink_duration = 0.16
 label = "Q: etched print (experiment)"

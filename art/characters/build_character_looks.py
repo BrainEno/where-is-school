@@ -382,11 +382,11 @@ Q = {
     # a book is up, and two writers on one shape is the bug this channel exists to avoid.
     # `Smirk` stays out too - Q is a chatty classmate, not a smirk.
     "face_states": {
-        "listening": {"Brow_Raise": 0.14, "Mouth_Close": 0.08},
-        "attention": {"Brow_Raise": 0.22, "Brow_Compress": 0.05},
-        "friendly": {"Brow_Raise": 0.08, "Jaw_Open": 0.05, "Mouth_Close": 0.03},
+        "listening": {"Brow_Raise": 0.14},
+        "attention": {"Brow_Raise": 0.22},
+        "friendly": {"Brow_Raise": 0.08, "Mouth_Open": 0.08},
     },
-    "blink_shapes": ["Eye_Blink_L", "Eye_Blink_R"],
+    "blink_shapes": ["Blink_L", "Blink_R"],
     "blink_interval": (2.5, 5.0),
     "blink_duration": 0.16,
 }
@@ -584,6 +584,9 @@ def room_keyed(look: dict) -> dict:
     parts = {}
     for name, part in look["parts"].items():
         keyed = dict(part)
+        if name == "material_0" and look.get("label") == "Q: new imported model":
+            parts[name] = keyed
+            continue
         keyed["shade_tint"] = _mix_hex(part.get("shade_tint", PART_DEFAULTS["shade_tint"]), ROOM_SHADE, ROOM_KEY)
         keyed["light_tint"] = _mix_hex(part.get("light_tint", PART_DEFAULTS["light_tint"]), ROOM_LIGHT, ROOM_KEY)
         parts[name] = keyed

@@ -261,6 +261,46 @@ def q_oil(base: dict) -> dict:
     )
     parts["q_mat_hoodierib"] = dict(FLAT, albedo="#A08850", pigment_value=0.1, outline=False)
     parts["q_mat_trousers"] = dict(parts["q_mat_trousers"], pigment_scale=5.0, pigment_value=0.22)
+    # The production Q GLB uses one atlas material for its painted surfaces.
+    # Keep its oil treatment and source detail maps in the generator, not a hand-edited .tres.
+    parts["material_0"] = {
+        "albedo": "#FFFFFF",
+        "edge_break": 0.095,
+        "edge_softness": 0.15,
+        "half_tone": 0.62,
+        "light_edge": 0.35,
+        "light_strength": 0.74,
+        "light_tint": "#FFE8C7",
+        "pigment_a": "#C7A988",
+        "pigment_b": "#858C78",
+        "pigment_mix": 0.12,
+        "pigment_scale": 20.0,
+        "pigment_steps": 4.0,
+        "pigment_stretch": (1.0, 1.8, 0.6),
+        "pigment_value": 0.035,
+        "shade_tint": "#A89EA6",
+        "shadow_edge": -0.05,
+        "shadow_fill": 0.52,
+        "shadow_fill_lift": 0.45,
+        "outline": True,
+    }
+    look["detail_maps"] = {
+        "ext": [
+            ("4_detail_maps", "Script", "res://scripts/actors/character_detail_maps.gd"),
+            ("5_q_albedo", "Texture2D", "res://assets/models/q/q_new_Image_0.webp"),
+            ("6_q_normal", "Texture2D", "res://assets/models/q/q_new_Image_1.webp"),
+        ],
+        "maps": {
+            "material_0": {
+                "id": "q_new_detail_maps",
+                "script": "4_detail_maps",
+                "albedo": "5_q_albedo",
+                "albedo_mix": 1.0,
+                "normal": "6_q_normal",
+                "normal_strength": 0.45,
+            },
+        },
+    }
     return look
 
 
@@ -717,7 +757,7 @@ def shipped(protagonist: dict, q: dict) -> dict:
         "assets/characters/protagonist/protagonist_look.tres": rebuild_tuned(
             integrated(protagonist_charcoal(protagonist), "protagonist: charcoal (integrated)")
         ),
-        "assets/characters/q/q_look.tres": integrated(q_oil(q), "Q: oil (integrated)"),
+        "assets/characters/q/q_look.tres": integrated(q_oil(q), "Q: new imported model"),
         "assets/characters/teacher_n/teacher_n_look.tres": integrated(n_chalk(), "N: chalk (integrated)"),
     }
 
