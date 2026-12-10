@@ -27,8 +27,8 @@ posture = {
 "head": Vector3(1, 0, 4),
 "neck": Vector3(3, 0, 0),
 "spine": Vector3(-4.5, 0, 0),
-"thigh.L": Vector3(0, 0, 2.5),
-"thigh.R": Vector3(0, 0, -2.5),
+"thigh.L": Vector3(0, 0, 0),
+"thigh.R": Vector3(0, 0, 0),
 "upper_arm.L": Vector3(0, 0, -14),
 "upper_arm.R": Vector3(0, 0, 14)
 }
