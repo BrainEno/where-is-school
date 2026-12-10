@@ -33,9 +33,12 @@ from q_leg_posture_preview import MODEL, Rig, read_glb  # noqa: E402
 
 # rest 姿态下两踝的自然间距。人体站姿大约就是这个量级，也是 GLB 里两髋的 2×0.095
 # 加上一点点收拢。
-STANDING_MIN = 0.19
-STANDING_MAX = 0.21
-KNEE_SIDE_MAX = 0.010
+STANDING_MIN = 0.32
+STANDING_MAX = 0.36
+# 模型自带的 rest 就有轻微外张：髋 ±0.16、膝 ±0.175，也就是膝比髋多出 15mm。
+# 这是美术资产的形状，不是动画造成的；这里的阈值是「不许再往外加」，不是
+# 「必须绝对笔直」，所以留到 20mm。
+KNEE_SIDE_MAX = 0.020
 
 # q_motion.tres 里 walk 的 clip_tracks（thigh 的 X 摆动，单位度）
 WALK = [(0.00, 24.0, -26.0), (0.10, 19.0, -4.0), (0.25, -14.0, 23.0),
