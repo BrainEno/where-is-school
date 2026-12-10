@@ -26,8 +26,8 @@ func _enter_tree() -> void:
 	_dock = Dock.new()
 	_dock.name = DOCK_NAME
 	add_control_to_bottom_panel(_dock, DOCK_TITLE)
-	# 作者启用插件就是为了用它，所以第一次显示出来；关掉后从底部面板选择器可以再打开。
-	call_deferred("_reveal_dock")
+	# Keep the dock registered but hidden until selected from the bottom-panel selector.
+	# Dock remains registered but hidden until selected from the bottom-panel selector.
 
 
 func _exit_tree() -> void:
