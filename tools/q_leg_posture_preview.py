@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL = ROOT / "assets/models/q/new-Q.glb"
+MODEL = ROOT / "assets/models/q/q_new.gltf"
 
 LEG_BONES = ("Thigh_L", "Shin_L", "Foot_L", "Toe_L", "Thigh_R", "Shin_R", "Foot_R", "Toe_R")
 
@@ -95,6 +95,21 @@ def mat3_to_quat(m):
 
 
 def read_glb(path):
+    if path.suffix == ".gltf":
+        # 分离式 glTF：JSON 在文件里，几何在相邻的 .bin 中。把每个 buffer 拼成一块，
+        # 因为下面只按 bufferView 的 byteOffset 取数。
+        gltf = json.loads(path.read_text(encoding="utf-8"))
+        # 分离式 glTF 可以有多个 buffer，而且 accessor 会跨 buffer 引用（新 Q 的
+        # JOINTS_0 在 buffer 0、WEIGHTS_0 在 buffer 1）。拼成一块会让后者读错位置，
+        # 所以要保留成列表，由 accessor 自己按 bufferView.buffer 挑。
+        binaries = []
+        for buffer in gltf.get("buffers", []):
+            uri = buffer.get("uri", "")
+            if uri and not uri.startswith("data:"):
+                binaries.append((path.parent / uri).read_bytes())
+            else:
+                binaries.append(b"")
+        return gltf, binaries
     data = path.read_bytes()
     length = int.from_bytes(data[8:12], "little")
     offset, gltf, binary = 12, None, b""
@@ -121,7 +136,9 @@ def reader(gltf, binary):
         code = {5126: "f", 5123: "H", 5121: "B", 5125: "I"}[acc["componentType"]]
         size = struct.calcsize(code)
         stride = view.get("byteStride") or width * size
-        return [struct.unpack_from("<" + code * width, binary, start + i * stride)
+        # binary 可能是单个 bytes（.glb）或多个 buffer 的列表（分离式 .gltf）。
+        data = binary[view.get("buffer", 0)] if isinstance(binary, list) else binary
+        return [struct.unpack_from("<" + code * width, data, start + i * stride)
                 for i in range(acc["count"])]
     return read
 
@@ -225,7 +242,12 @@ class Rig:
 def skinned_points(rig, overrides, bone_filter, mesh_name="Q_Body"):
     """只取 `bone_filter` 里的骨骼主导（w>=0.5）的顶点，做线性混合蒙皮。"""
     gltf = rig.gltf
-    mesh = next(m for m in gltf["meshes"] if m.get("name") == mesh_name)
+    meshes = [m for m in gltf["meshes"] if m.get("name") == mesh_name]
+    if not meshes:
+        # 新 Q 是单网格，名字不一定叫 Q_Body；退回到第一个带 skin 的网格。
+        meshes = [m for m in gltf["meshes"]
+                  if any("JOINTS_0" in p["attributes"] for p in m["primitives"])]
+    mesh = meshes[0]
     slots = {slot for slot, name in rig.joint_name.items() if name in bone_filter}
     out = []
     for primitive in mesh["primitives"]:
@@ -239,7 +261,14 @@ def skinned_points(rig, overrides, bone_filter, mesh_name="Q_Body"):
             dominant = [(slot, w) for slot, w in zip(joint, weight) if w > 0.0]
             if not dominant:
                 continue
-            if max(dominant, key=lambda p: p[1])[0] not in slots:
+            # 只留「腿骨主导」的顶点：最大权重落在腿骨上，且确实够大。否则在新 Q
+            # 那种 18 万顶点的单网格里，整个身体都会被选进来，腿就看不见了。
+            strongest_slot, strongest_weight = max(dominant, key=lambda p: p[1])
+            if strongest_slot not in slots or strongest_weight < 0.25:
+                continue
+            # 再按位置筛一层：只画髋部以下、且在身体两侧的顶点，否则躯干和手会把画面
+            # 填满（新 Q 是单网格，腿骨权重会渗到相邻部位）。
+            if position[1] > 0.98 or abs(position[0]) < 0.06:
                 continue
             total = [0.0, 0.0, 0.0]
             for slot, w in dominant:
@@ -317,10 +346,11 @@ def main(argv=None):
     gltf, binary = read_glb(MODEL)
     rig = Rig(gltf, binary)
 
-    # 修复前：posture 的 ±2.5°. 镜像交换后它是对称的，但把两踝撑到 0.27 m，
-    # 比人体自然的 0.20 m 宽 6.6 cm —— 站着和走路都像外八。
+    # 修复前：posture 的 ±2.5°。resolve_rig() 把 .L 换到 Thigh_R 上，所以这对符号
+    # 是对称的 —— 但它们对称地把两踝从 rest 的 0.340 m 撑到 0.414 m，站姿成了 A 字，
+    # 走路整个过程也都带着这个外张。
     before = {"Thigh_L": (0, 0, 2.5), "Thigh_R": (0, 0, -2.5)}
-    # 修复后：去掉这 2.5°，让腿回到 rest 的竖直方向（两踝 0.20 m）。
+    # 修复后：去掉这 2.5°，腿回到 rest 的方向（两踝 0.340 m）。
     after = {"Thigh_L": (0, 0, 0.0), "Thigh_R": (0, 0, 0.0)}
     # 第三列：完全归零，作为「垂直」基准
     zero = {"Thigh_L": (0, 0, 0), "Thigh_R": (0, 0, 0)}
