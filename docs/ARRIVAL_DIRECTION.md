@@ -66,19 +66,19 @@ TRANS-001 contract, `docs/ARCHITECTURE.md` §5h).
 Because the camera's orientation is constant, the *world* heading decides how
 that arrival reads on screen:
 
-* **25 of the 51** arrivals face the camera. The player sees the character's
+* **26 of the 51** arrivals face the camera. The player sees the character's
   **face**.
-* **26 of the 51** face away from it. The player sees the character's **back**.
+* **25 of the 51** face away from it. The player sees the character's **back**.
 
 Which one you get is not a property of the door. It is a property of how that
 room happens to be laid out in world axes, and it is decided per room, not per
 connection.
 
-### The 16 screen flips
+### The 17 screen flips
 
 A door "flips" the character when the player walks through it one way and comes
 back the other way, and the facing reverses on screen: the character is seen
-from behind in one room and from the front in the other. Sixteen of the 51
+from behind in one room and from the front in the other. Seventeen of the 51
 connections do this. The walking-in column is the direction the player is
 facing as they step through the door; the arrival column is the direction they
 face once the new room has faded in.
@@ -90,6 +90,7 @@ face once the new room has faded in.
 | corridor | VacantOfficeDoor | vacant_office | FromCorridor | +X AT-CAMERA/right | -X-Z INTO-SCREEN/right |
 | corridor | Restroom02Door | restroom_02 | FromCorridor | +X AT-CAMERA/right | -X INTO-SCREEN/left |
 | corridor | Restroom03Door | restroom_03 | FromCorridor | +X AT-CAMERA/right | -X INTO-SCREEN/left |
+| front_yard | BlockNorthInside | corridor | FromBlockNorth | -X INTO-SCREEN/left | +Z AT-CAMERA/left |
 | front_yard | ToNorthGrove | north_grove | FromFrontYard | -Z INTO-SCREEN/right | +Z AT-CAMERA/left |
 | north_grove | ToFrontYard | front_yard | FromGrove | -Z INTO-SCREEN/right | +Z AT-CAMERA/left |
 | north_grove | ToPlayground | playground | FromGrove | -X INTO-SCREEN/left | +Z AT-CAMERA/left |
@@ -142,7 +143,7 @@ each of the fourteen has, against the capsule the game actually uses
 | Location | Marker | Walk (m) | Clearance (m) | Nearest body |
 |---|---|---|---|---|
 | alley | FromPlayground | 2.0 | 2.657 | GatePostWest |
-| corridor | FromBlockNorth | 1.6 | - | nothing in the way |
+| corridor | FromBlockNorth | 1.3 | - | nothing in the way |
 | front_yard | FromCorridor | 3.0 | 2.800 | PorchRailNorthGap |
 | front_yard | FromStreet | 2.4 | 2.903 | GatePierSouth |
 | front_yard | FromGrove | 2.4 | 1.046 | GroveLaneRailWest |
@@ -359,7 +360,7 @@ player sees their back). `left` and `right` are the screen's own axes.
 | corridor | OfficeDoor | staff_office | FromCorridor | +X-Z | INTO-SCREEN | right | 0.0 |
 | corridor | VacantOfficeDoor | vacant_office | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
 | front_yard | BackInside | corridor | FromTeachingEntrance | -Z | INTO-SCREEN | right | 0.0 |
-| front_yard | BlockNorthInside | corridor | FromBlockNorth | -X | INTO-SCREEN | left | 0.0 |
+| front_yard | BlockNorthInside | corridor | FromBlockNorth | +Z | AT-CAMERA | left | 1.3 |
 | front_yard | ToNorthGrove | north_grove | FromFrontYard | +Z | AT-CAMERA | left | 1.6 |
 | front_yard | ToStreet | street | FromCorridor | +X | AT-CAMERA | right | 0.0 |
 | gym | ToGrove | north_grove | FromGym | +Z | AT-CAMERA | left | 2.6 |
