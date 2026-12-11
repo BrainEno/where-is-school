@@ -473,7 +473,7 @@ func _check_recitation(probe: TextbookProbe, controller: DialogueController) -> 
 	_expect(swept and probe.low.x > 24.0, "Q did not nod, sway and carry the book in the recitation loop.")
 	controller.apply_locale(locale)
 	var span := probe.high - probe.low
-	_notes.append("real Q recitation: %.1f鎺?pitch span, %.1f鎺?roll span, %.3f m book sway, %.4f m max wrist gap" % [
+	_notes.append("real Q recitation: %.1f°pitch span, %.1f°roll span, %.3f m book sway, %.4f m max wrist gap" % [
 		span.x, span.y, span.z, probe.max_wrist_gap])
 
 
