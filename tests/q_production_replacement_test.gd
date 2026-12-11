@@ -1,4 +1,4 @@
-﻿extends Node3D
+extends Node3D
 
 ## Isolation acceptance test for the new (ComfyUI-generated, Blender-rigged) Q inside
 ## the real project. Every stage records an explicit pass/fail; any failure is
@@ -334,4 +334,4 @@ func _ready() -> void:
 			_check(is_equal_approx(float(look.get_composed_face().get("Brow_Raise", 0.0)), 0.14),
 				"production Q listening face state maps to Brow_Raise")
 
-	await _finish()\n
+	await _finish()
