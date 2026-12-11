@@ -1,7 +1,5 @@
 # Q 正式模型迁移记录
 
-> **Current implementation supersedes this historical report (2026-12-10).** The production candidate is now assets/models/q/q_new.gltf (29-bone rig, four native facial morphs, nine native clips). The former assets/models/q/new-Q.glb is retained only as the read-only source for offline animation retargeting; it is no longer the production visual. Five of its six legacy bone clips are baked onto 19 shared semantic bones. The 30 individual old finger joints are not preserved as separate controls, and Q_Face_Test is not migrated because its old morph target does not exist on the new topology. The current source of truth, limitations, and test evidence are in [Q_NEW_MODEL_RETARGET.md](Q_NEW_MODEL_RETARGET.md). Sections 1-8 document the earlier 60-bone candidate; section 9 is an earlier snapshot of the 29-bone replacement. Use Q_NEW_MODEL_RETARGET.md for the current source of truth.
-
 ## 1. 范围与来源
 
 唯一生产模型为 `assets/models/q/new-Q.glb`，唯一包装场景仍为
@@ -266,44 +264,3 @@ annotations 恢复真实预览，Owner 可在 Actions 页面下载原图/视频�
 现有局限保留：无 foot IK/planting、无 root motion/AnimationTree、无语音口型同步；
 共享坐姿不会自动下降到任意座椅。此任务不扩大到主角美术、其他角色重构、#199 合并
 或 #64 关闭。未获本任务合并、发布、打 tag 或关闭 issue 的授权。
-
-## 9. 2026-12-10：新 Q 完整模型正式接入（当前状态）
-
-本节更新当前生产替换状态；上文第 1–8 节是上一代 Q（60 joints / 13 morphs）的历史迁移记录，不能再当作当前生产模型清单。
-
-### 当前生产资源
-
-- scenes/environment/characters/q.tscn 已切换到 assets/models/q/q_new.gltf。
-- 原 assets/models/q/new-Q.glb 暂时保留为回滚基线及旧动作重定向测试输入；本 PR 不删除它。
-- 原始运行时 q_new.glb 仍留在 scenes/dev/q_new_test/ 作为可追溯源文件，不直接以单个 10.57 MB 文件进入生产目录。
-- tools/split_q_new_gltf.py 将原始 GLB 的三角面确定性拆成 4 个 primitives，并把 bufferViews 装入 7 个外部 .bin。没有简化几何、重算权重、丢弃贴图或移除形变。
-- 生产资产集共 10,869,649 bytes（含 Godot 提取的三张 WebP 与导入 sidecar）；GLTF 134,381 bytes；最大外部 buffer 1,824,672 bytes。全部单文件低于 2 MiB，资源集低于 12 MiB。拆分器重跑后，GLTF 和 7 个 BIN 的 SHA-256 与入仓文件逐一一致。
-
-### 新 Q 实测结构与兼容边界
-
-| 能力 | 当前新 Q | 旧生产 Q |
-|---|---:|---:|
-| Skeleton joints | 29 | 60 |
-| Mesh primitives | 4（同一 mesh） | 旧多网格结构 |
-| Blend Shapes | 4 | 13 |
-| 原生动画 | 9 | 旧动作集 |
-| 纹理 | 3 张 WebP | 旧材质组 |
-
-新 Q 的形变名称为 Blink_L、Blink_R、Brow_Raise、Mouth_Open。q_look.tres 已把眨眼及 listening/attention/friendly 状态映射到这四项能力；Material_0 的 albedo/normal atlas 已接入 character_paint.gdshader，四个 split surfaces 全部 painted/outlined，且启用保留 morph 的 rest-coordinate rebuild。缺失的旧 9 个 morph 不会被伪造，也没有从不同拓扑的旧头部拷贝。
-
-q.tscn 已将 9 个原生动作映射到 12 个运行时状态（idle/walk/jog/sit_idle/sit_talk/get_up/wave/talk/head_movement/hand_gesture/body_lean/pose_preview），本机 q_model_test 与 q_presence_test 已覆盖移动、坐姿、起身、教室座位、课本朗读及对话生命周期。
-
-新 Q 的手指为 Fingers_L/R 合并控制，不具备旧记录中 30 根独立指骨的能力。新模型的 Q_Talk_Mouth 原生 morph 动画已确认存在，但 CharacterAnimation.adopt_authored_layers() 目前只采纳骨骼旋转轨道；当前 talk 使用 Q_Talk_Gesture，没有宣称已经把 Q_Talk_Mouth 接入逐句口型同步。上述是明确的功能退化项，需后续单独设计/验收。
-
-### 当前验证
-
-- tests/q_production_asset_test.py：通过。验证 GLTF/BIN 边界、4 primitives、59,995 triangles、29 joints、9 动画、4 稀疏 morph、3 张 WebP，并重建比对所有资源 SHA-256。
-- tests/q_production_replacement_test.tscn：Windows Godot 4.7.2 本机运行 QTEST_DONE。覆盖骨骼、原生动作、实际位移、旧动作重定向、生产包装场景绑定及 CharacterLookApplier 四个 morph 映射。
-- headless renderer 会在退出时报告 Dummy renderer 的 RID/resource 泄漏；它不是 GPU 截图验收。本地截图会在 CI 的 Xvfb + OpenGL 阶段生成，且测试要求 QTEST_DONE、无脚本/解析/渲染 ERROR。
-- .github/workflows/q-model-capture.yml 增加 after 阶段资产重建与真实渲染验收。CI 结果未出前，不能称 PR 全绿。
-
-### 头部单独替换方案的结论
-
-本机 Blender 组合测试显示新头部挂到旧 Q 身体后，比例、颈肩衔接及视觉风格不合格。因此不采用头部拼接方案，改用完整新 Q，避免把已知不合格的组合送进生产。该失败候选仅留在 E:\Comfy-Desktop\CharacterModels\Production\work，不进入仓库。
-
-本 PR 先以 Draft 形式提交完整模型替换与自动验收；Windows GUI/OpenGL 本机真实渲染已完成 14 张截图并输出 QTEST_DONE。仍需 Owner 查看真实 GPU/CI 截图，尤其确认角色整体风格、肩颈、手指和对话表情能力是否可接受；未获进一步授权前不合并、不删除旧模型、不关闭 #513。
