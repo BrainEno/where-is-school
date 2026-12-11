@@ -361,18 +361,22 @@ face - and the distant rows line up south past the rail.
   interior is a later room. The block's north door that will face it stays future work.
 - **The rows south.** The stage pass adds `RowFlatsSouth` and `RowTowerSouth` beyond the
   south rail, facing the yard, so the campus reads as lined up on both sides now.
-- **The block's north door (北门).** A two-leaf glass door in the lower east glazing's
-  first bay, at the inner corner where the east wing turns north: the bay is carved out
-  of `EastGlazing` (`NORTH_DOOR_BAY` in `tools/build_teaching_block.py`, so every later
-  bay boundary stays put) and the same assembly (`teaching_block_north_door.tscn`)
-  stands in the front yard's block face at its north-east corner, opening north onto the
-  dirt toward the gym. Outside it is a fenced concrete pocket over the void north of the
-  yard's ground: four steel rails on three sides and a person-wide opening south. A
-  click lands the player in the pocket and walks them out onto the dirt
-  (`front_yard/FromBlockNorth`); from the yard the same door is the way back in
-  (`corridor/FromBlockNorth`). The corridor-side bay carving shifts the east glazing's
-  bay numbers down by one (`Bay0_0` becomes the door bay); the corridor_wait window and
-  the glass-collision test follow theirs.
+- **The block's north door (北门).** A two-leaf glass door at the foot of the block's
+  north end, on the yard floor. Round 41 moved it there: it used to stand in the lower
+  east glazing's first bay at 02 (`y = 0`), so from the yard it read as a ground-floor
+  door while it put the player a storey up - a building-logic fault, not a decor one.
+  The east glazing is plain glass again and the walkway's north wall opens over
+  `x 2.6..5.4` onto `NorthStairHead`, a 1.1 m platform on 02. `NorthDownFlight`
+  (5.6 m run, 3.6 m rise, 15 treads, walled both sides) drops north from it to
+  `NorthDoorVestibule`, a 4.0 x 3.0 m room on yard grade; the door stands in its north
+  wall, in a 3.0 m opening, and opens onto the dirt toward the gym. A click lands the
+  player in the vestibule and walks them out onto the dirt
+  (`front_yard/FromBlockNorth`); from the yard the door is the way back in
+  (`corridor/FromBlockNorth`), and the spawn faces the flight rather than the door.
+  Outside the yard side is unchanged: the same assembly
+  (`teaching_block_north_door.tscn`) in the block face at its north-east corner, with
+  its fenced concrete pocket. `_check_north_door_stair` in `tests/corridor_art_test.gd`
+  walks the route and holds the heights.
 
 `location_art_test` counts the front yard at 124 shapes and 8 interactables; the wall's
 three capped piers carry a second, mesh-less collider each, as wide as its stage-pass
