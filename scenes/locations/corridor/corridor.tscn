@@ -580,10 +580,10 @@ rotation_degrees = Vector3(0, -90, 0)
 position = Vector3(0, 0, 5.4)
 
 [node name="FromBlockNorth" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
-position = Vector3(4, -3.4, -39.5)
+position = Vector3(4, -3.4, -39.1)
 rotation_degrees = Vector3(0, 180, 0)
 metadata/entry_facing = true
-metadata/entry_walk = 1.6
+metadata/entry_walk = 1.3
 
 [node name="FromTeachingEntrance" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(-17.65, -3.4, 12.6)
