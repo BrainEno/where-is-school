@@ -155,3 +155,6 @@ __pycache__/
 *.provisionprofile
 *.jks
 *.keystore
+
+# 29-bone Q intermediate assets awaiting a spec-compliant Blender rebuild
+art/character_models/q/q29_pending/

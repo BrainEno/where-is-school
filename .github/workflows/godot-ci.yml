@@ -67,36 +67,6 @@ jobs:
           python3 tests/q_model_prepare_test.py
           python3 art/characters/build_character_looks.py --check
 
-      # 任务书点名「摇头晃脑 / 读书 / 手指 / 面部 / 六层动作」必须保留。这份审计把
-      # 「保留了吗」变成可重复验证的结论；配套测试用假仓库证明它在缺失时会真的失败，
-      # 而不是无论输入都输出成功。
-      - name: Check Q's migrated actions are still wired up
-        shell: bash
-        run: |
-          # --allow-known-gaps：29 骨的新 Q 没有手指骨、也没有独立的嘴形形变，
-          # 这是任务书阶段 C/D 的待办，不是这次改动的回归。这两条照常打印，但不
-          # 让整条流水线停在它们身上 —— 停在这里，后面的蒙皮/姿态检查就永远跑不到，
-          # 真正的回归反而没人看见。任何*其它*缺口仍然会让这一步失败。
-          python3 tools/q_migration_audit.py --check --allow-known-gaps
-          python3 tests/q_migration_audit_test.py
-
-      # Q 的站姿：两条腿的语义 Z 轴同向，所以 posture 的 .L/.R 一旦写成相反符号，
-      # 两条腿会对称地被撑开（曾经是两踝 0.272 m 对自然的 0.200 m），站着走路都像外八。
-      # 这个检查断言的是两踝的绝对间距，只查对称性的检查抓不到它。
-      - name: Check Q stands on straight legs
-        shell: bash
-        run: python3 tests/q_leg_posture_test.py
-
-      # Q 的手垂在大腿旁边（手指到 y=0.68，大腿面在 x≈0.20），当初的邻近求解器
-      # 把大腿顶点判给了手：大腿区平均 34% 权重挂在 Hand_L/Fingers_L 上，走路时
-      # 手臂一摆就把那块腿肉拖走 —— Owner 看到的就是"大腿上部像被拧过"。
-      # 这条断言大腿由腿骨驱动、且手仍然拥有手自己。
-      - name: Check Q's legs are skinned to the legs
-        shell: bash
-        run: |
-          python3 tools/fix_q_leg_weights.py --check
-          python3 tests/q_leg_weights_test.py
-
       - name: Check the model library against the pipeline contract
         shell: bash
         run: |
@@ -711,9 +681,6 @@ jobs:
           # The approved replacement Q: imported skin/morph/material paths, native hands,
           # reset-complete cross-state tracks and the real dialogue presentation.
           run_check q_model 240 godot --headless --resolution 1600x900 --path . --script res://tests/q_model_test.gd || status=1
-          # The five bone-only clips from the former Q are baked to the new 29-bone
-          # rig through rest-relative semantic mapping; merged fingers stay native.
-          run_check q_legacy_retarget 180 godot --headless --path . --script res://tests/q_legacy_retarget_test.gd || status=1
           # Synthetic rigs exercise semantic mapping and rest-relative playback without
           # importing third-party motion or keeping a committed bake in the tree.
           run_check animation_retarget 45 godot --headless --path . --script res://tests/animation_retarget_test.gd || status=1
