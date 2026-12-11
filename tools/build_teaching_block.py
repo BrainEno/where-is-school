@@ -77,11 +77,55 @@ WEST_STAIR_Z = -8.45
 WEST_STAIR_WIDTH = 3.2
 BEND_STAIR_WIDTH = 2.8
 BEND_STAIR_X = 4.5
-# Round 27, phase 3: the north door (北门) replaces the lower east glazing's first bay,
-# at the inner corner where the east wing turns north. Carving exactly one bay's width
-# keeps every later bay boundary (and the boarded vacant-office bay) where it was.
+# Round 41: the north door was the one entrance that did not agree with its own floor.
+# It stood in the lower east glazing - the 02 walkway, 3.4 m over yard grade - while the
+# front yard draws the same assembly standing on the dirt, so it read as a ground-floor
+# door from outside and left the player a storey up. The front yard's own note already
+# called the ground beyond it "a concrete pocket over the void".
+#
+# It is now the 01 door it always looked like, reached the way the owner asked for: the
+# walkway's north end opens into a stair channel that runs north and down, and the door
+# stands at the foot of it on the yard-grade floor.
+#
+# The lower east glazing keeps a bay where the door used to be carved (the carved bay is
+# what keeps every later bay boundary and the boarded vacant-office bay where they were),
+# so NORTH_DOOR_BAY still names a hole in that run; it is glazed again, not left open.
 NORTH_DOOR_BAY = (TURN_Z[1], TURN_Z[1] + (6.95 - TURN_Z[1]) / 8)
 NORTH_DOOR_Z = sum(NORTH_DOOR_BAY) / 2
+
+# The channel runs down the *east* side of the walkway's north end, not through the middle
+# of it: the middle is already the mouth of `NorthFlight`, the existing stair that climbs
+# from this same corner to 03. Putting the new flight there would have stacked two flights
+# in one shaft. The walkway's north wall at x 1.4..6.4 (`LowerFloor/NorthPier1`) is solid
+# masonry with nothing behind it at 02 or at yard grade, so the new flight gets a door
+# punched through that wall and a shaft of its own beside it.
+NORTH_STAIR_RUN = 5.6
+NORTH_STAIR_WIDTH = 2.8
+NORTH_STAIR_STEPS = 15
+NORTH_CHANNEL_X = (2.6, 5.4)
+# The walkway's north wall, the foot of the stair, and the far end of the 01 vestibule
+# behind the door. The vestibule is wide enough that the two leaves open clear of its
+# side walls; its far wall carries the frame on the outside face.
+# The flight starts at the north face of the short landing (`NorthStairHead`) rather than
+# at the wall itself, so its head does not run back into the landing it is reached from.
+NORTH_STAIR_LANDING = 1.1
+NORTH_STAIR_HEAD_Z = MAIN_Z[0] - NORTH_STAIR_LANDING
+NORTH_STAIR_FOOT_Z = NORTH_STAIR_HEAD_Z - NORTH_STAIR_RUN
+NORTH_VESTIBULE_FAR_Z = NORTH_STAIR_FOOT_Z - 3.0
+# The opening this flight leaves the walkway through, on the wall it shares with the
+# corridor's north run. It is cut into `LowerFloor/NorthPier1` by re-running that run with
+# this span added to its gaps (see `teaching_block`).
+NORTH_STAIR_DOOR_X = NORTH_CHANNEL_X
+# The door stands on the yard-grade floor at the far end, facing north (its local -z is
+# the outside face), which is the way the front yard draws the same assembly.
+NORTH_DOOR_FLOOR_Y = GROUND_Y
+NORTH_DOOR_GROUND_Z = NORTH_VESTIBULE_FAR_Z + 0.13
+# `flight()` lets its slope run WALK_SURFACE/2 past each end of the run, so the slope's
+# top edge sits NORTH_STAIR_TOP_LIP above the origin's own level (computed below, once
+# WALK_SURFACE is defined). Dropping the origin by that much lands the top edge on the
+# walkway floor (y 0) at z -29.92, flush with the slab's north edge; the foot then sits
+# the same overlap under the vestibule floor, which is the overlap the block's other two
+# stairwells already have.
 
 # (centre along the run, width, room plate, depth, floor bias). The repeated plates and
 # the shifted floors/landings are architecture; routes do not secretly teleport.
@@ -101,6 +145,15 @@ SLIT_WIDTH = 1.98
 # LocationNavigation samples box undersides on a 0.25 m grid. Follow the thin
 # colliders in build_outdoor_locations._ramp/_tread; thick slabs disconnect slopes.
 WALK_SURFACE = 0.10
+# How far `flight()`'s slope stands above the level it is placed at, measured at the top
+# edge of its run. See the NORTH_STAIR_TOP_LIP note above.
+_NORTH_FLIGHT_PITCH = math.atan2(RISE, NORTH_STAIR_RUN)
+_NORTH_FLIGHT_LEN = math.hypot(NORTH_STAIR_RUN, RISE)
+NORTH_STAIR_TOP_LIP = (
+    RISE / 2
+    - WALK_SURFACE / 2 * math.cos(_NORTH_FLIGHT_PITCH)
+    + (_NORTH_FLIGHT_LEN / 2 + 0.06) * math.sin(_NORTH_FLIGHT_PITCH)
+)
 
 EXTERNAL = {
     **{name: f"{STAGE}/materials/{name}.tres" for name in (
@@ -741,6 +794,77 @@ def landing_support(b, parent, name, x, z, landing_y, width):
     # A solid-looking pier below the section, outside any walkable volume.
     top = landing_y-0.24
     b.box(name, parent, (x, (GROUND_Y+top)/2, z), (width, top-GROUND_Y, width), "chalk_rose", shadow=True)
+
+
+def north_stair_chamber(b, lower, stairs):
+    """Round 41: the way down to the north door, and the room it lands in.
+
+    The 02 walkway used to carry the north door itself, in its outside glazing; the front
+    yard draws that same assembly standing on the dirt, so the door read as a ground-floor
+    door from outside and put the player a storey up. The owner's fix, in the owner's
+    words: the walkway's north end gets a stair channel down to the first floor, and the
+    door to the outside stands at the bottom of it.
+
+    The channel runs beside the north end rather than through it: the walkway's north wall
+    already opens at x -1.4..1.4 onto `NorthFlight`, the stair to 03. The new flight
+    instead leaves through a door cut at x 2.6..5.4 in the same wall (`NorthPier1`, solid
+    masonry) and drops north to yard grade, where a vestibule walled on three sides holds
+    the two-leaf north door. Nothing behind that wall existed at 01 before, so the flight
+    and its vestibule add the room the door always implied instead of cutting into one.
+
+    The flight is a stairwell (`guard="wall"`), like the block's other two, so its sides
+    take the camera the way the rest of the masonry does.
+    """
+    x0, x1 = NORTH_CHANNEL_X
+    head, foot, far = NORTH_STAIR_HEAD_Z, NORTH_STAIR_FOOT_Z, NORTH_VESTIBULE_FAR_Z
+    width = x1 - x0
+    centre = (x0 + x1) / 2
+    # The door leaves the walkway through the wall at NORTH_STAIR_DOOR_X; a short landing
+    # carries the walker from the wall's outer face to the head of the flight, so the
+    # opening in the wall and the top of the stair are not the same plane. It starts at
+    # the wall's north face (`LowerFloor/Turn` already floors everything south of it).
+    landing = (MAIN_Z[0] - NORTH_STAIR_LANDING, MAIN_Z[0])
+    slab(b, stairs, "NorthStairHead", (x0, x1), landing, 0, "upper_concrete")
+    # The flight itself: `flight()` starts at its low end at `origin` and climbs towards
+    # its own -Z, so yaw 180 makes that -Z point south (+Z world) at the landing's north
+    # edge. Its slope runs WALK_SURFACE/2 past each end, so the origin is dropped by that
+    # much and the top edge lands on the landing floor instead of standing proud of it.
+    flight(b, stairs, "NorthDownFlight",
+           (centre, -NORTH_STAIR_TOP_LIP, foot),
+           180, NORTH_STAIR_RUN, RISE, width, NORTH_STAIR_STEPS, "landing_stone",
+           panel="cement", cap="cement_dark", tread="cement", guard="wall", wall_height=WALL_HEIGHT)
+    # The vestibule: yard-grade floor, side walls and a north wall with the door's clear
+    # span cut out of it.
+    chamber_x = (x0 - 0.6, x1 + 0.6)
+    # The floor runs a little past the flight's foot so the two meet under it rather than
+    # leaving a sliver of void at the bottom step.
+    slab(b, stairs, "NorthDoorVestibule", chamber_x, (far, foot + 0.4), NORTH_DOOR_FLOOR_Y,
+         "upper_concrete")
+    door_half = 1.5
+    returns = ((chamber_x[0], centre - door_half), (centre + door_half, chamber_x[1]))
+    for side, (lo, hi) in enumerate(returns):
+        if hi - lo < 0.02:
+            continue
+        wall = b.shell(f"NorthWallReturn{side}", stairs, ((lo + hi) / 2, NORTH_DOOR_FLOOR_Y, far),
+                       groups=("camera_occluder",))
+        b.shape("Solid", wall, (0, WALL_HEIGHT / 2, 0), (hi - lo, WALL_HEIGHT, 0.22))
+        b.box("Dado", wall, (0, 0.53, 0), (hi - lo, 1.06, 0.22), "office_sage")
+        b.box("Plaster", wall, (0, (1.06 + WALL_HEIGHT - 0.19) / 2, 0),
+              (hi - lo, WALL_HEIGHT - 0.19 - 1.06, 0.22), "walk_plaster", shadow=True)
+        b.box("Frieze", wall, (0, WALL_HEIGHT - 0.095, 0), (hi - lo, 0.19, 0.24), "arch_chalk")
+    for side, x in enumerate(chamber_x):
+        wall = b.shell(f"SideWall{side}", stairs, (x, NORTH_DOOR_FLOOR_Y, (far + foot) / 2),
+                       rot=(0, 90, 0), groups=("camera_occluder",))
+        b.shape("Solid", wall, (0, WALL_HEIGHT / 2, 0), (foot - far, WALL_HEIGHT, 0.22))
+        b.box("Dado", wall, (0, 0.53, 0), (foot - far, 1.06, 0.22), "office_sage")
+        b.box("Plaster", wall, (0, (1.06 + WALL_HEIGHT - 0.19) / 2, 0),
+              (foot - far, WALL_HEIGHT - 0.19 - 1.06, 0.22), "walk_plaster", shadow=True)
+        b.box("Frieze", wall, (0, WALL_HEIGHT - 0.095, 0), (foot - far, 0.19, 0.24), "arch_chalk")
+    # The door in the vestibule's north wall. Its local -z is the outside face; yaw 0 keeps
+    # the outside facing north, the way the front yard draws the same assembly.
+    b.instance("BlockNorthDoor", stairs, "north_door",
+               (centre, NORTH_DOOR_FLOOR_Y, far + 0.13), rot=(0, 0, 0))
+    lamp(b, "NorthStairLamp", stairs, (centre, NORTH_DOOR_FLOOR_Y + 2.86, far + 2.4), 0.42)
 
 
 def rear_stair_and_ground_wing(b):
@@ -1616,18 +1740,28 @@ def teaching_block():
     slab(b, u, "Main", UPPER_X, UPPER_Z, RISE, "upper", through_z=UPPER_JOIN_Z)
     slab(b, u, "Turn", (-9.75, UPPER_END), UPPER_TURN, RISE, "upper_turn", rotate=True)
     classroom_run(b, l, True, -2.2, 0, MAIN_Z, LOWER_WEST, (west_gap, REAR_JUNCTION_Z), biology=True)
+    # Round 41: the north run carries two gaps now - the existing stair mouth at
+    # x -1.4..1.4 (NorthFlight, to 03) and the new door the north-down flight leaves
+    # through at x 2.6..5.4 (to 01, at the far end of the north vestibule).
     classroom_run(b, l, False, -30, 0, (-2.2, EAST_END), LOWER_NORTH,
-                  (north_gap, threshold_gap(COMPUTER)))
+                  (north_gap, NORTH_STAIR_DOOR_X, threshold_gap(COMPUTER)))
     classroom_run(b, u, True, -14.25, RISE, UPPER_Z, UPPER_WEST)
     classroom_run(b, u, False, -45, RISE, (-14.25, UPPER_END), UPPER_NORTH,
                   ((OFFICE_X-ROOM_PORTAL_WIDTH/2, OFFICE_X+ROOM_PORTAL_WIDTH/2), threshold_gap(PRINCIPAL)))
-    glass_run(b, l, "EastGlazing", True, 2.1, 0, -25.5, 6.95, (NORTH_DOOR_BAY,),
+    # Round 41: the carved first bay is glazed again. The door that used to sit in it
+    # stood on the 02 walkway while the front yard drew it on the dirt; the door is now at
+    # the foot of the north stair channel on the 01 floor (see the constants above), so
+    # this run is a plain glazing run with no hole in it, and the walkway's outside wall
+    # is whole. `threshold_gap(VACANT, True)` still boards the vacant-office bay.
+    glass_run(b, l, "EastGlazing", True, 2.1, 0, -25.5, 6.95,
               insert=threshold_gap(VACANT, True))
-    # Round 27, phase 3: the north door in the carved first bay, facing the dirt the way
-    # the glazing does; the front yard keeps the same assembly facing north at the block's
-    # north-east corner (build_outdoor_locations.build_front_yard).
-    b.instance("BlockNorthDoor", l, "north_door", (2.1, 0, NORTH_DOOR_Z), rot=(0, -90, 0))
     glass_run(b, l, "SouthGlazing", False, TURN_Z[1], 0, MAIN_X[1], EAST_END-.11, (yard_gap,))
+    # Round 41: the north stair channel and the 01 vestibule behind the north door.
+    # The walkway's north end opens at the slab's own edge (z -30) into a flight that
+    # runs north and drops a full storey; the door stands on the yard-grade floor at the
+    # foot of it, in a chamber walled on three sides and lit by one lamp. Nothing walks
+    # through the door - it is the exit, like every other one in this room.
+    north_stair_chamber(b, l, s)
     wing_end(b, WASH_02, TURN_Z)
     wing_end(b, WASH_03, UPPER_TURN)
     for side, x in zip(("West", "East"), MAIN_X):
