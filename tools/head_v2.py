@@ -62,6 +62,12 @@ import glb_numpy as glb
 ROOT = Path(__file__).resolve().parents[1]
 V1 = ROOT / 'art/character_models/sculpt/lead_v1_head.glb'
 RUNTIME = ROOT / 'assets/models/protagonist/Protagonist_Character.glb'
+# The retired V2 runtime, archived verbatim (base fb5bc709, SHA-256
+# 19bb85b92ee1b8f594ee588cb34cdb8356f1cc613db9dc3a64996051a3e8d68e) as this builder's base
+# and byte pin. The shipped protagonist is now the textured replacement from
+# tools/prepare_protagonist.py, so build()/check() work against the archive and
+# never touch RUNTIME (whose embedded images this editor cannot rewrite).
+ARCHIVE = ROOT / 'art/character_models/sculpt/protagonist_v2_archive.glb'
 BUILD = ROOT / 'build/head_v2'
 HEAD_MESH = 6
 HAIR_MESH = 4
@@ -1688,7 +1694,7 @@ def build() -> dict:
     }
     replacements.update(face_parts)
     replacements.update(wardrobe(document, binary))
-    built = glb_edit.replace_primitives(open(RUNTIME, 'rb').read(), replacements)
+    built = glb_edit.replace_primitives(open(ARCHIVE, 'rb').read(), replacements)
     BUILD.mkdir(parents=True, exist_ok=True)
     (BUILD / 'Protagonist_Character.glb').write_bytes(built)
     return {
@@ -1704,8 +1710,8 @@ def build() -> dict:
 
 def extract() -> None:
     """Copy the exact V1 skin/hair primitives into the art source, never the reverse."""
-    document, binary = glb.load(RUNTIME)
-    data = open(RUNTIME, 'rb').read()
+    document, binary = glb.load(ARCHIVE)
+    data = open(ARCHIVE, 'rb').read()
     # Keep the whole document; the build reads only the two primitives. The source
     # is a verbatim copy so the SHA can be recorded in the README.
     V1.parent.mkdir(parents=True, exist_ok=True)
@@ -1753,7 +1759,7 @@ def contract() -> dict:
     hair_bounds = (hair_arrays['POSITION'].min(axis=0), hair_arrays['POSITION'].max(axis=0))
     return {
         'v1_sha256': hashlib.sha256(V1.read_bytes()).hexdigest(),
-        'runtime_bytes': RUNTIME.stat().st_size,
+        'runtime_bytes': (BUILD / 'Protagonist_Character.glb').stat().st_size,
         'head_vertices': int(len(positions)),
         'head_triangles': int(len(triangles)),
         'head_targets': len(head['targets']),
@@ -1775,15 +1781,21 @@ def contract() -> dict:
 
 
 def check() -> dict:
-    """The V2 contract, asserted. Also proves the committed GLB is this build's output."""
+    """The V2 contract, asserted. Also proves the archived base is this build's output.
+
+    The shipped runtime protagonist is the textured replacement built by
+    tools/prepare_protagonist.py; the archive under art/ is the retired V2 runtime
+    this builder still pins, byte for byte.
+    """
     source = hashlib.sha256(V1.read_bytes()).hexdigest()
     if source != V1_SHA:
         raise SystemExit(f'{V1} is not the recorded V1 source: {source} != {V1_SHA}')
     report = build()
-    current = RUNTIME.read_bytes()
+    current = ARCHIVE.read_bytes()
     built = (BUILD / 'Protagonist_Character.glb').read_bytes()
     if current != built:
-        raise SystemExit('runtime GLB differs from the build; run: python3 tools/head_v2.py install')
+        raise SystemExit('archived base differs from the build; the archive is immutable - '
+                         'restore it from the pre-replacement commit instead')
     measured = contract()
     expectations = {
         'head_has_uv': True,
@@ -1811,7 +1823,7 @@ def check() -> dict:
     if failed:
         raise SystemExit('V2 contract failed:\n  ' + '\n  '.join(failed))
     print(json.dumps(measured, indent=2))
-    print('runtime GLB matches the build, and meets the V2 contract')
+    print('archived base matches the build, and meets the V2 contract')
     return measured
 
 
@@ -1828,8 +1840,11 @@ def main() -> None:
     report = build()
     print(json.dumps(report, indent=2, default=str))
     if args.command == 'install':
-        RUNTIME.write_bytes((BUILD / 'Protagonist_Character.glb').read_bytes())
-        print('installed', RUNTIME)
+        raise SystemExit(
+            'install is retired: the shipped protagonist is the textured model from '
+            'tools/prepare_protagonist.py. This builder now maintains only the archived '
+            'V2 build under art/character_models/sculpt/; restore the runtime GLB from '
+            'git history if the V2 protagonist is ever wanted back.')
 
 
 if __name__ == '__main__':

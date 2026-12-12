@@ -79,7 +79,9 @@ is on in the first two rigs). `resolve_rig()` therefore assigns each pair by res
 not by name: whichever of the two resolved bones is at −X is `.L`. On the new rig all seven
 pairs swap (`shoulder`, `upper_arm`, `fore_arm`, `hand`, `thigh`, `shin`, `foot`) and the
 bind report lists them under `mirrored`. New Q uses the same anatomical convention and
-also swaps all seven pairs; the former protagonist keeps its original sides.
+also swaps all seven pairs; the former protagonist keeps its original sides. The 2026-12
+textured replacement keeps these names and sides, but its fitted rig is axis-aligned
+(bind report: twisted up to 0.0°), so its keys are the plain rest-relative offsets.
 
 Applying the frame changes what the first two rigs' arms do, by up to 0.16 m at the hand
 (the arm swing is now in the sagittal plane instead of 16–25° off it). Their legs, spine
@@ -170,12 +172,19 @@ but no clip keys a shoulder), `Hand_R`, the 30 finger joints (`Index/Middle/Ring
 Thumb_01–03_L/R`), both `Eye_*` and both `Toe_*`. `tests/protagonist_model_test.gd` holds
 the test to exactly this list.
 
-The GLB also embeds five clips (`Idle_Breathing` 2.5 s, `Protagonist_Idle_Breathing`
-4.04 s, `Slight_Posture_Shift` 3.75 s, `Subtle_Head_Movement` 3.0 s, `Protagonist_Face_Test`
-4.04 s; none loops). Every one of their tracks resolves, but they are **not played**: the
-imported `AnimationPlayer` has no autoplay and the wrapper drives the model with its own
-`BoundAnimationPlayer`, so the two never fight over a bone. Using them (the breathing as
-the idle, the face test's 9 blend shapes for expressions) is a later decision.
+Since the 2026-12 replacement (`tools/prepare_protagonist.py`) the GLB embeds **no clips
+and no blend shapes**: the source mesh arrives static and unrigged, and the preparation
+fits this same 60-bone hierarchy to its measured landmarks (arms hanging close to the
+body, not the old A-pose), welds the source's thousands of disconnected shells by
+merge-by-distance, decimates it, and transfers weights by anatomical fields (torso /
+arm / leg chains blended by shoulder-plane and pelvis membership functions, smoothed
+along the mesh; bone-heat weighting fails on the generated shells, and plain
+nearest-segment distance reaches through the body and tore the jacket back open at
+the ladder grip). Fingers ride
+the Hand bone rigidly — the finger joints carry no skin weight — and there is no blink or
+resting-expression channel. The retired PR #118 model's five embedded clips were never
+played either; the wrapper has always driven the model with its own
+`BoundAnimationPlayer`, so nothing about clip ownership changes.
 
 Every clip keys every bone that any clip animates. Bones a clip does not author are held at
 rest, so a cross-fade always has a full pose to fade to and no bone is left where the
@@ -218,7 +227,11 @@ check less wrist travel without a stride or cadence change. See
 
 ## Runtime wiring
 
-- `assets/models/protagonist/Protagonist_Character.glb` (the player) remains unchanged.
+- `assets/models/protagonist/Protagonist_Character.glb` (the player) is the owner's
+  textured replacement, prepared by `tools/prepare_protagonist.py` (Blender rig fitting
+  in `tools/protagonist_rig_blender.py`): one textured mesh on this same 60-bone rig, no
+  painted `Look` applier in its wrapper, and no embedded clips or morphs. The wrapper
+  keeps its motion profile and prologue actions.
   `assets/models/protagonist/protagonist.glb` (the classroom student) retains its 16-bone
   rigid-part skeleton. Q alone uses the separately approved 60-joint `new-Q.glb`, built
   reproducibly from `art/character_models/q/new-Q_source.glb` by `tools/prepare_q.py`.
@@ -428,7 +441,8 @@ for the licence history and the distinction between removal and clearance.
   marker and the protagonist owns visual height; the other seated student, which never
   stands, gets its height from its wrapper (`Model` at y = −0.347).
 - The new protagonist's fingers, eyes, toes, clavicles and two of its four spine bones never
-  move, and its five embedded clips and 9 blend shapes are unused (see above).
+  move; it embeds no clips and has no blend shapes (see above), so there is no blink or
+  resting expression, and its fingers ride the Hand bone rigidly.
 - N walks with the procedural walk (its file has none) and its idle is the owner's; the two
   were not made for each other, so the change between them is a 0.18 s cross-fade and nothing
   more. N's facial blend shapes are not shipped. The A1 reply is posture and gesture,
