@@ -15,7 +15,6 @@ const ENTRANCE := ^"TeachingBlock/GroundFloor/GlassEntrance"
 const DIRECTORY := &"corridor_folded_directory"
 const BIOLOGY_BAY := ^"TeachingBlock/LowerFloor/LowerWest1"
 const UPPER := ^"TeachingBlock/UpperFloor"
-const LANDING := Vector3(2.2, 1.8, -35.75)
 const FIRST_BEND := Vector3(0, 0, -27.75)
 const SECOND_BEND := Vector3(-12, 3.6, -42.75)
 const UPPER_EAST := Vector3(11.2, 3.6, -42.75)
@@ -124,8 +123,10 @@ func _run() -> void:
 			await _check_peek(upper_peek, true)
 		await _walk(SECOND_BEND, "upper bend")
 		await _walk(UPPER_EAST, "upper east wing")
-		await _walk(LANDING, "dogleg half landing")
-		await _walk(FIRST_BEND, "02 via far stair")
+		# The dogleg down the block's north end is gone: 03 keeps `WestFlight` alone, so the
+		# way back to 02 is the way up - across the upper gallery to the west stair. The old
+		# route stepped onto a half landing that stood where the down flight is now.
+		await _walk(FIRST_BEND, "02 via west stair")
 
 	Harness.stage = "yard fire stair and two-way exit"
 	var approach := corridor.get_spawn(&"FromSchoolyard")
