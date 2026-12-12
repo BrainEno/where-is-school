@@ -387,9 +387,10 @@ Q = {
         "friendly": {"Brow_Raise": 0.08, "Jaw_Open": 0.05, "Mouth_Close": 0.03},
     },
     # The shipped form is the extracted q_new.gltf (scenes/environment/characters/q.tscn),
-    # whose head morphs import as Blink_L/Blink_R - the GLB's Eye_Blink_* names never
-    # landed on a mesh, so Q's blink silently wrote nothing until this was aligned.
-    "blink_shapes": ["Blink_L", "Blink_R"],
+    # whose head morphs import as Eye_Blink_L/Eye_Blink_R on new-Q.glb. The painted look
+    # must name those same shapes so CharacterLookApplier._set_blink() finds them and writes
+    # the blink weight; otherwise Q's blink is invisible (compare-q ms_blink 0%).
+    "blink_shapes": ["Eye_Blink_L", "Eye_Blink_R"],
     "blink_interval": (2.5, 5.0),
     "blink_duration": 0.16,
 }
