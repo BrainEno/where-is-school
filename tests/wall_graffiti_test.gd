@@ -324,5 +324,24 @@ func _lane_mesh_report(nav: LocationNavigation) -> String:
 					var w2: Vector3 = xform * verts[j]
 					y0 = minf(y0, w2.y); y1 = maxf(y1, w2.y)
 				first = "poly y %.4f..%.4f x %.2f..%.2f z %.2f..%.2f" % [y0, y1, x0, x1, z0, z1]
-	return "probe: %d verts, %d near (y %.4f..%.4f), %d polys cover, first %s" \
-		% [verts.size(), near, lo, hi, hits, first]
+	var start_y := -99.0
+	var spawn := _player.global_position
+	for i in mesh.get_polygon_count():
+		var idx: PackedInt32Array = mesh.get_polygon(i)
+		var x0 := 1e9
+		var x1 := -1e9
+		var z0 := 1e9
+		var z1 := -1e9
+		var py0 := 1e9
+		var py1 := -1e9
+		for j in idx:
+			var w: Vector3 = xform * verts[j]
+			x0 = minf(x0, w.x); x1 = maxf(x1, w.x)
+			z0 = minf(z0, w.z); z1 = maxf(z1, w.z)
+			py0 = minf(py0, w.y); py1 = maxf(py1, w.y)
+		if spawn.x >= x0 - 0.01 and spawn.x <= x1 + 0.01 \
+				and spawn.z >= z0 - 0.01 and spawn.z <= z1 + 0.01:
+			start_y = py0
+			break
+	return "probe: %d verts, lane %d near (y %.4f..%.4f) %d polys, first %s, spawn y %.4f" \
+		% [verts.size(), near, lo, hi, hits, first, start_y]
