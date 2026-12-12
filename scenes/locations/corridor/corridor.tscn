@@ -275,7 +275,7 @@ destination_scene = "res://scenes/locations/front_yard/front_yard.tscn"
 destination_spawn = &"FromCorridor"
 destination_id = &"front_yard"
 [node name="BlockNorthToYard" parent="Interactables" instance=ExtResource("12_location_exit")]
-position = Vector3(4, -2.5, -39.0)
+position = Vector3(0, -2.5, -38.47)
 interact_id = &"block_north_to_yard"
 outline_paths = PackedStringArray("../../TeachingBlock/Stairs/BlockNorthDoor/Left/LeafMeet", "../../TeachingBlock/Stairs/BlockNorthDoor/Left/LeafHinge", "../../TeachingBlock/Stairs/BlockNorthDoor/Left/LeafTop", "../../TeachingBlock/Stairs/BlockNorthDoor/Left/LeafKick", "../../TeachingBlock/Stairs/BlockNorthDoor/Right/LeafMeet", "../../TeachingBlock/Stairs/BlockNorthDoor/Right/LeafHinge", "../../TeachingBlock/Stairs/BlockNorthDoor/Right/LeafTop", "../../TeachingBlock/Stairs/BlockNorthDoor/Right/LeafKick")
 support_paths = PackedStringArray("../../TeachingBlock/Stairs/BlockNorthDoor/Left", "../../TeachingBlock/Stairs/BlockNorthDoor/Right", "../../TeachingBlock/Stairs/BlockNorthDoor/Header")
@@ -580,7 +580,7 @@ rotation_degrees = Vector3(0, -90, 0)
 position = Vector3(0, 0, 5.4)
 
 [node name="FromBlockNorth" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
-position = Vector3(4, -3.4, -39.1)
+position = Vector3(0, -3.4, -38.0)
 rotation_degrees = Vector3(0, 180, 0)
 metadata/entry_facing = true
 metadata/entry_walk = 1.3
