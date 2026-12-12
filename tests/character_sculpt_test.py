@@ -12,6 +12,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import character_sculpt as sculpt
+import q_garment
 from glb_io import accessor, decode, encode
 
 # Guard the collar and wardrobe even on material-batched detail surfaces.
@@ -135,6 +136,11 @@ class HeadSculpts(unittest.TestCase):
                                 for role, path in SCULPTED.items()}
         cls.outputs = {role:(ROOT/path).read_bytes() for role,path in SCULPTED.items()}
         cls.outputs.update({role: path.read_bytes() for role, path in V1_EXPORTED.items()})
+        # The Q runtime now carries the garment fix layer on top of the sculpt
+        # layer (issue #521): the sculpt chain's output for 'q' is the garment
+        # layer's input, and the committed runtime is the chained result.
+        cls.runtimes = {role: cls.outputs[role] for role in SCULPTED}
+        cls.outputs['q'] = sculpt.apply(cls.bases['q'], 'q')
         cls.layers = sculpt.read_layers()
 
     def test_reproducible_and_original_player_export_is_archived(self):
@@ -143,6 +149,10 @@ class HeadSculpts(unittest.TestCase):
             with self.subTest(role=role):
                 self.assertEqual(sculpt.apply(before,role),self.outputs[role])
                 self.assertNotEqual(before,self.outputs[role])
+        # The full Q chain: sculpt layer, then the garment fix layer, lands on
+        # the committed runtime byte-for-byte.
+        self.assertEqual(q_garment.apply(self.outputs['q']), self.runtimes['q'])
+        self.assertNotEqual(self.outputs['q'], self.runtimes['q'])
 
     def test_stale_geometry_cannot_receive_the_baked_layer(self):
         doc,data = decode(self.bases['q'])
