@@ -7,9 +7,9 @@ extends SceneTree
 ## What it proves, in the engine and measured off the skeletons:
 ##
 ##   1. the new model imports with one Skeleton3D at `Protagonist_Armature/Skeleton3D`, its 60
-##      bones in their hierarchy, and all nine meshes skinned to that skeleton;
-##   2. its five embedded clips import, every track resolves, none autoplays, and the game's
-##      own clips play on a separate player (the embedded ones are left alone);
+##      bones in their hierarchy, and its single textured mesh skinned to that skeleton;
+##   2. it embeds no clips at all (the preparation strips them; the runtime manifest records
+##      zero), and the game's own clips play on a separate player;
 ##   3. the semantic bone mapping is complete and exact: every canonical bone resolves, the
 ##      sides are positional (`upper_arm.L` → `UpperArm_R`, see `CharacterAnimation`), and
 ##      the joints that animate are exactly the fifteen listed below — the other 45 (root, IK
@@ -37,7 +37,7 @@ const CLASSROOM := "res://scenes/locations/classroom/classroom.tscn"
 
 const SKELETON_PATH := "Protagonist_Armature/Skeleton3D"
 const BONE_COUNT := 60
-const MESH_COUNT := 9
+const MESH_COUNT := 1
 ## The parent of every bone that is not a finger joint. Fingers are checked by pattern.
 const HIERARCHY := {
 	"Root": "",
@@ -72,15 +72,6 @@ const HIERARCHY := {
 	"Toe_R": "Foot_R",
 }
 const FINGERS := ["Index", "Middle", "Ring", "Little", "Thumb"]
-
-## Name → length in seconds, as Godot imports them (none loops).
-const EMBEDDED_CLIPS := {
-	"Idle_Breathing": 2.5,
-	"Protagonist_Idle_Breathing": 4.0417,
-	"Slight_Posture_Shift": 3.75,
-	"Subtle_Head_Movement": 3.0,
-	"Protagonist_Face_Test": 4.0417,
-}
 
 ## Canonical → bone on the new rig. `.L` is the skeleton's −X side; this rig names its limbs
 ## anatomically, with `*_L` at +X, so every pair is crossed.
@@ -289,67 +280,19 @@ func _check_skinning(model: Node3D, skeleton: Skeleton3D) -> void:
 
 
 func _check_embedded_clips(model: Node3D) -> void:
-	var player := model.get_node_or_null(^"AnimationPlayer") as AnimationPlayer
-	if player == null:
-		_failures.append("The new model's embedded AnimationPlayer did not import.")
-		return
-	if not player.autoplay.is_empty() or player.is_playing():
-		_failures.append(
-			(
-				"The embedded AnimationPlayer autoplays '%s'; the game drives the model."
-				% player.autoplay
-			)
-		)
-	var names := player.get_animation_list()
-	if names.size() != EMBEDDED_CLIPS.size():
-		_failures.append("The new model embeds %d clips: %s." % [names.size(), str(names)])
-	var anim_root := player.get_node_or_null(player.root_node)
-	for clip_name: String in EMBEDDED_CLIPS:
-		if not player.has_animation(clip_name):
-			_failures.append("The embedded clip '%s' is missing." % clip_name)
-			continue
-		var animation := player.get_animation(clip_name)
-		if absf(animation.length - float(EMBEDDED_CLIPS[clip_name])) > 0.01:
+	# The textured replacement carries no embedded motion: tools/prepare_protagonist.py
+	# strips animations at export, and the runtime manifest records zero. An embedded
+	# clip appearing here means someone changed where animation comes from without
+	# saying so (the game's clips are built in CharacterAnimation) - fail on any.
+	for node in model.find_children("*", "AnimationPlayer", true, false):
+		var player := node as AnimationPlayer
+		var names := player.get_animation_list()
+		if not names.is_empty():
 			_failures.append(
-				(
-					"'%s' is %.4f s, recorded %.4f s."
-					% [clip_name, animation.length, EMBEDDED_CLIPS[clip_name]]
-				)
+				"The new model embeds %d clip(s) %s; the preparation ships none."
+				% [names.size(), str(names)]
 			)
-		if animation.loop_mode != Animation.LOOP_NONE:
-			_failures.append("'%s' imports looping (%d)." % [clip_name, animation.loop_mode])
-		var unresolved := _unresolved_tracks(anim_root, animation)
-		if not unresolved.is_empty():
-			_failures.append(
-				"'%s' has tracks that resolve to nothing: %s" % [clip_name, str(unresolved)]
-			)
-		_notes.append(
-			(
-				"embedded '%s': %.3f s, %d track(s)"
-				% [clip_name, animation.length, animation.get_track_count()]
-			)
-		)
-
-
-func _unresolved_tracks(anim_root: Node, animation: Animation) -> Array[String]:
-	var unresolved: Array[String] = []
-	for track in animation.get_track_count():
-		var path := animation.track_get_path(track)
-		var target: Node = null
-		if anim_root != null:
-			target = anim_root.get_node_or_null(NodePath(String(path).get_slice(":", 0)))
-		var sub := String(path.get_concatenated_subnames())
-		if target == null:
-			unresolved.append(String(path))
-		elif target is Skeleton3D and (target as Skeleton3D).find_bone(sub) < 0:
-			unresolved.append(String(path))
-		elif (
-			target is MeshInstance3D
-			and animation.track_get_type(track) == Animation.TYPE_BLEND_SHAPE
-		):
-			if (target as MeshInstance3D).find_blend_shape_by_name(StringName(sub)) < 0:
-				unresolved.append(String(path))
-	return unresolved
+	_notes.append("embedded clips: none (preparation strips them)")
 
 
 # --- 3, 4: the mapping and the tracks ----------------------------------------
@@ -691,37 +634,45 @@ func _check_player_scene() -> void:
 		var embedded := wrapper.get_node_or_null(^"Model/AnimationPlayer") as AnimationPlayer
 		if embedded != null and embedded.is_playing():
 			_failures.append("The model's own embedded clips are playing under the game's clips.")
-		_check_painted_skinning(wrapper)
+		_check_textured_skinning(wrapper)
 	player.queue_free()
 	await process_frame
 
 
-## The painted look swaps materials and, for most meshes, the mesh itself (the same geometry
-## with rest-pose paint coordinates). Every mesh has to stay skinned to the same 60-bone
-## skeleton through that, and the head has to keep the blend shapes the face is made of.
-func _check_painted_skinning(wrapper: CharacterVisualAnimation) -> void:
-	var applier := wrapper.get_node_or_null(^"Look") as CharacterLookApplier
-	if applier == null:
-		_failures.append("The player's protagonist has no Look applier.")
-		return
+## The textured replacement carries no painted Look: the wrapper has no applier, the one
+## mesh is drawn with the GLB's own textured material, stays skinned to the same 60-bone
+## skeleton, and carries no blend shapes (the source mesh has none; the face moves with
+## the Head bone, and there is no blink or resting-expression channel).
+func _check_textured_skinning(wrapper: CharacterVisualAnimation) -> void:
+	if wrapper.get_node_or_null(^"Look") != null:
+		_failures.append("The player's protagonist carries a Look applier; the textured model has no painted look.")
 	var skeleton := wrapper.get_skeleton()
-	var swapped := 0
+	var drawn := 0
 	for node in wrapper.get_node(^"Model").find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.skin == null or mesh_instance.get_node_or_null(mesh_instance.skeleton) != skeleton:
-			_failures.append("The painted protagonist's %s is no longer skinned to the skeleton." % mesh_instance.name)
-		if mesh_instance.mesh != null and mesh_instance.mesh.resource_name != "" and mesh_instance.mesh.resource_path.is_empty():
-			swapped += 1
-		if String(mesh_instance.name) == "Protagonist_Head":
-			var shapes: int = 0
-			if mesh_instance.mesh != null:
-				shapes = mesh_instance.mesh.get_blend_shape_count()
-			if shapes != 9:
-				_failures.append("The painted protagonist's head has %d blend shapes, the model 9." % shapes)
-	_notes.append(
-		"painted protagonist: %s; %d mesh instance(s) drawn from a runtime mesh"
-		% [str(applier.get_report().get("rebuilt_meshes", [])), swapped]
-	)
+			_failures.append("The textured protagonist's %s is no longer skinned to the skeleton." % mesh_instance.name)
+			continue
+		if mesh_instance.skin.get_bind_count() != BONE_COUNT:
+			_failures.append(
+				"The textured protagonist's %s binds %d joints, not %d."
+				% [mesh_instance.name, mesh_instance.skin.get_bind_count(), BONE_COUNT]
+			)
+		if mesh_instance.mesh != null:
+			drawn += 1
+			if mesh_instance.mesh.get_blend_shape_count() != 0:
+				_failures.append(
+					"The textured protagonist's %s has %d blend shapes; the source mesh has none."
+					% [mesh_instance.name, mesh_instance.mesh.get_blend_shape_count()]
+				)
+			for index in mesh_instance.mesh.get_surface_count():
+				var material := mesh_instance.get_active_material(index) as StandardMaterial3D
+				if material == null or material.albedo_texture == null or material.normal_texture == null:
+					_failures.append(
+						"The textured protagonist's %s surface %d is not the GLB's textured material."
+						% [mesh_instance.name, index]
+					)
+	_notes.append("textured protagonist: %d mesh instance(s) drawn skinned, no Look applier" % drawn)
 
 
 func _check_classroom_student() -> void:

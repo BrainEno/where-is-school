@@ -656,6 +656,25 @@ func _check_in_game_look(label: String, animator: CharacterVisualAnimation) -> v
 	elif not (report.get("profile_ignored", []) as Array).is_empty():
 		_failures.append("The in-game %s's profile names bones it cannot move: %s" % [label, str(report["profile_ignored"])])
 	var applier := animator.get_node_or_null(^"Look") as CharacterLookApplier
+	if label == "protagonist" and applier == null:
+		# The textured replacement model ships no painted look and no face morphs: the
+		# wrapper deliberately has no Look applier, and the GLB's textured material is
+		# drawn as-is (tools/prepare_protagonist.py). Assert that shape, not painted.
+		var skeleton := animator.get_skeleton()
+		var textured := false
+		if skeleton != null:
+			for node in animator.get_node(^"Model").find_children("*", "MeshInstance3D", true, false):
+				var mesh_instance := node as MeshInstance3D
+				if mesh_instance.mesh == null:
+					continue
+				for index in mesh_instance.mesh.get_surface_count():
+					var material := mesh_instance.get_active_material(index) as StandardMaterial3D
+					textured = textured or (material != null and material.albedo_texture != null
+						and material.normal_texture != null)
+		if not textured:
+			_failures.append("The in-game protagonist has no Look applier and is not drawn with its textured GLB material.")
+		_notes.append("%s look: textured original (no Look applier, no face morphs)" % label)
+		return
 	if applier == null:
 		_failures.append("The in-game %s has no Look applier." % label)
 		return

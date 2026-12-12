@@ -826,6 +826,32 @@ func _face_weight_strip(
 	if applier == null:
 		_failures.append("%s: %s has no CharacterLookApplier to hold a face channel." % [_group, _subject_label()])
 		return null
+	if applier.look == null:
+		# The textured protagonist has no face channel (no morphs): publish the resting
+		# close-up tiled where the weight strip would be, and say so in the log, instead
+		# of failing a frame that has no channel by construction.
+		_note("%s_%s: %s has no face channel (textured model); capturing the resting close-up instead of a weight strip"
+			% [_group, kind, _subject_label()])
+		await _solo(subject, SUN_SPOT, -90.0)
+		subject.set_process(false)
+		var applier_was_processing := applier.is_processing()
+		applier.set_process(false)
+		var head := _head_point(subject)
+		var centre := head + Vector3.UP * ((CLOSEUP_SKULL_TOP - CLOSEUP_CHIN) * 0.5)
+		await _frame_from(centre + _forward(subject) * _closeup_distance(), centre, CLOSEUP_FOV)
+		await _frames(3)
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		var panel := _fit(image, Rect2i(Vector2i(160, 0), Vector2i(1920 - 320, 1080)), Vector2i(480, 270))
+		var sheet := Image.create(480 * 3 + 16, 270, false, panel.get_format())
+		sheet.fill(Color(0.04, 0.04, 0.04))
+		for index in 3:
+			sheet.blit_rect(panel, Rect2i(Vector2i.ZERO, Vector2i(480, 270)), Vector2i(index * 488, 0))
+		subject.set_process(true)
+		applier.set_process(applier_was_processing)
+		_drop_camera()
+		sheet.save_png("%s/%s_%s__%s.png" % [SHOT_DIR, _group, kind, variant])
+		return sheet
 	if channel == &"state" and not (applier.look != null and (applier.look.face_states as Dictionary).has(String(state))):
 		_failures.append("%s: the %s look has no '%s' face state to photograph." % [_group, _subject_label(), state])
 		return null
@@ -1125,18 +1151,25 @@ func _frame_ms_run(variant: String) -> Image:
 	await _hold_frames(RUN_BEAT)
 	_release_gaze(subject)
 	await _hold_frames(RUN_BEAT)
-	# Beat 2: the expression change, through the single writer of face state.
-	if not applier.set_face_state(&"friendly", 0.35):
-		_failures.append("%s: the %s look has no 'friendly' state." % [_group, _subject_label()])
-		return null
-	await _hold_frames(RUN_BEAT)
-	var friendly := applier.get_face_state_weight()
-	if not applier.set_face_state(&"listening", 0.35):
-		_failures.append("%s: the %s look has no 'listening' state." % [_group, _subject_label()])
-		return null
-	await _hold_frames(RUN_BEAT * 2)
-	applier.clear_face_state(0.35)
-	await _hold_frames(RUN_BEAT)
+	# Beat 2: the expression change, through the single writer of face state. The
+	# textured protagonist has no face states (no morphs); the beat is skipped, not
+	# failed - the gaze and camera beats above and below are the motion under test.
+	var friendly := 0.0
+	if applier == null or applier.look == null or not (applier.look.face_states as Dictionary).has("friendly"):
+		_note("%s: no face states on %s; expression beat skipped" % [_group, _subject_label()])
+		await _hold_frames(RUN_BEAT)
+	else:
+		if not applier.set_face_state(&"friendly", 0.35):
+			_failures.append("%s: the %s look has no 'friendly' state." % [_group, _subject_label()])
+			return null
+		await _hold_frames(RUN_BEAT)
+		friendly = applier.get_face_state_weight()
+		if not applier.set_face_state(&"listening", 0.35):
+			_failures.append("%s: the %s look has no 'listening' state." % [_group, _subject_label()])
+			return null
+		await _hold_frames(RUN_BEAT * 2)
+		applier.clear_face_state(0.35)
+		await _hold_frames(RUN_BEAT)
 	# Beat 3: the camera turns round the head, the same distance solve kept.
 	var turned := await _frame_from(centre + direction.rotated(Vector3.UP, deg_to_rad(-45.0)) * distance, centre, CLOSEUP_FOV)
 	var last: Image = turned["image"]
