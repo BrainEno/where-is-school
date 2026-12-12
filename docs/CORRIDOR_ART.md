@@ -365,14 +365,24 @@ face - and the distant rows line up south past the rail.
   north end, on the yard floor. Round 41 moved it there: it used to stand in the lower
   east glazing's first bay at 02 (`y = 0`), so from the yard it read as a ground-floor
   door while it put the player a storey up - a building-logic fault, not a decor one.
-  The east glazing is plain glass again and the walkway's north wall opens over
-  `x 2.6..5.4` onto `NorthStairHead`, a 1.1 m platform on 02. `NorthDownFlight`
-  (5.6 m run, 3.6 m rise, 15 treads, walled both sides) drops north from it to
-  `NorthDoorVestibule`, a 4.0 x 3.0 m room on yard grade; the door stands in its north
-  wall, in a 3.0 m opening, and opens onto the dirt toward the gym. A click lands the
-  player in the vestibule and walks them out onto the dirt
-  (`front_yard/FromBlockNorth`); from the yard the door is the way back in
-  (`corridor/FromBlockNorth`), and the spawn faces the flight rather than the door.
+  The east glazing is plain glass again. The walkway's north wall opens over
+  `x -1.4..1.4` - the mouth it already had onto the middle of the north end - and
+  `NorthDownCentreFlight` (5.6 m run, 3.6 m rise, 15 treads, walled both sides) drops
+  north straight off the slab's edge at `z -30` to `NorthDoorVestibule`, a 4.0 x 3.0 m
+  room on yard grade; the door stands in its north wall, in a 3.0 m opening, and opens
+  onto the dirt toward the gym. A click lands the player in the vestibule and walks
+  them out onto the dirt (`front_yard/FromBlockNorth`); from the yard the door is the
+  way back in (`corridor/FromBlockNorth`), and the spawn faces the flight rather than
+  the door.
+
+  The first pass ran the flight beside the north end instead: through a door cut at
+  `x 2.6..5.4` onto a 1.1 m `NorthStairHead` platform, with `NorthFlight` - the old
+  stair to 03 - still filling the middle of the wall. Two problems followed. The
+  walkway slab ends at `x 2.2` and the platform started at `2.6`, so no floor joined
+  them and 01 was unreachable from the north end; and the only stair the player could
+  see at the north end was the one going *up*. The centre is the down flight now, its
+  head is the walkway edge itself (no set-back landing to split the opening), and 03
+  keeps `WestFlight` as its own stair.
   Outside the yard side is unchanged: the same assembly
   (`teaching_block_north_door.tscn`) in the block face at its north-east corner, with
   its fenced concrete pocket. `_check_north_door_stair` in `tests/corridor_art_test.gd`

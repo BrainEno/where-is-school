@@ -711,15 +711,21 @@ func _click_floor(destination: Vector3, label: String) -> bool:
 ## down from the walkway's north end. What only the engine can prove is that the two halves
 ## really are one route: the walkway reaches the head of the flight, the flight reaches the
 ## vestibule, and the vestibule's floor is the yard floor, not the walkway's.
+##
+## Round 41 second pass: the flight runs down the centre of the north end, through the
+## mouth the wall already opened onto the walkway, and its head is that walkway edge
+## itself - there is no `NorthStairHead` landing any more. The first pass put the flight
+## in a channel 0.4 m east of the slab with a set-back landing, so the walkway never
+## reached it. The assertions below therefore take the flight's own top as the head.
 func _check_north_door_stair(corridor: LocationRoot) -> void:
 	var school := corridor.get_node(SCHOOL) as Node3D
-	var head := school.get_node_or_null(^"Stairs/NorthStairHead") as Node3D
-	var flight := school.get_node_or_null(^"Stairs/NorthDownFlight") as Node3D
+	var flight := school.get_node_or_null(^"Stairs/NorthDownCentreFlight") as Node3D
 	var door := school.get_node_or_null(^"Stairs/BlockNorthDoor") as Node3D
 	var vestibule := school.get_node_or_null(^"Stairs/NorthDoorVestibule") as Node3D
-	if not _check.expect(head != null and flight != null and door != null and vestibule != null,
+	if not _check.expect(flight != null and door != null and vestibule != null,
 		"The north door lost its stair down to the yard floor."):
 		return
+	var head := flight
 	# The door has to stand on yard grade - that is the whole point of the change. YARD_Y is
 	# the yard the fire door opens onto, and 01 is built at that level.
 	var yard_y := -3.4
@@ -734,8 +740,11 @@ func _check_north_door_stair(corridor: LocationRoot) -> void:
 		"The vestibule is not north of the walkway's north end.")
 	# The flight joins the two: its head is on the walkway floor (0) and its foot is yard
 	# grade. A flight that spans anything else is a storey of nothing.
+	# The flight's origin is raised by the slope's own half-thickness and pitch
+	# (`NORTH_CENTRE_TOP_LIP`), so the head is the walkway floor to within that offset
+	# rather than exactly 0.
 	var head_y := head.global_position.y
-	_check.expect(absf(head_y) < 0.05, "The north stair's head is not on the 02 floor (%.2f)." % head_y)
+	_check.expect(absf(head_y) < 0.10, "The north stair's head is not on the 02 floor (%.2f)." % head_y)
 	# The flight's own origin is its foot, and its last tread is `RISE` above it; measure the
 	# span from the scene rather than trusting a constant in two places.
 	var treads := flight.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Tread"))
@@ -749,7 +758,10 @@ func _check_north_door_stair(corridor: LocationRoot) -> void:
 	# Walk it: the walkway must reach the head, and the head must reach the door. The
 	# teleport is onto the walkway's own floor, so it is the route - not the placement -
 	# that is under test; a couple of physics frames settle the body before the path runs.
-	_player.teleport(Transform3D(Basis(), Vector3(4, 0, -28.5)))
+	# The walkway slab is x -2.2..2.2: the first pass teleported to (4, 0, -28.5), which
+	# was over the east channel's own landing and is off the slab now that the flight runs
+	# down the middle. Stand on the walkway itself, a stride south of the flight's head.
+	_player.teleport(Transform3D(Basis(), Vector3(0, 0, -28.5)))
 	await physics_frame
 	await physics_frame
 	if not _check.expect(_player.is_on_floor(), "The north stair test could not stand on the walkway."):
