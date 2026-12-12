@@ -50,6 +50,17 @@ SRC, DONOR, STAGING, RATIO = argv[0], argv[1], argv[2], float(argv[3])
 TARGET_HEIGHT = 1.76688242  # the shipped protagonist's height, metres
 FRONT_SHIFT = 0.185         # glTF +Z shift putting the new ankles at the old z
 
+# A bone's tail is its local Y axis, so it must point at the anatomical
+# continuation, not at whichever child happens to come first in export order.
+# Root has five children (feet, hands, pelvis), Chest three (clavicles, neck)
+# and Head two (eyes); for those the first file-order child is sideways or down,
+# so the tail is pinned to the primary continuation or an explicit landmark.
+TAIL_TARGET = {
+    'Root': 'Pelvis',      # the rig hangs from the pelvis, not from a foot
+    'Chest': 'Neck',       # the chest continues upward into the neck
+}
+HEAD_TAIL_UP = (0, 0.06, 0)  # glTF +Y from the head centre toward the crown
+
 # Bone heads in glTF coordinates (x toward the character's left, y up from the
 # sole, z forward) measured on the scaled new mesh: cross-sections at each height
 # give the limb centres; the arms hang close to the torso, elbows a little behind
@@ -165,9 +176,14 @@ for b in eb:
 for b in eb:
     head = to_blender(LAND_gltf[b.name])
     if b.name in children:
-        tail = to_blender(LAND_gltf[children[b.name][0]])
+        target = TAIL_TARGET.get(b.name)
+        tail = to_blender(LAND_gltf[target]) if target is not None else None
+        if tail is None:
+            tail = to_blender(LAND_gltf[children[b.name][0]])
         if (tail - head).length < 0.01:
             tail = head + Vector((0, 0, 0.05))
+    elif b.name == 'Head':
+        tail = head + to_blender(HEAD_TAIL_UP)
     else:
         if b.parent and b.parent.name in LAND_gltf:
             d = head - to_blender(LAND_gltf[b.parent.name])
