@@ -397,7 +397,7 @@ func _model_has_face_channel(animator: CharacterVisualAnimation) -> bool:
 	if model == null:
 		return false
 	for mesh_instance in model.find_children("*", "MeshInstance3D", true, false):
-		var mesh := mesh_instance.mesh
+		var mesh := mesh_instance.mesh as Mesh
 		if mesh != null and mesh.get_blend_shape_count() > 0:
 			return true
 	return false
