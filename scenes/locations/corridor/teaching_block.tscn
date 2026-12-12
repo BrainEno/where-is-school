@@ -18378,11 +18378,11 @@ mesh = SubResource("BoxMesh_art722")
 material_override = SubResource("Mat_directory_black")
 cast_shadow = 0
 
-[node name="ScreenControl" parent="Stairs/LandingNorth" instance=ExtResource("interactable")]
-position = Vector3(-0.8, 0.79, 0.135)
+[node name="ScreenControl" parent="Stairs/ClosedSection" instance=ExtResource("interactable")]
+position = Vector3(-0.8, -1.01, -0.775)
 script = ExtResource("service_control")
 mechanism = 0
-effect_path = NodePath("../../ClosedSection/Screen")
+effect_path = NodePath("../Screen")
 camera_shot = ExtResource("stair_service")
 interact_id = &"corridor_stair_screen"
 inspection_id = &"corridor_stair_screen"
@@ -18390,31 +18390,31 @@ radius = 0.24
 outline_paths = PackedStringArray("Housing", "Plunger")
 support_paths = PackedStringArray("..")
 
-[node name="Housing" type="MeshInstance3D" parent="Stairs/LandingNorth/ScreenControl"]
+[node name="Housing" type="MeshInstance3D" parent="Stairs/ClosedSection/ScreenControl"]
 position = Vector3(0, 0, -0.035)
 mesh = SubResource("BoxMesh_art723")
 material_override = SubResource("Mat_directory_black")
 
-[node name="Collar" type="MeshInstance3D" parent="Stairs/LandingNorth/ScreenControl"]
+[node name="Collar" type="MeshInstance3D" parent="Stairs/ClosedSection/ScreenControl"]
 position = Vector3(0, 0, 0.022)
 mesh = SubResource("BoxMesh_art724")
 material_override = ExtResource("art_exit_steel")
 cast_shadow = 0
 
-[node name="Plunger" type="MeshInstance3D" parent="Stairs/LandingNorth/ScreenControl"]
+[node name="Plunger" type="MeshInstance3D" parent="Stairs/ClosedSection/ScreenControl"]
 position = Vector3(0, 0, 0.079)
 mesh = SubResource("CylinderMesh_art725")
 material_override = SubResource("Mat_brass_rule")
 rotation_degrees = Vector3(90, 0, 0)
 cast_shadow = 0
 
-[node name="Screw0" type="MeshInstance3D" parent="Stairs/LandingNorth/ScreenControl"]
+[node name="Screw0" type="MeshInstance3D" parent="Stairs/ClosedSection/ScreenControl"]
 position = Vector3(-0.137, 0.087, 0.022)
 mesh = SubResource("BoxMesh_art726")
 material_override = SubResource("Mat_signal_ivory")
 cast_shadow = 0
 
-[node name="Screw1" type="MeshInstance3D" parent="Stairs/LandingNorth/ScreenControl"]
+[node name="Screw1" type="MeshInstance3D" parent="Stairs/ClosedSection/ScreenControl"]
 position = Vector3(0.138, 0.087, 0.022)
 mesh = SubResource("BoxMesh_art726")
 material_override = SubResource("Mat_signal_ivory")
