@@ -367,6 +367,26 @@ func _closeup_context() -> void:
 			_note("closeup look: %s %s md5=%s" % [label, look.resource_path, FileAccess.get_md5(look.resource_path)])
 
 
+## The `res://` paths a saved `.tres` names in its `[ext_resource]` blocks that are not
+## in this tree. A base revision's look is loaded from a temporary directory, so its own
+## dependencies are checked against the project: an empty list means the resource failed
+## for some other reason and the caller still treats that as a failure.
+func _missing_ext_resources(path: String) -> PackedStringArray:
+	var missing := PackedStringArray()
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return missing
+	var text := file.get_as_text()
+	file.close()
+	var regex := RegEx.new()
+	regex.compile("path=\"(res://[^\"]+)\"")
+	for found in regex.search_all(text):
+		var referenced := found.get_string(1)
+		if not FileAccess.file_exists(referenced):
+			missing.append(referenced)
+	return missing
+
+
 func _apply_variant(variant: String) -> bool:
 	var spec: Dictionary = VARIANTS[variant].duplicate()
 	if variant == "baseline":
@@ -396,6 +416,21 @@ func _apply_variant(variant: String) -> bool:
 		else:
 			look = load(choice) as CharacterLook
 			if look == null:
+				var missing := _missing_ext_resources(choice)
+				if not missing.is_empty():
+					# A base revision's look can name files this change removes on purpose.
+					# The 29-bone Q shipped two WebP maps next to its retargeted rig; the
+					# rollback drops the rig and the maps together, so main's saved
+					# q_look.tres no longer resolves against this tree. The saved look is
+					# obsolete - there is nothing left to compare against - so name what
+					# is gone and skip this leg rather than fail the group for it.
+					_note(
+						"variant %s: %s's base look %s is obsolete here; it references %s, which this change removes. Skipped the baseline leg."
+						% [variant, label, choice, ", ".join(missing)]
+					)
+					# Returning false skips this whole variant, frames included: a
+					# baseline strip shot with no base look would not be a baseline.
+					return false
 				_failures.append("Variant %s: %s's look %s did not load." % [variant, label, choice])
 				ok = false
 				continue

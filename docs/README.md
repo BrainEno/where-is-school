@@ -71,10 +71,6 @@
 | [PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md](PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md) | 生物老师 B 的主观幻想、异想天开、交织分支与人物刻板印象设计补充 | 提案/待所有者 | 仓库所有者 | 2026-11-23 | 不取代 [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md)；具体作者文本留白，待后续定稿；首段注明本轮六声部决定优先于旧「独立异想天开」提案 |
 | [PROTOTYPE_BRIEF.md](PROTOTYPE_BRIEF.md) | 首个可玩垂直切片验收范围 | 现行 | 仓库所有者 | 2026-11-17 | 人工验收见 [PLAYTEST_CHECKLIST.md](PLAYTEST_CHECKLIST.md) |
 | [Q_MODEL_MIGRATION.md](Q_MODEL_MIGRATION.md) | Q 正式模型迁移记录 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行来源台账见 [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md)；现行头部编辑见 [B/Q 头部精修](../art/character_models/sculpt/README.md) |
-| [Q_MODEL_MIGRATION_AUDIT.zh-CN.md](Q_MODEL_MIGRATION_AUDIT.zh-CN.md) | Q 迁移状态审计：任务书前提核对、六层动作/手指/面部逐项证据与缺口 | 现行 | 仓库所有者 | 2026-12-08 | 结论是迁移已于 PR #202 完成；含 6 项未解决缺口与待 Owner 决定事项，可用 `tools/q_migration_audit.py` 复核 |
-| [Q_NEW_MIGRATION_GAP_AUDIT.zh-CN.md](Q_NEW_MIGRATION_GAP_AUDIT.zh-CN.md) | 昨天新 Q（29 骨/4 形变）与生产 Q（60 骨/13 形变）的能力差距审计 | 现行 | 仓库所有者 | 2026-12-08 | 结论：新 Q 结构性不具备生产资格；含手指重绑可行性、9 个缺失形变与 CharacterLook 单 Surface 问题 |
-| [Q_NEW_MODEL_RETARGET.md](Q_NEW_MODEL_RETARGET.md) | 新 Q 语义重定向与生产接入说明（29 骨、legacy 动作烘焙成 q_legacy_retarget.tres、QLegacyAnimationBridge 接线方式） | 现行 | 仓库所有者 | 2026-12-10 | 生产 Q 已换成 q_new.gltf；含 60→29 骨的 rest-relative 语义重定向策略与未映射骨骼清单 |
-| [Q_SOURCE_ASSET_RECOVERY.zh-CN.md](Q_SOURCE_ASSET_RECOVERY.zh-CN.md) | 阶段 A：新 Q 源资产恢复与真实性审计 | 现行 | 仓库所有者 | 2026-12-08 | 结论：仓库内无 41 MB 全精度资产、无 LFS；4 个形变全缺 NORMAL 目标；本沙箱无法执行 Blender |
 | [RELEASE.md](RELEASE.md) | 双平台发布与导出验证流程 | 现行 | 工程 Agent | 2026-11-18 | 发行审计见 [ASSET_LICENSE_AUDIT.md](ASSET_LICENSE_AUDIT.md) |
 | [STORY_DOCS.zh-CN.md](STORY_DOCS.zh-CN.md) | 故事文档（台本）格式与 Google 文档往返流程 | 现行 | 内容 Agent | 2026-11-23 | 工具 `tools/story_doc.py`；内容契约见 [data/dialogue_schema/README.md](../data/dialogue_schema/README.md) |
 | [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) | 技术路线与阶段计划 | 现行 | 工程 Agent | 2026-11-23 | 运行时边界见 [ARCHITECTURE.md](ARCHITECTURE.md) |
@@ -105,7 +101,6 @@
 | [rendering/CHARACTER_RENDERING.zh-CN.md](rendering/CHARACTER_RENDERING.zh-CN.md) | 人物渲染：皮肤散射近似、眼睛四项、头发各向异性/轮廓光/层次、服装预设的实现与能力边界；所有权与 `#ifdef` 接入方式 | 现行 | 渲染工程 Agent | 2026-12-08 | 代码在 `assets/shaders/characters/character_material_extra.*`；「近似」与「未实现」逐项标注 |
 | [rendering/CONTRIBUTING.zh-CN.md](rendering/CONTRIBUTING.zh-CN.md) | 渲染框架贡献规则：改哪里、会被门禁拒绝的七种做法、会被作者退回的六种做法、改完要跑的命令、改 `.tscn` 的注意 | 现行 | 渲染工程 Agent | 2026-12-08 | 门禁行为以 `tools/*.py --check` 为准 |
 | [rendering/evidence/README.md](rendering/evidence/README.md) | 渲染证据帧：从 CI 真跑的 Godot 画面里取回的帧、来源与取回方式、以及**还缺哪几帧**（同机位原图对照、五档完整对照、性能数字）| 现行 | 渲染工程 Agent | 2026-12-09 | 帧取自 Rendering showcase capture；为什么是重建的、缺什么，见文档正文 |
-| [evidence/q_leg_posture/README.md](evidence/q_leg_posture/README.md) | Q 腿部站姿修复前后的正视图对比（两踝间距 0.414 → 0.340 m）与这张图的确切来源 | 证据/记录 | 角色 Agent | 2026-12-10 | **不是 Godot 渲染**：用与 bind() 相同的矩阵+LBS 数学逐顶点算出；真实截图仍缺 |
 | [adr/0008-expressionist-rendering-framework.md](adr/0008-expressionist-rendering-framework.md) | ADR 0008：表现主义渲染框架的五项决定（编排者/组合 Profile/canvas 合成层/材质副本/不做全局覆盖）与重新讨论条件 | 提案/待所有者 | 渲染工程 Agent | 2026-12-08 | 所有者视觉复核与采纳决定完成前保持提案 |
 
 <!-- docs-index:end -->

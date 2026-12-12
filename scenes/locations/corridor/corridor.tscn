@@ -275,10 +275,10 @@ destination_scene = "res://scenes/locations/front_yard/front_yard.tscn"
 destination_spawn = &"FromCorridor"
 destination_id = &"front_yard"
 [node name="BlockNorthToYard" parent="Interactables" instance=ExtResource("12_location_exit")]
-position = Vector3(1.2, 0.9, -23.47)
+position = Vector3(0, -2.5, -38.47)
 interact_id = &"block_north_to_yard"
-outline_paths = PackedStringArray("../../TeachingBlock/LowerFloor/BlockNorthDoor/Left/LeafMeet", "../../TeachingBlock/LowerFloor/BlockNorthDoor/Left/LeafHinge", "../../TeachingBlock/LowerFloor/BlockNorthDoor/Left/LeafTop", "../../TeachingBlock/LowerFloor/BlockNorthDoor/Left/LeafKick", "../../TeachingBlock/LowerFloor/BlockNorthDoor/Right/LeafMeet", "../../TeachingBlock/LowerFloor/BlockNorthDoor/Right/LeafHinge", "../../TeachingBlock/LowerFloor/BlockNorthDoor/Right/LeafTop", "../../TeachingBlock/LowerFloor/BlockNorthDoor/Right/LeafKick")
-support_paths = PackedStringArray("../../TeachingBlock/LowerFloor/BlockNorthDoor/Left", "../../TeachingBlock/LowerFloor/BlockNorthDoor/Right", "../../TeachingBlock/LowerFloor/BlockNorthDoor/Header")
+outline_paths = PackedStringArray("../../TeachingBlock/Stairs/BlockNorthDoor/Left/LeafMeet", "../../TeachingBlock/Stairs/BlockNorthDoor/Left/LeafHinge", "../../TeachingBlock/Stairs/BlockNorthDoor/Left/LeafTop", "../../TeachingBlock/Stairs/BlockNorthDoor/Left/LeafKick", "../../TeachingBlock/Stairs/BlockNorthDoor/Right/LeafMeet", "../../TeachingBlock/Stairs/BlockNorthDoor/Right/LeafHinge", "../../TeachingBlock/Stairs/BlockNorthDoor/Right/LeafTop", "../../TeachingBlock/Stairs/BlockNorthDoor/Right/LeafKick")
+support_paths = PackedStringArray("../../TeachingBlock/Stairs/BlockNorthDoor/Left", "../../TeachingBlock/Stairs/BlockNorthDoor/Right", "../../TeachingBlock/Stairs/BlockNorthDoor/Header")
 prompt_key = "prompt.gate"
 radius = 1.2
 destination_scene = "res://scenes/locations/front_yard/front_yard.tscn"
@@ -580,9 +580,10 @@ rotation_degrees = Vector3(0, -90, 0)
 position = Vector3(0, 0, 5.4)
 
 [node name="FromBlockNorth" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
-position = Vector3(-0.2, 0, -23.47)
-rotation_degrees = Vector3(0, 90, 0)
+position = Vector3(0, -3.4, -38.0)
+rotation_degrees = Vector3(0, 180, 0)
 metadata/entry_facing = true
+metadata/entry_walk = 1.3
 
 [node name="FromTeachingEntrance" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(-17.65, -3.4, 12.6)
