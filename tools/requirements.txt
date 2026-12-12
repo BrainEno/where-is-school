@@ -6,6 +6,8 @@ fonttools==4.58.5
 PyYAML==6.0.2
 numpy==2.2.6
 Pillow==11.3.0
+# Offline review renders (art/character_rig_audit/ evidence scripts).
+matplotlib==3.11.2
 # Offline paint-mask preparation for the teaching-block mural.
 scipy==1.15.3
 # Native source build: needs a C++ compiler and matching CPython development headers.
