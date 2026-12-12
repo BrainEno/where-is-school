@@ -66,19 +66,19 @@ TRANS-001 contract, `docs/ARCHITECTURE.md` §5h).
 Because the camera's orientation is constant, the *world* heading decides how
 that arrival reads on screen:
 
-* **25 of the 51** arrivals face the camera. The player sees the character's
+* **26 of the 51** arrivals face the camera. The player sees the character's
   **face**.
-* **26 of the 51** face away from it. The player sees the character's **back**.
+* **25 of the 51** face away from it. The player sees the character's **back**.
 
 Which one you get is not a property of the door. It is a property of how that
 room happens to be laid out in world axes, and it is decided per room, not per
 connection.
 
-### The 16 screen flips
+### The 17 screen flips
 
 A door "flips" the character when the player walks through it one way and comes
 back the other way, and the facing reverses on screen: the character is seen
-from behind in one room and from the front in the other. Sixteen of the 51
+from behind in one room and from the front in the other. Seventeen of the 51
 connections do this. The walking-in column is the direction the player is
 facing as they step through the door; the arrival column is the direction they
 face once the new room has faded in.
@@ -90,6 +90,7 @@ face once the new room has faded in.
 | corridor | VacantOfficeDoor | vacant_office | FromCorridor | +X AT-CAMERA/right | -X-Z INTO-SCREEN/right |
 | corridor | Restroom02Door | restroom_02 | FromCorridor | +X AT-CAMERA/right | -X INTO-SCREEN/left |
 | corridor | Restroom03Door | restroom_03 | FromCorridor | +X AT-CAMERA/right | -X INTO-SCREEN/left |
+| front_yard | BlockNorthInside | corridor | FromBlockNorth | -X INTO-SCREEN/left | +Z AT-CAMERA/left |
 | front_yard | ToNorthGrove | north_grove | FromFrontYard | -Z INTO-SCREEN/right | +Z AT-CAMERA/left |
 | north_grove | ToFrontYard | front_yard | FromGrove | -Z INTO-SCREEN/right | +Z AT-CAMERA/left |
 | north_grove | ToPlayground | playground | FromGrove | -X INTO-SCREEN/left | +Z AT-CAMERA/left |
@@ -115,7 +116,7 @@ counts these separately from the flips, so the two numbers can be told apart.
 
 ## 3. The entry walk, and why the view drifts after the fade-in
 
-Thirteen of the 51 arrivals carry `metadata/entry_walk`: a distance the player
+Fourteen of the 51 arrivals carry `metadata/entry_walk`: a distance the player
 walks straight ahead along the arrival heading after the fade-in and before the
 transition beat lets go (`LocationFlow._walk_off_entry()`). The camera follows
 the player frame by frame, so this is the one moment after a doorway where the
@@ -123,7 +124,7 @@ picture visibly slides.
 
 It is doing what it was written for (`docs/ARCHITECTURE.md` §5h): the way back
 sits at the player's feet until they have walked past it. Checked for all
-thirteen, the return exit is behind the player once the walk ends - the
+fourteen, the return exit is behind the player once the walk ends - the
 shortest case is `front_yard/FromCorridor`, whose 3.0 m walk goes down the three
 porch steps and 0.8 m past the last one, leaving the way back (the
 `BackInside` door) 2.8 m behind.
@@ -136,12 +137,13 @@ go back the way the player came.
 `StagedActorMotion.walk_down_to()` refuses the whole walk if the player's
 capsule would touch anything on it - a line that grazes a wall is not a short
 walk, it is no walk at all. `tools/entry_walk_clearance.py` measures the room
-each of the thirteen has, against the capsule the game actually uses
+each of the fourteen has, against the capsule the game actually uses
 (radius 0.35 m, `PhysicsBody3D.safe_margin` 0.08 m):
 
 | Location | Marker | Walk (m) | Clearance (m) | Nearest body |
 |---|---|---|---|---|
 | alley | FromPlayground | 2.0 | 2.657 | GatePostWest |
+| corridor | FromBlockNorth | 1.3 | - | nothing in the way |
 | front_yard | FromCorridor | 3.0 | 2.800 | PorchRailNorthGap |
 | front_yard | FromStreet | 2.4 | 2.903 | GatePierSouth |
 | front_yard | FromGrove | 2.4 | 1.046 | GroveLaneRailWest |
@@ -155,7 +157,10 @@ each of the thirteen has, against the capsule the game actually uses
 | playground | FromGrove | 2.6 | 2.524 | SchoolBackWall |
 | street | FromResidential | 5.8 | 0.781 | ShopBlock |
 
-Twelve of the thirteen have more than half a metre of room. The thirteenth,
+Thirteen of the fourteen have more than half a metre of room; round 41's
+`corridor/FromBlockNorth` - the north door's new ground-floor vestibule - has the
+flight's foot 1.28 m past the walk's end and nothing else on the line at all. The
+remaining one,
 `front_yard/FromBlockNorth`, has **0.354 m**: the line passes the corner of the
 school's plinth that closely, which is inside the capsule's 0.35 m radius and
 inside the 0.43 m the engine tests with. The walk would very likely be
@@ -355,7 +360,7 @@ player sees their back). `left` and `right` are the screen's own axes.
 | corridor | OfficeDoor | staff_office | FromCorridor | +X-Z | INTO-SCREEN | right | 0.0 |
 | corridor | VacantOfficeDoor | vacant_office | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
 | front_yard | BackInside | corridor | FromTeachingEntrance | -Z | INTO-SCREEN | right | 0.0 |
-| front_yard | BlockNorthInside | corridor | FromBlockNorth | -X | INTO-SCREEN | left | 0.0 |
+| front_yard | BlockNorthInside | corridor | FromBlockNorth | +Z | AT-CAMERA | left | 1.3 |
 | front_yard | ToNorthGrove | north_grove | FromFrontYard | +Z | AT-CAMERA | left | 1.6 |
 | front_yard | ToStreet | street | FromCorridor | +X | AT-CAMERA | right | 0.0 |
 | gym | ToGrove | north_grove | FromGym | +Z | AT-CAMERA | left | 2.6 |

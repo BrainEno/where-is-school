@@ -15,7 +15,9 @@ The contract these tests pin (do not weaken):
   ``RESULT: PASS [strict]`` (it still exits 1 the moment a suspect appears -
   the gate itself is unchanged, only the scene state moved to clean)
 - stdout is valid UTF-8 in both environments and still carries the original
-  ``m³`` text, ``TOTAL buried: 0``, ``suspect: 0`` and ``convention: 42``
+  ``m³`` text, ``TOTAL buried: 0``, ``suspect: 0`` and ``convention: 44``
+  (42 before round 41's north stair, which adds the same two guard-tolerance
+  conventions its sibling flights already have - see ``CONVENTION_COUNT``)
 - classification itself is pinned by unit tests: every pair that used to be
   reported as a suspect still classifies as ``suspect`` (the rules were not
   relaxed to obtain a clean report), and the exact oriented-box test still
@@ -42,6 +44,12 @@ UTF8_ENV = {"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
 
 PASS_LINE = "RESULT: PASS [report] (0 buried points; 0 suspect pair(s) listed above)"
 STRICT_PASS_LINE = "RESULT: PASS [strict] (0 buried points; 0 suspect pair(s) listed above)"
+
+# The expected number of convention pairs in the shipped scenes. It is a count, not a
+# threshold: ``suspect`` must stay 0 above, and every pair here is listed in the tool's
+# own convention rules. Round 41's ``NorthDownCentreFlight`` adds two, one per walled guard,
+# exactly as ``WestFlight`` and ``YardFlight`` already do (0.03 m tolerance each).
+CONVENTION_COUNT = 44
 
 
 def run_tool(overrides: dict[str, str], *args: str) -> subprocess.CompletedProcess[bytes]:
@@ -78,7 +86,7 @@ class SpatialOverlapEncodingTest(unittest.TestCase):
         self.assertIn(b"m\xc2\xb3", result.stdout, f"{label}: the original m³ text was lost")
         self.assertIn("TOTAL buried: 0", stdout, label)
         self.assertIn("suspect: 0", stdout, label)
-        self.assertIn("convention: 42", stdout, label)
+        self.assertIn(f"convention: {CONVENTION_COUNT}", stdout, label)
         self.assertIn(PASS_LINE, stdout, label)
 
     def assert_strict_contract(self, result: subprocess.CompletedProcess[bytes], label: str) -> None:
@@ -139,6 +147,11 @@ class ClassificationContractTest(unittest.TestCase):
         conventions = [
             ("SchoolBlock", "SchoolPlinth", (10.0, 1.2, 21.0)),  # building in plinth
             ("Stairs/WestFlight/Ramp", "Stairs/WestFlight/WestGuard", (7.61, 3.65, 0.03)),  # guard
+            # Round 41's flight down to the north door's vestibule. Its pen is the same
+            # 3 cm the sibling flights carry, so the tool must keep calling it a
+            # convention - if a future scene edit fattens it, this test says so.
+            ("Stairs/NorthDownCentreFlight/Ramp", "Stairs/NorthDownCentreFlight/WestGuard", (0.03, 3.72, 5.70)),
+            ("Stairs/NorthDownCentreFlight/Ramp", "Stairs/NorthDownCentreFlight/EastGuard", (0.03, 3.72, 5.70)),
             ("WallWest", "BayNorthWall", (0.45, 4.0, 0.5)),  # wall corner
             ("PavementEast", "FlatBlockA", (5.0, 0.15, 16.0)),  # ground seam
         ]
