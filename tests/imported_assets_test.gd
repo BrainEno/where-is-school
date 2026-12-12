@@ -116,7 +116,7 @@ const ASSETS: Array[Dictionary] = [
 		"wrapper": "res://scenes/environment/characters/protagonist.tscn",
 		# 0.84 m wide with the modelled arms hanging close to the body; sole to crown is the
 		# old protagonist's 1.7669 m (the preparation scales the source to it).
-		"size": Vector3(0.8414, 1.7682, 0.4431),
+		"size": Vector3(0.8375, 1.7666, 0.4427),
 		"meshes": 1,
 		"surfaces": 1,
 		"model_base": 0.0,

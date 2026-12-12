@@ -175,8 +175,12 @@ the test to exactly this list.
 Since the 2026-12 replacement (`tools/prepare_protagonist.py`) the GLB embeds **no clips
 and no blend shapes**: the source mesh arrives static and unrigged, and the preparation
 fits this same 60-bone hierarchy to its measured landmarks (arms hanging close to the
-body, not the old A-pose), decimates it, and transfers weights by bone-segment distance
-smoothed along the mesh (bone-heat weighting fails on the generated shells). Fingers ride
+body, not the old A-pose), welds the source's thousands of disconnected shells by
+merge-by-distance, decimates it, and transfers weights by anatomical fields (torso /
+arm / leg chains blended by shoulder-plane and pelvis membership functions, smoothed
+along the mesh; bone-heat weighting fails on the generated shells, and plain
+nearest-segment distance reaches through the body and tore the jacket back open at
+the ladder grip). Fingers ride
 the Hand bone rigidly — the finger joints carry no skin weight — and there is no blink or
 resting-expression channel. The retired PR #118 model's five embedded clips were never
 played either; the wrapper has always driven the model with its own

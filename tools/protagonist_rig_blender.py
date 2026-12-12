@@ -17,17 +17,26 @@ the modelled fingers but carry no skin weight (fingers ride the Hand bone rigidl
 as the tracked clips never move them separately).
 
 Bone Heat weighting fails on this generated mesh (non-manifold shells: "failed to
-find solution for one or more bones", every vertex left unweighted), so weights
-are computed here instead: inverse-power distance to each bone segment, restricted
-to anatomically plausible candidates per vertex height/side, then smoothed along
-mesh edges so clothing seams do not tear. The result is verified by posing the rig
-in Blender before export (that check belongs to the preparation, not to CI) and,
-after install, by the Godot tests and captures.
+find solution for one or more bones", every vertex left unweighted), and the mesh
+is a soup of ~2000 disconnected islands, so surface-geodesic fields cannot reach
+most vertices either. Weights are therefore computed from anatomical fields:
+inverse distance to bone segments within the torso chain, each arm chain and each
+leg chain, blended by smooth per-vertex membership functions (outboard of the
+shoulder plane and out of the deep-back sector = arm; below the pelvis band =
+leg), then smoothed along mesh edges. Plain nearest-segment distance used alone
+reaches through the body — back vertices picked up upper-arm weights and tore
+open when the arms raised overhead (ladder grip) — so membership, not distance,
+decides which chain may claim a vertex, and distance only ranks bones inside it.
+Eye, clavicle, root, IK and finger bones carry no weight: eye bones would drag
+face skin during gaze leads, and clavicles never rotate in the clips, so shoulder
+vertices belong to Chest/UpperArm. The result is verified by posing the rig
+before export and, after install, by the Godot tests and captures.
 
 Blender is a build tool only; nothing here is a runtime dependency. The staging
 GLB still carries the source's 2048px PNGs and float weights: prepare_protagonist.py
 re-encodes and quantizes it into the runtime budgets.
 """
+import heapq
 import os
 import sys
 
@@ -110,6 +119,20 @@ bpy.context.view_layer.objects.active = mesh_obj
 mesh_obj.select_set(True)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
+# The source is thousands of disconnected shells (jacket panel, sleeves, body
+# patches) that merely overlap. Weld vertices within 6 mm before decimating so
+# touching shells share vertices at their junctions: weight smoothing can then
+# propagate across a junction and the shells deform together instead of
+# separating into gaps/ribbons when the arms raise (ladder grip).
+import bmesh
+_bm = bmesh.new()
+_bm.from_mesh(mesh_obj.data)
+_before = len(_bm.verts)
+bmesh.ops.remove_doubles(_bm, verts=_bm.verts, dist=0.006)
+_bm.to_mesh(mesh_obj.data)
+_bm.free()
+print(f"welded merge-by-distance: {len(mesh_obj.data.vertices)} verts (from {_before} in bmesh)")
+
 mod = mesh_obj.modifiers.new("Decimate", 'DECIMATE')
 mod.ratio = RATIO
 mod.use_collapse_triangulate = True
@@ -175,63 +198,56 @@ amod.object = arm_obj
 
 bone_names = [b.name for b in arm_obj.data.bones]
 bidx = {n: i for i, n in enumerate(bone_names)}
-segA = np.array([tuple(b.head_local) for b in arm_obj.data.bones], dtype=np.float64)
-segB = np.array([tuple(b.tail_local) for b in arm_obj.data.bones], dtype=np.float64)
 V = np.array([tuple(v.co) for v in mesh_obj.data.vertices], dtype=np.float64)
 X, Y = V[:, 0], V[:, 2]  # Blender x, and height
+ZF = -V[:, 1]            # glTF forward
+# Radial direction from the spine axis at the vertex's height: used to keep arm
+# bones off the back and the front-centre of the torso (see seed/mask rules).
+ZC = np.interp(Y, [0.94, 1.04, 1.14, 1.24, 1.34, 1.455, 1.53],
+               [0.08, 0.09, 0.10, 0.11, 0.12, 0.15, 0.17])
+_RLEN = np.maximum(np.hypot(X, ZF - ZC), 1e-4)
+RNX = X / _RLEN
+RNZ = (ZF - ZC) / _RLEN
 
+
+def _seg(a, b):
+    return to_blender(LAND_gltf[a]), to_blender(LAND_gltf[b])
+
+
+SEGMENTS = {
+    'Pelvis': _seg('Pelvis', 'Spine'),
+    'Spine': _seg('Spine', 'Spine_01'),
+    'Spine_01': _seg('Spine_01', 'Spine_02'),
+    'Spine_02': _seg('Spine_02', 'Chest'),
+    'Chest': (to_blender(LAND_gltf['Chest']), to_blender((0, 1.44, 0.14))),
+    'Neck': (to_blender((0, 1.40, 0.135)), to_blender((0, 1.52, 0.165))),
+    'Head': (to_blender((0, 1.48, 0.16)), to_blender((0, 1.73, 0.18))),
+}
+for _suf in ('L', 'R'):
+    SEGMENTS[f'UpperArm_{_suf}'] = _seg(f'UpperArm_{_suf}', f'Forearm_{_suf}')
+    SEGMENTS[f'Forearm_{_suf}'] = _seg(f'Forearm_{_suf}', f'Hand_{_suf}')
+    _side = 1 if _suf == 'L' else -1
+    _w = Vector(LAND_gltf[f'Hand_{_suf}'])
+    _tip = _w + Vector((0.10 * _side, -0.19, 0.015)).normalized() * 0.20
+    SEGMENTS[f'Hand_{_suf}'] = (to_blender(tuple(_w)), to_blender(tuple(_tip)))
+    SEGMENTS[f'Thigh_{_suf}'] = _seg(f'Thigh_{_suf}', f'Shin_{_suf}')
+    SEGMENTS[f'Shin_{_suf}'] = _seg(f'Shin_{_suf}', f'Foot_{_suf}')
+    SEGMENTS[f'Foot_{_suf}'] = _seg(f'Foot_{_suf}', f'Toe_{_suf}')
+    _toe = Vector(LAND_gltf[f'Toe_{_suf}'])
+    SEGMENTS[f'Toe_{_suf}'] = (
+        to_blender(tuple(_toe)), to_blender(tuple(_toe + Vector((0, -0.015, 0.11)))))
+# Bones allowed to carry skin. Root, clavicles, eyes, IK targets and finger joints
+# are excluded on purpose (see the module docstring): every vertex they might have
+# claimed is nearer in surface terms to a bone that actually animates.
+INCLUDED = list(SEGMENTS.keys())
+
+segA = np.array([tuple(SEGMENTS[n][0]) for n in INCLUDED], dtype=np.float64)
+segB = np.array([tuple(SEGMENTS[n][1]) for n in INCLUDED], dtype=np.float64)
 AB = segB - segA
 t = np.clip(((V[:, None, :] - segA[None, :, :]) * AB[None, :, :]).sum(-1)
             / np.maximum((AB * AB).sum(-1)[None, :], 1e-12), 0, 1)
 closest = segA[None, :, :] + AB[None, :, :] * t[:, :, None]
-dist = np.linalg.norm(V[:, None, :] - closest, axis=-1)
-W = 1.0 / (dist + 0.015) ** 4
-
-
-def mask_rule(name):
-    m = np.zeros(len(V), dtype=bool)
-    if name == 'Root':
-        return m | ((np.abs(X) < 0.16) & (Y > 0.85) & (Y < 1.00))
-    if name == 'Pelvis':
-        return m | ((Y > 0.78) & (Y < 1.15) & (np.abs(X) < 0.26))
-    if name in ('Spine', 'Spine_01', 'Spine_02', 'Chest'):
-        return m | ((Y >= 1.00) & (Y < 1.50) & (np.abs(X) < 0.24))
-    if name == 'Neck':
-        return m | ((Y >= 1.38) & (Y < 1.58))
-    if name in ('Head', 'Eye_L', 'Eye_R'):
-        return m | (Y >= 1.42)
-    if name.startswith('IK_'):
-        return m  # static targets must not carry skin: they would not follow the limbs
-    if any(name.startswith(p + '_') for p in ('Index', 'Middle', 'Ring', 'Little', 'Thumb')):
-        return m  # fingers ride the Hand bone rigidly (see module docstring)
-    side = 1 if name.endswith('_L') else -1
-    sx = X * side
-    if name.startswith('Clavicle_'):
-        return m | ((Y >= 1.32) & (Y < 1.48) & (sx > 0.0) & (sx < 0.17))
-    if name.startswith('UpperArm_'):
-        return m | ((Y >= 1.05) & (Y < 1.50) & (sx > 0.05))
-    if name.startswith('Forearm_'):
-        return m | ((Y >= 0.82) & (Y < 1.25) & (sx > 0.10))
-    if name.startswith('Hand_'):
-        return m | ((Y >= 0.62) & (Y < 1.02) & (sx > 0.14))
-    if name.startswith('Thigh_'):
-        return m | ((Y >= 0.42) & (Y < 1.00) & (sx > -0.05) & (sx < 0.24))
-    if name.startswith('Shin_'):
-        return m | ((Y >= 0.08) & (Y < 0.62) & (sx > -0.02) & (sx < 0.22))
-    if name.startswith('Foot_'):
-        return m | ((Y < 0.20) & (sx > -0.02) & (sx < 0.24))
-    if name.startswith('Toe_'):
-        return m | ((Y < 0.14) & (sx > -0.02) & (sx < 0.24))
-    return m
-
-
-mask = np.zeros_like(W, dtype=bool)
-for n, i in bidx.items():
-    mask[:, i] = mask_rule(n)
-W = np.where(mask, W, 0.0)
-rowsum = W.sum(1, keepdims=True)
-rowsum[rowsum == 0] = 1
-W = W / rowsum
+euc = np.linalg.norm(V[:, None, :] - closest, axis=-1)
 
 edges = set()
 for tri in me.loop_triangles:
@@ -239,15 +255,62 @@ for tri in me.loop_triangles:
     edges.update(((a, b), (b, c), (c, a)))
 ends_a = np.array([e[0] for e in edges])
 ends_b = np.array([e[1] for e in edges])
-src = np.concatenate([ends_a, ends_b])
-dst = np.concatenate([ends_b, ends_a])
+src_e = np.concatenate([ends_a, ends_b])
+dst_e = np.concatenate([ends_b, ends_a])
 deg = np.zeros(len(V))
-np.add.at(deg, src, 1)
-for _ in range(4):
+np.add.at(deg, src_e, 1)
+
+
+def _ss(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _field(names):
+    """Inverse-distance weights over one bone chain, normalized per vertex."""
+    cols = [INCLUDED.index(n) for n in names]
+    f = 1.0 / (euc[:, cols] + 0.03) ** 2
+    f = f / np.maximum(f.sum(1, keepdims=True), 1e-12)
+    out = np.zeros((len(V), len(bone_names)))
+    for j, n in enumerate(names):
+        out[:, bidx[n]] = f[:, j]
+    return out
+
+
+# Anatomical fields blended by membership: the torso chain owns the trunk and
+# head by default; arm chains take over outboard of the shoulder plane and out
+# of the deep-back sector; leg chains take over below the pelvis band. Membership
+# decides the chain, distance only ranks bones inside it, so no field ever
+# reaches through the body to the wrong chain. The mesh is thousands of
+# disconnected shells, so shell junctions (jacket panel to sleeve) separate
+# whenever the two sides' weights differ: junction-band vertices therefore take
+# the arm field in full (the jacket corner travels with the sleeve, stretching
+# cloth-style inside the panel) rather than opening a hole between shells.
+W = _field(['Pelvis', 'Spine', 'Spine_01', 'Spine_02', 'Chest', 'Neck', 'Head'])
+for side, suf in ((1, 'L'), (-1, 'R')):
+    arm = _field([f'UpperArm_{suf}', f'Forearm_{suf}', f'Hand_{suf}'])
+    mu = (_ss(X * side, 0.16, 0.20) * _ss(RNZ, -0.85, -0.55)
+          * _ss(Y, 0.60, 0.75) * (1 - _ss(Y, 1.48, 1.56)))
+    W = W * (1 - mu[:, None]) + arm * mu[:, None]
+# Legs never sit outboard of |x| = 0.26; without the x gate the hanging hands
+# (y ~ 0.8, |x| ~ 0.3) would fall into the leg field and stay glued to the thighs.
+leg_down = (1 - _ss(Y, 0.86, 0.98)) * (1 - _ss(np.abs(X), 0.20, 0.26))
+for side, suf in ((1, 'L'), (-1, 'R')):
+    leg = _field([f'Thigh_{suf}', f'Shin_{suf}', f'Foot_{suf}', f'Toe_{suf}'])
+    mu_side = _ss(X, -0.06, 0.06) if side == 1 else 1 - _ss(X, -0.06, 0.06)
+    mu = leg_down * mu_side
+    W = W * (1 - mu[:, None]) + leg * mu[:, None]
+rowsum = W.sum(1, keepdims=True)
+rowsum[rowsum == 0] = 1
+W = W / rowsum
+
+# Smooth along the surface so chain boundaries (shoulder, elbow, wrist, hip,
+# knee) blend instead of tearing; membership already kept the deep back and
+# the head out of the arm fields, so diffusion here only widens transitions.
+for _ in range(6):
     acc = np.zeros_like(W)
-    np.add.at(acc, src, W[dst])
-    W = 0.55 * W + 0.45 * (acc / np.maximum(deg, 1)[:, None])
-    W = np.where(mask, W, 0.0)
+    np.add.at(acc, src_e, W[dst_e])
+    W = 0.65 * W + 0.35 * (acc / np.maximum(deg, 1)[:, None])
     rowsum = W.sum(1, keepdims=True)
     rowsum[rowsum == 0] = 1
     W = W / rowsum
