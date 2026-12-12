@@ -39,7 +39,11 @@ var _directory_checkpoints: Dictionary = {}
 
 
 func _initialize() -> void:
-	Harness.arm_watchdog(self, 170.0, "corridor_art_test.gd")
+	# 200 s, not 170: the north end added a whole floor to walk - the centre flight, the
+	# vestibule and the block's north door - and its stage runs before the building walk.
+	# The budget is wall time for the same routes, not slack for a route that stops
+	# arriving; a hung path still trips it.
+	Harness.arm_watchdog(self, 200.0, "corridor_art_test.gd")
 	call_deferred("_run")
 
 
@@ -761,18 +765,23 @@ func _check_north_door_stair(corridor: LocationRoot) -> void:
 	# The walkway slab is x -2.2..2.2: the first pass teleported to (4, 0, -28.5), which
 	# was over the east channel's own landing and is off the slab now that the flight runs
 	# down the middle. Stand on the walkway itself, a stride south of the flight's head.
+	# One walk, not two: the route down the flight and into the vestibule is
+	# `school_facilities_test`'s stage, and it runs there against the panel that sits on
+	# the vestibule floor. Here the point is that the geometry joins the two floors, so
+	# walk the whole span in one path request and read where the body ends up.
 	_player.teleport(Transform3D(Basis(), Vector3(0, 0, -28.5)))
 	await physics_frame
 	await physics_frame
 	if not _check.expect(_player.is_on_floor(), "The north stair test could not stand on the walkway."):
-		return
-	if not await _walk(head.global_position + Vector3(0, 0, -0.5), "north stair head"):
 		return
 	if not await _walk(vestibule.global_position, "north door vestibule"):
 		return
 	_check.expect(absf(_player.global_position.y - yard_y) < 0.2,
 		"The player reached the vestibule at %.2f, not on the yard floor (%.2f)."
 		% [_player.global_position.y, yard_y])
+	_check.expect(absf(head.global_position.y) < 0.10,
+		"The stair head moved off the walkway floor the walk started from (%.2f)."
+		% head.global_position.y)
 
 
 func _walk(destination: Vector3, label: String) -> bool:
