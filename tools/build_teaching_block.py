@@ -119,10 +119,22 @@ NORTH_DOOR_FLOOR_Y = GROUND_Y
 NORTH_DOOR_GROUND_Z = NORTH_VESTIBULE_FAR_Z + 0.13
 # The lowest collision box in the block, and the datum recast floors every walkable
 # polygon from: a polygon's height is `bmin.y + n * cell_height`, with `bmin` taken from
-# the geometry at bake time. Pinned below 01 so a stair - which hangs below the floor it
-# lands on - cannot move it, and pinned to a whole number of 0.25 m cells below the floor
-# so the floor lands *on* a cell line instead of between two.
-BAKE_FLOOR_DATUM = GROUND_Y - 0.40
+# the geometry at bake time. Pinned so a stair - which hangs below the floor it lands on -
+# cannot move it.
+#
+# The value reproduces the `bmin` this block baked with before the north stair existed
+# (-3.5166, the yard flight's own slope). Reproducing it rather than inventing a round
+# number matters: the three floors are at -3.40, 0 and 3.60, and 3.40 / 3.60 are not
+# whole multiples of 0.25, so no datum can put all three on cell lines. What the bake
+# does handle is a datum that keeps every floor at the same phase within its cell - the
+# `0.4664` the passing build had - and that is what this number restores.
+#
+# `b.shell` puts the body at this y and its collision box 0.05 under that, half a
+# 0.1 m slab thick, so the datum's underside - the `bmin` recast reads - is this minus
+# 0.1. That underside is placed 1.6166 m (6.4664 cells) below the 01 floor, which is the
+# phase 0.4664 inside its cell that the pre-stair build baked at. It has to sit under the
+# north flight's own slope (-3.6857) to stay the lowest thing in the block.
+BAKE_FLOOR_DATUM = -3.9166
 # `flight()` lets its slope run WALK_SURFACE/2 past each end of the run, so the slope's
 # top edge sits NORTH_STAIR_TOP_LIP above the origin's own level (computed below, once
 # WALK_SURFACE is defined). Dropping the origin by that much lands the top edge on the
