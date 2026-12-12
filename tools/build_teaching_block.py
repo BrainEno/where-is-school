@@ -1322,8 +1322,12 @@ def service_controls(b):
     b.box("WornRule", screen, (0, .95, .131), (3.12, .038, .019), "clay_red")
     for i, x in enumerate((-.86, -.52, -.18, .16, .50, .84)):
         b.box(f"Vent{i}", screen, (x, 1.94, .136), (.065, .28, .032), "directory_black")
-    service_button(b, f"{parent}/LandingNorth", (-.80, .79, .135), "ScreenControl",
-                   "corridor_stair_screen", "stair_service", "../../ClosedSection/Screen", 0)
+    # Round 41: the half landing this control stood on went with the up flight. It hangs
+    # off the closed section itself now - the walled shaft between 02 and 03 that the
+    # screen lights up - so the button keeps the panel it operates instead of inheriting
+    # a parent that no longer exists.
+    service_button(b, f"{parent}/ClosedSection", (-.80, -1.01, -.775), "ScreenControl",
+                   "corridor_stair_screen", "stair_service", "../Screen", 0)
 
     # 01: the opaque lab return hides the end wall from the main gallery. The
     # station is on the side wall, off the walking line to the laboratory door.
