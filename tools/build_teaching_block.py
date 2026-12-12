@@ -117,6 +117,12 @@ NORTH_DOWN_WIDTH = NORTH_STAIR_WIDTH
 # the outside face), which is the way the front yard draws the same assembly.
 NORTH_DOOR_FLOOR_Y = GROUND_Y
 NORTH_DOOR_GROUND_Z = NORTH_VESTIBULE_FAR_Z + 0.13
+# The lowest collision box in the block, and the datum recast floors every walkable
+# polygon from: a polygon's height is `bmin.y + n * cell_height`, with `bmin` taken from
+# the geometry at bake time. Pinned below 01 so a stair - which hangs below the floor it
+# lands on - cannot move it, and pinned to a whole number of 0.25 m cells below the floor
+# so the floor lands *on* a cell line instead of between two.
+BAKE_FLOOR_DATUM = GROUND_Y - 0.40
 # `flight()` lets its slope run WALK_SURFACE/2 past each end of the run, so the slope's
 # top edge sits NORTH_STAIR_TOP_LIP above the origin's own level (computed below, once
 # WALK_SURFACE is defined). Dropping the origin by that much lands the top edge on the
@@ -148,7 +154,33 @@ WALK_SURFACE = 0.10
 # the half-thickness the slope is inset by. The centre flight goes DOWN a storey, so its
 # rise is negative and the lip is the amount to raise the origin by to land the slope's
 # top edge on the walkway slab (y 0) at NORTH_STAIR_HEAD_Z.
-_NORTH_FLIGHT_RISE = -RISE
+# The flight runs from the walkway (y 0) to the 01 floor, so its foot has to land on
+# `GROUND_Y` exactly - not a storey minus a lip, which drops it 0.17 m below the floor it
+# is supposed to reach. That matters beyond the treads: `bmin.y` for the whole bake is the
+# lowest collision box in the block, recast floors walkable polygons on `bmin.y + n *
+# cell_height`, and a foot that reaches below the floor moves `bmin` far enough to push
+# every walkable polygon up a voxel - the gallery and the stable lane then bake 0.47 m
+# apart and stop joining. Solve for the rise whose foot lands on the floor rather than
+# writing the number down.
+def _north_rise_to_floor(floor_y):
+    lo, hi = -6.0, -1.0
+    for _ in range(64):
+        mid = (lo + hi) / 2
+        len_ = math.hypot(NORTH_STAIR_RUN, mid)
+        ny = NORTH_STAIR_RUN / len_
+        pitch = math.atan2(mid, NORTH_STAIR_RUN)
+        centre_y = mid / 2 - WALK_SURFACE / 2 * ny
+        top_y = (WALK_SURFACE / 2 * math.cos(pitch)
+                 - (len_ / 2 + 0.06) * math.sin(pitch))
+        lip = -(centre_y + top_y)
+        if lip + mid < floor_y:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+_NORTH_FLIGHT_RISE = _north_rise_to_floor(GROUND_Y)
 _NORTH_FLIGHT_PITCH = math.atan2(_NORTH_FLIGHT_RISE, NORTH_STAIR_RUN)
 _NORTH_FLIGHT_LEN = math.hypot(NORTH_STAIR_RUN, _NORTH_FLIGHT_RISE)
 _NORTH_FLIGHT_NORMAL_Y = NORTH_STAIR_RUN / _NORTH_FLIGHT_LEN
@@ -1778,6 +1810,18 @@ def teaching_block():
     # foot of it, in a chamber walled on three sides and lit by one lamp. Nothing walks
     # through the door - it is the exit, like every other one in this room.
     north_stair_chamber(b, l, s)
+    # The bake's floor lines are `bmin.y + n * cell_height`, where `bmin` is the lowest
+    # collision box in the block - recast takes it from the geometry every time. So the
+    # height a room bakes at is decided by whichever stair happens to hang lowest: adding
+    # the north flight dropped `bmin` by 0.17 m, which was enough to push every 01 polygon
+    # up a whole voxel, split the gallery from the stable lane by 0.47 m, and break three
+    # tests on the far side of the building. This invisible slab (layer 5, bake-only)
+    # sits `BAKE_FLOOR_DATUM` below the 01 floor and is now the lowest thing in the block
+    # by design, so `bmin` is a constant and a new stair cannot move the floor under a
+    # room it does not touch.
+    datum = b.shell("BakeFloorDatum", l, (0, BAKE_FLOOR_DATUM, (MAIN_Z[0]+MAIN_Z[1])/2),
+                    layer=BAKE_ONLY_LAYER)
+    b.shape("Solid", datum, (0, -0.05, 0), (1.0, 0.1, 1.0))
     wing_end(b, WASH_02, TURN_Z)
     wing_end(b, WASH_03, UPPER_TURN)
     for side, x in zip(("West", "East"), MAIN_X):
