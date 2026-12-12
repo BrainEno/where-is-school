@@ -14,12 +14,14 @@ extends SceneTree
 ## `CharacterLook` each character's `CharacterLookApplier` carries (or, for `ORIGINAL`, which
 ## treatment): nothing else in the scene differs between the columns of a sheet.
 ##
-## Variants (see VARIANTS): `before` is main before this work - the protagonist's and Q's
-## painted looks as they were (frozen copies under scenes/dev/character_lab/looks/before/) and
-## N in her GLB's own materials, which is what she shipped with. `after` is whatever the
-## wrappers carry (the protagonist's charcoal, Q's oil, N's chalk). `q_paper` and
-## `n_woodcut` are the second schemes, tried and not shipped, under
-## scenes/dev/character_lab/looks/.
+## Variants (see VARIANTS): `before` is main before this work - Q's painted look as it was
+## (frozen copy under scenes/dev/character_lab/looks/before/) and N in her GLB's own
+## materials, which is what she shipped with. The protagonist is now a textured model with
+## no painted look and no face channel, so `before` captures *its* native GLB materials
+## (the historical painted look cannot bind to it - that comparison lives in the `compare_p`
+## dual-session, base GLB + old look vs new GLB). `after` is whatever the wrappers carry
+## (the protagonist's textured materials, Q's oil, N's chalk). `q_paper` and `n_woodcut`
+## are the second schemes, tried and not shipped, under scenes/dev/character_lab/looks/.
 ##
 ## Groups (one CI job each, so each has its own annotation budget):
 ##   protagonist  head to feet in the sun and in the west wall's shade, the face, the
@@ -387,6 +389,20 @@ func _missing_ext_resources(path: String) -> PackedStringArray:
 	return missing
 
 
+## Does the model behind `animator` carry a face channel (blend shapes / expression /
+## blink)? A textured model has none - its panels are the GLB's own materials, and a
+## painted look has nothing to bind. The historical painted look must never be forced on it.
+func _model_has_face_channel(animator: CharacterVisualAnimation) -> bool:
+	var model := animator.get_node_or_null(^"Model") as Node3D
+	if model == null:
+		return false
+	for mesh_instance in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mesh_instance.mesh
+		if mesh != null and mesh.get_blend_shape_count() > 0:
+			return true
+	return false
+
+
 func _apply_variant(variant: String) -> bool:
 	var spec: Dictionary = VARIANTS[variant].duplicate()
 	if variant == "baseline":
@@ -414,8 +430,22 @@ func _apply_variant(variant: String) -> bool:
 			if look == null:
 				treatment = CharacterLookApplier.Treatment.ORIGINAL
 		else:
-			look = load(choice) as CharacterLook
-			if look == null:
+			# A historical painted look. The textured protagonist (no blend shapes, no face
+			# channel) cannot carry it: no surface name matches, every GLB surface is kept,
+			# and the old CI leg failed on exactly that ("kept GLB materials under a painted
+			# look"). Capture the textured model with its native materials instead. Q and any
+			# other character whose model carries a face channel keep the PAINTED treatment
+			# and its kept-material check below, and the old painted look is compared against
+			# the new GLB in the compare_p dual-session (base GLB + old look vs new GLB).
+			if variant == "before" and not _model_has_face_channel(_cast[label]["animator"]):
+				treatment = CharacterLookApplier.Treatment.ORIGINAL
+				_note(
+					"variant %s: %s is the textured model (no face channel); capturing native materials, not the historical painted look"
+					% [variant, label]
+				)
+			else:
+				look = load(choice) as CharacterLook
+				if look == null:
 				var missing := _missing_ext_resources(choice)
 				if not missing.is_empty():
 					# A base revision's look can name files this change removes on purpose.
