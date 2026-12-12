@@ -112,11 +112,14 @@ func _enter_hall() -> LocationRoot:
 		return null
 	var map := nav.get_navigation_map()
 	var lane := NavigationServer3D.map_get_closest_point(map, LANE_STANCE)
-	_dump_lane_mesh(nav)
 	var route := NavigationServer3D.map_get_path(map, _player.global_position, lane, true)
+	# The probe rides in the failure message: the workflow's job log is not readable from
+	# the review environment, but a check-run annotation is. The text goes away with the
+	# probe once the seam is understood.
 	if not _check.expect(Vector2(lane.x - LANE_STANCE.x, lane.z - LANE_STANCE.z).length() < 0.35
 		and route.size() >= 2 and route[route.size() - 1].distance_to(lane) < 0.3,
-		"The stable lane outside the sprayed wall can't be reached from 01 (nearest %s)." % lane):
+		"The stable lane outside the sprayed wall can't be reached from 01 (nearest %s). %s"
+		% [lane, _lane_mesh_report(nav)]):
 		return null
 	_player.teleport(Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), lane + Vector3.UP * 0.05))
 	if not _check.expect(await Harness.wait_until(func() -> bool: return _player.is_on_floor(), 4.0),
@@ -282,35 +285,27 @@ func _frame(label: String) -> void:
 		"Couldn't save the real render of %s." % label)
 
 
-## Temporary diagnostic: prints every baked polygon whose footprint contains the lane
-## stance, plus the y spread of the mesh near it. Removed once the seam is understood.
-func _dump_lane_mesh(nav: LocationNavigation) -> void:
+## Temporary diagnostic: describes the baked polygons under the lane stance in one line
+## small enough to survive an annotation. Removed once the seam is understood.
+func _lane_mesh_report(nav: LocationNavigation) -> String:
 	var mesh: NavigationMesh = nav.navigation_mesh
 	if mesh == null:
-		print("lane probe: no mesh")
-		return
+		return "probe: no mesh"
 	var verts := mesh.get_vertices()
 	var xform := nav.global_transform
 	var near := 0
-	var ys := {}
+	var lo := 1e9
+	var hi := -1e9
 	for v in verts:
 		var w: Vector3 = xform * v
 		if Vector2(w.x - LANE_STANCE.x, w.z - LANE_STANCE.z).length() < 3.0:
 			near += 1
-			ys[snappedf(w.y, 0.001)] = ys.get(snappedf(w.y, 0.001), 0) + 1
-	print("lane probe: %d verts, %d within 3 m, heights %s" % [verts.size(), near, ys])
-	var polys := mesh.get_polygon_count()
+			lo = minf(lo, w.y)
+			hi = maxf(hi, w.y)
 	var hits := 0
-	for i in polys:
+	var first := ""
+	for i in mesh.get_polygon_count():
 		var idx: PackedInt32Array = mesh.get_polygon(i)
-		var inside := false
-		var y_lo := 1e9
-		var y_hi := -1e9
-		for j in idx:
-			var w: Vector3 = xform * verts[j]
-			y_lo = minf(y_lo, w.y)
-			y_hi = maxf(y_hi, w.y)
-		# cheap containment: bounding box of the polygon footprint
 		var x0 := 1e9
 		var x1 := -1e9
 		var z0 := 1e9
@@ -321,10 +316,13 @@ func _dump_lane_mesh(nav: LocationNavigation) -> void:
 			z0 = minf(z0, w.z); z1 = maxf(z1, w.z)
 		if LANE_STANCE.x >= x0 - 0.01 and LANE_STANCE.x <= x1 + 0.01 \
 				and LANE_STANCE.z >= z0 - 0.01 and LANE_STANCE.z <= z1 + 0.01:
-			inside = true
-		if inside:
 			hits += 1
-			if hits <= 6:
-				print("lane probe: poly %d v=%d y %.3f..%.3f x %.2f..%.2f z %.2f..%.2f"
-					% [i, idx.size(), y_lo, y_hi, x0, x1, z0, z1])
-	print("lane probe: %d polygons cover the stance" % hits)
+			if first.is_empty():
+				var y0 := 1e9
+				var y1 := -1e9
+				for j in idx:
+					var w2: Vector3 = xform * verts[j]
+					y0 = minf(y0, w2.y); y1 = maxf(y1, w2.y)
+				first = "poly y %.4f..%.4f x %.2f..%.2f z %.2f..%.2f" % [y0, y1, x0, x1, z0, z1]
+	return "probe: %d verts, %d near (y %.4f..%.4f), %d polys cover, first %s" \
+		% [verts.size(), near, lo, hi, hits, first]
