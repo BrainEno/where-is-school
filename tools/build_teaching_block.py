@@ -536,7 +536,11 @@ def flight(b, parent, name, origin, yaw, run, rise, width, steps, accent,
     p = child_path(parent, name)
     length = math.hypot(run, rise)
     pitch = math.degrees(math.atan2(rise, run))
-    normal_z, normal_y = rise/length, run/length
+    # The offset has to lift the slope off its own top face, whichever way it leans. A
+    # descending flight is just a rise with a minus sign - `atan2` already carries that
+    # into `pitch`, and the normal has to carry it too, or the slab slides off the stair
+    # it is meant to floor.
+    normal_z, normal_y = abs(rise)/length, abs(run)/length
     ramp = b.shell("Ramp", p)
     offset = WALK_SURFACE / 2
     b.shape("Slope", ramp, (0, rise/2 - offset*normal_y, -run/2 - offset*normal_z),
