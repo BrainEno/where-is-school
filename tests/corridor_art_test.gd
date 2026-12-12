@@ -15,7 +15,6 @@ const ENTRANCE := ^"TeachingBlock/GroundFloor/GlassEntrance"
 const DIRECTORY := &"corridor_folded_directory"
 const BIOLOGY_BAY := ^"TeachingBlock/LowerFloor/LowerWest1"
 const UPPER := ^"TeachingBlock/UpperFloor"
-const LANDING := Vector3(2.2, 1.8, -35.75)
 const FIRST_BEND := Vector3(0, 0, -27.75)
 const SECOND_BEND := Vector3(-12, 3.6, -42.75)
 const UPPER_EAST := Vector3(11.2, 3.6, -42.75)
@@ -124,8 +123,10 @@ func _run() -> void:
 			await _check_peek(upper_peek, true)
 		await _walk(SECOND_BEND, "upper bend")
 		await _walk(UPPER_EAST, "upper east wing")
-		await _walk(LANDING, "dogleg half landing")
-		await _walk(FIRST_BEND, "02 via far stair")
+		# The dogleg down the block's north end is gone: 03 keeps `WestFlight` alone, so the
+		# way back to 02 is the way up - across the upper gallery to the west stair. The old
+		# route stepped onto a half landing that stood where the down flight is now.
+		await _walk(FIRST_BEND, "02 via west stair")
 
 	Harness.stage = "yard fire stair and two-way exit"
 	var approach := corridor.get_spawn(&"FromSchoolyard")
@@ -754,8 +755,13 @@ func _check_north_door_stair(corridor: LocationRoot) -> void:
 	var treads := flight.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Tread"))
 	_check.expect(treads.size() == 15, "The north flight has %d treads, not 15." % treads.size())
 	if not treads.is_empty():
-		var low := (treads[0] as Node3D).global_position.y
-		var high := (treads[treads.size() - 1] as Node3D).global_position.y
+		# By height, not by index: a flight's treads are numbered from its origin, and this
+		# one's origin is its head, so index 0 is the top tread. Reading them in index order
+		# compares the walkway floor against the yard floor and calls the span 3.6 m short.
+		var heights := treads.map(func(n: Node) -> float: return (n as Node3D).global_position.y)
+		heights.sort()
+		var low: float = heights[0]
+		var high: float = heights[heights.size() - 1]
 		_check.expect(absf(low - yard_y) < 0.35 and absf(high - head_y) < 0.35,
 			"The north flight spans %.2f..%.2f between the yard floor (%.2f) and the walkway (%.2f)."
 			% [low, high, yard_y, head_y])
