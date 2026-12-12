@@ -47,7 +47,7 @@ STRICT_PASS_LINE = "RESULT: PASS [strict] (0 buried points; 0 suspect pair(s) li
 
 # The expected number of convention pairs in the shipped scenes. It is a count, not a
 # threshold: ``suspect`` must stay 0 above, and every pair here is listed in the tool's
-# own convention rules. Round 41's ``NorthDownFlight`` adds two, one per walled guard,
+# own convention rules. Round 41's ``NorthDownCentreFlight`` adds two, one per walled guard,
 # exactly as ``WestFlight`` and ``YardFlight`` already do (0.03 m tolerance each).
 CONVENTION_COUNT = 44
 
@@ -150,8 +150,8 @@ class ClassificationContractTest(unittest.TestCase):
             # Round 41's flight down to the north door's vestibule. Its pen is the same
             # 3 cm the sibling flights carry, so the tool must keep calling it a
             # convention - if a future scene edit fattens it, this test says so.
-            ("Stairs/NorthDownFlight/Ramp", "Stairs/NorthDownFlight/WestGuard", (0.03, 3.72, 5.70)),
-            ("Stairs/NorthDownFlight/Ramp", "Stairs/NorthDownFlight/EastGuard", (0.03, 3.72, 5.70)),
+            ("Stairs/NorthDownCentreFlight/Ramp", "Stairs/NorthDownCentreFlight/WestGuard", (0.03, 3.72, 5.70)),
+            ("Stairs/NorthDownCentreFlight/Ramp", "Stairs/NorthDownCentreFlight/EastGuard", (0.03, 3.72, 5.70)),
             ("WallWest", "BayNorthWall", (0.45, 4.0, 0.5)),  # wall corner
             ("PavementEast", "FlatBlockA", (5.0, 0.15, 16.0)),  # ground seam
         ]
