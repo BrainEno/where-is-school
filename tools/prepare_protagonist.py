@@ -48,7 +48,9 @@ from glb_io import accessor, decode, encode  # noqa: E402
 OUTPUT = ROOT / "assets/models/protagonist/Protagonist_Character.glb"
 RIG_SCRIPT = ROOT / "tools/protagonist_rig_blender.py"
 SOURCE_SHA256 = "a4c7cbca96dcfafd3849a5237cd445dc130102d0d7b6afd967aae77d7d45d920"
-DECIMATE_RATIO = 0.11
+# Relative to the welded source mesh (~71k tris after merge-by-distance; the
+# unwelded count is ~180k, so this is not comparable to earlier ratios).
+DECIMATE_RATIO = 0.24
 TEXTURE_SIZE = 1024
 JPEG_QUALITY = 80
 FILE_BUDGET = 1536 * 1024

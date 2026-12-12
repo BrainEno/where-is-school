@@ -268,8 +268,8 @@ Measured from the committed `.glb` files, not from the Blender sources and not f
 | meshes / primitives | 1 / 1 | 64 / 64 | 9 / 16 | 18 / 28 |
 | materials | 1 (textured) | 22 | 12 | 17 |
 | embedded animations | 0 | 0 | 6 (70 channels; native idle/talk and named actions) | 4 (8 channels; played together as N's idle) |
-| triangles | 19,798 | 46,384 | 18,310 | 56,950 |
-| file | 1438.2 KiB | 1083.8 KiB | 969.5 KiB | 1314.7 KiB |
+| triangles | 17,142 | 46,384 | 18,310 | 56,950 |
+| file | 1496.3 KiB | 1083.8 KiB | 969.5 KiB | 1314.7 KiB |
 
 The lead is the owner's textured replacement model (`tools/prepare_protagonist.py`):
 one decimated, textured mesh on the old 60-joint armature fitted to its landmarks,
