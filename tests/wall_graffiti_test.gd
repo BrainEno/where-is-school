@@ -112,6 +112,7 @@ func _enter_hall() -> LocationRoot:
 		return null
 	var map := nav.get_navigation_map()
 	var lane := NavigationServer3D.map_get_closest_point(map, LANE_STANCE)
+	_dump_lane_mesh(nav)
 	var route := NavigationServer3D.map_get_path(map, _player.global_position, lane, true)
 	if not _check.expect(Vector2(lane.x - LANE_STANCE.x, lane.z - LANE_STANCE.z).length() < 0.35
 		and route.size() >= 2 and route[route.size() - 1].distance_to(lane) < 0.3,
@@ -279,3 +280,51 @@ func _frame(label: String) -> void:
 	_check.expect(image != null and not image.is_empty()
 		and image.save_jpg(_capture.path_join(label + ".jpg"), .92) == OK,
 		"Couldn't save the real render of %s." % label)
+
+
+## Temporary diagnostic: prints every baked polygon whose footprint contains the lane
+## stance, plus the y spread of the mesh near it. Removed once the seam is understood.
+func _dump_lane_mesh(nav: LocationNavigation) -> void:
+	var mesh: NavigationMesh = nav.navigation_mesh
+	if mesh == null:
+		print("lane probe: no mesh")
+		return
+	var verts := mesh.get_vertices()
+	var xform := nav.global_transform
+	var near := 0
+	var ys := {}
+	for v in verts:
+		var w: Vector3 = xform * v
+		if Vector2(w.x - LANE_STANCE.x, w.z - LANE_STANCE.z).length() < 3.0:
+			near += 1
+			ys[snappedf(w.y, 0.001)] = ys.get(snappedf(w.y, 0.001), 0) + 1
+	print("lane probe: %d verts, %d within 3 m, heights %s" % [verts.size(), near, ys])
+	var polys := mesh.get_polygon_count()
+	var hits := 0
+	for i in polys:
+		var idx: PackedInt32Array = mesh.get_polygon(i)
+		var inside := false
+		var y_lo := 1e9
+		var y_hi := -1e9
+		for j in idx:
+			var w: Vector3 = xform * verts[j]
+			y_lo = minf(y_lo, w.y)
+			y_hi = maxf(y_hi, w.y)
+		# cheap containment: bounding box of the polygon footprint
+		var x0 := 1e9
+		var x1 := -1e9
+		var z0 := 1e9
+		var z1 := -1e9
+		for j in idx:
+			var w: Vector3 = xform * verts[j]
+			x0 = minf(x0, w.x); x1 = maxf(x1, w.x)
+			z0 = minf(z0, w.z); z1 = maxf(z1, w.z)
+		if LANE_STANCE.x >= x0 - 0.01 and LANE_STANCE.x <= x1 + 0.01 \
+				and LANE_STANCE.z >= z0 - 0.01 and LANE_STANCE.z <= z1 + 0.01:
+			inside = true
+		if inside:
+			hits += 1
+			if hits <= 6:
+				print("lane probe: poly %d v=%d y %.3f..%.3f x %.2f..%.2f z %.2f..%.2f"
+					% [i, idx.size(), y_lo, y_hi, x0, x1, z0, z1])
+	print("lane probe: %d polygons cover the stance" % hits)
