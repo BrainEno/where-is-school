@@ -754,8 +754,13 @@ func _check_north_door_stair(corridor: LocationRoot) -> void:
 	var treads := flight.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Tread"))
 	_check.expect(treads.size() == 15, "The north flight has %d treads, not 15." % treads.size())
 	if not treads.is_empty():
-		var low := (treads[0] as Node3D).global_position.y
-		var high := (treads[treads.size() - 1] as Node3D).global_position.y
+		# By height, not by index: a flight's treads are numbered from its origin, and this
+		# one's origin is its head, so index 0 is the top tread. Reading them in index order
+		# compares the walkway floor against the yard floor and calls the span 3.6 m short.
+		var heights := treads.map(func(n: Node) -> float: return (n as Node3D).global_position.y)
+		heights.sort()
+		var low: float = heights[0]
+		var high: float = heights[heights.size() - 1]
 		_check.expect(absf(low - yard_y) < 0.35 and absf(high - head_y) < 0.35,
 			"The north flight spans %.2f..%.2f between the yard floor (%.2f) and the walkway (%.2f)."
 			% [low, high, yard_y, head_y])
