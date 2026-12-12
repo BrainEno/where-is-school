@@ -24,7 +24,7 @@ extends SceneTree
 ##    scale into the collar's vertices, which is what §1 asks for, so the record is empty
 ##    and the rule now holds for all six assets. A new scale still fails this test.
 ##
-## The player's twelve named flat-colour materials must import with real, distinct albedo colours;
+## The player's textured replacement material must import with its albedo and normal maps;
 ## this does not judge silhouette, deformation quality, or a performance budget.
 
 const Harness = preload("res://tests/test_harness.gd")
@@ -33,11 +33,9 @@ const Harness = preload("res://tests/test_harness.gd")
 ## profile. The A1 student's profile starts seated and does not drive a body.
 ## "two_sided" counts the surfaces painted with the two-sided shader. Geometry revision 1
 ## repairs N's six eye surfaces in the asset; no production character needs that workaround.
+## The protagonist is deliberately absent: its textured replacement model carries no
+## painted look (see `_check_textured_wrapper`); its motion profile is checked there.
 const CHARACTER_LOOKS := {
-	"protagonist": {
-		"look": "res://assets/characters/protagonist/protagonist_look.tres",
-		"motion": "res://assets/characters/protagonist/protagonist_motion.tres",
-	},
 	"q": {
 		"look": "res://assets/characters/q/q_look.tres",
 		"motion": "res://assets/characters/q/q_motion.tres",
@@ -82,21 +80,8 @@ const BASE_TOLERANCE := 0.005
 ## Where every wrapper's own origin has to sit: on the object's base.
 const WRAPPER_BASE_TOLERANCE := 0.02
 
-## Every named surface on the production protagonist must carry an authored base colour.
-const PROTAGONIST_MATERIAL_NAMES := [
-	"protagonist_mat_skinbody",
-	"protagonist_mat_trousers",
-	"protagonist_mat_shirt",
-	"protagonist_mat_button",
-	"protagonist_mat_sclera",
-	"protagonist_mat_iris",
-	"protagonist_mat_pupil",
-	"protagonist_mat_shoes",
-	"protagonist_mat_hair",
-	"protagonist_mat_skin",
-	"protagonist_mat_mouthinner",
-	"protagonist_mat_jacket",
-]
+## The textured protagonist's one material, as the preparation names it in the GLB.
+const PROTAGONIST_MATERIAL_NAME := "material_0"
 
 const ASSETS: Array[Dictionary] = [
 	{
@@ -129,18 +114,19 @@ const ASSETS: Array[Dictionary] = [
 		"name": "protagonist",
 		"file": "res://assets/models/protagonist/Protagonist_Character.glb",
 		"wrapper": "res://scenes/environment/characters/protagonist.tscn",
-		# 1.05 m wide because the arms rest in an A-pose (~35° out from the body).
-		"size": Vector3(1.0457, 1.7669, 0.3173),
-		"meshes": 9,
-		"surfaces": 15,
+		# 0.84 m wide with the modelled arms hanging close to the body; sole to crown is the
+		# old protagonist's 1.7669 m (the preparation scales the source to it).
+		"size": Vector3(0.8414, 1.7682, 0.4431),
+		"meshes": 1,
+		"surfaces": 1,
 		"model_base": 0.0,
 		"scaled_nodes": {},
 		"kind": "character",
 		"shape": "",
 		"anchor_height": 1.2,
-		"note": "the player's protagonist (PR #118): 60-joint skin, A-pose arms, five embedded "
-			+ "clips the game does not play; height is the owner-restored spiked silhouette (1.7669 m, "
-			+ "see tests/head_v2_test.py), not the V4 1.708 m cut",
+		"note": "the player's textured protagonist (tools/prepare_protagonist.py): one mesh, one "
+			+ "textured material, the old 60-joint skin fitted to the new mesh, no embedded clips, "
+			+ "no face morphs; Godot extracts its two embedded maps beside the GLB",
 	},
 	{
 		"name": "former protagonist",
@@ -290,7 +276,7 @@ func _check_model(asset: Dictionary, holder: Node3D) -> void:
 		)
 
 	if label == "protagonist":
-		_check_protagonist_palette(meshes)
+		_check_protagonist_textures(meshes)
 	if label == "teacher n":
 		_check_teacher_n_materials(meshes)
 
@@ -314,7 +300,7 @@ func _check_model(asset: Dictionary, holder: Node3D) -> void:
 
 	_check_scaled_nodes(label, instance, asset)
 	if String(asset["kind"]).ends_with("character"):
-		_check_facing(label, meshes, String(asset.get("faces", "+Z")))
+		_check_facing(label, meshes, String(asset.get("faces", "+Z")), instance)
 
 	holder.remove_child(instance)
 	instance.free()
@@ -352,7 +338,30 @@ func _check_scaled_nodes(label: String, instance: Node, asset: Dictionary) -> vo
 ## `-Z forward` rule; N follows the rule. No wrapper corrects either, so the fact is asserted
 ## instead: the eyes have to be in front, or every placement in the repository is suddenly a
 ## guess. See docs/ASSET_PIPELINE.md §10. `faces` is "+Z" or "-Z".
-func _check_facing(label: String, meshes: Array[MeshInstance3D], faces: String) -> void:
+func _check_facing(label: String, meshes: Array[MeshInstance3D], faces: String, instance: Node = null) -> void:
+	if label == "protagonist":
+		# The textured model has one material for the whole body, so there is no iris
+		# surface to measure. Its facing is read off the fitted skeleton instead: the
+		# toe bone has to sit in front of the ankle bone (+Z), as the preparation fits it.
+		var skeletons := instance.find_children("*", "Skeleton3D", true, false) if instance != null else []
+		if skeletons.is_empty():
+			_failures.append("The protagonist has no skeleton to measure facing from.")
+			return
+		var skeleton := skeletons[0] as Skeleton3D
+		var toe_i := skeleton.find_bone(&"Toe_L")
+		var ankle_i := skeleton.find_bone(&"Foot_L")
+		if toe_i < 0 or ankle_i < 0:
+			_failures.append("The protagonist's fitted rig has no Toe_L/Foot_L to measure facing from.")
+			return
+		var toe_z := skeleton.get_bone_global_rest(toe_i).origin.z
+		var ankle_z := skeleton.get_bone_global_rest(ankle_i).origin.z
+		var toward_p := -1.0 if faces == "-Z" else 1.0
+		if toward_p * (toe_z - ankle_z) <= 0.0:
+			_failures.append(
+				"The protagonist's toes (z %.3f) are not in front of its ankle (z %.3f); it no longer faces %s."
+				% [toe_z, ankle_z, faces]
+			)
+		return
 	var toward := -1.0 if faces == "-Z" else 1.0
 	var front := -INF
 	for mesh_instance: MeshInstance3D in meshes:
@@ -376,10 +385,12 @@ func _check_facing(label: String, meshes: Array[MeshInstance3D], faces: String) 
 		)
 
 
-## Catch the exact regression: named materials without PBR base colours import as white.
-func _check_protagonist_palette(meshes: Array[MeshInstance3D]) -> void:
-	var found: Dictionary = {}
-	var distinct_colours: Array[Color] = []
+## The textured replacement's one material: the preparation's single PBR material with its
+## base-colour and normal maps, non-metallic at the constant roughness the preparation sets
+## (the source's metallic-roughness map is dropped there). A re-export that lost a map, or
+## silently brought the metallic map back as metal, fails here.
+func _check_protagonist_textures(meshes: Array[MeshInstance3D]) -> void:
+	var found := 0
 	for mesh_instance: MeshInstance3D in meshes:
 		if mesh_instance.mesh == null:
 			continue
@@ -387,41 +398,34 @@ func _check_protagonist_palette(meshes: Array[MeshInstance3D]) -> void:
 			var material := mesh_instance.get_active_material(surface_index)
 			if material == null:
 				continue
-			var material_name := material.resource_name.to_lower()
-			if not material_name.begins_with("protagonist_mat_"):
-				continue
-			found[material_name] = true
+			found += 1
+			if material.resource_name.to_lower() != PROTAGONIST_MATERIAL_NAME:
+				_failures.append(
+					"The protagonist's surface material is '%s', expected '%s'."
+					% [material.resource_name, PROTAGONIST_MATERIAL_NAME]
+				)
 			var standard := material as StandardMaterial3D
 			if standard == null:
-				_failures.append(
-					"Protagonist material '%s' did not import as a StandardMaterial3D."
-					% material_name
-				)
+				_failures.append("The protagonist's material did not import as a StandardMaterial3D.")
 				continue
-			var albedo := standard.albedo_color
-			if albedo.is_equal_approx(Color.WHITE):
+			if standard.albedo_texture == null:
+				_failures.append("The protagonist's material has no albedo texture; its base colour map is missing.")
+			if standard.normal_texture == null:
+				_failures.append("The protagonist's material has no normal texture; its normal map is missing.")
+			if standard.metallic > 0.01:
+				_failures.append("The protagonist's material is metallic (%.2f); the preparation ships none." % standard.metallic)
+			if absf(standard.roughness - 0.92) > 0.05:
 				_failures.append(
-					"Protagonist material '%s' has the default white albedo; its GLB baseColorFactor is missing."
-					% material_name
+					"The protagonist's roughness is %.2f, expected the preparation's constant 0.92."
+					% standard.roughness
 				)
-			var duplicate := false
-			for previous: Color in distinct_colours:
-				if albedo.is_equal_approx(previous):
-					duplicate = true
-					break
-			if not duplicate:
-				distinct_colours.append(albedo)
-
-	for expected_name: String in PROTAGONIST_MATERIAL_NAMES:
-		if not found.has(expected_name):
-			_failures.append(
-				"The protagonist no longer imports the expected material '%s'." % expected_name
-			)
-	if distinct_colours.size() < 8:
-		_failures.append(
-			"The protagonist imports only %d distinct material colours; its art-directed palette is missing."
-			% distinct_colours.size()
-		)
+			if mesh_instance.mesh.get_blend_shape_count() != 0:
+				_failures.append(
+					"The protagonist's mesh has %d blend shapes; the textured source has none."
+					% mesh_instance.mesh.get_blend_shape_count()
+				)
+	if found != 1:
+		_failures.append("The protagonist imports %d material(s); the textured model has exactly one." % found)
 
 
 ## N's seventeen materials stay seventeen: named as the owner named them, flat colour (no
@@ -602,6 +606,22 @@ func _check_character_wrapper(
 			)
 	if CHARACTER_LOOKS.has(label):
 		_check_character_look(label, wrapper, asset)
+	elif label == "protagonist":
+		_check_textured_wrapper(wrapper)
+
+
+## The textured protagonist's wrapper: it carries its motion profile and animation driver,
+## instances the GLB, and deliberately has no Look applier - the model's own textured
+## material is the shipped presentation, and the painted look resource that belonged to
+## the retired model is no longer applied to anything.
+func _check_textured_wrapper(wrapper: Node3D) -> void:
+	var animator := wrapper as CharacterVisualAnimation
+	if animator == null:
+		_failures.append("The wrapper for protagonist is not driven by CharacterVisualAnimation.")
+	elif animator.motion_profile == null or animator.motion_profile.resource_path != "res://assets/characters/protagonist/protagonist_motion.tres":
+		_failures.append("The wrapper for protagonist does not carry its motion profile.")
+	if wrapper.get_node_or_null(^"Look") != null:
+		_failures.append("The wrapper for protagonist carries a Look applier; the textured model ships none.")
 
 
 ## A character's painted look: the wrapper carries its motion profile and a
@@ -716,10 +736,6 @@ func _check_character_look(label: String, wrapper: Node3D, asset: Dictionary) ->
 	var after_bones := (skeletons[0] as Skeleton3D).get_bone_count() if not skeletons.is_empty() else -1
 	if after_bones != bone_count or bone_count <= 0:
 		_failures.append("%s's skeleton has %d bones after painting, %d before." % [label, after_bones, bone_count])
-	if label == "protagonist":
-		var expression: Dictionary = painted.get("expression", {})
-		if expression.is_empty():
-			_failures.append("The protagonist's painted look set no resting expression on the head's blend shapes.")
 
 
 ## Assert the generated resources opt in by material role, not just that the files exist.
@@ -822,25 +838,36 @@ func _check_documents() -> void:
 		_check_model_directory(asset)
 
 
-## A runtime model is one `.glb` and nothing else. A stray `.bin`, a `textures/` folder or
-## a `.blend` next to the model means the export was copied rather than converted. Two
-## recorded models may share a directory (`protagonist/` holds the protagonist and the
-## former protagonist); each one still brings only its `.glb` and `.import`.
+## A runtime model is one `.glb` and nothing else, plus the maps Godot's importer extracts
+## from it. A stray `.bin`, a `textures/` folder or a `.blend` next to the model means the
+## export was copied rather than converted. Two recorded models may share a directory
+## (`protagonist/` holds the protagonist and the former protagonist); each one still brings
+## only its `.glb`, its `.import`, and the `<stem>_Image_*` files the importer extracts for
+## its embedded maps (tracked beside the GLB, as Q's extracted maps already are).
 func _check_model_directory(asset: Dictionary) -> void:
 	var directory := String(asset["file"]).get_base_dir()
 	var allowed: Array[String] = []
+	var extracted_prefixes: Array[String] = []
 	for other: Dictionary in ASSETS:
 		if String(other["file"]).get_base_dir() == directory:
 			allowed.append(String(other["file"]).get_file())
 			allowed.append(String(other["file"]).get_file() + ".import")
+			extracted_prefixes.append(String(other["file"]).get_file().trim_suffix(".glb") + "_Image_")
 	var dir := DirAccess.open(directory)
 	if dir == null:
 		_failures.append("Cannot list %s." % directory)
 		return
 	for entry in dir.get_files():
-		if not allowed.has(entry):
+		if allowed.has(entry):
+			continue
+		var extracted := false
+		for prefix: String in extracted_prefixes:
+			if entry.begins_with(prefix):
+				extracted = true
+				break
+		if not extracted:
 			_failures.append(
-				"%s holds '%s'; a runtime model directory carries only the .glb and its .import."
+				"%s holds '%s'; a runtime model directory carries only the .glb, its .import and its extracted maps."
 				% [directory, entry]
 			)
 
