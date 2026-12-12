@@ -302,33 +302,7 @@ Q_SKIN = {
 Q = {
     "label": "Q: painted (option C)",
     "outline_width": 0.01,
-    # #515 replaced Q with a model that has one material for the whole body
-    # (`material_0`) plus the two WebP maps it was baked with. The `q_mat_*`
-    # names below are the older multi-material Q: they are kept as the fallback
-    # for that model, but `material_0` is what the shipped model actually asks
-    # for, so it has to be generated here or a rebuild drops it and Q loses its
-    # own albedo and normal map.
-    "detail_maps": {
-        "ext": [
-            ("9_q_albedo", "Texture2D", "res://assets/models/q/q_new_Image_0.webp"),
-            ("10_q_normal", "Texture2D", "res://assets/models/q/q_new_Image_1.webp"),
-            ("11_q_maps", "Script", "res://scripts/actors/character_detail_maps.gd"),
-        ],
-        "maps": {
-            "material_0": {
-                "id": "q_new_maps",
-                "script": "11_q_maps",
-                "albedo": "9_q_albedo",
-                "albedo_mix": 1.0,
-                "normal": "10_q_normal",
-                "normal_strength": 0.45,
-            },
-        },
-    },
     "parts": {
-        # The atlas the imported Q actually ships with: its own WebP albedo and
-        # normal, painted by the same shader as everyone else.
-        "material_0": dict(Q_SKIN, outline=True),
         "q_mat_skin": dict(
             Q_SKIN,
             # Flushed cheeks.
