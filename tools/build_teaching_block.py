@@ -1576,8 +1576,16 @@ def lane_door(b, g, wall_z):
         b.box(f"Jamb{side}", door, (side*(width/2-0.04), height/2, 0), (0.08, height, 0.26), "night_blue")
     b.box("Head", door, (0, height-0.04, 0), (width, 0.08, 0.26), "night_blue")
     # Floor to floor across the wall: the gallery slab ends at the wall line, the lane a
-    # little past its outer face. A thin steel plate covers the seam.
-    slab(b, g, "LaneDoorSill", (x0, x1), (wall_z-0.12, wall_z+0.25), GROUND_Y)
+    # little past its outer face, and this plate covers the seam between them.
+    #
+    # It is one walkable surface, so it has to survive the bake. The bake runs on a 0.25 m
+    # voxel grid and erodes `agent_radius` (0.50 m, two voxels) off every edge before it
+    # calls anything walkable; a strip 0.37 m deep - which is what this was, drawn as a
+    # plate to look at - leaves nothing, and the gallery and the lane come out as two
+    # navigation islands with a doorway painted between them. 1.3 m deep and as wide as
+    # the opening leaves a walkable core after both edges are eaten.
+    sill_z = (wall_z-0.55, wall_z+0.75)
+    slab(b, g, "LaneDoorSill", (x0-0.30, x1+0.30), sill_z, GROUND_Y)
     b.box("Threshold", door, (0, 0.006, 0.01), (width-0.16, 0.012, 0.28), "exit_steel")
     # The leaf, hinged on the west jamb and swung right round against the gallery wall.
     leaf_w, face = width-0.08, -0.11-0.03
