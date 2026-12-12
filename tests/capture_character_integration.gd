@@ -153,7 +153,7 @@ const CLOSEUP_STATES := [&"friendly", &"listening"]
 ## The first recorded run came out at 12.5 s (301 frames), below the issue's 15 s
 ## floor: the holds are longer now, so the beats plus the boot before them land inside
 ## 15-30 s at 24 fps (the workflow still refuses anything outside it).
-const RUN_HOLD := 90
+const RUN_HOLD := 110
 const RUN_BEAT := 45
 
 var _group := "lineup"
