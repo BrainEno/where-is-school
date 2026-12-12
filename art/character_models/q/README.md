@@ -20,13 +20,38 @@ python3 tools/prepare_q.py --check
 python3 tests/q_model_prepare_test.py
 ```
 
-The preparation removes the supplied skeleton-display mesh, drops only channels equal
-to the actual rest pose, fills missing material colours using the established Q palette
-and copies live accessor data verbatim (including sparse morphs). It does not change the
-mesh shape, normals, indices, skin weights, joints, rest transforms, inverse binds, morphs
-or non-rest animation data. All six original actions are retained. Tests compare these
-properties directly against this source; they do not certify engine deformation quality.
+## Garment fix layer (authoring)
 
-See `docs/Q_MODEL_MIGRATION.md`, `docs/ASSET_PROVENANCE.md` and the reviewed runtime
-manifest for rig/action/material mapping, exact engine evidence and remaining owner review.
-Q's approval does not clear the protagonist, portraits, UAL or Issue #64.
+| file | role |
+|---|---|
+| `garment_layers.json.gz` | committed garment fix layer: hoodie shell geometry, rib bands, UVs, lockstep skin weights, healed vertex normals and the embedded fabric texture, all as fingerprinted base64 arrays (same pattern as `../sculpt/layers.json.gz`, but separate because the sculpt fingerprints pin topology) |
+| `hoodie_fabric.png` | 256² deterministic knit texture (stdlib PNG, committed bytes; used only by `Q_Mat_Hoodie`, `Q_Mat_HoodieRib`, `Q_Mat_Trousers`) |
+| `garment_authoring.py` | numpy authoring generator; run it ONCE when the garment fixes change, then commit its outputs |
+
+Regenerate with:
+
+```sh
+python3 art/character_models/q/garment_authoring.py   # writes garment_layers.json.gz + hoodie_fabric.png
+python3 tools/prepare_q.py                            # rebuild assets/models/q/new-Q.glb
+python3 tools/prepare_q.py --check                    # must stay reproducible
+```
+
+The authoring script measures the old shell against the body skin (ray fits, closed-shell
+parity containment, walk/talk LBS probes) and prints the metrics recorded in the layer.
+Replay is stdlib-only (`tools/q_garment.py`) and never computes geometry, zlib output or
+libm values, so `prepare()` is byte-reproducible in CI. The layer pins the input
+POSITION/indices hashes of every primitive it patches; a sculpt change therefore fails
+loudly instead of replaying stale fixes.
+
+What the layer fixes:
+
+1. Shoulder coverage and dynamic poke (poncho-over-sleeve crossing shell + lockstep
+   weights): uncovered 19 → 0, walk/talk probes 11/18 → 2/4 (residual points sit at the
+   crossing seam at ≈0 mm depth).
+2. Shading inversions: mirrored-seam vertex-normal clusters on Q_Head (13), Q_Head#1 (23)
+   and Q_Body (7) healed against the 2-ring macro surface; winding stays untouched and is
+   conflict-free on every primitive.
+3. Closed two-layer shells (0 boundary edges) with 3 cm rib bands closing waist, collar
+   and both cuffs.
+4. UVs on all garment surfaces plus the embedded fabric texture.
+5. Silhouette follows the old shell +2 mm with a rounded shoulder cap (no boxy notch).

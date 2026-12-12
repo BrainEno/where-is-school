@@ -268,13 +268,23 @@ Measured from the committed `.glb` files, not from the Blender sources and not f
 | meshes / primitives | 9 / 15 | 64 / 64 | 9 / 16 | 18 / 28 |
 | materials | 12 | 22 | 12 | 17 |
 | embedded animations | 5 (721 channels; not played by the game) | 0 | 6 (70 channels; native idle/talk and named actions) | 4 (8 channels; played together as N's idle) |
-| triangles | 15,782 | 46,384 | 18,310 | 56,950 |
-| file | 852.4 KiB | 1083.8 KiB | 969.5 KiB | 1314.7 KiB |
+| triangles | 15,782 | 46,384 | 22,534 | 56,950 |
+| file | 852.4 KiB | 1083.8 KiB | 1187.5 KiB | 1314.7 KiB |
 
 The lead wears the original indexed spiky hair again, with local bends; only Q has a
 replacement continuous hair shell. The [Blender head studies](../art/character_models/sculpt/README.md)
 change no registered hierarchy, embedded action or material key. Tests use both the
 exact pre-sculpt basis and the shipped first pass.
+
+Q's hoodie is a closed two-layer shell with UVs and one embedded fabric texture
+(47,455-byte deterministic PNG, used only by `Q_Mat_Hoodie`, `Q_Mat_HoodieRib` and
+`Q_Mat_Trousers`), rib bands closing the waist, collar and both cuffs, and skin weights
+blended into the shell's smooth deformation field. These garment fixes are a committed
+replay layer, `art/character_models/q/garment_layers.json.gz`, applied by
+`tools/q_garment.py` inside `prepare_q.prepare()` after the sculpt layers; the layer is
+byte-pinned and fingerprint-checked, so `--check` stays reproducible. Authoring
+measurements and the layer format live in
+[art/character_models/q/README.md](../art/character_models/q/README.md).
 
 The former protagonist and N retain the 16-joint naming convention. Q no longer
 shares that hierarchy: its approved replacement has `Root → Pelvis → Spine → Spine_01

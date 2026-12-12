@@ -18,6 +18,9 @@ Owner 已明确确认：**new-Q 是 ChatGPT 为本项目生成的原创 Q，并�
 | 序章近景精修前（`0ac97d7`） | 992,760 | `c290e795e2a48e4bdb8fff78c65b0b12d34b4b93aeb9ed22e7962cb5e784d250` |
 | B / Q 局部精修前（`0230efb`，保留 #329） | 992,764 | `274a2da481523189723ee808490295174e11c654e979c6f24a57a5c5987247cc` |
 | `assets/models/q/new-Q.glb`（短发与五官局部精修） | 992,760 | `96141f7677de7e3747702ab6dd92687ff0b3870f20d465b3932430ef4f05a7f3` |
+| `assets/models/q/new-Q.glb`（服装修复层，本节） | 1,216,032 | `30846536ee344c0b6ede27ba4b923c9f22f70e70554ad1310df276878fcc439d` |
+| `art/character_models/q/garment_layers.json.gz`（服装修复层数据） | 227,844 | `3b9628e26347de8c08fbd814dbc8aa1dc1444b5362301e250cd13a7c02ecac97` |
+| `art/character_models/q/hoodie_fabric.png`（卫衣针织贴图） | 47,455 | `fb7abf62bc4b4cd9d64f461725c40b6a5d3c59698d0ccd8a3c0d65f0a39a78e1` |
 
 [本轮头部编辑](../art/character_models/sculpt/README.md)接在 #329 的近景雕刻之后，仅替换指定头部表面的位置与法线。原始批准文件、绑定、13 个形变的偏移、6 段动作和原游戏镜头不变。
 
@@ -264,3 +267,35 @@ annotations 恢复真实预览，Owner 可在 Actions 页面下载原图/视频�
 现有局限保留：无 foot IK/planting、无 root motion/AnimationTree、无语音口型同步；
 共享坐姿不会自动下降到任意座椅。此任务不扩大到主角美术、其他角色重构、#199 合并
 或 #64 关闭。未获本任务合并、发布、打 tag 或关闭 issue 的授权。
+
+## 9. 服装修复层（五项问题修复）
+
+Owner 指令：修复肩顶缺口/动态穿模、法线反向三角、单层无厚度开口壳/袖口无罗纹、
+无 UV 无贴图、低模盒状轮廓这五项后拉 PR 本地验收。修复采用「新几何 + 旧结构」：
+`prepare_q.prepare()` 在 sculpt 层之后重放一个提交在仓库里的预计算层
+`art/character_models/q/garment_layers.json.gz`（`tools/q_garment.py`，纯 stdlib，
+逐字节确定；几何/贴图只由 `art/character_models/q/garment_authoring.py` 生成一次并
+提交，CI 里不做 zlib/libm 计算，`--check` 可复现性不变）。
+
+1. **肩顶缺口与动态穿模**：躯干 20 环 × 28 段 + 双袖 18 站 × 16 段的覆肩斗篷式
+   交叠壳（射线取 max(皮肤+余量, 旧壳+2mm, 腋下横跨面)），静置覆盖缺口 19 → 0；
+   袖/身共用同一平滑形变场并对皮肤锁步混权后，walk/talk 探针穿模 11/18 → 2/4，
+   残余 2–4 点位于袖-斗篷交叉缝（实测贴面深度 ≈0mm，亚毫米）。
+2. **法线反向三角**：实测 Q_Head 绕序全局一致（0 冲突），真正的病灶是鼻梁镜像缝的
+   13 个顶点法线簇反向（面法线互相抵消 |acc|≈0）；Q_Body 腋下 7 个同类点，Q_Head#1
+   23 个。以「2 环宏观面法线」为参照修复顶点法线（不动绕序/morph），全部收敛到 0；
+   新壳逐组法线 + 同一修复，绕序一致性 0 冲突（测试固化）。
+3. **厚度与罗纹**：外壳内收 7mm + 全边界环的沿条封闭 → Q_Hoodie 两个 prim 均为
+   闭合流形（0 边界边/0 非流形边）；腰口、领口、双袖口新增 3cm 罗纹带
+   （Q_Hoodie[1]，袖口 |x|>0.5 顶点 128 个）。
+4. **UV 与贴图**：躯干/袖圆柱投影、口袋/兜帽/裤子平面投影，Q_Hoodie[0]/[1]、
+   Q_Body[1]、Q_Hood、Q_HoodieDetails 均带 TEXCOORD_0；一张 256² 确定性针织贴图
+   `hoodie_fabric.png`（47,455 字节，stdlib PNG）仅被 Q_Mat_Hoodie /
+   Q_Mat_HoodieRib / Q_Mat_Trousers 的 baseColorTexture 引用（embase 预算内）。
+5. **低模盒状轮廓**：贴身度实测旧壳中位离皮 23–32mm，新壳按旧壳轮廓 +2mm 保形、
+   肩部用覆肩曲面消除盒状转折；口袋 z 0.113–0.155 保持在壳外不穿插。
+
+结构契约全部不变：70 nodes / 9 meshes / 16 prims / 12 materials / 60 joints /
+13 morphs / 6 clips，`check_q_parity` 21/21，`tests/q_model_prepare_test.py`
+（含新增：闭壳、UV、罗纹、绕序/宏观法线、权重归一、纹理范围、层指标上界）18/18，
+`prepare_q.py --check` 可复现。头顶手工验收项（上表清单）仍以 Owner 实机签收为准。
