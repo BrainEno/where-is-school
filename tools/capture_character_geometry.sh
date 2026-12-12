@@ -191,9 +191,20 @@ def names(variant):
     if not found or any(not name.startswith(group + '_') or not name.endswith(suffix) for name in found):
         raise SystemExit(f'no valid {variant} panels were declared by this capture')
     return {name[:-len(suffix)] for name in found}
-frames = names('baseline')
-if frames != names('after'):
-    raise SystemExit('base/current capture declared different frame sets')
+# A base revision's look can name files this change removes, which leaves nothing to
+# render the baseline leg against. capture_character_integration.gd says so by name and
+# skips that leg; join what the after leg did produce and record why there is no pair,
+# rather than failing the group for a comparison this change made impossible.
+baseline_skipped = 'Skipped the baseline leg.' in logs['baseline']
+if baseline_skipped:
+    frames = names('after')
+    print('geometry comparison: the baseline leg was skipped - '
+          + next(line for line in logs['baseline'].splitlines()
+                 if 'Skipped the baseline leg.' in line))
+else:
+    frames = names('baseline')
+    if frames != names('after'):
+        raise SystemExit('base/current capture declared different frame sets')
 manifest_path = folder / f'geometry_comparison_{group}.json'
 record = json.loads(manifest_path.read_text())
 record['capture_diagnostics'] = {
@@ -212,19 +223,31 @@ share = (46 // len(frames)) * 4000
 if not share:
     raise SystemExit('too many geometry panels for the comparison preview budget')
 for frame in sorted(frames):
-    left = folder / (frame + '__baseline.png')
-    right = left.with_name(left.name.replace('__baseline.png', '__after.png'))
+    right = folder / (frame + '__after.png')
     if not right.is_file():
         raise SystemExit(f'missing current panel: {right.name}')
-    with Image.open(left) as a, Image.open(right) as b:
-        if a.size != b.size:
-            raise SystemExit(f'mismatched camera panel sizes: {left.name}, {right.name}')
-        sheet = Image.new('RGB', (a.width * 2 + 4, a.height + 20), '#15131b')
-        sheet.paste(a, (0, 20)); sheet.paste(b, (a.width + 4, 20))
-        text = ImageDraw.Draw(sheet)
-        text.text((4, 4), 'BASE ' + os.environ['GEOMETRY_BASE_SHA'][:12], fill='white')
-        text.text((a.width + 8, 4), 'HEAD ' + os.environ['GEOMETRY_HEAD_SHA'][:12], fill='white')
-    name = left.stem.replace('__baseline', '__geometry_base_after')
+    if baseline_skipped:
+        # One column, labelled as this change alone: claiming a pair here would show a
+        # base revision that was never rendered.
+        with Image.open(right) as b:
+            sheet = Image.new('RGB', (b.width, b.height + 20), '#15131b')
+            sheet.paste(b, (0, 20))
+            text = ImageDraw.Draw(sheet)
+            text.text((4, 4), 'HEAD ' + os.environ['GEOMETRY_HEAD_SHA'][:12] + ' (no baseline)', fill='white')
+        name = right.stem.replace('__after', '__geometry_head_only')
+    else:
+        left = folder / (frame + '__baseline.png')
+        if not left.is_file():
+            raise SystemExit(f'missing base panel: {left.name}')
+        with Image.open(left) as a, Image.open(right) as b:
+            if a.size != b.size:
+                raise SystemExit(f'mismatched camera panel sizes: {left.name}, {right.name}')
+            sheet = Image.new('RGB', (a.width * 2 + 4, a.height + 20), '#15131b')
+            sheet.paste(a, (0, 20)); sheet.paste(b, (a.width + 4, 20))
+            text = ImageDraw.Draw(sheet)
+            text.text((4, 4), 'BASE ' + os.environ['GEOMETRY_BASE_SHA'][:12], fill='white')
+            text.text((a.width + 8, 4), 'HEAD ' + os.environ['GEOMETRY_HEAD_SHA'][:12], fill='white')
+        name = left.stem.replace('__baseline', '__geometry_base_after')
     output = folder / (name + '.png')
     sheet.save(output)
     record['rendered_sheets'][output.name] = hashlib.sha256(output.read_bytes()).hexdigest()
