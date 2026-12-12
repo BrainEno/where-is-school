@@ -446,24 +446,24 @@ func _apply_variant(variant: String) -> bool:
 			else:
 				look = load(choice) as CharacterLook
 				if look == null:
-				var missing := _missing_ext_resources(choice)
-				if not missing.is_empty():
-					# A base revision's look can name files this change removes on purpose.
-					# The 29-bone Q shipped two WebP maps next to its retargeted rig; the
-					# rollback drops the rig and the maps together, so main's saved
-					# q_look.tres no longer resolves against this tree. The saved look is
-					# obsolete - there is nothing left to compare against - so name what
-					# is gone and skip this leg rather than fail the group for it.
-					_note(
-						"variant %s: %s's base look %s is obsolete here; it references %s, which this change removes. Skipped the baseline leg."
-						% [variant, label, choice, ", ".join(missing)]
-					)
-					# Returning false skips this whole variant, frames included: a
-					# baseline strip shot with no base look would not be a baseline.
-					return false
-				_failures.append("Variant %s: %s's look %s did not load." % [variant, label, choice])
-				ok = false
-				continue
+					var missing := _missing_ext_resources(choice)
+					if not missing.is_empty():
+						# A base revision's look can name files this change removes on purpose.
+						# The 29-bone Q shipped two WebP maps next to its retargeted rig; the
+						# rollback drops the rig and the maps together, so main's saved
+						# q_look.tres no longer resolves against this tree. The saved look is
+						# obsolete - there is nothing left to compare against - so name what
+						# is gone and skip this leg rather than fail the group for it.
+						_note(
+							"variant %s: %s's base look %s is obsolete here; it references %s, which this change removes. Skipped the baseline leg."
+							% [variant, label, choice, ", ".join(missing)]
+						)
+						# Returning false skips this whole variant, frames included: a
+						# baseline strip shot with no base look would not be a baseline.
+						return false
+					_failures.append("Variant %s: %s's look %s did not load." % [variant, label, choice])
+					ok = false
+					continue
 		applier.look = look
 		var report := applier.apply_treatment(treatment)
 		_note(
