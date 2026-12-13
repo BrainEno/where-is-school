@@ -22,6 +22,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # The Q rig migration check reads historical model blobs with `git show`.
+          fetch-depth: 0
 
       - name: Check player-facing JSON for untracked placeholders
         run: python3 tools/check_content_placeholders.py
@@ -66,6 +69,12 @@ jobs:
           python3 tools/prepare_q.py --check
           python3 tests/q_model_prepare_test.py
           python3 art/characters/build_character_looks.py --check
+
+      - name: Check the Q rig migration and legacy motion
+        shell: bash
+        run: |
+          python3 tools/q_rig_migration.py --check
+          python3 tests/q_rig_migration_test.py
 
       - name: Check the model library against the pipeline contract
         shell: bash

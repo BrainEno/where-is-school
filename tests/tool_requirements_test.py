@@ -20,7 +20,8 @@ from check_test_registration import workflow_runs
 from godot_sidecars import tracked_files
 
 PIN = re.compile(r"([A-Za-z_0-9.-]+)(?:\[[A-Za-z_0-9,.-]+\])?==([A-Za-z_0-9.+-]+)")
-IMPORT_DISTRIBUTIONS = {"PIL": "Pillow", "fontTools": "fonttools", "yaml": "PyYAML"}
+IMPORT_DISTRIBUTIONS = {"PIL": "Pillow", "fontTools": "fonttools", "yaml": "PyYAML",
+                        "mpl_toolkits": "matplotlib"}
 # Blender supplies these two APIs in its embedded interpreter, not in the tools
 # venv. Only the source drivers invoked explicitly through Blender may use them.
 BLENDER_DRIVERS = {

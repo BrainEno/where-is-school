@@ -19,8 +19,10 @@ import hashlib
 import math
 from pathlib import Path
 
-from character_sculpt import apply
+from character_sculpt import apply as sculpt_apply
 from glb_io import accessor, decode, encode
+
+import q_garment
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "art/character_models/q/new-Q_source.glb"
@@ -154,7 +156,8 @@ def prepare_base(data: bytes) -> bytes:
 
 
 def prepare(data: bytes) -> bytes:
-    return apply(prepare_base(data), "q")
+    """Sculpt the character form, then replay the committed garment fix layer."""
+    return q_garment.apply(sculpt_apply(prepare_base(data), "q"))
 
 
 def main() -> int:

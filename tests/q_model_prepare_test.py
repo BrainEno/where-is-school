@@ -122,15 +122,137 @@ class QPreparationTest(unittest.TestCase):
                     self.assertEqual(parents[index], parent)
                     parent = index
 
-    def test_missing_material_colours_are_repaired_without_textures(self) -> None:
-        self.assertFalse(self.runtime.get("textures"))
-        self.assertFalse(self.runtime.get("images"))
+    def test_material_colours_are_repaired_and_only_garment_materials_use_fabric(self) -> None:
+        # one deterministic embedded fabric texture, used only as the hoodie /
+        # rib / trouser base colour map; every other material stays textureless
+        self.assertEqual(len(self.runtime.get("images", [])), 1)
+        self.assertEqual(len(self.runtime.get("textures", [])), 1)
+        self.assertEqual(len(self.runtime.get("samplers", [])), 1)
+        image = self.runtime["images"][0]
+        self.assertEqual(image["mimeType"], "image/png")
+        view = self.runtime["bufferViews"][image["bufferView"]]
+        self.assertEqual(view["mimeType"], "image/png")
+        png = self.runtime_bin[view["byteOffset"]:view["byteOffset"] + view["byteLength"]]
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        fabric = {"Q_Mat_Hoodie", "Q_Mat_HoodieRib", "Q_Mat_Trousers"}
         for material in self.runtime["materials"]:
             self.assertNotIn("extensions", material)
             colour = material["pbrMetallicRoughness"]["baseColorFactor"]
             self.assertEqual(len(colour), 4)
             self.assertNotEqual(colour, [1, 1, 1, 1])
             self.assertTrue(all(0 <= component <= 1 for component in colour))
+            texture = material["pbrMetallicRoughness"].get("baseColorTexture")
+            if material["name"] in fabric:
+                self.assertEqual(texture, {"index": 0, "texCoord": 0})
+            else:
+                self.assertIsNone(texture)
+
+    # -- garment fix layer invariants (see art/character_models/q/garment_authoring.py) --
+
+    def _primitive(self, mesh_name: str, index: int = 0):
+        mesh = next(m for m in self.runtime["meshes"] if m["name"] == mesh_name)
+        return self.runtime, self.runtime_bin, mesh["primitives"][index]
+
+    def test_garment_layer_metrics_stay_within_bounds(self) -> None:
+        import gzip
+        import json
+        layer = json.loads(gzip.decompress(
+            (q.ROOT / "art/character_models/q/garment_layers.json.gz").read_bytes()))
+        metrics = layer["metrics"]
+        self.assertEqual(metrics["gap_rest"], 0)
+        self.assertLessEqual(metrics["poke_rest"], 2)
+        self.assertEqual(metrics["boundary_hoodie0"], 0)
+        self.assertEqual(metrics["boundary_hoodie1"], 0)
+
+    def test_hoodie_shells_are_closed_and_garment_prims_have_uvs(self) -> None:
+        for mesh_name, index in (("Q_Hoodie", 0), ("Q_Hoodie", 1)):
+            doc, binary, primitive = self._primitive(mesh_name, index)
+            indices = [row[0] for row in q.accessor(doc, binary, primitive["indices"])]
+            edges = {}
+            for i in range(0, len(indices), 3):
+                a, b, c = indices[i:i + 3]
+                for edge in ((a, b), (b, c), (c, a)):
+                    key = (min(edge), max(edge))
+                    edges[key] = edges.get(key, 0) + 1
+            self.assertEqual([count for count in edges.values() if count != 2], [],
+                             f"{mesh_name}[{index}] is not a closed manifold shell")
+        for mesh_name, index in (("Q_Hoodie", 0), ("Q_Hoodie", 1), ("Q_Body", 1),
+                                 ("Q_Hood", 0), ("Q_HoodieDetails", 0)):
+            _doc, _binary, primitive = self._primitive(mesh_name, index)
+            self.assertIn("TEXCOORD_0", primitive["attributes"],
+                          f"{mesh_name}[{index}] lost its UV map")
+
+    def test_cuff_rib_bands_cover_both_wrists(self) -> None:
+        doc, binary, primitive = self._primitive("Q_Hoodie", 1)
+        positions = q.accessor(doc, binary, primitive["attributes"]["POSITION"])
+        left = [row for row in positions if row[0] > 0.5]
+        right = [row for row in positions if row[0] < -0.5]
+        self.assertGreater(len(left), 8, "left cuff rib band is missing")
+        self.assertGreater(len(right), 8, "right cuff rib band is missing")
+
+    def test_no_primitive_has_winding_conflicts_or_macro_inversions(self) -> None:
+        for mesh in self.runtime["meshes"]:
+            for primitive in mesh["primitives"]:
+                doc, binary = self.runtime, self.runtime_bin
+                indices = [row[0] for row in q.accessor(doc, binary, primitive["indices"])]
+                seen = set()
+                for i in range(0, len(indices), 3):
+                    a, b, c = indices[i:i + 3]
+                    for edge in ((a, b), (b, c), (c, a)):
+                        self.assertNotIn(edge, seen,
+                                         f"{mesh['name']} has a winding conflict")
+                        seen.add(edge)
+                positions = [list(row) for row in q.accessor(doc, binary, primitive["attributes"]["POSITION"])]
+                normals = [list(row) for row in q.accessor(doc, binary, primitive["attributes"]["NORMAL"])]
+                tris = [tuple(indices[i:i + 3]) for i in range(0, len(indices), 3)]
+                faces_at = {}
+                cross = {}
+                for t, tri in enumerate(tris):
+                    a, b, c = (positions[tri[0]], positions[tri[1]], positions[tri[2]])
+                    u = [b[i] - a[i] for i in range(3)]
+                    v = [c[i] - a[i] for i in range(3)]
+                    fn = [u[1] * v[2] - u[2] * v[1],
+                          u[2] * v[0] - u[0] * v[2],
+                          u[0] * v[1] - u[1] * v[0]]
+                    cross[t] = fn
+                    for vert in tri:
+                        faces_at.setdefault(vert, set()).add(t)
+                sign_fix = 0
+                macro = []
+                for vert in range(len(positions)):
+                    ring = set()
+                    for t in faces_at.get(vert, ()):
+                        ring.update(tris[t])
+                    ring2 = set(ring)
+                    for u in ring:
+                        for t in faces_at.get(u, ()):
+                            ring2.update(tris[t])
+                    vec = [0.0, 0.0, 0.0]
+                    for t, tri in enumerate(tris):
+                        if tri[0] in ring2 or tri[1] in ring2 or tri[2] in ring2:
+                            for i in range(3):
+                                vec[i] += cross[t][i]
+                    norm = math.sqrt(sum(x * x for x in vec))
+                    macro.append([x / norm for x in vec] if norm > 1e-12 else [0.0, 0.0, 0.0])
+                for vert in range(len(positions)):
+                    if sum(normals[vert][i] * macro[vert][i] for i in range(3)) < 0:
+                        sign_fix += 1
+                if sign_fix > len(positions) // 2:
+                    macro = [[-x for x in row] for row in macro]
+                for vert in range(len(positions)):
+                    dot = sum(normals[vert][i] * macro[vert][i] for i in range(3))
+                    self.assertGreater(dot, 0.17,
+                                       f"{mesh['name']} vertex {vert} normal inverts its macro surface")
+
+    def test_weights_are_normalised_on_every_skinned_primitive(self) -> None:
+        for mesh in self.runtime["meshes"]:
+            for primitive in mesh["primitives"]:
+                weights = q.accessor(self.runtime, self.runtime_bin,
+                                     primitive["attributes"]["WEIGHTS_0"])
+                for row in weights:
+                    self.assertTrue(all(math.isfinite(w) and w >= 0 for w in row))
+                    self.assertAlmostEqual(sum(row), 1.0, places=5)
+                    self.assertLessEqual(sum(1 for w in row if w > 0), 4)
 
     def test_no_retired_q_asset_can_be_imported_as_a_fallback(self) -> None:
         for relative in ("assets/models/q/q.glb", "assets/models/q/q.glb.import",
