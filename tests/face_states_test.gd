@@ -5,13 +5,15 @@ extends SceneTree
 ##
 ## Three claims, in order:
 ##
-## 1. **Composition.** On the real protagonist and Q wrappers, `set_face_state()`
+## 1. **Composition.** On Q's real wrapper, `set_face_state()`
 ##    blends the shapes it names from the resting expression toward the state's target
 ##    and leaves every other shape alone; a blink written over it comes out on top and
 ##    does not erase the state; clearing settles exactly back to rest; a treatment
 ##    switch settles too; a look with no states (N, the seated student) honestly
 ##    refuses instead of borrowing another character's; and Q's tables never name the
-##    two shapes `q_textbook_pose` owns (`Smile`, `Mouth_Open`).
+##    two shapes `q_textbook_pose` owns (`Smile`, `Mouth_Open`). The textured
+##    protagonist has no face channel at all (no morphs, no Look applier): asserted
+##    here, and the director's null-applier guard is what the conversation relies on.
 ## 2. **Eyeballs.** On Q's real skeleton, a watch turns the head about the vertical,
 ##    the eyes lead it (their own turn runs ahead of the head's applied turn), the
 ##    lead stays inside `eye_lead_degrees`, at full weight the eyes are centred again,
@@ -76,26 +78,29 @@ func _check_composition() -> void:
 		_checks.fail("A character wrapper scene could not be loaded.")
 		return
 	await _frames(4)
-	var hero_look := protagonist.get_node(^"Look") as CharacterLookApplier
+	_checks.expect(protagonist.get_node_or_null(^"Look") == null,
+		"The textured protagonist unexpectedly carries a Look applier; it has no face morphs to compose.")
 	var q_applier := q.get_node(^"Look") as CharacterLookApplier
+	var hero_look := q_applier
 	# Blinking off so the composition can be read without a lid landing mid-assertion;
 	# the blink's own claim is made by driving the channel directly below.
 	hero_look.blinking = false
 	q_applier.blinking = false
 
-	# Rest is what the look says, on the real wrapper.
+	# Rest is what the look says, on the real wrapper (Q is the composition hero now:
+	# the textured protagonist has no morphs left to compose).
 	var rest: Dictionary = hero_look.get_composed_face()
 	for shape in hero_look.look.expression:
 		_checks.expect(is_equal_approx(float(rest.get(shape, -1.0)),
 				float(hero_look.look.expression[shape])),
-			"The protagonist's rest composition drifted from look.expression on %s." % shape)
+			"Q's rest composition drifted from look.expression on %s." % shape)
 
 	# The listening state applies at once and composes exactly its tabled weights,
 	# leaving every shape it does not name at rest.
 	_checks.expect(hero_look.set_face_state(&"listening", 0.0)
 			and hero_look.get_face_state() == &"listening"
 			and is_equal_approx(hero_look.get_face_state_weight(), 1.0),
-		"The protagonist's listening state did not apply at once.")
+		"Q's listening state did not apply at once.")
 	var listening: Dictionary = hero_look.get_composed_face()
 	var table: Dictionary = hero_look.look.face_states["listening"]
 	for shape in hero_look.look.expression:
@@ -104,9 +109,15 @@ func _check_composition() -> void:
 			expected = float(table[shape])
 		_checks.expect(is_equal_approx(float(listening.get(shape, -1.0)), expected),
 			"listening did not compose %s to its tabled weight." % shape)
-	_checks.expect(is_equal_approx(_mesh_value(hero_look, "BrowRaise"), float(table["BrowRaise"])),
-		"The listening state did not land on the mesh (%.3f)."
-			% _mesh_value(hero_look, "BrowRaise"))
+	var probe := String(table.keys()[0])
+	for key in table:
+		if not is_equal_approx(float(table[key]),
+				float(hero_look.look.expression.get(String(key), 0.0))):
+			probe = String(key)
+			break
+	_checks.expect(is_equal_approx(_mesh_value(hero_look, probe), float(table[probe])),
+		"The listening state did not land on the mesh (%s at %.3f)."
+			% [probe, _mesh_value(hero_look, probe)])
 
 	# A blink written over the held state comes out on top and changes nothing else.
 	hero_look._set_blink(1.0)
@@ -114,7 +125,7 @@ func _check_composition() -> void:
 	for shape in hero_look.look.blink_shapes:
 		_checks.expect(is_equal_approx(float(shut.get(shape, -1.0)), 1.0),
 			"Blink did not take %s to 1 while a state was held." % shape)
-	_checks.expect(is_equal_approx(_mesh_value(hero_look, "Blink_L"), 1.0),
+	_checks.expect(is_equal_approx(_mesh_value(hero_look, String(hero_look.look.blink_shapes[0])), 1.0),
 		"The blink did not land on the mesh.")
 	for shape in hero_look.look.expression:
 		if hero_look.look.blink_shapes.has(shape):
@@ -133,8 +144,9 @@ func _check_composition() -> void:
 		_checks.expect(is_equal_approx(float(settled.get(shape, -1.0)),
 				float(hero_look.look.expression[shape])),
 			"Clearing did not return %s to rest." % shape)
-	_checks.expect(is_equal_approx(_mesh_value(hero_look, "BrowRaise"), 0.0),
-		"Clearing left BrowRaise at %.3f on the mesh." % _mesh_value(hero_look, "BrowRaise"))
+	_checks.expect(is_equal_approx(_mesh_value(hero_look, probe),
+			float(hero_look.look.expression.get(probe, 0.0))),
+		"Clearing left %s at %.3f on the mesh." % [probe, _mesh_value(hero_look, probe)])
 	_checks.expect(not hero_look.set_face_state(&"no_such_state", 0.0),
 		"An unknown face state was accepted.")
 
@@ -142,10 +154,10 @@ func _check_composition() -> void:
 	hero_look.set_face_state(&"listening", 4.0)
 	hero_look._process(1.0)
 	var part: Dictionary = hero_look.get_composed_face()
-	var brow_target := float(table["BrowRaise"])
-	_checks.expect(float(part.get("BrowRaise", -1.0)) > 0.0
-			and float(part.get("BrowRaise", -1.0)) < brow_target,
-		"A slow blend is not between rest and target on BrowRaise.")
+	var brow_target := float(table[probe])
+	_checks.expect(float(part.get(probe, -1.0)) > 0.0
+			and float(part.get(probe, -1.0)) < brow_target,
+		"A slow blend is not between rest and target on %s." % probe)
 
 	# A treatment switch settles the directed layer: a rebind cannot inherit a face.
 	hero_look.apply_treatment(CharacterLookApplier.Treatment.PAINTED)
@@ -329,7 +341,9 @@ func _check_conversation() -> void:
 		return
 	_q_visual = _q_actor.get_character_animator()
 	_q_look = _q_visual.get_node(^"Look") as CharacterLookApplier
-	_player_look = _player.get_character_animator().get_node(^"Look") as CharacterLookApplier
+	_player_look = _player.get_character_animator().get_node_or_null(^"Look") as CharacterLookApplier
+	_checks.expect(_player_look == null,
+		"The textured protagonist unexpectedly has a face applier in the running game.")
 
 	# autostart is off, so no beat runs: hand the room over the supported way or the
 	# activation below is a silent no-op (interactions stay disabled).
@@ -342,18 +356,16 @@ func _check_conversation() -> void:
 	if not await _arrive(&"q_1", &"", 20.0):
 		_checks.fail("The QTalk activation did not start q_wake at q_1.")
 		return
-	# Q speaks: his face goes friendly, the protagonist's listening.
+	# Q speaks: his face goes friendly. (The protagonist would listen here, but the
+	# textured model has no face channel; the director's null-applier guard is the
+	# behaviour under test for that side.)
 	if not await _hold_state(_q_look, &"friendly", 10.0):
 		_checks.fail("Q did not take the friendly state on his own line.")
-	if not await _hold_state(_player_look, &"listening", 10.0):
-		_checks.fail("The protagonist did not listen on Q's line.")
 	if not await _arrive(&"p_who", &"", 20.0):
 		_checks.fail("q_1 did not advance to p_who.")
-	# The protagonist speaks: the states swap.
+	# The protagonist speaks: Q takes the listening state.
 	if not await _hold_state(_q_look, &"listening", 10.0):
 		_checks.fail("Q did not take the listening state on the protagonist's line.")
-	if not await _hold_state(_player_look, &"friendly", 10.0):
-		_checks.fail("The protagonist did not take the friendly state on his own line.")
 	# Walk the trunk to the choice the insert hangs on (who -> the ruler beat).
 	if not await _arrive(&"q_3", &"", 20.0) \
 			or not await _arrive(&"author_7a789c262993a4dfa6d838cc", &"who", 20.0) \
@@ -425,10 +437,11 @@ func _check_conversation() -> void:
 	# duration, so wait for the values themselves.
 	var states_down := await Harness.wait_until(func() -> bool:
 		return (_q_look.get_face_state_weight() == 0.0
-			and _player_look.get_face_state_weight() == 0.0), 6.0)
+			and (_player_look == null or _player_look.get_face_state_weight() == 0.0)), 6.0)
 	_checks.expect(states_down,
 		"A face state survived the end of the conversation (q=%.3f protagonist=%.3f)."
-			% [_q_look.get_face_state_weight(), _player_look.get_face_state_weight()])
+			% [_q_look.get_face_state_weight(),
+				_player_look.get_face_state_weight() if _player_look != null else -1.0])
 	var q_rest: Dictionary = _q_look.get_composed_face()
 	for shape in _q_look.look.expression:
 		_checks.expect(is_equal_approx(float(q_rest.get(shape, -1.0)),
