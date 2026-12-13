@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import q_rig_migration as qrm  # noqa: E402
 from glb_io import decode  # noqa: E402
 
-PRODUCTION_SHA256 = "30846536ee344c0b6ede27ba4b923c9f22f70e70554ad1310df276878fcc439d"
-PRODUCTION_BYTES = 1_216_032
+PRODUCTION_SHA256 = "2d1ddffc567b2c94445be597c88d228e5463fced494d3b07ecc467c3bfbb4c3f"
+PRODUCTION_BYTES = 1_216_028
 
 
 class QRigMigrationTest(unittest.TestCase):
