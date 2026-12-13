@@ -1149,7 +1149,11 @@ def main() -> int:
                          "JOINTS_0": pack(bj1, "B", 4), "WEIGHTS_0": pack(bw1, "f", 4)},
             "Q_Hands#0": {"JOINTS_0": pack(hj, "B", 4), "WEIGHTS_0": pack(hw, "f", 4)},
         },
-        "image": {"name": "hoodie_fabric", "mime": "image/png",
+        # The glTF image name follows the importer's extracted-map convention
+        # (`<stem>_Image_<N>`), which tests/imported_assets_test.gd enforces on
+        # runtime model directories; the authoring texture file stays
+        # art/character_models/q/hoodie_fabric.png.
+        "image": {"name": "Image_0", "mime": "image/png",
                   "data": base64.b64encode(png).decode()},
         "materials": ["Q_Mat_Hoodie", "Q_Mat_HoodieRib", "Q_Mat_Trousers"],
         "metrics": {

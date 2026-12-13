@@ -18,7 +18,7 @@ Owner 已明确确认：**new-Q 是 ChatGPT 为本项目生成的原创 Q，并�
 | 序章近景精修前（`0ac97d7`） | 992,760 | `c290e795e2a48e4bdb8fff78c65b0b12d34b4b93aeb9ed22e7962cb5e784d250` |
 | B / Q 局部精修前（`0230efb`，保留 #329） | 992,764 | `274a2da481523189723ee808490295174e11c654e979c6f24a57a5c5987247cc` |
 | `assets/models/q/new-Q.glb`（短发与五官局部精修） | 992,760 | `96141f7677de7e3747702ab6dd92687ff0b3870f20d465b3932430ef4f05a7f3` |
-| `assets/models/q/new-Q.glb`（服装修复层，本节） | 1,216,032 | `30846536ee344c0b6ede27ba4b923c9f22f70e70554ad1310df276878fcc439d` |
+| `assets/models/q/new-Q.glb`（服装修复层，本节） | 1,216,028 | `2d1ddffc567b2c94445be597c88d228e5463fced494d3b07ecc467c3bfbb4c3f` |
 | `art/character_models/q/garment_layers.json.gz`（服装修复层数据） | 227,844 | `3b9628e26347de8c08fbd814dbc8aa1dc1444b5362301e250cd13a7c02ecac97` |
 | `art/character_models/q/hoodie_fabric.png`（卫衣针织贴图） | 47,455 | `fb7abf62bc4b4cd9d64f461725c40b6a5d3c59698d0ccd8a3c0d65f0a39a78e1` |
 
@@ -291,7 +291,7 @@ Owner 指令：修复肩顶缺口/动态穿模、法线反向三角、单层无�
 4. **UV 与贴图**：躯干/袖圆柱投影、口袋/兜帽/裤子平面投影，Q_Hoodie[0]/[1]、
    Q_Body[1]、Q_Hood、Q_HoodieDetails 均带 TEXCOORD_0；一张 256² 确定性针织贴图
    `hoodie_fabric.png`（47,455 字节，stdlib PNG）仅被 Q_Mat_Hoodie /
-   Q_Mat_HoodieRib / Q_Mat_Trousers 的 baseColorTexture 引用（embase 预算内）。
+   Q_Mat_HoodieRib / Q_Mat_Trousers 的 baseColorTexture 引用（embase 预算内）。内嵌 glTF 图名按导入器解出贴图约定命名为 `Image_0`（运行时目录只允许 `<stem>_Image_*` 解出图，见 imported_assets_test）。
 5. **低模盒状轮廓**：贴身度实测旧壳中位离皮 23–32mm，新壳按旧壳轮廓 +2mm 保形、
    肩部用覆肩曲面消除盒状转折；口袋 z 0.113–0.155 保持在壳外不穿插。
 
@@ -425,7 +425,7 @@ Ran 14 tests in 1.2s
 OK
 ```
 
-逐项（test 名 → 实测值）：身份（sha 30846536…、1,216,032 B、9 网格、1 贴图、
+逐项（test 名 → 实测值）：身份（sha 2d1ddffc…、1,216,028 B、9 网格、1 贴图、
 3 材质带贴图）；层级（16/60 关节、Pelvis→…→Head 父链逐级断言）；13 morph 名单
 逐一对齐；动作清单 23 行全覆盖（13 CLIPS+7 历史 clip+wave/reading/blink）；
 轨道映射（q.tscn 13 层全指向存在 clip，retarget 7/7×19 轨）；变换有效性
@@ -433,7 +433,7 @@ OK
 walk 摆腿反相、retarget 后 Thigh_L/R 摆幅 >5°）；手指（30 关节>0 权重、
 五指链 Hand→01→02→03 逐级、Q_Casual_Hand_Gesture 实动指关节）；6 原生 clip
 齐全；对话/阅读接线（dialogue_clip=talk、TextbookPerformance、q_model_test.gd
-含 recitation/dialogue/textbook 断言）；导出体积（模型 1,216,032 B < 1536 KiB、
+含 recitation/dialogue/textbook 断言）；导出体积（模型 1,216,028 B < 1536 KiB、
 库 84,719 B）。姿态抽检：Z±150° 抬臂、交臂到中线、60° 头部转动 >40° 全过。
 引擎侧回归（q_model_test.gd）已扩到 13 adopted 层 + 19 bound clips（6 原生
 + 12 共享动作 + 7 legacy_*），需 Godot 运行，见 §10.9 环境限制。
@@ -451,7 +451,7 @@ new_fingers（30 指关节手势）。
 
 - 资产增量：`q_legacy_motion.tres` 84,719 B（29 骨时代 594,303 B 的 14%，
   0.3° 抽稀）+ `q_legacy_motion.gd` 27 行桥 + 1 个 UID sidecar。Windows 导出
-  预算不受影响（模型 1,216,032 B < 1536 KiB，库 < 100 KiB）。
+  预算不受影响（模型 1,216,028 B < 1536 KiB，库 < 100 KiB）。
 - 运行时：`q.tscn` 挂 `LegacyMotion` 节点（Model 的源 AnimationPlayer 上库
   "legacy_motion"，生产装配前绑定）；7 个 `legacy_*` 动作层（idle/walk/jog/
   sit_idle/get_up/hand_gesture/turn_beat，命名沿用 29 骨时代 q.tscn 的动作层
