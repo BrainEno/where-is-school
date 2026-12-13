@@ -14,12 +14,14 @@ extends SceneTree
 ## `CharacterLook` each character's `CharacterLookApplier` carries (or, for `ORIGINAL`, which
 ## treatment): nothing else in the scene differs between the columns of a sheet.
 ##
-## Variants (see VARIANTS): `before` is main before this work - the protagonist's and Q's
-## painted looks as they were (frozen copies under scenes/dev/character_lab/looks/before/) and
-## N in her GLB's own materials, which is what she shipped with. `after` is whatever the
-## wrappers carry (the protagonist's charcoal, Q's oil, N's chalk). `q_paper` and
-## `n_woodcut` are the second schemes, tried and not shipped, under
-## scenes/dev/character_lab/looks/.
+## Variants (see VARIANTS): `before` is main before this work - Q's painted look as it was
+## (frozen copy under scenes/dev/character_lab/looks/before/) and N in her GLB's own
+## materials, which is what she shipped with. The protagonist is now a textured model with
+## no painted look and no face channel, so `before` captures *its* native GLB materials
+## (the historical painted look cannot bind to it - that comparison lives in the `compare_p`
+## dual-session, base GLB + old look vs new GLB). `after` is whatever the wrappers carry
+## (the protagonist's textured materials, Q's oil, N's chalk). `q_paper` and `n_woodcut`
+## are the second schemes, tried and not shipped, under scenes/dev/character_lab/looks/.
 ##
 ## Groups (one CI job each, so each has its own annotation budget):
 ##   protagonist  head to feet in the sun and in the west wall's shade, the face, the
@@ -151,7 +153,7 @@ const CLOSEUP_STATES := [&"friendly", &"listening"]
 ## The first recorded run came out at 12.5 s (301 frames), below the issue's 15 s
 ## floor: the holds are longer now, so the beats plus the boot before them land inside
 ## 15-30 s at 24 fps (the workflow still refuses anything outside it).
-const RUN_HOLD := 90
+const RUN_HOLD := 110
 const RUN_BEAT := 45
 
 var _group := "lineup"
@@ -387,6 +389,20 @@ func _missing_ext_resources(path: String) -> PackedStringArray:
 	return missing
 
 
+## Does the model behind `animator` carry a face channel (blend shapes / expression /
+## blink)? A textured model has none - its panels are the GLB's own materials, and a
+## painted look has nothing to bind. The historical painted look must never be forced on it.
+func _model_has_face_channel(animator: CharacterVisualAnimation) -> bool:
+	var model := animator.get_node_or_null(^"Model") as Node3D
+	if model == null:
+		return false
+	for mesh_instance in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mesh_instance.mesh as Mesh
+		if mesh != null and mesh.get_blend_shape_count() > 0:
+			return true
+	return false
+
+
 func _apply_variant(variant: String) -> bool:
 	var spec: Dictionary = VARIANTS[variant].duplicate()
 	if variant == "baseline":
@@ -414,26 +430,40 @@ func _apply_variant(variant: String) -> bool:
 			if look == null:
 				treatment = CharacterLookApplier.Treatment.ORIGINAL
 		else:
-			look = load(choice) as CharacterLook
-			if look == null:
-				var missing := _missing_ext_resources(choice)
-				if not missing.is_empty():
-					# A base revision's look can name files this change removes on purpose.
-					# The 29-bone Q shipped two WebP maps next to its retargeted rig; the
-					# rollback drops the rig and the maps together, so main's saved
-					# q_look.tres no longer resolves against this tree. The saved look is
-					# obsolete - there is nothing left to compare against - so name what
-					# is gone and skip this leg rather than fail the group for it.
-					_note(
-						"variant %s: %s's base look %s is obsolete here; it references %s, which this change removes. Skipped the baseline leg."
-						% [variant, label, choice, ", ".join(missing)]
-					)
-					# Returning false skips this whole variant, frames included: a
-					# baseline strip shot with no base look would not be a baseline.
-					return false
-				_failures.append("Variant %s: %s's look %s did not load." % [variant, label, choice])
-				ok = false
-				continue
+			# A historical painted look. The textured protagonist (no blend shapes, no face
+			# channel) cannot carry it: no surface name matches, every GLB surface is kept,
+			# and the old CI leg failed on exactly that ("kept GLB materials under a painted
+			# look"). Capture the textured model with its native materials instead. Q and any
+			# other character whose model carries a face channel keep the PAINTED treatment
+			# and its kept-material check below, and the old painted look is compared against
+			# the new GLB in the compare_p dual-session (base GLB + old look vs new GLB).
+			if variant == "before" and not _model_has_face_channel(_cast[label]["animator"]):
+				treatment = CharacterLookApplier.Treatment.ORIGINAL
+				_note(
+					"variant %s: %s is the textured model (no face channel); capturing native materials, not the historical painted look"
+					% [variant, label]
+				)
+			else:
+				look = load(choice) as CharacterLook
+				if look == null:
+					var missing := _missing_ext_resources(choice)
+					if not missing.is_empty():
+						# A base revision's look can name files this change removes on purpose.
+						# The 29-bone Q shipped two WebP maps next to its retargeted rig; the
+						# rollback drops the rig and the maps together, so main's saved
+						# q_look.tres no longer resolves against this tree. The saved look is
+						# obsolete - there is nothing left to compare against - so name what
+						# is gone and skip this leg rather than fail the group for it.
+						_note(
+							"variant %s: %s's base look %s is obsolete here; it references %s, which this change removes. Skipped the baseline leg."
+							% [variant, label, choice, ", ".join(missing)]
+						)
+						# Returning false skips this whole variant, frames included: a
+						# baseline strip shot with no base look would not be a baseline.
+						return false
+					_failures.append("Variant %s: %s's look %s did not load." % [variant, label, choice])
+					ok = false
+					continue
 		applier.look = look
 		var report := applier.apply_treatment(treatment)
 		_note(
@@ -861,6 +891,32 @@ func _face_weight_strip(
 	if applier == null:
 		_failures.append("%s: %s has no CharacterLookApplier to hold a face channel." % [_group, _subject_label()])
 		return null
+	if applier.look == null:
+		# The textured protagonist has no face channel (no morphs): publish the resting
+		# close-up tiled where the weight strip would be, and say so in the log, instead
+		# of failing a frame that has no channel by construction.
+		_note("%s_%s: %s has no face channel (textured model); capturing the resting close-up instead of a weight strip"
+			% [_group, kind, _subject_label()])
+		await _solo(subject, SUN_SPOT, -90.0)
+		subject.set_process(false)
+		var applier_was_processing := applier.is_processing()
+		applier.set_process(false)
+		var head := _head_point(subject)
+		var centre := head + Vector3.UP * ((CLOSEUP_SKULL_TOP - CLOSEUP_CHIN) * 0.5)
+		await _frame_from(centre + _forward(subject) * _closeup_distance(), centre, CLOSEUP_FOV)
+		await _frames(3)
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		var panel := _fit(image, Rect2i(Vector2i(160, 0), Vector2i(1920 - 320, 1080)), Vector2i(480, 270))
+		var sheet := Image.create(480 * 3 + 16, 270, false, panel.get_format())
+		sheet.fill(Color(0.04, 0.04, 0.04))
+		for index in 3:
+			sheet.blit_rect(panel, Rect2i(Vector2i.ZERO, Vector2i(480, 270)), Vector2i(index * 488, 0))
+		subject.set_process(true)
+		applier.set_process(applier_was_processing)
+		_drop_camera()
+		sheet.save_png("%s/%s_%s__%s.png" % [SHOT_DIR, _group, kind, variant])
+		return sheet
 	if channel == &"state" and not (applier.look != null and (applier.look.face_states as Dictionary).has(String(state))):
 		_failures.append("%s: the %s look has no '%s' face state to photograph." % [_group, _subject_label(), state])
 		return null
@@ -1160,18 +1216,25 @@ func _frame_ms_run(variant: String) -> Image:
 	await _hold_frames(RUN_BEAT)
 	_release_gaze(subject)
 	await _hold_frames(RUN_BEAT)
-	# Beat 2: the expression change, through the single writer of face state.
-	if not applier.set_face_state(&"friendly", 0.35):
-		_failures.append("%s: the %s look has no 'friendly' state." % [_group, _subject_label()])
-		return null
-	await _hold_frames(RUN_BEAT)
-	var friendly := applier.get_face_state_weight()
-	if not applier.set_face_state(&"listening", 0.35):
-		_failures.append("%s: the %s look has no 'listening' state." % [_group, _subject_label()])
-		return null
-	await _hold_frames(RUN_BEAT * 2)
-	applier.clear_face_state(0.35)
-	await _hold_frames(RUN_BEAT)
+	# Beat 2: the expression change, through the single writer of face state. The
+	# textured protagonist has no face states (no morphs); the beat is skipped, not
+	# failed - the gaze and camera beats above and below are the motion under test.
+	var friendly := 0.0
+	if applier == null or applier.look == null or not (applier.look.face_states as Dictionary).has("friendly"):
+		_note("%s: no face states on %s; expression beat skipped" % [_group, _subject_label()])
+		await _hold_frames(RUN_BEAT)
+	else:
+		if not applier.set_face_state(&"friendly", 0.35):
+			_failures.append("%s: the %s look has no 'friendly' state." % [_group, _subject_label()])
+			return null
+		await _hold_frames(RUN_BEAT)
+		friendly = applier.get_face_state_weight()
+		if not applier.set_face_state(&"listening", 0.35):
+			_failures.append("%s: the %s look has no 'listening' state." % [_group, _subject_label()])
+			return null
+		await _hold_frames(RUN_BEAT * 2)
+		applier.clear_face_state(0.35)
+		await _hold_frames(RUN_BEAT)
 	# Beat 3: the camera turns round the head, the same distance solve kept.
 	var turned := await _frame_from(centre + direction.rotated(Vector3.UP, deg_to_rad(-45.0)) * distance, centre, CLOSEUP_FOV)
 	var last: Image = turned["image"]

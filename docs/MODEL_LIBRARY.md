@@ -261,17 +261,22 @@ Measured from the committed `.glb` files, not from the Blender sources and not f
 
 | | `Protagonist_Character.glb` | `protagonist.glb` | `new-Q.glb` | `teacher-n.glb` |
 |---|---|---|---|---|
-| nodes | 70 | 82 | 70 | 35 |
+| nodes | 63 | 82 | 70 | 35 |
 | scene root → armature | `Protagonist_Armature` (the root) | `CHR_Protagonist_Root` → `RIG_Protagonist_Blockout` | `Q_Armature` (the root) | `CHR_Substitute_Teacher_Root` → its armature |
 | skin joints (bones) | 60 | 16 | 60 | 16 |
-| mesh nodes, all bound to skin 0 | 9 | 64 | 9 | 18 |
-| meshes / primitives | 9 / 15 | 64 / 64 | 9 / 16 | 18 / 28 |
-| materials | 12 | 22 | 12 | 17 |
-| embedded animations | 5 (721 channels; not played by the game) | 0 | 6 (70 channels; native idle/talk and named actions) | 4 (8 channels; played together as N's idle) |
-| triangles | 15,782 | 46,384 | 18,310 | 56,950 |
-| file | 852.4 KiB | 1083.8 KiB | 969.5 KiB | 1314.7 KiB |
+| mesh nodes, all bound to skin 0 | 1 | 64 | 9 | 18 |
+| meshes / primitives | 1 / 1 | 64 / 64 | 9 / 16 | 18 / 28 |
+| materials | 1 (textured) | 22 | 12 | 17 |
+| embedded animations | 0 | 0 | 6 (70 channels; native idle/talk and named actions) | 4 (8 channels; played together as N's idle) |
+| triangles | 17,142 | 46,384 | 18,310 | 56,950 |
+| file | 1496.3 KiB | 1083.8 KiB | 969.5 KiB | 1314.7 KiB |
 
-The lead wears the original indexed spiky hair again, with local bends; only Q has a
+The lead is the owner's textured replacement model (`tools/prepare_protagonist.py`):
+one decimated, textured mesh on the old 60-joint armature fitted to its landmarks,
+with its two embedded maps extracted beside the GLB by the importer. The retired
+V2 protagonist (indexed spiky hair, head morphs, painted look) is archived under
+`art/character_models/sculpt/` — its builder, V1 source and test contract are kept
+against that archive (`tools/head_v2.py`, `tests/head_v2_test.py`). Only Q has a
 replacement continuous hair shell. The [Blender head studies](../art/character_models/sculpt/README.md)
 change no registered hierarchy, embedded action or material key. Tests use both the
 exact pre-sculpt basis and the shipped first pass.
@@ -281,13 +286,16 @@ shares that hierarchy: its approved replacement has `Root → Pelvis → Spine �
 → Spine_02 → Chest`, clavicles, toes and thirty independently weighted finger bones.
 The semantic resolver checks rest-position sides rather than assuming identical rigs.
 
-The former protagonist alone has no embedded animation. Q carries six supplied actions;
+The former protagonist and the textured protagonist have no embedded animation. Q carries six supplied actions;
 its native breathing/lean and hand gesture are used by the production idle/talk, four
 named rotation previews remain available, and the facial diagnostic remains in the source
 player. N's four loops remain its idle, unchanged. The manifest locks each action's name,
 channel count and target paths; adding/removing a channel is a reviewed structural change.
 Q, N and the seated student are reproducibly prepared from immutable `.gdignore`d sources
 under `art/character_models/`; their respective preparation tools have `--check` modes.
+The protagonist's 18.6 MB textured source cannot be committed (the 12 MiB tracked-file
+rule), so `tools/prepare_protagonist.py` pins it by SHA-256 and its `--check` validates
+the installed runtime GLB instead of rebuilding it.
 Geometry revision 2 (`prepare_teacher_n.py`, `prepare_classroom_student.py`, shared
 `character_geometry.py`) refines N/student silhouettes, eyes and garment seams and uses
 fewer triangles than the first refinement without changing the registered structure.
