@@ -24,7 +24,7 @@ draws from:
 | `corridor/` | 3 | `scenes/locations/corridor/corridor.tscn` |
 | `playground/` | 2 | `scenes/locations/playground/playground.tscn` |
 | `protagonist/` | 2 | `Protagonist_Character.glb`, the player (`player.tscn`, via `scenes/environment/characters/protagonist.tscn`); `protagonist.glb`, the former protagonist, seated in the classroom (`classroom_student.tscn`) |
-| `q/` | 1 | the NPC and companion controllers, via `scenes/environment/characters/q.tscn` |
+| `q/` | 1 | the NPC and companion controllers, via `scenes/environment/characters/q.tscn`; the historical authored clips live beside it as `assets/characters/q/q_legacy_motion.tres` (`legacy_motion` library, see [Q_MODEL_MIGRATION.md §10](Q_MODEL_MIGRATION.md)) |
 | `teacher-n/` | 1 | the classroom's `Actors/N`, via `scenes/environment/characters/teacher_n.tscn`; built from the owner's export by `tools/prepare_teacher_n.py` |
 | `classmates/` | 4 | Unplaced, inspected with `scenes/dev/classmates/classmates_review.tscn`; excluded from release exports |
 | `school_desk/`, `stationery_supplies/`, `playground_bench/`, `student_backpack/` | 1 each | the wrappers in `scenes/environment/props/` |
