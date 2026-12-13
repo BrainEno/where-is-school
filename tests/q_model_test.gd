@@ -10,7 +10,9 @@ const FINGERS := ["Thumb", "Index", "Middle", "Ring", "Little"]
 const SOURCE_CLIPS := ["Q_Casual_Hand_Gesture", "Q_Head_Movement", "Q_Idle_Breathing",
 	"Q_Pose_Preview", "Q_Slight_Body_Lean", "Q_Face_Test"]
 const BOUND_CLIPS := ["idle", "walk", "jog", "sit_idle", "sit_talk", "get_up", "wave", "talk",
-	"head_movement", "hand_gesture", "body_lean", "pose_preview"]
+	"head_movement", "hand_gesture", "body_lean", "pose_preview",
+	"legacy_idle", "legacy_walk", "legacy_jog", "legacy_sit_idle",
+	"legacy_get_up", "legacy_hand_gesture", "legacy_turn_beat"]
 
 var _failures: Array[String] = []
 var _notes: PackedStringArray = []
@@ -155,11 +157,15 @@ func _check_bound_library(q: CharacterVisualAnimation) -> void:
 	_expect((report.get("posed", []) as Array).is_empty(), "A new Q limb was frozen by the posed-limb guard.")
 	_expect((report.get("mirrored", []) as Array).size() == 7, "Q's anatomical sides were not resolved by rest position.")
 	var adopted: Dictionary = report.get("authored_clips", {})
-	_expect(adopted.size() == 6, "Q did not adopt its idle, talk and four named rotation actions.")
+	_expect(adopted.size() == 13, "Q did not adopt its six native layers and seven legacy actions.")
+	var legacy_moves := 0
 	for clip: String in adopted:
 		var info: Dictionary = adopted[clip]
 		_expect(bool(info.get("ok", false)) and int(info.get("ignored_tracks", -1)) == 0,
 			"Q native clip '%s' dropped a track: %s" % [clip, str(info)])
+		if clip.begins_with("legacy_"):
+			legacy_moves += (info.get("bones", []) as Array).size()
+	_expect(legacy_moves >= 19 * 7, "The retargeted legacy actions do not drive the 19 shared bones each.")
 	var player := q.get_animation_player()
 	var expected_paths: Array[String] = []
 	for clip: String in BOUND_CLIPS:
