@@ -279,3 +279,4 @@ func _frame(label: String) -> void:
 	_check.expect(image != null and not image.is_empty()
 		and image.save_jpg(_capture.path_join(label + ".jpg"), .92) == OK,
 		"Couldn't save the real render of %s." % label)
+

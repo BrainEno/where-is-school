@@ -76,6 +76,9 @@ jobs:
           # applies are `tools/verify_build.py`'s own (imported, not copied), so the number
           # that fails a release now fails the commit that added the file.
           python3 tools/model_library.py --check
+          # The protagonist's rig is a build artifact (tools/prepare_protagonist.py);
+          # this guards the installed GLB's skeleton between builds.
+          python3 tests/protagonist_skeleton_test.py
 
       - name: Check the repository stays small
         shell: bash
