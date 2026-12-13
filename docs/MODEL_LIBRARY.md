@@ -24,7 +24,7 @@ draws from:
 | `corridor/` | 3 | `scenes/locations/corridor/corridor.tscn` |
 | `playground/` | 2 | `scenes/locations/playground/playground.tscn` |
 | `protagonist/` | 2 | `Protagonist_Character.glb`, the player (`player.tscn`, via `scenes/environment/characters/protagonist.tscn`); `protagonist.glb`, the former protagonist, seated in the classroom (`classroom_student.tscn`) |
-| `q/` | 1 | the NPC and companion controllers, via `scenes/environment/characters/q.tscn` |
+| `q/` | 1 | the NPC and companion controllers, via `scenes/environment/characters/q.tscn`; the historical authored clips live beside it as `assets/characters/q/q_legacy_motion.tres` (`legacy_motion` library, see [Q_MODEL_MIGRATION.md §10](Q_MODEL_MIGRATION.md)) |
 | `teacher-n/` | 1 | the classroom's `Actors/N`, via `scenes/environment/characters/teacher_n.tscn`; built from the owner's export by `tools/prepare_teacher_n.py` |
 | `classmates/` | 4 | Unplaced, inspected with `scenes/dev/classmates/classmates_review.tscn`; excluded from release exports |
 | `school_desk/`, `stationery_supplies/`, `playground_bench/`, `student_backpack/` | 1 each | the wrappers in `scenes/environment/props/` |
@@ -268,8 +268,8 @@ Measured from the committed `.glb` files, not from the Blender sources and not f
 | meshes / primitives | 1 / 1 | 64 / 64 | 9 / 16 | 18 / 28 |
 | materials | 1 (textured) | 22 | 12 | 17 |
 | embedded animations | 0 | 0 | 6 (70 channels; native idle/talk and named actions) | 4 (8 channels; played together as N's idle) |
-| triangles | 17,142 | 46,384 | 18,310 | 56,950 |
-| file | 1496.3 KiB | 1083.8 KiB | 969.5 KiB | 1314.7 KiB |
+| triangles | 17,142 | 46,384 | 22,534 | 56,950 |
+| file | 1496.3 KiB | 1083.8 KiB | 1187.5 KiB | 1314.7 KiB |
 
 The lead is the owner's textured replacement model (`tools/prepare_protagonist.py`):
 one decimated, textured mesh on the old 60-joint armature fitted to its landmarks,
@@ -280,6 +280,16 @@ against that archive (`tools/head_v2.py`, `tests/head_v2_test.py`). Only Q has a
 replacement continuous hair shell. The [Blender head studies](../art/character_models/sculpt/README.md)
 change no registered hierarchy, embedded action or material key. Tests use both the
 exact pre-sculpt basis and the shipped first pass.
+
+Q's hoodie is a closed two-layer shell with UVs and one embedded fabric texture
+(47,455-byte deterministic PNG, used only by `Q_Mat_Hoodie`, `Q_Mat_HoodieRib` and
+`Q_Mat_Trousers`), rib bands closing the waist, collar and both cuffs, and skin weights
+blended into the shell's smooth deformation field. These garment fixes are a committed
+replay layer, `art/character_models/q/garment_layers.json.gz`, applied by
+`tools/q_garment.py` inside `prepare_q.prepare()` after the sculpt layers; the layer is
+byte-pinned and fingerprint-checked, so `--check` stays reproducible. Authoring
+measurements and the layer format live in
+[art/character_models/q/README.md](../art/character_models/q/README.md).
 
 The former protagonist and N retain the 16-joint naming convention. Q no longer
 shares that hierarchy: its approved replacement has `Root → Pelvis → Spine → Spine_01
