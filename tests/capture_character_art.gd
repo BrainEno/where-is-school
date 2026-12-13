@@ -158,9 +158,11 @@ func _boot() -> bool:
 	_q_holder = q_actor
 	_q = q_actor.get_visual() as CharacterVisualAnimation
 	_q_look = _q.get_node_or_null(^"Look") as CharacterLookApplier if _q != null else null
-	if _protagonist_look == null or _q == null or _q_look == null:
-		_failures.append("A character wrapper has no Look applier or no animation driver.")
+	if _q == null or _q_look == null:
+		_failures.append("Q's wrapper has no Look applier or no animation driver.")
 		return false
+	# The textured protagonist deliberately has no Look applier (no painted look, no
+	# morphs); its panels are its GLB's own textured materials in every treatment.
 	_hide_nameplates()
 	_report_looks()
 	return true
@@ -169,6 +171,9 @@ func _boot() -> bool:
 func _report_looks() -> void:
 	for pair: Array in [["protagonist", _protagonist_look], ["Q", _q_look]]:
 		var applier: CharacterLookApplier = pair[1]
+		if applier == null:
+			_note("%s look: textured original (no applier)" % pair[0])
+			continue
 		var report := applier.get_report()
 		_note(
 			"%s look: %s, %d of %d surfaces replaced, outlined %s, kept %s, rebuilt %s, expression %s"
@@ -255,8 +260,10 @@ func _place(subject: CharacterVisualAnimation, at: Vector3, facing: float) -> vo
 
 
 func _treat(treatment: CharacterLookApplier.Treatment) -> void:
-	_protagonist_look.apply_treatment(treatment)
-	_q_look.apply_treatment(treatment)
+	if _protagonist_look != null:
+		_protagonist_look.apply_treatment(treatment)
+	if _q_look != null:
+		_q_look.apply_treatment(treatment)
 	await _wait(0.4)
 
 

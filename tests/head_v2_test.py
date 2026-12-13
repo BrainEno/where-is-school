@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """The V2 protagonist export, pinned against its archived V1 source (issue #383).
 
-The runtime model is built by tools/head_v2.py from
+The archived V2 model is built by tools/head_v2.py from
 art/character_models/sculpt/lead_v1_head.glb -- the sculpt chain's own output --
 so the contract lives here: the face remains V1, the brows alone are seated/aligned,
 and the restored spiked hair retains its authored geometry with UV/morph data intact.
+(The shipped runtime protagonist is the textured replacement; see the pin history.)
 
 Pin history (deliberate updates, each with its reason):
+- 2026-12 the shipped runtime protagonist was replaced by the owner's textured
+  model (tools/prepare_protagonist.py). The installed-byte pin now targets the
+  archived V2 runtime at art/character_models/sculpt/protagonist_v2_archive.glb
+  (verbatim from base fb5bc709, SHA-256 in the builder's ARCHIVE note); the builder
+  and every assertion below are unchanged, and head_v2.py's `install` is retired
+  so the archived build cannot silently overwrite the replacement.
 - 2026-12 the owner requests the original face baseline, with the two resting
   eyebrows aligned. The brow test pins a shared arch profile, matched thickness,
   local skin seating, and mirrored brow morph deltas; expression changes may still
@@ -37,7 +44,7 @@ import head_v2
 from glb_io import accessor, decode
 
 V1 = ROOT / "art/character_models/sculpt/lead_v1_head.glb"
-RUNTIME = ROOT / "assets/models/protagonist/Protagonist_Character.glb"
+ARCHIVE = ROOT / "art/character_models/sculpt/protagonist_v2_archive.glb"
 
 # The meshes the V2 head/hair/eyes rebuild owns. The three wardrobe primitives
 # are garment geometry owned by the wardrobe pass. Everything else -- the body
@@ -141,7 +148,7 @@ class V2Export(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.v1, cls.v1_bin = V1.read_bytes(), None
-        cls.rt, cls.rt_bin = RUNTIME.read_bytes(), None
+        cls.rt, cls.rt_bin = ARCHIVE.read_bytes(), None
         cls.v1_doc, cls.v1_bin = decode(cls.v1)
         cls.rt_doc, cls.rt_bin = decode(cls.rt)
 
@@ -232,9 +239,10 @@ class V2Export(unittest.TestCase):
                 self.assertAlmostEqual(
                     float(runtime[:, axis].max()), float(source[:, axis].max()), delta=1e-5)
 
-    def test_contract_holds_and_the_committed_runtime_is_this_build(self):
-        # check() re-exports from the archived V1 and fails unless the committed
-        # runtime is byte-for-byte that build's output, then measures the V2
+    def test_contract_holds_and_the_archived_base_is_this_build(self):
+        # check() re-exports from the archived V1 and fails unless the archived
+        # base (the retired V2 runtime, kept verbatim under art/) is byte-for-byte
+        # that build's output, then measures the V2
         # contract: UV atlas inside [0, 1] with no seam-wrapping triangle, four
         # eyelid shells with an 8-10 mm aperture, nine morph targets, the 96
         # hair locks of the restored spiked style, the pinned hair envelope, and the

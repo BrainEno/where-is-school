@@ -28,8 +28,9 @@ BLENDER_DRIVERS = {
     "art/character_models/sculpt/make_sculpt.py",
     "art/character_models/sculpt/render_review.py",
     "art/character_models/teacher_b/make_blender_source.py",
+    "tools/protagonist_rig_blender.py",
 }
-BLENDER_MODULES = {"bpy", "mathutils", "mathutils.bvhtree"}
+BLENDER_MODULES = {"bpy", "mathutils", "mathutils.bvhtree", "bmesh"}
 
 
 def normalized(name: str) -> str:

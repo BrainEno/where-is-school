@@ -13,6 +13,17 @@ protagonist dejected, cold, tired and uneasy, between youth and adult, not a han
 not anime; Q an ordinary, talkative, overweight, over-familiar classmate, not a guide.
 Substitute teacher N and the seated classroom student are out of scope and unchanged.
 
+**2026-12 update — the shipped protagonist is replaced.** At the owner's explicit request
+the player's model is now the owner's textured production export, rigged to the old
+60-joint armature by `tools/prepare_protagonist.py` (decimated, maps re-encoded, no
+painted `Look`, no face morphs). This supersedes the owner-locked V1 face/spiked-hair
+baseline *for the shipped runtime only*: the pinned V1 source is untouched, the retired
+V2 runtime is archived verbatim at `art/character_models/sculpt/protagonist_v2_archive.glb`,
+and `tools/head_v2.py` plus `tests/head_v2_test.py` keep their full contract against that
+archive. §9–§10 below are therefore the archived pipeline's record, not the shipped
+model's. Owner visual acceptance of the new hairstyle/face is still pending; a passing
+structural check is not that approval.
+
 ## Owner-locked protagonist hairstyle — do not overwrite
 
 **The original irregular spiked hairstyle is an owner-approved, protected character design.**
