@@ -268,6 +268,27 @@ annotations 恢复真实预览，Owner 可在 Actions 页面下载原图/视频�
 共享坐姿不会自动下降到任意座椅。此任务不扩大到主角美术、其他角色重构、#199 合并
 或 #64 关闭。未获本任务合并、发布、打 tag 或关闭 issue 的授权。
 
+### 8b. 动画健康检查（2026-12 追加）
+
+对全部动画数据补了一轮数值体检（`tools/q_rig_migration.py` 的 `animation_health_report()`，
+阈值进了 `--check` 与 `tests/q_rig_migration_test.py::test_animation_health`）：
+
+- **循环闭环**：共享 CLIPS、`q_motion.tres` 覆盖键、6 原生 clip、7 迁移 clip 全部逐骨量首尾角度差。
+  修复实锤 1 个：29 骨源 Q_Jog 自带 8.8 deg 循环接缝（膝部回跳），Sit_Idle/Talk_Gesture 另有 ~2 deg 微缝；
+  烘焙时对循环 clip 尾段 15% slerp 回首姿态（`_close_cycle`），修复后全部循环 clip 接缝 0.000 deg，
+  一次性动作（Stand_Up/Turn_Beat）保持原样。`q_legacy_motion.tres` 因此重烘焙（86,618 B，sha `63f8bd74…`）。
+- **指部卷曲方向**：读书表演 `q_textbook_pose.gd` 的 `Quaternion(BACK, FOLD*sign_x)`（L=+1/R=−1）
+  在 30 指骨真实 rest 基下逐指验证：双手四指指尖全部向掌心位移 +0.011..+0.015 m、伸展保持 0.989——镜像符号正确，无错。
+- **读书视线**：低头 37°（study=1）视线与胸框书位 `(0.026, −0.16, 0.37)` 的点积 0.971（视线略高于书心，自然），达标。
+- **动作一次性收尾看门狗**：`character_animation_test` 钉死「动作播一次即交还」，但 adopt 出的动作层
+  （`legacy_*`/`pose_preview` 等）全是 LOOP_LINEAR、循环 clip 不发 `animation_finished`——`play_action`
+  对循环 clip 会在单周期后由看门狗交还（`_action_watchdog`），`get_up` 等一次性 clip 路径不变；
+  预览/状态用的直接 `play` 循环语义不受影响。引擎侧回归见 CI（本沙箱无 Godot，本地请跑
+  `godot --headless -s tests/character_animation_test.gd`）。
+- **取证渲染数学修正**：`art/…/render_migration.py::pose_globals_quats` 的局部平移误用世界差、
+  局部旋转误用全局 rest 基（复现 rest 误差 2.0）。改为节点自身 TRS 后 rest 复现 4.5e-7；
+  12 张证据图全部用修正后数学重出（涉 cmp_walk_key / cmp_talk_gesture / cmp_sit_idle / new_fingers）。
+
 ## 9. 服装修复层（五项问题修复）
 
 Owner 指令：修复肩顶缺口/动态穿模、法线反向三角、单层无厚度开口壳/袖口无罗纹、

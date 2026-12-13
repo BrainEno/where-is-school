@@ -118,6 +118,8 @@ var _seated := false
 var _crouched := false
 var _talking := false
 var _action := ""
+var _action_watchdog := 0
+## Generation counter: invalidates a pending looping-action watchdog on the next play.
 var _sampling_action := false
 var _state: StringName = STATE_IDLE
 var _current_clip := ""
@@ -325,6 +327,19 @@ func play_action(clip_name: String, duration: float = 0.0) -> bool:
 	_player.speed_scale = animation.length / duration if duration > 0.0 else 1.0
 	_action = clip_name
 	_current_clip = clip_name
+	# An action must "play once and hand back" (character_animation_test pins this).
+	# Looping clips never emit `animation_finished`, so a watchdog closes the single
+	# cycle for them - the adopted authored layers (`legacy_*`, `pose_preview`, ...)
+	# are all LOOP_LINEAR and would otherwise own the body forever.
+	_action_watchdog += 1
+	if animation.loop_mode != Animation.LOOP_NONE:
+		var watchdog := _action_watchdog
+		var cycle := animation.length / maxf(_player.speed_scale, 0.001)
+		var timer := get_tree().create_timer(cycle)
+		timer.timeout.connect(func() -> void:
+			if _action == clip_name and not _sampling_action and _action_watchdog == watchdog:
+				_on_animation_finished(
+					StringName("%s/%s" % [String(CharacterAnimation.LIBRARY_NAME), _action])))
 	# Install the first pose now, before a controller reads its progress in physics.
 	_player.advance(0.0)
 	return true

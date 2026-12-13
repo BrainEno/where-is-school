@@ -218,6 +218,11 @@ class QRigMigrationTest(unittest.TestCase):
         for needle in ("recitation", "dialogue", "textbook"):
             self.assertIn(needle, engine.lower(),
                           "engine regression must cover %s" % needle)
+        # play_action must hand looping adopted clips (legacy_* etc.) back after
+        # one cycle - the pinned "plays once" action contract.
+        visual = (ROOT / "scripts/actors/character_visual_animation.gd").read_text()
+        self.assertIn("_action_watchdog", visual)
+        self.assertIn("create_timer", visual)
 
     # 12. export package size budget
     def test_12_export_size_budget(self):
@@ -254,6 +259,18 @@ class QRigMigrationTest(unittest.TestCase):
             qrm.quat_mul(qrm.quat_conj(qrm.basis_to_quat(
                 model.global_rest()[index_by_name[resolved["head"]]][0])), head)))
         self.assertGreater(angle, 40.0, "60 deg yaw key must visibly turn the head")
+
+    def test_animation_health(self):
+        h = qrm.animation_health_report()
+        self.assertFalse([k for k, v in h["seams"].items() if v > 0.5],
+                         "loop seam pops: %s" % h["seams"])
+        self.assertGreaterEqual(len(h["seams"]), 18, h["seams"])
+        for key, v in h["finger_curls"].items():
+            self.assertGreaterEqual(v["inward_m"], 0.005, key)
+            self.assertGreaterEqual(v["reach_kept"], 0.95, key)
+            self.assertLessEqual(v["reach_kept"], 1.02, key)
+        self.assertGreaterEqual(h["reading_gaze"]["head_to_book_dot"], 0.86,
+                                h["reading_gaze"])
 
     def test_tool_check_passes(self):
         self.assertEqual(self.failures, [], "\n".join(self.failures))
