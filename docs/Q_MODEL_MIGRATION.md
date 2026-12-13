@@ -299,3 +299,177 @@ Owner 指令：修复肩顶缺口/动态穿模、法线反向三角、单层无�
 13 morphs / 6 clips，`check_q_parity` 21/21，`tests/q_model_prepare_test.py`
 （含新增：闭壳、UV、罗纹、绕序/宏观法线、权重归一、纹理范围、层指标上界）18/18，
 `prepare_q.py --check` 可复现。头顶手工验收项（上表清单）仍以 Owner 实机签收为准。
+
+
+## 10. 旧版骨骼与动画能力完整迁移（2026-12）
+
+本节是 owner 追加简报（“Q 最新模型骨骼与动画完整迁移”）的交付记录：保留
+§9 服装修复后的现行外观（new-Q.glb、13 morph、6 段原生 clip 全部不动），
+把旧绿色校服 Q 时代“全身骨骼可驱动 + 全套动作”的能力恢复到新骨架上。
+旧模型只作为骨骼/动画研究参照，不回滚外观、不进生产场景、不做运行时双模型切换。
+
+### 10.1 调查结论（先查证、后开发）
+
+1. **旧版绿色校服 Q**（`580f6f34:assets/models/q/q.glb`，与 `55cafddb` 同字节
+   `fa4f7344…`）：**16 关节**旧骨架（Root→Spine→Neck→Head，无胸椎/锁骨/手指），
+   7 个绿色校服网格，**0 段动画**。旧动作能力实际来自代码 CLIPS（13 项）与
+   游戏动作层（reading/book/page、wave、recitation、dialogue）。
+2. **29 骨迁移版**（`6512873d`，PR #515；`1ea1f7ea`，PR #517 修腿权重）：29 关节、
+   4 morph、7 段烘焙动画 + 2 段表情 clip 的 `q_legacy_retarget.tres`（594,303 字节，
+   764 轨），配套 `bake_q_legacy_retarget.gd`、`q_legacy_animation_bridge.gd`、6 个
+   GDScript 测试。**`e3f0b5e9`「撤回未完成迁移」删除了这一整套**（52 文件 +80/−4720），
+   此后旧动作只剩代码 CLIPS。
+3. **现行批准版**（new-Q.glb）：60 关节（5 节脊柱、锁骨、30 指关节、眼球、趾）、
+   13 morph、6 段原生 clip（70 轨）。语义 `.L`（−X）与解剖 `_L`（+X）**镜像**，
+   由 rest 位置解析（`q_model_test` 断言 7 对全镜像）。
+
+### 10.2 新旧结构对照
+
+| 项 | 旧绿Q（580f6f34） | 29 骨迁移版（6512873d） | 现行批准版 |
+|---|---|---|---|
+| 骨骼 | 16 joints | 29 joints（Fingers_L/R 合并） | 60 joints（30 指关节独立） |
+| 网格 | 7（绿校服） | —（q_new 网格族） | 9（现行服装） |
+| Morph | 0 | 4（Eye_Blink_L/R、Q_Talk_Mouth、Q_Blink） | 13（面部全套） |
+| 动画 | 0（代码 CLIPS 驱动） | 7+2 段烘焙（q_legacy_retarget.tres） | 6 段原生 clip |
+| 语义方向 | `.L`=−X | `.L`=−X | `_L`=+X（镜像，rest 解析） |
+| 脊柱/锁骨/手指 | 无 | 无胸椎/锁骨细分；手指合并不可复现 | 5 节脊柱+锁骨+30 指关节 |
+| 身高 | ~1.78 m | 1.7777 m | 1.78449 m |
+
+### 10.3 骨骼映射（19 对共享语义骨骼 + rest 变换空间）
+
+迁移工具 `tools/q_rig_migration.py`（stdlib，可复现）用 `character_animation.gd`
+同一套别名/镜像解析（BONE_ALIASES + SIDE_PAIRS 按 rest 位置交换），映射结果
+19/19 全对齐、0 双侧缺失：hips/spine/neck/head/chest/shoulder/upper_arm/
+fore_arm/hand/thigh/shin/foot（7 对左右全部经 rest x 符号验证，clip `.L` 落
+骨架 −X 侧）。旧 16 骨 rig 自然没有 chest/shoulder.L/shoulder.R（检查白名单
+显式声明），其余 16 项全解析。rest 位置与骨骼层级逐对记录在
+`tools/q_rig_migration.py --report` 的 `rig`/`lateral` 节。
+
+**变换空间（不是按名字拷轨道）**：每根骨骼的 retarget 用
+`change = source_rest⁻¹·src_global(t)`、`G = tgt_rest·change`、
+`pose = G_parent⁻¹·G`（与 `animation_retarget.gd` bake 逐式一致；hemisphere
+连续化处理翻转），因此旧 clip 在新骨架上按 rest 语义重映射，含正确的父子
+变换链。13 morph 与 Q_Head 的兼容验证：新头部 13 morph 目标全在（实测
+Eye_Blink_L/R、Brow_Raise/Compress/Asymmetric、Frown、Mouth_Open/Close/Wide、
+Lip_Tension、Jaw_Open、Smile、Smirk），旧 4 morph 中 Q_Talk_Mouth/Q_Blink 由
+Q_Blink/Q_Casual_Hand_Gesture 等新 clip 承担。
+
+### 10.4 动作迁移清单（source→target→tracks→method→verification→不可复现项）
+
+29 骨时代动作全集 = 代码 CLIPS（13）+ 游戏动作 + `q_legacy_retarget.tres` 7 段
++ 2 段表情。逐项状态：
+
+| 动作 | 来源 | 目标 | 结果 |
+|---|---|---|---|
+| blink | native6 | look applier blink | CharacterLook blink (same system) |
+| body_lean | native6 | Q_Slight_Body_Lean | authored layer body_lean |
+| face_test | native6 | Q_Face_Test | dev preview key F (morph diagnostic) |
+| get_up | shared | CharacterAnimation.CLIPS.get_up | state machine get_up (one-shot) |
+| hand_gesture | native6 | Q_Casual_Hand_Gesture | authored layer hand_gesture |
+| head_movement | native6 | Q_Head_Movement | authored layer head_movement |
+| idle | shared | CharacterAnimation.CLIPS.idle + Q motion profile | state machine idle; Q layers Q_Idle_Breathing + Q_Slight_Body_Lean |
+| jog | shared | CharacterAnimation.CLIPS.jog + q_motion tuned clip_tracks | state machine jog |
+| legacy_blink_mouth | 29bone | q_new.gltf Q_Blink/Q_Talk_Mouth (morph clips) | covered by look blink + dialogue face director on the 13-morph head; no bone retarget |
+| legacy_get_up | 29bone | q_new.gltf Q_Stand_Up | retargeted -> legacy_motion/Q_Legacy_Stand_Up |
+| legacy_idle | 29bone | q_new.gltf Q_Idle_Breathing | retargeted -> legacy_motion/Q_Legacy_Idle_Breathing |
+| legacy_jog | 29bone | q_new.gltf Q_Jog | retargeted -> legacy_motion/Q_Legacy_Jog |
+| legacy_sit_idle | 29bone | q_new.gltf Q_Sit_Idle | retargeted -> legacy_motion/Q_Legacy_Sit_Idle |
+| legacy_talk_gesture | 29bone | q_new.gltf Q_Talk_Gesture | retargeted -> legacy_motion/Q_Legacy_Talk_Gesture |
+| legacy_turn_beat | 29bone | q_new.gltf Q_Turn_Beat | retargeted -> legacy_motion/Q_Legacy_Turn_Beat |
+| legacy_walk | 29bone | q_new.gltf Q_Walk | retargeted -> legacy_motion/Q_Legacy_Walk |
+| pose_preview | native6 | Q_Pose_Preview | authored layer pose_preview |
+| reading/book/page | textbook | q_textbook_cues STOWED/RECITE/REPLY/SHOW_PAGE/GRIN | TextbookPerformance node on q.tscn (finger grips + head/neck/chest chain) |
+| sit_idle | shared | CharacterAnimation.CLIPS.sit_idle | state machine sit_idle |
+| sit_talk | shared | CharacterAnimation.CLIPS.sit_talk | state machine sit_talk |
+| talk | shared+native | dialogue talk state | talk layer Q_Casual_Hand_Gesture + Q_Idle_Breathing, dialogue clip |
+| walk | shared | CharacterAnimation.CLIPS.walk + q_motion tuned clip_tracks | state machine walk (semantic bind on the 60-bone rig) |
+| wave | shared | CharacterAnimation.CLIPS.wave | state machine action wave |
+
+> 逐行映射方法与验证细节见 `tools/q_rig_migration.py` 的 `LEGACY_ACTION_INVENTORY`
+> 表（每行含来源/目标/方法/验证/结果五列）与 `--report` 的 `retarget` 节。
+> 不可复现项在“结果”列明写（如 Q_Face_Test 4 morph 无法一对一迁移，与 PR #515
+> 结论一致；29 骨手指合并不能一一对应，现行 30 指关节反而更高保真）。
+
+7 段历史烘焙动画全部 retarget 完成，落盘 `assets/characters/q/q_legacy_motion.tres`
+（AnimationLibrary "legacy_motion"，84,719 字节，0.3° 关键帧抽稀）：
+
+- `Q_Walk` → `Q_Legacy_Walk`：1.0（19 轨，31 关键帧，最大角位移 33.72 @ Shin_L，one-shot）
+- `Q_Jog` → `Q_Legacy_Jog`：0.699999988079071（19 轨，22 关键帧，最大角位移 54.11 @ Shin_L，one-shot）
+- `Q_Sit_Idle` → `Q_Legacy_Sit_Idle`：2.4000000953674316（19 轨，73 关键帧，最大角位移 2.74 @ Chest，loop）
+- `Q_Stand_Up` → `Q_Legacy_Stand_Up`：1.5（19 轨，46 关键帧，最大角位移 88.03 @ Thigh_R，loop）
+- `Q_Talk_Gesture` → `Q_Legacy_Talk_Gesture`：2.4000000953674316（19 轨，73 关键帧，最大角位移 22.73 @ Hand_R，loop）
+- `Q_Turn_Beat` → `Q_Legacy_Turn_Beat`：2.0（19 轨，61 关键帧，最大角位移 68.0 @ Chest，loop）
+- `Q_Idle_Breathing` → `Q_Legacy_Idle_Breathing`：4.0（19 轨，121 关键帧，最大角位移 2.84 @ UpperArm_L，loop）
+
+### 10.5 蒙皮权重验证
+
+新骨架 60 joints、9 网格、40,539 顶点逐顶点检查（`weights` 节）：
+
+- 权重和越界：0；权重值越界：0；NaN/inf：0；
+  超过 4 骨影响：0（40,539 顶点逐个检查）
+- 30 根指关节全部影响皮肤（finger_counts > 0）
+- 历史遗留手骨压腿问题（PR #517 的 fix_q_leg_weights）在现行模型不复现：上述检查 0 违例
+
+### 10.6 测试与真实结果
+
+新增 `tests/q_rig_migration_test.py`（12 类必测项全覆盖，14 用例）与
+`tools/q_rig_migration.py --check`（结构/权重/clip/侧向/FK/retarget/烘焙可复现
+十项检查），已挂入 `.github/workflows/godot-ci.yml`（“Check the Q rig migration
+and legacy motion”）。本沙箱实测输出：
+
+```
+$ python3 tools/q_rig_migration.py --check
+Q_RIG_MIGRATION=success
+$ python3 tests/q_rig_migration_test.py
+Ran 14 tests in 1.2s
+OK
+```
+
+逐项（test 名 → 实测值）：身份（sha 30846536…、1,216,032 B、9 网格、1 贴图、
+3 材质带贴图）；层级（16/60 关节、Pelvis→…→Head 父链逐级断言）；13 morph 名单
+逐一对齐；动作清单 23 行全覆盖（13 CLIPS+7 历史 clip+wave/reading/blink）；
+轨道映射（q.tscn 13 层全指向存在 clip，retarget 7/7×19 轨）；变换有效性
+（烘焙四元数全部单位化 ±0.01、FK 问题 0）；权重 0 违例；左右（7 对镜像、
+walk 摆腿反相、retarget 后 Thigh_L/R 摆幅 >5°）；手指（30 关节>0 权重、
+五指链 Hand→01→02→03 逐级、Q_Casual_Hand_Gesture 实动指关节）；6 原生 clip
+齐全；对话/阅读接线（dialogue_clip=talk、TextbookPerformance、q_model_test.gd
+含 recitation/dialogue/textbook 断言）；导出体积（模型 1,216,032 B < 1536 KiB、
+库 84,719 B）。姿态抽检：Z±150° 抬臂、交臂到中线、60° 头部转动 >40° 全过。
+引擎侧回归（q_model_test.gd）已扩到 13 adopted 层 + 19 bound clips（6 原生
++ 12 共享动作 + 7 legacy_*），需 Godot 运行，见 §10.9 环境限制。
+
+### 10.7 视觉对比（8 类要求 → 12 张证据图）
+
+`art/character_rig_audit/q_rig_migration/evidence/`（`render_migration.py` 可复现，
+rest 皮肤误差 1e-6 m 实测）：cmp_rest_front/side/back（旧绿Q vs 新批准 Q 三视角）、
+cmp_walk_key（共享 walk 关键帧 vs retarget 后 Q_Legacy_Walk）、cmp_talk_gesture、
+cmp_sit_idle（含手-大腿间距不穿插）、cmp_face（头脸特写 13 morph）、
+new_arms_raised、new_arms_crossed、new_head_turn、new_reading（读书持书姿态）、
+new_fingers（30 指关节手势）。
+
+### 10.8 体积与运行时接线
+
+- 资产增量：`q_legacy_motion.tres` 84,719 B（29 骨时代 594,303 B 的 14%，
+  0.3° 抽稀）+ `q_legacy_motion.gd` 27 行桥 + 1 个 UID sidecar。Windows 导出
+  预算不受影响（模型 1,216,032 B < 1536 KiB，库 < 100 KiB）。
+- 运行时：`q.tscn` 挂 `LegacyMotion` 节点（Model 的源 AnimationPlayer 上库
+  "legacy_motion"，生产装配前绑定）；7 个 `legacy_*` 动作层（idle/walk/jog/
+  sit_idle/get_up/hand_gesture/turn_beat，命名沿用 29 骨时代 q.tscn 的动作层
+  约定）。**生产状态机不动**（walk/jog/sit_idle/sit_talk/get_up/wave/talk 继续
+  用经服装验证的校准 CLIPS/原生层）；要整段切到旧烘焙动作，q.tscn 对应
+  authored_clip_layers 一行把目标状态指向 `legacy_motion/Q_Legacy_*` 即可。
+
+### 10.9 未解决事项（如实记录）
+
+1. **本沙箱无 Godot/Blender**：`tests/q_model_test.gd`（已扩展至 13 层/19 clips）
+   与实机 8 类截图验收需本地跑 `godot --headless --script tests/q_model_test.gd`
+   与 Godot 编辑器实机核对（可复现步骤见仓库 CI 同名步骤）；§10.7 图为离线
+   FK/LBS 证据，不冒充实机画面。
+2. **Q_Face_Test 的 4 个旧 morph**（Q_Talk_Mouth/Q_Blink 等）无法一对一迁到
+   13 morph 新面部，由新 clip（Q_Blink/Q_Casual_Hand_Gesture）等价承担——与
+   PR #515 调查结论一致，非遗漏。
+3. **29 骨手指合并不可复现**（历史调查即如此），现行 30 指关节为更高保真目标，
+   旧指部动作无需也不能一对一还原。
+4. 证据图为 matplotlib 离线渲染（浅色 Lambert），材质/纹理观感以实机为准；
+   `render_migration.py` 与 `tools/q_rig_migration.py` 均可一键复现全部数字与图。
+
