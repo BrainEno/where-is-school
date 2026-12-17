@@ -139,7 +139,8 @@ func _check_degenerate_everywhere() -> void:
 	if not _expect_close(hand, Vector3.RIGHT * 2.0 * SEGMENT, "untouched wrist"):
 		return
 	var upper := skeleton.get_bone_global_pose(0)
-	for value: float in [upper.basis.rows[0].length_squared(), upper.origin.length_squared()]:
+	for value: float in [upper.basis.x.length_squared(), upper.basis.y.length_squared(),
+			upper.basis.z.length_squared(), upper.origin.length_squared()]:
 		if not is_finite(value):
 			_fail("degenerate pole produced a non-finite transform")
 			return
