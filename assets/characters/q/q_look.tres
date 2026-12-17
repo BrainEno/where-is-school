@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CharacterLook" load_steps=20 format=3]
+[gd_resource type="Resource" script_class="CharacterLook" load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/actors/character_look.gd" id="1_look"]
 [ext_resource type="Shader" path="res://assets/shaders/characters/character_paint.gdshader" id="2_paint"]
@@ -219,7 +219,7 @@ shader_parameter/shadow_fill = 0.3
 resource_name = "q_mat_hoodie (painted)"
 next_pass = SubResource("outline")
 shader = ExtResource("2_paint")
-shader_parameter/albedo = Color(0.3373, 0.4118, 0.2471, 1)
+shader_parameter/albedo = Color(0.1700, 0.2100, 0.3300, 1)
 shader_parameter/edge_break = 0.28
 shader_parameter/edge_softness = 0.03
 shader_parameter/half_tone = 0.62
@@ -227,7 +227,7 @@ shader_parameter/light_edge = 0.42
 shader_parameter/light_strength = 0.76
 shader_parameter/light_tint = Color(1.0000, 0.9098, 0.7608, 1)
 shader_parameter/mark_across = Vector3(0.2, 1, 0.3)
-shader_parameter/mark_color = Color(0.1843, 0.2275, 0.1647, 1)
+shader_parameter/mark_color = Color(0.1000, 0.1300, 0.2100, 1)
 shader_parameter/mark_contour = 0.55
 shader_parameter/mark_coverage = 0.06
 shader_parameter/mark_jitter = 0.6
@@ -235,8 +235,8 @@ shader_parameter/mark_length = 5
 shader_parameter/mark_scale = 40
 shader_parameter/mark_strength = 0.6
 shader_parameter/mark_width = 0.35
-shader_parameter/pigment_a = Color(0.4196, 0.4784, 0.2275, 1)
-shader_parameter/pigment_b = Color(0.2431, 0.3529, 0.3216, 1)
+shader_parameter/pigment_a = Color(0.2200, 0.2700, 0.4200, 1)
+shader_parameter/pigment_b = Color(0.1300, 0.1600, 0.2600, 1)
 shader_parameter/pigment_mix = 0.5
 shader_parameter/pigment_scale = 6
 shader_parameter/pigment_steps = 4
@@ -249,7 +249,7 @@ shader_parameter/shadow_fill = 0.34
 [sub_resource type="ShaderMaterial" id="m_q_mat_hoodierib"]
 resource_name = "q_mat_hoodierib (painted)"
 shader = ExtResource("2_paint")
-shader_parameter/albedo = Color(0.6275, 0.5333, 0.3137, 1)
+shader_parameter/albedo = Color(0.3600, 0.4200, 0.5500, 1)
 shader_parameter/edge_break = 0.18
 shader_parameter/edge_softness = 0.03
 shader_parameter/half_tone = 0.62
@@ -355,6 +355,68 @@ shader_parameter/shadow_edge = -0.05
 shader_parameter/shadow_fill = 0.52
 shader_parameter/shadow_fill_lift = 0.45
 
+[sub_resource type="ShaderMaterial" id="m_q_hood__q_mat_hoodie"]
+resource_name = "q_hood/q_mat_hoodie (painted)"
+next_pass = SubResource("outline")
+shader = ExtResource("2_paint")
+shader_parameter/albedo = Color(0.8500, 0.8000, 0.7000, 1)
+shader_parameter/edge_break = 0.28
+shader_parameter/edge_softness = 0.03
+shader_parameter/half_tone = 0.62
+shader_parameter/light_edge = 0.42
+shader_parameter/light_strength = 0.76
+shader_parameter/light_tint = Color(1.0000, 0.9098, 0.7608, 1)
+shader_parameter/mark_across = Vector3(0.2, 1, 0.3)
+shader_parameter/mark_color = Color(0.7200, 0.6800, 0.6000, 1)
+shader_parameter/mark_contour = 0.55
+shader_parameter/mark_coverage = 0.06
+shader_parameter/mark_jitter = 0.6
+shader_parameter/mark_length = 5
+shader_parameter/mark_scale = 40
+shader_parameter/mark_strength = 0.6
+shader_parameter/mark_width = 0.35
+shader_parameter/pigment_a = Color(0.9000, 0.8600, 0.7700, 1)
+shader_parameter/pigment_b = Color(0.7600, 0.7100, 0.6200, 1)
+shader_parameter/pigment_mix = 0.5
+shader_parameter/pigment_scale = 6
+shader_parameter/pigment_steps = 4
+shader_parameter/pigment_stretch = Vector3(1, 2.6, 1)
+shader_parameter/pigment_value = 0.24
+shader_parameter/shade_tint = Color(0.5412, 0.5098, 0.6667, 1)
+shader_parameter/shadow_edge = -0.05
+shader_parameter/shadow_fill = 0.34
+
+[sub_resource type="ShaderMaterial" id="m_q_hoodiedetails__q_mat_hoodie"]
+resource_name = "q_hoodiedetails/q_mat_hoodie (painted)"
+next_pass = SubResource("outline")
+shader = ExtResource("2_paint")
+shader_parameter/albedo = Color(0.6200, 0.6500, 0.7200, 1)
+shader_parameter/edge_break = 0.28
+shader_parameter/edge_softness = 0.03
+shader_parameter/half_tone = 0.62
+shader_parameter/light_edge = 0.42
+shader_parameter/light_strength = 0.76
+shader_parameter/light_tint = Color(1.0000, 0.9098, 0.7608, 1)
+shader_parameter/mark_across = Vector3(0.2, 1, 0.3)
+shader_parameter/mark_color = Color(0.5000, 0.5300, 0.6000, 1)
+shader_parameter/mark_contour = 0.55
+shader_parameter/mark_coverage = 0.06
+shader_parameter/mark_jitter = 0.6
+shader_parameter/mark_length = 5
+shader_parameter/mark_scale = 40
+shader_parameter/mark_strength = 0.6
+shader_parameter/mark_width = 0.35
+shader_parameter/pigment_a = Color(0.6800, 0.7100, 0.7800, 1)
+shader_parameter/pigment_b = Color(0.5200, 0.5500, 0.6300, 1)
+shader_parameter/pigment_mix = 0.5
+shader_parameter/pigment_scale = 6
+shader_parameter/pigment_steps = 4
+shader_parameter/pigment_stretch = Vector3(1, 2.6, 1)
+shader_parameter/pigment_value = 0.24
+shader_parameter/shade_tint = Color(0.5412, 0.5098, 0.6667, 1)
+shader_parameter/shadow_edge = -0.05
+shader_parameter/shadow_fill = 0.34
+
 [resource]
 script = ExtResource("1_look")
 materials = {
@@ -369,6 +431,8 @@ materials = {
 "q_mat_mouthinner": SubResource("m_q_mat_mouthinner"),
 "q_mat_hoodie": SubResource("m_q_mat_hoodie"),
 "q_mat_hoodierib": SubResource("m_q_mat_hoodierib"),
+"q_hood/q_mat_hoodie": SubResource("m_q_hood__q_mat_hoodie"),
+"q_hoodiedetails/q_mat_hoodie": SubResource("m_q_hoodiedetails__q_mat_hoodie"),
 "q_mat_trousers": SubResource("m_q_mat_trousers"),
 "q_mat_shoes": SubResource("m_q_mat_shoes"),
 "q_mat_sole": SubResource("m_q_mat_sole"),

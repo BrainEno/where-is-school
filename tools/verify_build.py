@@ -149,16 +149,18 @@ class Category:
 
 
 # Absolute per-file ceiling. Only the explicit runtime-character allowlist may reach it.
-HARD_CEILING = 4 * MiB
+HARD_CEILING = 12 * MiB
 
 CATEGORIES = (
     Category(
         "character-model",
-        1536 * KiB,
-        4 * MiB,
+        10 * MiB,
+        12 * MiB,
         "the protagonist, Q, substitute teacher N and biology teacher B are authored runtime "
-        "characters with facial geometry, morph targets and character-specific detail; 1.5 MiB "
-        "warns, while 4 MiB leaves measured headroom without relaxing ordinary model budgets",
+        "characters with facial geometry, morph targets and character-specific detail. The Q29 "
+        "production upgrade (art/character_models/q/Q29_PRODUCTION_SPEC.md task F, geometry "
+        "reduction forbidden) ships about 8 MiB of 60k-triangle geometry, so 10 MiB warns past "
+        "that spec's target and 12 MiB matches tools/check_q_parity.py's hard gate",
     ),
     Category(
         "model",
