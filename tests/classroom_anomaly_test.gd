@@ -1170,6 +1170,16 @@ func _check_ladder(hurt: bool) -> void:
 	var clips := {}
 	var levels := {}
 	var planted := {}
+	## P0 descent contact quality: while a lowering phase has planted boots, both
+	## wrists must stay on their rails every frame (hold_at weight 1 there), and
+	## no wrist may teleport between frames. A pole-degeneracy bail in
+	## `CharacterLimbContact.hold_at` used to snap a wrist back to its FK pose
+	## exactly once such a frame; these maxima catch it. Nominal palm travel is
+	## centimetres per frame, a bail snap is half a metre.
+	var rail_gap := 0.0
+	var wrist_jump := 0.0
+	var wrist_before := {}
+	var wrist_clip := ""
 	var skeletons := CharacterAnimation.skeletons_in(_player.get_character_animator())
 	var ladder_rig: Skeleton3D = skeletons[0] if not skeletons.is_empty() else null
 	var roof_mesh := container.get_node(^"Roof") as MeshInstance3D
@@ -1188,6 +1198,20 @@ func _check_ladder(hurt: bool) -> void:
 				and ladder_camera.is_position_in_frustum(ground.global_position))
 			if ladder_rig != null and not planted.has(clip) and _has_ladder_support(container, ladder_rig):
 				planted[clip] = true
+			if ladder_rig != null and planted.has(clip):
+				var gaps := _wrist_rail_gaps(container, ladder_rig)
+				rail_gap = maxf(rail_gap, gaps["gap"])
+				if clip != wrist_clip:
+					# Phase seams re-grasp deliberately; only in-phase frames
+					# must be continuous.
+					wrist_before.clear()
+					wrist_clip = clip
+				for side: String in ["L", "R"]:
+					var now := container.to_local(ladder_rig.to_global(
+						ladder_rig.get_bone_global_pose(ladder_rig.find_bone("Hand_" + side)).origin))
+					if wrist_before.has(side):
+						wrist_jump = maxf(wrist_jump, now.distance_to(wrist_before[side]))
+					wrist_before[side] = now
 			if absf(pos.x - roof.global_position.x) > 0.05 or absf(pos.z - roof.global_position.z - 0.94) > 0.07:
 				_failures.append("The player slid away from the rungs mid-descent.")
 		drop = maxf(drop, previous - pos.y)
@@ -1210,6 +1234,11 @@ func _check_ladder(hurt: bool) -> void:
 		_failures.append("The ladder shot obscures the actor or ground, or fades out the steel shell.")
 	if not planted.has("ladder_left") or not planted.has("ladder_right"):
 		_failures.append("Both lowering phases must show planted boots on different rungs and both wrists by the rails.")
+	if rail_gap > 0.12:
+		_failures.append("During supported descent a wrist sat %.3f m off its rail (contacts must hold every frame)." % rail_gap)
+	if wrist_jump > 0.12:
+		_failures.append("A wrist jumped %.3f m between descent frames (a contact stopped solving)." % wrist_jump)
+	print("::notice title=Ladder contact::max rail gap %.3f m, max wrist jump %.3f m" % [rail_gap, wrist_jump])
 	if _player.global_position.distance_to(ground.global_position) > 0.08 \
 		or _host.get_current_spawn() != &"FromSchool" or not _flag(StoryFlags.CURTAIN_DRAWN):
 		_failures.append("The descent did not end below the same container.")
@@ -1313,6 +1342,21 @@ func _has_ladder_support(container: Node3D, skeleton: Skeleton3D) -> bool:
 			return false
 		levels.append(level)
 	return absi(levels[0] - levels[1]) == 1
+
+
+## Horizontal (rail-axis) distance of each wrist from its own rail while the
+## boots are planted, i.e. while both contacts hold at weight 1.0. The palm
+## slides along the rail by design, so only the across-rail offset matters.
+func _wrist_rail_gaps(container: Node3D, skeleton: Skeleton3D) -> Dictionary:
+	var gap := 0.0
+	for side: String in ["L", "R"]:
+		var wrist := skeleton.find_bone("Hand_" + side)
+		var rail := container.get_node(NodePath("Ladder/SteelRail" + ("Left" if side == "L" else "Right"))) as Node3D
+		if wrist < 0 or rail == null:
+			continue
+		var hand := container.to_local(skeleton.to_global(skeleton.get_bone_global_pose(wrist).origin))
+		gap = maxf(gap, absf(hand.x - rail.position.x))
+	return {"gap": gap}
 
 
 ## Check what Continue would read, not just the in-memory flag or an autosave signal.
