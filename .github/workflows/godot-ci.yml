@@ -696,6 +696,10 @@ jobs:
           # Synthetic rigs exercise semantic mapping and rest-relative playback without
           # importing third-party motion or keeping a committed bake in the tree.
           run_check animation_retarget 45 godot --headless --path . --script res://tests/animation_retarget_test.gd || status=1
+          # The ladder's limb contacts (P0 descent deformation round): hold_at must keep
+          # solving when the authored bend direction runs nearly along the reach, instead
+          # of bending on a noise plane or skipping the contact for a frame.
+          run_check ladder_contact 60 godot --headless --path . --script res://tests/ladder_contact_test.gd || status=1
           run_check playground_flow 420 godot --headless --path . --script res://tests/playground_flow_test.gd || status=1
           run_check free_period 180 godot --headless --path . --script res://tests/free_period_test.gd || status=1
           run_check subjective_isolation 180 godot --headless --path . --script res://tests/subjective_isolation_test.gd || status=1

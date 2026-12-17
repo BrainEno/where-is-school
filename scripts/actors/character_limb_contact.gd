@@ -6,11 +6,31 @@ extends RefCounted
 var skeleton: Skeleton3D
 var joints: Vector3i
 var rest_end: Transform3D
+## The bend plane this chain solved with last time. Only a hint for the
+## near-degenerate pole band (see hold_at); never used when the authored bend
+## direction is well away from the reach.
+var _bend_hint := Vector3.ZERO
 
 func _init(rig: Skeleton3D, indices: Vector3i) -> void:
 	skeleton = rig
 	joints = indices
 	rest_end = rig.get_bone_global_rest(indices.z)
+
+## Pick a bend plane perpendicular to `axis` for the two-bone solve when the
+## authored pole's projection onto it is too short to trust. The limb's own
+## direction keeps the joint bending on a plane it is already close to, and the
+## previous hint keeps consecutive frames on the same side, so the elbow cannot
+## flicker between them. Returns Vector3.ZERO when nothing defines a plane; the
+## caller then leaves the limb alone instead of inventing a direction.
+func _bend_plane(axis: Vector3, first: Vector3) -> Vector3:
+	for candidate: Vector3 in [first, _bend_hint]:
+		var unit := candidate.normalized()
+		if unit.length_squared() < 0.5:
+			continue  # normalized() noise on a near-zero vector
+		var projected := unit - axis * axis.dot(unit)
+		if projected.length_squared() >= 0.1:
+			return projected
+	return Vector3.ZERO
 
 func plant(sole: Vector3, bend: Vector3, weight: float = 1.0) -> void:
 	# The rig stands on y=0; its rest ankle is above the sole, not on it.
@@ -42,9 +62,22 @@ func hold_at(
 		return
 	var axis := reach.normalized()
 	var pole := skeleton.global_basis.inverse() * bend
-	var side := (pole - axis * axis.dot(pole)).normalized()
+	var side := pole - axis * axis.dot(pole)
 	if side.length_squared() < 0.1:
-		return
+		# The reach runs nearly along the bend direction, so the pole no longer
+		# defines a stable elbow plane. Normalizing a near-zero projection
+		# yields numerical noise (Godot: "may return incorrect values if the
+		# input vector length is near zero"), and exactly zero silently skipped
+		# the whole contact, so the wrist jumped back to its FK pose for a
+		# frame. Judge the raw projection first and fall back to the limb's own
+		# direction, then to the plane this chain bent on last time. The hint
+		# only picks the plane: the elbow angle below still comes from the law
+		# of cosines, so a solved contact still lands the wrist on the mark.
+		side = _bend_plane(axis, first)
+		if side == Vector3.ZERO:
+			return
+	side = side.normalized()
+	_bend_hint = side
 	var distance := clampf(reach.length(), absf(a - b) + 0.005, a + b - 0.005)
 	var along := (a * a - b * b + distance * distance) / (2.0 * distance)
 	var knee := axis * along + side * sqrt(maxf(0.0, a * a - along * along))
