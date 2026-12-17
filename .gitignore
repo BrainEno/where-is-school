@@ -158,3 +158,6 @@ __pycache__/
 
 # 29-bone Q intermediate assets awaiting a spec-compliant Blender rebuild
 art/character_models/q/q29_pending/
+
+# Local analysis scratch (never committed)
+scratch/
