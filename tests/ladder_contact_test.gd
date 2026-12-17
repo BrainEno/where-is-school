@@ -61,22 +61,23 @@ func _run() -> void:
 
 func _chain(directions: Array) -> Skeleton3D:
 	## A three-bone chain: the shoulder (Bone0) rests at the skeleton origin,
-	## the elbow (Bone1) one SEGMENT along `directions[0]`, the wrist (Bone2)
-	## one SEGMENT further along `directions[1]`, all bases identity, so
+	## the elbow (Bone1) rests one SEGMENT along `directions[0]` from it, and
+	## the wrist (Bone2) one SEGMENT along `directions[1]` from the elbow —
+	## `set_bone_rest` takes parent-relative transforms, so the rest origins
+	## are the offsets, not absolute positions. Bases are identity, so
 	## `first`/`second` measure SEGMENT and the reach starts at the shoulder.
 	var rig := Node3D.new()
 	root.add_child(rig)
 	var skeleton := Skeleton3D.new()
 	skeleton.name = &"Skeleton3D"
 	rig.add_child(skeleton)
-	var elbow: Vector3 = directions[0] * SEGMENT
-	var wrist: Vector3 = elbow + directions[1] * SEGMENT
-	var origins: Array[Vector3] = [Vector3.ZERO, elbow, wrist]
+	var offsets: Array[Vector3] = [Vector3.ZERO, directions[0] * SEGMENT,
+			directions[1] * SEGMENT]
 	for index in 3:
 		skeleton.add_bone("Bone%d" % index)
 		if index > 0:
 			skeleton.set_bone_parent(index, index - 1)
-		skeleton.set_bone_rest(index, Transform3D(Basis(), origins[index]))
+		skeleton.set_bone_rest(index, Transform3D(Basis(), offsets[index]))
 	skeleton.reset_bone_poses()
 	return skeleton
 
