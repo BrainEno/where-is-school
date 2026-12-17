@@ -90,10 +90,14 @@ def pose_globals_quats(model, local_quats):
     G = {}
 
     def walk(node, p):
-        t_local = rest[node][1] if p is None else tuple(
-            rest[node][1][k] - rest[p][1][k] for k in range(3))
+        # The glTF node translation is already parent-local; rotating a world
+        # delta by the parent's basis (the previous formula) breaks chains whose
+        # rest axes are not identity (fingers, feet).
+        t_local = tuple(doc["nodes"][node].get("translation", [0.0, 0.0, 0.0]))
         name = doc["nodes"][node].get("name", "n%d" % node)
-        q_local = local_quats.get(name, qrm.basis_to_quat(rest[node][0]))
+        # Local rotation: the clip's, else the node's own rest TRS (not its
+        # global rest basis - compounding that double-counts parent rotation).
+        q_local = local_quats.get(name, qrm.basis_to_quat(qrm._local_basis_of(model, node)))
         M = quat_mat(q_local)
         if p is None:
             G[node] = (M, t_local)
