@@ -63,15 +63,16 @@ func hold_at(
 	var axis := reach.normalized()
 	var pole := skeleton.global_basis.inverse() * bend
 	var side := pole - axis * axis.dot(pole)
-	if side.length_squared() < 0.1:
-		# The reach runs nearly along the bend direction, so the pole no longer
-		# defines a stable elbow plane. Normalizing a near-zero projection
-		# yields numerical noise (Godot: "may return incorrect values if the
-		# input vector length is near zero"), and exactly zero silently skipped
-		# the whole contact, so the wrist jumped back to its FK pose for a
-		# frame. Judge the raw projection first and fall back to the limb's own
-		# direction, then to the plane this chain bent on last time. The hint
-		# only picks the plane: the elbow angle below still comes from the law
+	if side.length_squared() < 0.0001:
+		# The reach runs along the bend direction, so the pole no longer
+		# defines a bend plane. Normalizing this near-zero projection yields
+		# numerical noise (Godot: "may return incorrect values if the input
+		# vector length is near zero"), and exactly zero skipped the whole
+		# contact, snapping the wrist back to its FK pose for a frame. Fall
+		# back to the limb's own direction, then to the plane this chain bent
+		# on last time. Frames whose projection still defines a direction
+		# (however short) keep solving on it exactly as before; the hint only
+		# picks the plane, and the elbow angle below still comes from the law
 		# of cosines, so a solved contact still lands the wrist on the mark.
 		side = _bend_plane(axis, first)
 		if side == Vector3.ZERO:

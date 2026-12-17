@@ -33,9 +33,11 @@ const SEGMENT := 0.25
 ## A solved wrist sits this close to the mark, and an analytic elbow this close
 ## to the measured one.
 const SOLVE_TOLERANCE := 0.002
-## Raw pole-projection squared below which hold_at must switch to its fallback
-## plane (mirrors the threshold in hold_at itself).
-const DEGENERATE := 0.1
+## Raw pole-projection squared below which hold_at switches to its fallback
+## plane (hold_at's own threshold). The cases below use poles parallel to the
+## reach, whose projection is exactly zero, so they exercise the fallback for
+## any threshold value.
+const DEGENERATE := 0.0001
 
 var _failures: Array[String] = []
 
