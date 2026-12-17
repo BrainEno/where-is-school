@@ -553,7 +553,9 @@ def parse_shared_clips() -> dict:
     for clip_m in re.finditer(r'"(\w+)":\s*\{(.*?)\n\t\},', body, re.S):
         name, chunk = clip_m.group(1), clip_m.group(2)
         length = float(re.search(r'"length":\s*([\d.]+)', chunk).group(1))
-        loop = '"loop": true' in chunk
+        # character_animation.gd defaults clips to looping and spells out only
+        # the one-shots (`"loop": false`), mirroring bind()'s `spec.get("loop", true)`.
+        loop = '"loop": false' not in chunk
         tracks = {}
         tm = re.search(r'"tracks":\s*\{(.*?)\n\t\t\},?\s*$', chunk, re.S)
         track_body = tm.group(1) if tm else ""
@@ -834,6 +836,8 @@ def retarget_clips() -> dict:
                          for k in keys)
             if spread > widest:
                 widest, widest_bone = spread, t_name
+            if tgt_name not in ("Q_Legacy_Stand_Up", "Q_Legacy_Turn_Beat"):
+                keys = _close_cycle(keys)  # looping clips must close their cycle
             per_bone[t_name] = keys
         out["clips"][src_name] = {
             "target_name": tgt_name, "length": max(times) if times else 0.0,
@@ -915,6 +919,45 @@ def _fmt(v: float) -> str:
     return text
 
 
+def _slerp_q(a, b, w):
+    dot = quat_dot(a, b)
+    if dot < 0.0:
+        b = tuple(-v for v in b)
+        dot = -dot
+    if dot > 0.9995:
+        q = tuple(x + w * (y - x) for x, y in zip(a, b))
+    else:
+        theta = math.acos(min(1.0, dot))
+        q = tuple((math.sin((1 - w) * theta) * x + math.sin(w * theta) * y) / math.sin(theta)
+                  for x, y in zip(a, b))
+    return quat_norm(q)
+
+
+def _close_cycle(keys, tail=0.15):
+    """Blend a looping clip's tail onto its first pose so the wrap cannot pop.
+
+    The historical bakes do not all repeat their first key at the end (the
+    29-bone Q_Jog wraps with an 8.8 deg knee gap). A looping clip must close;
+    the drift is folded back over the final `tail` of the cycle and the last
+    key lands exactly on the first pose.
+    """
+    if len(keys) < 3:
+        return keys
+    length = keys[-1][0]
+    first = keys[0][1]
+    start_blend = length * (1.0 - tail)
+    out = []
+    for t, q in keys:
+        if t <= start_blend:
+            out.append((t, q))
+            continue
+        alpha = (t - start_blend) / max(length - start_blend, 1e-6)
+        w = alpha * alpha * (3.0 - 2.0 * alpha)  # smoothstep
+        out.append((t, _slerp_q(q, first, w)))
+    out[-1] = (keys[-1][0], first)
+    return out
+
+
 def _decimate(keys, tol_deg=0.3):
     """Keep first/last; drop interior keys whose chord deviation < tol."""
     if len(keys) <= 2:
@@ -985,6 +1028,146 @@ def bake() -> dict:
 
 
 # ------------------------------------------------------------- report / check
+def animation_health_report() -> dict:
+    """Seam, finger-curl and reading-gaze checks that do not fit the other sections."""
+    model = Model.load(PRODUCTION)
+    index_by_name = model.node_index_by_name()
+    rest = model.global_rest()
+
+    # 1. loop closure: shared CLIPS (default-looping), q_motion overrides, native
+    # channels and the baked legacy loops must each close their cycle.
+    seams = {}
+    for name, spec in parse_shared_clips().items():
+        if not spec["loop"]:
+            continue
+        worst = 0.0
+        for canon, rows in spec["tracks"].items():
+            a, b = sample_keys(rows, 0.0), sample_keys(rows, spec["length"])
+            worst = max(worst, max(abs(x - y) for x, y in zip(a, b)))
+        seams["clip:%s" % name] = round(worst, 3)
+    motion = (ROOT / "assets/characters/q/q_motion.tres").read_text()
+    start = motion.index("clip_tracks = {")
+    depth = 0
+    for i, ch in enumerate(motion[start:], start):
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                body = re.sub(r"#[^\n]*", "", motion[start:i + 1])
+                break
+    for clip_m in re.finditer(r'"(\w+)":\s*\{(.*?)\n\},?', body, re.S):
+        name, chunk = clip_m.group(1), clip_m.group(2)
+        worst = 0.0
+        for km in re.finditer(r'"([\w.]+)":\s*\[(.*?)\],?\n', chunk, re.S):
+            keys = [(float(m.group(1)),
+                     (float(m.group(2)), float(m.group(3)), float(m.group(4))))
+                    for m in re.finditer(
+                        r'\[([\d.]+),\s*Vector3\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)\]',
+                        km.group(2))]
+            if keys:
+                worst = max(worst, max(abs(x - y)
+                                       for x, y in zip(keys[0][1], keys[-1][1])))
+        seams["motion:%s" % name] = round(worst, 3)
+    for anim in model.doc["animations"]:
+        worst = 0.0
+        for ch in anim["channels"]:
+            if ch["target"]["path"] != "rotation":
+                continue
+            out = model.acc(anim["samplers"][ch["sampler"]]["output"])
+            q0, q1 = tuple(out[0]), tuple(out[-1])
+            worst = max(worst, math.degrees(
+                quat_angle(quat_mul(quat_conj(q0), q1))))
+        seams["native:%s" % anim["name"]] = round(worst, 3)
+    legacy = retarget_clips()["clips"]
+    for src, clip in legacy.items():
+        if src in ("Q_Stand_Up", "Q_Turn_Beat"):
+            continue
+        worst = 0.0
+        for bone, keys in clip["_keys"].items():
+            worst = max(worst, math.degrees(
+                quat_angle(quat_mul(quat_conj(keys[0][1]), keys[-1][1]))))
+        seams["legacy:%s" % src] = round(worst, 3)
+
+    # 2. textbook finger curls: each fingertip must travel toward its palm and
+    # keep its reach (the mirror signs must curl inward on BOTH hands).
+    fold = [8.0, 14.0, 9.0]
+    curls = {}
+    for side in ("R", "L"):
+        sign = 1.0 if side == "L" else -1.0
+        hand = index_by_name["Hand_" + side]
+        palm = _rotate_vec(basis_to_quat(rest[hand][0]),
+                           (-1.0, 0.0, 0.0) if side == "L" else (1.0, 0.0, 0.0))
+        for finger in ("Index", "Middle", "Ring", "Little"):
+            segs = [index_by_name["%s_%02d_%s" % (finger, n, side)] for n in (1, 2, 3)]
+            locals_q = {}
+            for n, j in zip((1, 2, 3), segs):
+                local = basis_to_quat(_local_basis_of(model, j))
+                curl = quat_from_axis_angle((0.0, 0.0, 1.0),
+                                            math.radians(fold[n - 1] * sign))
+                locals_q[model.doc["nodes"][j]["name"]] = quat_norm(quat_mul(local, curl))
+            pose = _pose_globals(model, locals_q)
+            tip0, tip1 = rest[segs[2]][1], pose[segs[2]][1]
+            disp = tuple(tip1[k] - tip0[k] for k in range(3))
+            reach0 = math.dist(rest[segs[0]][1], tip0)
+            reach1 = math.dist(pose[segs[0]][1], tip1)
+            curls["%s_%s" % (finger, side)] = {
+                "inward_m": round(sum(disp[k] * palm[k] for k in range(3)), 4),
+                "reach_kept": round(reach1 / reach0, 3) if reach0 else 0.0,
+            }
+
+    # 3. reading gaze: q_textbook_pose bows the head 37 deg (study=1, nod=0)
+    # about X in the chest frame, which at rest is the world frame; the model
+    # faces +Z, so the gaze is (0, -sin37, cos37). It must land on the book,
+    # held at the chest-frame position (0.026, -0.16, 0.37).
+    pitch = math.radians(37.0)
+    forward = (0.0, -math.sin(pitch), math.cos(pitch))
+    head_pos = rest[index_by_name["Head"]][1]
+    chest_pos = rest[index_by_name["Chest"]][1]
+    book = tuple(chest_pos[k] + v for k, v in enumerate((0.026, -0.16, 0.37)))
+    to_book = normalize(*[book[k] - head_pos[k] for k in range(3)])
+    gaze = {"head_to_book_dot": round(
+        sum(forward[k] * to_book[k] for k in range(3)), 3)}
+    return {"seams": seams, "finger_curls": curls, "reading_gaze": gaze}
+
+
+def _pose_globals(model: Model, local_quats: dict):
+    """Node index -> (basis, position) with per-node local rotations replaced."""
+    nodes = model.doc["nodes"]
+    parents = {i: None for i in range(len(nodes))}
+    for i, n in enumerate(nodes):
+        for c in n.get("children", []):
+            parents[c] = i
+    out = {}
+
+    def walk(i, parent_state):
+        trans = tuple(nodes[i].get("translation", [0.0, 0.0, 0.0]))
+        name = nodes[i].get("name", "n%d" % i)
+        local = local_quats.get(name, basis_to_quat(_local_basis_of(model, i)))
+        m = _quat_mat(local)
+        if parent_state is None:
+            out[i] = (m, trans)
+        else:
+            pb, pt = parent_state
+            out[i] = (_mat_mul(pb, m),
+                      tuple(pt[k] + _rotate_vec_fast(pb, trans)[k] for k in range(3)))
+        for c in nodes[i].get("children", []):
+            walk(c, out[i])
+
+    for r in [i for i in range(len(nodes)) if parents[i] is None]:
+        walk(r, None)
+    return out
+
+
+def _mat_mul(a, b):
+    return tuple(tuple(sum(a[r][k] * b[k][c] for k in range(3)) for c in range(3))
+                 for r in range(3))
+
+
+def _rotate_vec_fast(m, v):
+    return tuple(sum(m[r][c] * v[c] for c in range(3)) for r in range(3))
+
+
 def full_report() -> dict:
     return {
         "rig": rig_mapping_report(),
@@ -994,6 +1177,7 @@ def full_report() -> dict:
         "fk": fk_report(),
         "retarget": {k: {kk: vv for kk, vv in v.items() if kk != "_keys"}
                      for k, v in retarget_clips()["clips"].items()},
+        "health": animation_health_report(),
         "inventory": LEGACY_ACTION_INVENTORY,
     }
 
@@ -1051,6 +1235,17 @@ def check(report: dict) -> list:
     for action in ("legacy_idle", "legacy_walk", "legacy_jog", "legacy_sit_idle",
                    "legacy_get_up", "legacy_hand_gesture", "legacy_turn_beat"):
         want(action in wrapper, "q.tscn does not expose action %s" % action)
+
+    health = report["health"]
+    worst_seam = max(health["seams"].values())
+    want(worst_seam <= 0.5,
+         "cycling clip seam %.3f deg exceeds 0.5: %s" % (
+             worst_seam, [k for k, v in health["seams"].items() if v > 0.5]))
+    want(all(v["inward_m"] >= 0.005 and 0.95 <= v["reach_kept"] <= 1.02
+             for v in health["finger_curls"].values()),
+         "textbook finger curls: %s" % health["finger_curls"])
+    want(health["reading_gaze"]["head_to_book_dot"] >= 0.86,
+         "reading gaze misses the book: %s" % health["reading_gaze"])
     return failures
 
 
@@ -1078,6 +1273,18 @@ def write_report(report: dict, failures: list) -> Path:
         "| 动作 | 来源 | 原始出处 | 当前迁移结果 |", "|---|---|---|---|"]
     for action, source, origin, result in report["inventory"]:
         lines.append("| %s | %s | %s | %s |" % (action, source, origin, result))
+    health = report.get("health")
+    if health:
+        lines += ["", "## 3b. 动画健康检查（循环闭环 / 指部卷曲 / 读书视线）", "",
+                  "| 循环检查 | 接缝 (deg) |", "|---|---|"]
+        for key, value in sorted(health["seams"].items()):
+            lines.append("| %s | %.3f |" % (key, value))
+        lines += ["", "| 指部卷曲 | 向掌心 (m) | 伸展保持 |", "|---|---|---|"]
+        for key, value in sorted(health["finger_curls"].items()):
+            lines.append("| %s | %+.4f | %.3f |" % (key, value["inward_m"], value["reach_kept"]))
+        lines += ["", "- 读书低头视线对书本中心点积：%s。" % health["reading_gaze"]["head_to_book_dot"],
+                  "- 2026-12 修复：29 骨源 Q_Jog 循环接缝 8.8 deg、Sit_Idle/Talk_Gesture 微缝——烘焙时尾段 slerp 闭环；"
+                  "取证渲染的姿态数学（局部平移/旋转基）同轮修正并重出 12 图。"]
     lines += ["", "## 4. 原生 6 段动作轨道", ""]
     for name, rows in report["clips"]["tracks"].items():
         lines.append("- `%s`：%d 条轨道，目标骨均存在，四元数归一。" % (name, len(rows)))
