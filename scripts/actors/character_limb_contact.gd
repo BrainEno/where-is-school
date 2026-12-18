@@ -30,10 +30,13 @@ func hold_at(
 ) -> void:
 	if weight <= 0.001:
 		return
-	# Skeleton3D.get_bone_global_pose() is global in SKELETON-LOCAL space, not
-	# world space. Convert the world-space contact mark and pole into that same
-	# frame before solving; otherwise translated/rotated characters mix coordinate
-	# spaces and the IK can fold a planted leg almost horizontally.
+	# All inputs are in world space: `target` is a world mark (grip point / sole),
+	# and `bend` is a world pole direction (the elbow/knee bend plane). The IK
+	# below composes world-space rotations directly onto the bones' global poses,
+	# so every vector must stay in world space. Converting either input to the
+	# skeleton's local space here produced a nonsense reach vector and a pole in
+	# the wrong frame, which made the hand miss its mark and the elbow fold the
+	# wrong way - the ladder-descent arm deformation.
 	var upper := skeleton.get_bone_global_pose(joints.x)
 	var lower := skeleton.get_bone_global_pose(joints.y)
 	var tip := skeleton.get_bone_global_pose(joints.z)
@@ -41,11 +44,11 @@ func hold_at(
 	var second := tip.origin - lower.origin
 	var a := first.length()
 	var b := second.length()
-	var reach := tip.origin.lerp(skeleton.to_local(target), weight) - upper.origin
+	var reach := tip.origin.lerp(target, weight) - upper.origin
 	if minf(a, b) < 0.01 or reach.length_squared() < 0.0001:
 		return
 	var axis := reach.normalized()
-	var pole := skeleton.global_basis.inverse() * bend
+	var pole := bend
 	var side := pole - axis * axis.dot(pole)
 	if side.length_squared() < 0.0001:
 		return
