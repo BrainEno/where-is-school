@@ -26,8 +26,8 @@ func _enter_tree() -> void:
 	_dock = Dock.new()
 	_dock.name = DOCK_NAME
 	add_control_to_bottom_panel(_dock, DOCK_TITLE)
-	# 作者启用插件就是为了用它，所以第一次显示出来；关掉后从底部面板选择器可以再打开。
-	call_deferred("_reveal_dock")
+	# Keep the dock registered but hidden during editor startup. The owner can open it
+	# from the bottom-panel selector after the editor has finished initializing.
 
 
 func _exit_tree() -> void:
@@ -36,8 +36,3 @@ func _exit_tree() -> void:
 	remove_control_from_bottom_panel(_dock)
 	_dock.queue_free()
 	_dock = null
-
-
-func _reveal_dock() -> void:
-	if _dock != null and is_instance_valid(_dock):
-		make_bottom_panel_item_visible(_dock)
