@@ -131,22 +131,30 @@ def test_entry_boundaries() -> None:
 
 def test_character_model_budgets() -> None:
     category = vb.BY_NAME["character-model"]
-    check(category.warn == 1536 * vb.KiB, "the character-model warning threshold changed")
-    check(category.hard == 4 * vb.MiB, "the character-model hard limit changed")
+    # Q29_PRODUCTION_SPEC.md task F allows the Q upgrade <= 10 MiB (geometry reduction
+    # is forbidden); the hard line matches check_q_parity's 12 MiB gate. Declared in
+    # the Q29 migration PR together with the asset re-pin.
+    check(category.warn == 10 * vb.MiB, "the character-model warning threshold changed")
+    check(category.hard == 12 * vb.MiB, "the character-model hard limit changed")
 
-    # The V2 protagonist's imported PCK resource measured 2.59 MiB. It must warn,
+    # The V2 protagonist's imported PCK resource measured 2.59 MiB. Under the
+    # Q29 budget (warn 10 MiB) it passes clean; a model past the spec target warns,
     # not block a release, while remaining bounded by the explicit character cap.
     protagonist = "res://.godot/exported/abc/Protagonist_Character.glb-2a3b4c.scn"
     problems, warnings = vb.verify_budgets([(protagonist, int(2.59 * vb.MiB))])
-    check(problems == [], f"a 2.59 MiB protagonist model was blocked: {problems}")
+    check(problems == [] and warnings == [],
+          f"a 2.59 MiB protagonist model was not clean: {problems} {warnings}")
+
+    problems, warnings = vb.verify_budgets([(protagonist, category.warn + 1)])
+    check(problems == [], f"a character model past the warning line failed: {problems}")
     expect_problem(warnings, "warning line", "a large character model did not warn")
 
     problems, warnings = vb.verify_budgets([(protagonist, category.hard)])
-    check(problems == [], f"a character model exactly at 4 MiB failed: {problems}")
+    check(problems == [], f"a character model exactly at the hard limit failed: {problems}")
     check(bool(warnings), "a character model at the hard limit did not warn")
 
     problems, _warnings = vb.verify_budgets([(protagonist, category.hard + 1)])
-    expect_problem(problems, "hard limit", "a character model over 4 MiB did not fail")
+    expect_problem(problems, "hard limit", "a character model over the hard limit did not fail")
 
     ordinary = "res://.godot/exported/abc/unlisted_character.glb-2a3b4c.scn"
     problems, _warnings = vb.verify_budgets([(ordinary, int(2.59 * vb.MiB))])
