@@ -234,11 +234,15 @@ def q_oil(base: dict) -> dict:
         contour=0.2,
         jitter=0.5,
     )
+    # The owner's uniform instruction: the sweater reads as navy (0.17, 0.21, 0.33)
+    # with lighter navy rib (0.36, 0.42, 0.55); the cream shirt (Q_Hood) and the pale
+    # grey-blue trim (Q_HoodieDetails) are per-surface keys so all 16 prim slots paint
+    # without a white fallback (tests/q_model_test.gd asserts replaced == 16).
     parts["q_mat_hoodie"] = with_marks(
         {
-            "albedo": "#56693F",
-            "pigment_a": "#6B7A3A",
-            "pigment_b": "#3E5A52",
+            "albedo": "#2B3654",
+            "pigment_a": "#38456B",
+            "pigment_b": "#212942",
             "pigment_mix": 0.5,
             "pigment_value": 0.24,
             "pigment_scale": 6.0,
@@ -250,7 +254,7 @@ def q_oil(base: dict) -> dict:
             "outline": True,
         },
         strength=0.6,
-        color="#2F3A2A",
+        color="#1A2136",
         scale=40.0,
         across=(0.2, 1.0, 0.3),
         width=0.35,
@@ -259,7 +263,57 @@ def q_oil(base: dict) -> dict:
         contour=0.55,
         jitter=0.6,
     )
-    parts["q_mat_hoodierib"] = dict(FLAT, albedo="#A08850", pigment_value=0.1, outline=False)
+    parts["q_mat_hoodierib"] = dict(FLAT, albedo="#5C6B8C", pigment_value=0.1, outline=False)
+    parts["q_hood/q_mat_hoodie"] = with_marks(
+        {
+            "albedo": "#D9CCB3",
+            "pigment_a": "#E6DBC4",
+            "pigment_b": "#C2B59E",
+            "pigment_mix": 0.5,
+            "pigment_value": 0.24,
+            "pigment_scale": 6.0,
+            "pigment_stretch": (1.0, 2.6, 1.0),
+            "shade_tint": "#8F88A8",
+            "light_tint": "#FFEBC8",
+            "shadow_fill": 0.34,
+            "edge_break": 0.28,
+            "outline": True,
+        },
+        strength=0.6,
+        color="#B8AD99",
+        scale=40.0,
+        across=(0.2, 1.0, 0.3),
+        width=0.35,
+        length=5.0,
+        coverage=0.06,
+        contour=0.55,
+        jitter=0.6,
+    )
+    parts["q_hoodiedetails/q_mat_hoodie"] = with_marks(
+        {
+            "albedo": "#9EA6B8",
+            "pigment_a": "#ADB5C7",
+            "pigment_b": "#858CA1",
+            "pigment_mix": 0.5,
+            "pigment_value": 0.24,
+            "pigment_scale": 6.0,
+            "pigment_stretch": (1.0, 2.6, 1.0),
+            "shade_tint": "#8F88A8",
+            "light_tint": "#FFEBC8",
+            "shadow_fill": 0.34,
+            "edge_break": 0.28,
+            "outline": True,
+        },
+        strength=0.6,
+        color="#808899",
+        scale=40.0,
+        across=(0.2, 1.0, 0.3),
+        width=0.35,
+        length=5.0,
+        coverage=0.06,
+        contour=0.55,
+        jitter=0.6,
+    )
     parts["q_mat_trousers"] = dict(parts["q_mat_trousers"], pigment_scale=5.0, pigment_value=0.22)
     return look
 
