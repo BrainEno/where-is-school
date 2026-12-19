@@ -477,6 +477,84 @@ def classify_triangles(positions: np.ndarray, colors: np.ndarray, tris: np.ndarr
 
 
 # --------------------------------------------------------------------------
+# brow decals (the Q_Head hair slot is the brow / lash band the painted look
+# fills with `q_head/q_mat_hair`: issue #385's brow-seat contract measures it
+# against the face skin. The q29 model paints its brows in the face texture,
+# so the slot is rebuilt as a thin decal shell on the brow ridge - the same
+# "solid brow band seated on the skin" visual language the old sculpted brow
+# strips carried, with the skin kept whole underneath).
+# --------------------------------------------------------------------------
+BROW_SEAT_MAX = 0.0015   # metres; the contract's own mean bound
+BROW_DECAL_LIFT = 0.001  # metres off the skin; keeps the decal clear of z-fighting
+# The brow-ridge zone the decal covers: above the nose slope, below the
+# forehead, between the temples. Eyeball triangles stay skin (they carry eyes).
+BROW_ZONE = {"y": (1.535, 1.625), "ax": 0.16, "z": 0.095}
+
+
+def brow_band_rows(positions: np.ndarray, tris: np.ndarray, tri_slot: np.ndarray,
+                   report: bool = False) -> np.ndarray:
+    """Triangle rows of the seated brow-ridge band (the decal's source faces).
+
+    The band is where the painted look draws brows: a zone on the face skin
+    (BROW_ZONE), minus the eyeball, minus anything not seated on the skin
+    shell (the hair shell's bangs hang 20-90 mm in front of the forehead and
+    must never enter). `tests/character_geometry_test.py` (QBrowContractTests)
+    pins the result's seat at <= 1.5 mm mean to the Q_Head skin triangles,
+    which the BROW_DECAL_LIFT satisfies by construction.
+    """
+    skin_sid = SLOT_ID["Q_Head.skin"]
+    skin_mask = tri_slot == skin_sid
+    if not skin_mask.any():
+        return np.zeros(0, dtype=np.int64)
+    skin_tris = tris[skin_mask]
+    v0, v1, v2 = positions[skin_tris[:, 0]], positions[skin_tris[:, 1]], positions[skin_tris[:, 2]]
+    e1, e2 = v1 - v0, v2 - v0
+    uu, vv, ww = (e1 * e1).sum(axis=1), (e2 * e2).sum(axis=1), (e1 * e2).sum(axis=1)
+    denom = uu * vv - ww * ww
+    denom = np.where(np.abs(denom) < 1e-18, 1e-18, denom)
+
+    def gap(point: np.ndarray) -> float:
+        w = point - v0
+        wu, wv = (w * e1).sum(axis=1), (w * e2).sum(axis=1)
+        s = (vv * wu - ww * wv) / denom
+        t = (uu * wv - ww * wu) / denom
+        s = np.clip(s, 0.0, 1.0)
+        t = np.clip(t, 0.0, 1.0)
+        over = s + t > 1.0
+        total = np.where(over, s + t, 1.0)
+        s = np.where(over, s / total, s)
+        t = np.where(over, t / total, t)
+        projection = v0 + s[:, None] * e1 + t[:, None] * e2
+        return float(np.linalg.norm(projection - point, axis=1).min())
+
+    cent = positions[tris].mean(axis=1)
+    x, y, z = cent[:, 0], cent[:, 1], cent[:, 2]
+    ax = np.abs(x)
+    eyeball = (y > 1.535) & (y < 1.645) & (z > 0.115) & (ax > 0.005) & (ax < 0.115)
+    zone = ((y >= BROW_ZONE["y"][0]) & (y <= BROW_ZONE["y"][1])
+            & (ax <= BROW_ZONE["ax"]) & (z >= BROW_ZONE["z"]) & ~eyeball)
+
+    rows: list[int] = []
+    vert_gap: dict[int, float] = {}
+    for row in np.nonzero(skin_mask & zone)[0]:
+        tri = tris[row]
+        ok = True
+        for vertex in tri:
+            key = int(vertex)
+            if key not in vert_gap:
+                vert_gap[key] = gap(positions[key])
+            if vert_gap[key] > BROW_SEAT_MAX:
+                ok = False
+                break
+        if ok:
+            rows.append(int(row))
+    if report:
+        print(f"  brow decal: {len(rows)} seated brow-ridge tris "
+              f"(lift {BROW_DECAL_LIFT * 1000:.1f} mm over the intact skin)")
+    return np.asarray(rows, dtype=np.int64)
+
+
+# --------------------------------------------------------------------------
 # morphs (task E)
 # --------------------------------------------------------------------------
 def build_morphs(src_doc: dict, src_bin: bytes, src_prim: dict, ref_doc: dict, ref_bin: bytes,
@@ -841,6 +919,7 @@ def build(output: Path, report: bool) -> int:
 
     # ---- task D: classification (first; the eye zone drives rebinding) ----
     tri_slot = classify_triangles(positions, colors, tris)
+    brow_rows = brow_band_rows(positions, tris, tri_slot, report)
     counts = {slot: int((tri_slot == i).sum()) for slot, i in SLOT_ID.items()}
     if report:
         for slot in SLOT_ORDER:
@@ -869,15 +948,23 @@ def build(output: Path, report: bool) -> int:
     for mesh_name, slots in PRIM_SLOTS:
         for slot, mat_name in slots:
             sid = SLOT_ID[f"{mesh_name}.{slot}"]
-            mask = tri_slot == sid
-            sel_tris = tris[mask]
+            if f"{mesh_name}.{slot}" == "Q_Head.hair":
+                # The brow decal: the seated brow-ridge faces, duplicated and
+                # lifted along their normals over the intact skin underneath.
+                sel_tris = tris[brow_rows]
+                lift = np.float32(BROW_DECAL_LIFT)
+            else:
+                mask = tri_slot == sid
+                sel_tris = tris[mask]
+                lift = np.float32(0.0)
             if len(sel_tris) == 0:
                 raise SystemExit(f"slot {mesh_name}.{slot} has no geometry")
             # rebuild a compact vertex list (triangle soup stays crack-free)
             flat = sel_tris.reshape(-1)
             uniq, inv = np.unique(flat, return_inverse=True)
             data = {
-                "position": np.ascontiguousarray(positions[uniq], dtype=np.float32),
+                "position": np.ascontiguousarray(positions[uniq] + normals[uniq] * lift,
+                                                 dtype=np.float32),
                 "normal": np.ascontiguousarray(normals[uniq], dtype=np.float32),
                 "joints": np.ascontiguousarray(out_joints[uniq]),
                 "weights": np.ascontiguousarray(out_weights[uniq], dtype=np.float32),
