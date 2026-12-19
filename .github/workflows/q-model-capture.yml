@@ -2,7 +2,9 @@ name: Q model migration evidence
 
 # Focused migration evidence only. No character-art-review experiment, shader or
 # alternate production model is introduced. The old Q exists only in a read-only
-# archive of the exact task base, for genuine before/after game captures.
+# archive of the exact task base, for genuine before/after game captures. The task
+# base moves with the migration under test: 519c107 is the last main before the Q29
+# geometry entered production, so before/after reads as old model vs Q29 build.
 on:
   pull_request:
     paths:
@@ -29,7 +31,7 @@ jobs:
       matrix:
         phase: [before, after]
     env:
-      BASE_SHA: c4e6bfa450153b84a823eaa5c8ece1ff28964691
+      BASE_SHA: 519c107f20d4b5a30bc8f5de5de16984cab5502c
     steps:
       - name: Checkout exact PR head
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
