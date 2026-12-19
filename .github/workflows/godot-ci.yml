@@ -66,8 +66,14 @@ jobs:
       - name: Check approved Q preparation and retirement
         shell: bash
         run: |
-          python3 tools/prepare_q.py --check
-          python3 tests/q_model_prepare_test.py
+          # The Q29 build chain (tools/build_q_upgrade.py) measures geometry in
+          # numpy and samples the q29 atlas with Pillow; like the gdtoolkit and
+          # fonttools checks below, those go in a small venv pinned to
+          # tools/requirements.txt rather than any preinstalled wheel.
+          python3 -m venv /tmp/qbuild
+          /tmp/qbuild/bin/pip install --quiet numpy==2.2.6 Pillow==11.3.0
+          /tmp/qbuild/bin/python tools/prepare_q.py --check
+          /tmp/qbuild/bin/python tests/q_model_prepare_test.py
           python3 art/characters/build_character_looks.py --check
 
       - name: Check the Q rig migration and legacy motion
