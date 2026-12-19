@@ -149,9 +149,16 @@ class HeadSculpts(unittest.TestCase):
             with self.subTest(role=role):
                 self.assertEqual(sculpt.apply(before,role),self.outputs[role])
                 self.assertNotEqual(before,self.outputs[role])
-        # The full Q chain: sculpt layer, then the garment fix layer, lands on
-        # the committed runtime byte-for-byte.
-        self.assertEqual(q_garment.apply(self.outputs['q']), self.runtimes['q'])
+        # The sculpt+garment chain is untouched and still reproduces the
+        # hoodie-era Q byte-for-byte; it is no longer what the committed
+        # runtime *is* (the Q29 production build replaced that -
+        # art/character_models/q/Q29_PRODUCTION_SPEC.md), the same way the
+        # sculpt chain no longer owns the protagonist's V1 export above.
+        # The Q29 runtime's own byte-reproducibility contract lives in
+        # tests/q_model_prepare_test.py.
+        import prepare_q
+        self.assertEqual(q_garment.apply(self.outputs['q']),
+                         prepare_q.prepare_hoodie_era(prepare_q.SOURCE.read_bytes()))
         self.assertNotEqual(self.outputs['q'], self.runtimes['q'])
 
     def test_stale_geometry_cannot_receive_the_baked_layer(self):
