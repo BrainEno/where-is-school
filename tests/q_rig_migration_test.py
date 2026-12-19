@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import q_rig_migration as qrm  # noqa: E402
 from glb_io import decode  # noqa: E402
 
-PRODUCTION_SHA256 = "04545a7a5bce2b5e2026d9c40266a316af4a6d5164cf67fe1bbda0296e28c5d1"
-PRODUCTION_BYTES = 8_309_084  # Q29 production build (art/character_models/q/Q29_PRODUCTION_SPEC.md)
+PRODUCTION_SHA256 = "afd3de442cd420985f8e5ab6b171ede1dd9ae6ff273f5e5deea2f7163957cd60"
+PRODUCTION_BYTES = 8_294_268  # Q29 production build (art/character_models/q/Q29_PRODUCTION_SPEC.md)
 # Size budget: Q29_PRODUCTION_SPEC.md task F targets <= 10 MiB for this entry and
 # forbids geometry reduction ("禁止缩减几何"), so the old 1536 KiB per-entry line
 # cannot survive the 60k-triangle upgrade. check_q_parity's hard gate is 12 MiB.
