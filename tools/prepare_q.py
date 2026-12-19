@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Prepare the approved Q and install the separate Blender head revision.
+"""Build and install the production Q from the approved q29 school-uniform model.
 
-The immutable upload lives under art/ (never imported/exported). Only the production
-copy is imported: remove its skeleton-display mesh, give its uncoloured materials the
-existing Q palette, and omit animation channels which are exactly the rest pose.
-The preparation basis preserves every vertex and animation delta. A separate
-Blender layer refines only the head/eyes/hair, leaving the approved upload,
-skeleton, skin binding, expressions and authored poses intact.
+The production asset is the Q29 upgrade (`art/character_models/q/Q29_PRODUCTION_SPEC.md`,
+tasks A–G): the q29 school-uniform geometry from `scenes/dev/q_new_test/q_new.glb`
+is re-skinned to the approved 60-bone `Q_Armature` cloned from the immutable upload
+`art/character_models/q/new-Q_source.glb`, split into the 9 meshes / 16
+prim-material slots, given the 13 contracted face morphs, and merged with the six
+production clips. All inputs are SHA-pinned and the output is deterministic.
+
+The hoodie-era repack of the approved upload (`prepare_hoodie_era`) is kept as the
+clip donor: its six authored clips (rest-pose channels already dropped) are copied
+byte-for-byte into the candidate by `tools/merge_q_clips.py`.
 
     python3 tools/prepare_q.py
     python3 tools/prepare_q.py --check
@@ -17,6 +21,8 @@ import argparse
 import copy
 import hashlib
 import math
+import sys
+import tempfile
 from pathlib import Path
 
 from character_sculpt import apply as sculpt_apply
@@ -26,8 +32,10 @@ import q_garment
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "art/character_models/q/new-Q_source.glb"
+Q29_SOURCE = ROOT / "scenes/dev/q_new_test/q_new.glb"
 OUTPUT = ROOT / "assets/models/q/new-Q.glb"
 SOURCE_SHA256 = "4d2d7d5939840bdfcc8b94f111f864e1d080a715380969ec335a7e1e60509f45"
+Q29_SOURCE_SHA256 = "eea5e894174ae24f36f5569cc1a776c5d3323771dae75ea4ca5985996cbf77ec"
 # Existing production Q colours, assigned to the new export's material names. These
 # are fallback colours too: the painted Look still owns the shipping presentation.
 PALETTE = {
@@ -155,9 +163,45 @@ def prepare_base(data: bytes) -> bytes:
     return encode(document, binary)
 
 
-def prepare(data: bytes) -> bytes:
-    """Sculpt the character form, then replay the committed garment fix layer."""
+def prepare_hoodie_era(data: bytes) -> bytes:
+    """Hoodie-era lossless repack of the approved upload (six-clip donor)."""
     return q_garment.apply(sculpt_apply(prepare_base(data), "q"))
+
+
+def prepare(data: bytes | None = None) -> bytes:
+    """Build the production Q: q29 school-uniform geometry on the approved rig.
+
+    Chain (Q29_PRODUCTION_SPEC tasks A–G):
+      1. `build_q_upgrade.py` — q29 geometry -> 60-bone candidate (9 meshes /
+         16 slots / 13 morphs, no animations), skeleton cloned from the approved
+         upload;
+      2. `merge_q_clips.py` — copy the six production clips byte-for-byte from the
+         hoodie-era repack of the approved upload.
+    """
+    if data is not None:
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != SOURCE_SHA256:
+            raise ValueError("approved Q source changed")
+    elif hashlib.sha256(SOURCE.read_bytes()).hexdigest() != SOURCE_SHA256:
+        raise ValueError("approved Q source changed")
+    if hashlib.sha256(Q29_SOURCE.read_bytes()).hexdigest() != Q29_SOURCE_SHA256:
+        raise ValueError("approved Q source changed")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import build_q_upgrade  # noqa: PLC0415
+    import merge_q_clips  # noqa: PLC0415
+
+    legacy = prepare_hoodie_era(SOURCE.read_bytes())
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        legacy_path = tmp_path / "clip_donor.glb"
+        candidate_path = tmp_path / "candidate.glb"
+        merged_path = tmp_path / "merged.glb"
+        legacy_path.write_bytes(legacy)
+        build_q_upgrade.build(candidate_path, False)
+        code = merge_q_clips.merge(legacy_path, candidate_path, merged_path, False)
+        if code != 0:
+            raise ValueError("clip merge failed")
+        return merged_path.read_bytes()
 
 
 def main() -> int:
@@ -165,7 +209,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     try:
-        result = prepare(SOURCE.read_bytes())
+        result = prepare()
     except (ValueError, OSError, KeyError) as error:
         print(f"FAIL: {error}")
         return 1
@@ -173,7 +217,8 @@ def main() -> int:
         if not OUTPUT.exists() or OUTPUT.read_bytes() != result:
             print("FAIL: production Q differs; run python3 tools/prepare_q.py")
             return 1
-        print("PASS: new-Q.glb is reproducible from the approved source and Blender head layer")
+        print("PASS: new-Q.glb is reproducible from the SHA-pinned q29 model "
+              "and approved 60-bone source")
     else:
         OUTPUT.parent.mkdir(parents=True, exist_ok=True)
         OUTPUT.write_bytes(result)

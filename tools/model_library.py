@@ -387,10 +387,11 @@ def audit(models: list[str], root: str = ROOT) -> tuple[list[str], list[str], di
     measured: dict[str, dict] = {}
     stems: dict[str, str] = {}
 
-    model_category = vb.BY_NAME["model"]
-
     for path in models:
         rel = os.path.relpath(path, root).replace(os.sep, "/")
+        # Same table as verify_build: approved runtime characters are measured
+        # against the character-model budget, every other model against "model".
+        model_category = vb.classify(rel)
         size = os.path.getsize(path)
         try:
             gltf, binary, image_bytes = read_glb(path)
