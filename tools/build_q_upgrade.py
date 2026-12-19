@@ -487,8 +487,10 @@ def classify_triangles(positions: np.ndarray, colors: np.ndarray, tris: np.ndarr
 BROW_SEAT_MAX = 0.0015   # metres; the contract's own mean bound
 BROW_DECAL_LIFT = 0.001  # metres off the skin; keeps the decal clear of z-fighting
 # The brow-ridge zone the decal covers: above the nose slope, below the
-# forehead, between the temples. Eyeball triangles stay skin (they carry eyes).
-BROW_ZONE = {"y": (1.535, 1.625), "ax": 0.16, "z": 0.095}
+# forehead, between the temples - with the glabella gap the old sculpted
+# strips carried (|x| < 0.012 stays skin, so the brows never join into a
+# unibrow). Eyeball triangles stay skin (they carve the lower arch).
+BROW_ZONE = {"y": (1.535, 1.625), "ax": (0.012, 0.145), "z": 0.095}
 
 
 def brow_band_rows(positions: np.ndarray, tris: np.ndarray, tri_slot: np.ndarray,
@@ -532,7 +534,8 @@ def brow_band_rows(positions: np.ndarray, tris: np.ndarray, tri_slot: np.ndarray
     ax = np.abs(x)
     eyeball = (y > 1.535) & (y < 1.645) & (z > 0.115) & (ax > 0.005) & (ax < 0.115)
     zone = ((y >= BROW_ZONE["y"][0]) & (y <= BROW_ZONE["y"][1])
-            & (ax <= BROW_ZONE["ax"]) & (z >= BROW_ZONE["z"]) & ~eyeball)
+            & (ax >= BROW_ZONE["ax"][0]) & (ax <= BROW_ZONE["ax"][1])
+            & (z >= BROW_ZONE["z"]) & ~eyeball)
 
     rows: list[int] = []
     vert_gap: dict[int, float] = {}
