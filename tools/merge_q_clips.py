@@ -6,7 +6,8 @@
 （`Q_Casual_Hand_Gesture`、`Q_Face_Test`、`Q_Head_Movement`、`Q_Idle_Breathing`、
 `Q_Pose_Preview`、`Q_Slight_Body_Lean`）必须逐字节保留——Blender 往返导出会改写
 关键帧与插值。本工具在 glTF JSON 层把源动作复制进候选文件：节点按**骨名**重映射、
-buffer 数据原样搬运、动画名不变。任何无法迁移的轨道都显式列出，绝不静默丢弃。
+clip 采样器的 accessor 数据原样搬运（源几何/贴图不随行）、动画名不变。任何无法迁移的
+轨道都显式列出，绝不静默丢弃。
 
 Usage:
     python3 tools/merge_q_clips.py --source assets/models/q/new-Q.glb \
@@ -106,32 +107,40 @@ def merge(source: Path, candidate: Path, output: Path, allow_drop: bool) -> int:
     src_nodes = src_js.get("nodes", [])
     cand_names = _node_names(cand_js)
 
-    # Append the source buffers after the candidate's (4-byte aligned) and remap
-    # every bufferView/accessor of the source into buffer 0 of the candidate.
+    # Copy only the clip samplers' accessor data from the source, byte-for-byte
+    # (4-byte aligned). The rest of the source buffer (geometry, textures) is not
+    # referenced by the merged clips and stays behind, so merging a candidate that
+    # already carries these clips does not double the file.
     merged_bin = bytearray(cand_bin)
-    src_buffer_bases: list[int] = []
-    for buffer in src_js.get("buffers", [{}]):
-        base = _align4(len(merged_bin))
-        src_buffer_bases.append(base)
-        if buffer.get("uri"):
-            raise SystemExit("source GLB embeds buffers via uri; expected a single BIN chunk")
-        merged_bin += b"\x00" * (base - len(merged_bin))
-        merged_bin += src_bin
-
-    buffer_view_map: dict[int, int] = {}
-    for index, view in enumerate(src_js.get("bufferViews", [])):
-        new_view = dict(view)
-        new_view["buffer"] = 0
-        new_view["byteOffset"] = src_buffer_bases[int(view.get("buffer", 0))] + int(view.get("byteOffset", 0))
-        buffer_view_map[index] = len(cand_js.setdefault("bufferViews", []))
-        cand_js["bufferViews"].append(new_view)
+    used_accessors: set[int] = set()
+    for animation in src_js.get("animations", []):
+        for sampler in animation.get("samplers", []):
+            used_accessors.add(sampler["input"])
+            used_accessors.add(sampler["output"])
 
     accessor_map: dict[int, int] = {}
-    for index, accessor in enumerate(src_js.get("accessors", [])):
-        new_accessor = dict(accessor)
-        if "bufferView" in new_accessor:
-            new_accessor["bufferView"] = buffer_view_map[new_accessor["bufferView"]]
-        accessor_map[index] = len(cand_js.setdefault("accessors", []))
+    for src_index in sorted(used_accessors):
+        accessor = src_js["accessors"][src_index]
+        if "sparse" in accessor or "bufferView" not in accessor:
+            raise SystemExit("clip accessor is sparse or has no bufferView; unsupported")
+        view = src_js["bufferViews"][accessor["bufferView"]]
+        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[accessor["type"]]
+        size = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}[accessor["componentType"]]
+        element = width * size
+        stride = view.get("byteStride") or element
+        start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        payload = bytearray()
+        for i in range(accessor["count"]):
+            payload += src_bin[start + i * stride:start + i * stride + element]
+        offset = _align4(len(merged_bin))
+        merged_bin += b"\x00" * (offset - len(merged_bin))
+        merged_bin += payload
+        cand_js.setdefault("bufferViews", []).append(
+            {"buffer": 0, "byteOffset": offset, "byteLength": len(payload)})
+        new_accessor = {key: value for key, value in accessor.items()
+                        if key not in ("bufferView", "byteOffset")}
+        new_accessor["bufferView"] = len(cand_js["bufferViews"]) - 1
+        accessor_map[src_index] = len(cand_js.setdefault("accessors", []))
         cand_js["accessors"].append(new_accessor)
 
     report: list[str] = []

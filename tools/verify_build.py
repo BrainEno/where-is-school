@@ -149,16 +149,18 @@ class Category:
 
 
 # Absolute per-file ceiling. Only the explicit runtime-character allowlist may reach it.
-HARD_CEILING = 4 * MiB
+HARD_CEILING = 12 * MiB
 
 CATEGORIES = (
     Category(
         "character-model",
-        1536 * KiB,
-        4 * MiB,
+        10 * MiB,
+        12 * MiB,
         "the protagonist, Q, substitute teacher N and biology teacher B are authored runtime "
-        "characters with facial geometry, morph targets and character-specific detail; 1.5 MiB "
-        "warns, while 4 MiB leaves measured headroom without relaxing ordinary model budgets",
+        "characters with facial geometry, morph targets and character-specific detail. The Q29 "
+        "production upgrade (art/character_models/q/Q29_PRODUCTION_SPEC.md task F, geometry "
+        "reduction forbidden) ships about 8 MiB of 60k-triangle geometry, so 10 MiB warns past "
+        "that spec's target and 12 MiB matches tools/check_q_parity.py's hard gate",
     ),
     Category(
         "model",
@@ -218,10 +220,14 @@ CATEGORIES = (
 # export on the pinned 4.7.2 source measured 36.95 MiB of packed entries (38,957,488
 # bytes including the PCK directory). 40 MiB then gave it modest headroom; the owner
 # raised the pack limit to about 50 MiB when teacher N's blink and expression shapes
-# (about 0.3 MiB of dense morph data) pushed the iOS pack to 40.1 MiB. Non-character
-# per-file limits are unchanged; named runtime characters use their separate budget.
+# (about 0.3 MiB of dense morph data) pushed the iOS pack to 40.1 MiB. The Q29
+# production Q (art/character_models/q/Q29_PRODUCTION_SPEC.md task F, geometry
+# reduction forbidden, <= 10 MiB target) adds about 7 MiB of model over the old
+# 1.2 MiB Q and measured 52.6 MiB packed, so the line moves to 58 MiB.
+# Non-character per-file limits are unchanged; named runtime characters use their
+# separate budget.
 PACK_WARN_BYTES = 8 * MiB
-MAX_PACK_BYTES = 50 * MiB
+MAX_PACK_BYTES = 58 * MiB
 
 BY_NAME = {category.name: category for category in CATEGORIES}
 
@@ -1476,7 +1482,7 @@ def main(argv: list[str]) -> int:
     if arguments.pck is None and not blob_is_pack:
         exe_size = len(blob) / 1048576
         print(f"executable: {exe_size:.1f} MiB (pack included)")
-        if not 10 <= exe_size <= 150:
+        if not 10 <= exe_size <= 170:
             message = f"{exe_size:.1f} MiB is not a plausible size for this build"
             print(f"FAIL: {message}", file=sys.stderr)
             annotate("error", "build size", message)

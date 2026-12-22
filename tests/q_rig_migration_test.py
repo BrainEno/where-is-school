@@ -21,8 +21,12 @@ sys.path.insert(0, str(ROOT / "tools"))
 import q_rig_migration as qrm  # noqa: E402
 from glb_io import decode  # noqa: E402
 
-PRODUCTION_SHA256 = "2d1ddffc567b2c94445be597c88d228e5463fced494d3b07ecc467c3bfbb4c3f"
-PRODUCTION_BYTES = 1_216_028
+PRODUCTION_SHA256 = "afd3de442cd420985f8e5ab6b171ede1dd9ae6ff273f5e5deea2f7163957cd60"
+PRODUCTION_BYTES = 8_294_268  # Q29 production build (art/character_models/q/Q29_PRODUCTION_SPEC.md)
+# Size budget: Q29_PRODUCTION_SPEC.md task F targets <= 10 MiB for this entry and
+# forbids geometry reduction ("禁止缩减几何"), so the old 1536 KiB per-entry line
+# cannot survive the 60k-triangle upgrade. check_q_parity's hard gate is 12 MiB.
+PRODUCTION_BUDGET = 10 * 1024 * 1024
 
 
 class QRigMigrationTest(unittest.TestCase):
@@ -38,7 +42,7 @@ class QRigMigrationTest(unittest.TestCase):
         data = qrm.PRODUCTION.read_bytes()
         self.assertEqual(hashlib.sha256(data).hexdigest(), PRODUCTION_SHA256)
         self.assertEqual(len(data), PRODUCTION_BYTES)
-        self.assertLess(len(data), 1536 * 1024, "hard per-entry export budget")
+        self.assertLess(len(data), PRODUCTION_BUDGET, "Q29 spec size target (see PRODUCTION_BUDGET)")
         doc = self.model.doc
         mesh_names = sorted(m.get("name", "") for m in doc["meshes"])
         for name in ("Q_Body", "Q_Eyes", "Q_Feet", "Q_Hair", "Q_Hands", "Q_Head",
@@ -226,7 +230,7 @@ class QRigMigrationTest(unittest.TestCase):
 
     # 12. export package size budget
     def test_12_export_size_budget(self):
-        self.assertLess(qrm.PRODUCTION.stat().st_size, 1536 * 1024)
+        self.assertLess(qrm.PRODUCTION.stat().st_size, PRODUCTION_BUDGET)
         self.assertTrue(qrm.LEGACY_LIBRARY.exists())
         self.assertLess(qrm.LEGACY_LIBRARY.stat().st_size, 1500 * 1024,
                         "the baked legacy library is part of the Windows export")
