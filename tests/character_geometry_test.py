@@ -700,20 +700,20 @@ class QBrowContractTests(unittest.TestCase):
             self.assertLessEqual(abs(arch[("L", band)] - arch[("R", band)]) * 1000, 30.0,
                                  f"arch {band} authored L-R height gap (mm)")
         index = head["extras"]["targetNames"].index("Brow_Asymmetric")
-        # Exact pins on the Q29 build's authored Brow_Asymmetric deltas: the
-        # decal band (primitives[1]) and the full face skin (primitives[0]).
+        # Exact pins on the upright fitted Q29 build's authored Brow_Asymmetric deltas:
+        # the seated brow-ridge band (primitives[1]) and the unbroken face skin (primitives[0]).
         # Symmetrizing or re-seeding the brow set changes one of these numbers.
         delta = np.asarray(accessor(self.runtime, self.blob,
                                     head["primitives"][1]["targets"][index]["POSITION"]), float)
-        self.assertAlmostEqual(float(np.abs(delta).max()) * 1000, 1.9392, places=3,
+        self.assertAlmostEqual(float(np.abs(delta).max()) * 1000, 6.2427, places=3,
                                msg="decal Brow_Asymmetric peak (mm)")
-        self.assertEqual(int((np.abs(delta).sum(axis=1) > 1e-9).sum()), 711,
+        self.assertEqual(int((np.abs(delta).sum(axis=1) > 1e-9).sum()), 110,
                          "decal Brow_Asymmetric support (verts)")
         delta0 = np.asarray(accessor(self.runtime, self.blob,
                                      head["primitives"][0]["targets"][index]["POSITION"]), float)
         self.assertAlmostEqual(float(np.abs(delta0).max()) * 1000, 7.4898, places=3,
                                msg="skin Brow_Asymmetric peak (mm)")
-        self.assertEqual(int((np.abs(delta0).sum(axis=1) > 1e-9).sum()), 2211,
+        self.assertEqual(int((np.abs(delta0).sum(axis=1) > 1e-9).sum()), 538,
                          "skin Brow_Asymmetric support (verts)")
 
 
