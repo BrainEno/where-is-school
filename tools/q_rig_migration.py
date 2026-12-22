@@ -1028,7 +1028,7 @@ def bake_library_text() -> str:
 
 def bake() -> dict:
     text = bake_library_text()
-    LEGACY_LIBRARY.write_text(text)
+    LEGACY_LIBRARY.write_bytes(text.encode())
     return {"path": str(LEGACY_LIBRARY.relative_to(ROOT)),
             "bytes": len(text.encode()),
             "clips": list(LEGACY_CLIPS.values())}

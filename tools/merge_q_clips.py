@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import struct
 import sys
 from pathlib import Path
@@ -100,26 +101,182 @@ def morph_count(gltf: dict, mesh_index: int) -> int:
     return 0
 
 
+def _quat_norm(q: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    x, y, z, w = q
+    n = math.sqrt(x * x + y * y + z * z + w * w) or 1.0
+    return (x / n, y / n, z / n, w / n)
+
+
+def _quat_mul(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    )
+
+
+def _quat_conj(q: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    return (-q[0], -q[1], -q[2], q[3])
+
+
+def _quat_slerp(
+    a: tuple[float, float, float, float],
+    b: tuple[float, float, float, float],
+    t: float,
+) -> tuple[float, float, float, float]:
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    dot = ax * bx + ay * by + az * bz + aw * bw
+    if dot < 0.0:
+        bx, by, bz, bw = -bx, -by, -bz, -bw
+        dot = -dot
+    if dot > 0.9995:
+        return _quat_norm((
+            ax + (bx - ax) * t,
+            ay + (by - ay) * t,
+            az + (bz - az) * t,
+            aw + (bw - aw) * t,
+        ))
+    theta = math.acos(max(-1.0, min(1.0, dot)))
+    sin_t = math.sin(theta)
+    wa = math.sin((1.0 - t) * theta) / sin_t
+    wb = math.sin(t * theta) / sin_t
+    return _quat_norm((
+        ax * wa + bx * wb,
+        ay * wa + by * wb,
+        az * wa + bz * wb,
+        aw * wa + bw * wb,
+    ))
+
+
+def _quat_angle_diff(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
+    dot = abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3])
+    return 2.0 * math.acos(max(-1.0, min(1.0, dot)))
+
+
+def _read_vec_accessor(gltf: dict, bin_chunk: bytes, index: int) -> list[tuple[float, ...]]:
+    acc = gltf["accessors"][index]
+    view = gltf["bufferViews"][acc["bufferView"]]
+    width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[acc["type"]]
+    code = {5120: "b", 5121: "B", 5122: "h", 5123: "H", 5125: "I", 5126: "f"}[acc["componentType"]]
+    fmt = "<" + code * width
+    elem_size = struct.calcsize(fmt)
+    stride = view.get("byteStride") or elem_size
+    start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    return [struct.unpack_from(fmt, bin_chunk, start + i * stride) for i in range(acc["count"])]
+
+
+def _parent_map(gltf: dict) -> dict[int, int]:
+    parents: dict[int, int] = {}
+    for i, node in enumerate(gltf.get("nodes", [])):
+        for c in node.get("children", []):
+            parents[c] = i
+    return parents
+
+
+def _global_rest_quats(gltf: dict) -> dict[str, tuple[float, float, float, float]]:
+    nodes = gltf.get("nodes", [])
+    parents = _parent_map(gltf)
+    cache: dict[int, tuple[float, float, float, float]] = {}
+
+    def walk(idx: int) -> tuple[float, float, float, float]:
+        if idx in cache:
+            return cache[idx]
+        r = nodes[idx].get("rotation", [0.0, 0.0, 0.0, 1.0])
+        q = _quat_norm((float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+        if idx in parents:
+            q = _quat_norm(_quat_mul(walk(parents[idx]), q))
+        cache[idx] = q
+        return q
+
+    out: dict[str, tuple[float, float, float, float]] = {}
+    for i, n in enumerate(nodes):
+        nm = n.get("name")
+        if nm:
+            out[nm] = walk(i)
+    return out
+
+
+def _rest_poses_differ(src_js: dict, cand_js: dict) -> bool:
+    src_g = _global_rest_quats(src_js)
+    cand_g = _global_rest_quats(cand_js)
+    for skin in src_js.get("skins", []):
+        for j in skin.get("joints", []):
+            nm = src_js["nodes"][j].get("name")
+            if nm in src_g and nm in cand_g:
+                if _quat_angle_diff(src_g[nm], cand_g[nm]) > 1e-3:
+                    return True
+    return False
+
+
+def _sample_track(
+    times: list[float],
+    values: list[tuple[float, float, float, float]],
+    t: float,
+) -> tuple[float, float, float, float]:
+    if not times:
+        return (0.0, 0.0, 0.0, 1.0)
+    if t <= times[0]:
+        return values[0]
+    if t >= times[-1]:
+        return values[-1]
+    for i in range(1, len(times)):
+        if t <= times[i]:
+            dt = times[i] - times[i - 1]
+            u = (t - times[i - 1]) / dt if dt > 1e-9 else 0.0
+            return _quat_slerp(values[i - 1], values[i], u)
+    return values[-1]
+
+
+def _append_f32_accessor(
+    cand_js: dict,
+    merged_bin: bytearray,
+    rows: list[tuple[float, ...]],
+    type_name: str,
+    minmax: bool = False,
+) -> int:
+    offset = _align4(len(merged_bin))
+    merged_bin += b"\x00" * (offset - len(merged_bin))
+    width = {"SCALAR": 1, "VEC4": 4}[type_name]
+    fmt = "<" + "f" * width
+    payload = b"".join(struct.pack(fmt, *row) for row in rows)
+    merged_bin += payload
+    cand_js.setdefault("bufferViews", []).append(
+        {"buffer": 0, "byteOffset": offset, "byteLength": len(payload)}
+    )
+    acc: dict = {
+        "bufferView": len(cand_js["bufferViews"]) - 1,
+        "componentType": 5126,
+        "count": len(rows),
+        "type": type_name,
+    }
+    if minmax and rows:
+        acc["min"] = [min(r[k] for r in rows) for k in range(width)]
+        acc["max"] = [max(r[k] for r in rows) for k in range(width)]
+    idx = len(cand_js.setdefault("accessors", []))
+    cand_js["accessors"].append(acc)
+    return idx
+
+
 def merge(source: Path, candidate: Path, output: Path, allow_drop: bool) -> int:
     src_js, src_bin = load_glb(source)
     cand_js, cand_bin = load_glb(candidate)
 
     src_nodes = src_js.get("nodes", [])
+    cand_nodes = cand_js.get("nodes", [])
     cand_names = _node_names(cand_js)
+    retarget = _rest_poses_differ(src_js, cand_js)
 
-    # Copy only the clip samplers' accessor data from the source, byte-for-byte
-    # (4-byte aligned). The rest of the source buffer (geometry, textures) is not
-    # referenced by the merged clips and stays behind, so merging a candidate that
-    # already carries these clips does not double the file.
     merged_bin = bytearray(cand_bin)
-    used_accessors: set[int] = set()
-    for animation in src_js.get("animations", []):
-        for sampler in animation.get("samplers", []):
-            used_accessors.add(sampler["input"])
-            used_accessors.add(sampler["output"])
-
     accessor_map: dict[int, int] = {}
-    for src_index in sorted(used_accessors):
+
+    def copy_accessor(src_index: int) -> int:
+        nonlocal merged_bin
+        if src_index in accessor_map:
+            return accessor_map[src_index]
         accessor = src_js["accessors"][src_index]
         if "sparse" in accessor or "bufferView" not in accessor:
             raise SystemExit("clip accessor is sparse or has no bufferView; unsupported")
@@ -140,13 +297,24 @@ def merge(source: Path, candidate: Path, output: Path, allow_drop: bool) -> int:
         new_accessor = {key: value for key, value in accessor.items()
                         if key not in ("bufferView", "byteOffset")}
         new_accessor["bufferView"] = len(cand_js["bufferViews"]) - 1
-        accessor_map[src_index] = len(cand_js.setdefault("accessors", []))
+        idx = len(cand_js.setdefault("accessors", []))
         cand_js["accessors"].append(new_accessor)
+        accessor_map[src_index] = idx
+        return idx
+
+    # Precompute rest poses for world-space delta retargeting when rigs differ.
+    src_parents = _parent_map(src_js)
+    cand_parents = _parent_map(cand_js)
+    src_g_rest = _global_rest_quats(src_js) if retarget else {}
+    cand_g_rest = _global_rest_quats(cand_js) if retarget else {}
+
+    def node_local_rest_q(nodes: list[dict], idx: int) -> tuple[float, float, float, float]:
+        r = nodes[idx].get("rotation", [0.0, 0.0, 0.0, 1.0])
+        return _quat_norm((float(r[0]), float(r[1]), float(r[2]), float(r[3])))
 
     report: list[str] = []
     dropped: list[str] = []
     merged_animations: list[dict] = []
-    # Keep candidate-native animations; re-running the tool replaces merged clips.
     source_names = {anim.get("name") for anim in src_js.get("animations", [])}
     cand_js["animations"] = [
         anim for anim in cand_js.get("animations", [])
@@ -155,7 +323,19 @@ def merge(source: Path, candidate: Path, output: Path, allow_drop: bool) -> int:
 
     for animation in src_js.get("animations", []):
         name = animation.get("name", "<unnamed>")
-        kept_channels: list[dict] = []
+        # For retargeting, decode all rotation tracks in this clip up front.
+        src_rot_tracks: dict[int, tuple[list[float], list[tuple[float, float, float, float]]]] = {}
+        if retarget:
+            for ch in animation.get("channels", []):
+                if ch.get("target", {}).get("path") == "rotation":
+                    s_idx = ch["target"]["node"]
+                    samp = animation["samplers"][ch["sampler"]]
+                    ts = [float(r[0]) for r in _read_vec_accessor(src_js, src_bin, samp["input"])]
+                    vs = [_quat_norm((float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+                          for r in _read_vec_accessor(src_js, src_bin, samp["output"])]
+                    src_rot_tracks[s_idx] = (ts, vs)
+
+        kept_channels: list[tuple[dict, dict, int, str]] = []
         for channel in animation.get("channels", []):
             target = channel.get("target", {})
             path = target.get("path", "")
@@ -167,7 +347,7 @@ def merge(source: Path, candidate: Path, output: Path, allow_drop: bool) -> int:
                 reason = f"candidate has no node named {node_name!r}"
             else:
                 dst_node_index = cand_names[node_name]
-                dst_node = cand_js["nodes"][dst_node_index]
+                dst_node = cand_nodes[dst_node_index]
                 if path == "weights":
                     mesh_index = dst_node.get("mesh")
                     if mesh_index is None:
@@ -175,7 +355,7 @@ def merge(source: Path, candidate: Path, output: Path, allow_drop: bool) -> int:
                     else:
                         morph_total = morph_count(cand_js, mesh_index)
                         sampler = animation["samplers"][channel["sampler"]]
-                        keys = _float_count(cand_js, accessor_map[sampler["input"]])
+                        keys = _float_count(src_js, sampler["input"])
                         values = _float_count(src_js, sampler["output"])
                         per_key = values // max(keys, 1) if keys > 0 else -1
                         if sampler.get("interpolation", "LINEAR") == "CUBICSPLINE" and keys > 0:
@@ -190,13 +370,62 @@ def merge(source: Path, candidate: Path, output: Path, allow_drop: bool) -> int:
             if reason:
                 dropped.append(f"{name}: {path} track on {node_name}: {reason}")
                 continue
+
             src_sampler = animation["samplers"][channel["sampler"]]
-            new_sampler = {
-                "input": accessor_map[src_sampler["input"]],
-                "output": accessor_map[src_sampler["output"]],
-                "interpolation": src_sampler.get("interpolation", "LINEAR"),
-            }
-            kept_channels.append((channel, new_sampler, cand_names[node_name], path))
+            dst_node_index = cand_names[node_name]
+            if retarget and path == "rotation" and src_node_index in src_rot_tracks:
+                # World-space delta retarget: G_cand(t) = (G_src(t) * G_src_rest^-1) * G_cand_rest
+                # Local: q_cand(t) = G_cand_parent(t)^-1 * G_cand(t)
+                ts, _ = src_rot_tracks[src_node_index]
+
+                def eval_src_global(n_idx: int, t: float) -> tuple[float, float, float, float]:
+                    chain = [n_idx]
+                    while chain[-1] in src_parents:
+                        chain.append(src_parents[chain[-1]])
+                    g = (0.0, 0.0, 0.0, 1.0)
+                    for ci in reversed(chain):
+                        if ci in src_rot_tracks:
+                            loc = _sample_track(src_rot_tracks[ci][0], src_rot_tracks[ci][1], t)
+                        else:
+                            loc = node_local_rest_q(src_nodes, ci)
+                        g = _quat_norm(_quat_mul(g, loc))
+                    return g
+
+                def eval_cand_global(d_idx: int, t: float) -> tuple[float, float, float, float]:
+                    nm = cand_nodes[d_idx].get("name", "")
+                    s_i = next((i for i, n in enumerate(src_nodes) if n.get("name") == nm), None)
+                    if s_i is not None and nm in src_g_rest and nm in cand_g_rest:
+                        g_src_t = eval_src_global(s_i, t)
+                        delta_w = _quat_mul(g_src_t, _quat_conj(src_g_rest[nm]))
+                        return _quat_norm(_quat_mul(delta_w, cand_g_rest[nm]))
+                    if d_idx in cand_parents:
+                        return _quat_norm(_quat_mul(eval_cand_global(cand_parents[d_idx], t), node_local_rest_q(cand_nodes, d_idx)))
+                    return node_local_rest_q(cand_nodes, d_idx)
+
+                out_quats: list[tuple[float, float, float, float]] = []
+                for t in ts:
+                    g_self = eval_cand_global(dst_node_index, t)
+                    if dst_node_index in cand_parents:
+                        g_par = eval_cand_global(cand_parents[dst_node_index], t)
+                        q_loc = _quat_norm(_quat_mul(_quat_conj(g_par), g_self))
+                    else:
+                        q_loc = g_self
+                    if out_quats:
+                        prev = out_quats[-1]
+                        if sum(a * b for a, b in zip(prev, q_loc)) < 0.0:
+                            q_loc = (-q_loc[0], -q_loc[1], -q_loc[2], -q_loc[3])
+                    out_quats.append(q_loc)
+
+                in_acc = _append_f32_accessor(cand_js, merged_bin, [(t,) for t in ts], "SCALAR", minmax=True)
+                out_acc = _append_f32_accessor(cand_js, merged_bin, out_quats, "VEC4")
+                new_sampler = {"input": in_acc, "output": out_acc, "interpolation": "LINEAR"}
+            else:
+                new_sampler = {
+                    "input": copy_accessor(src_sampler["input"]),
+                    "output": copy_accessor(src_sampler["output"]),
+                    "interpolation": src_sampler.get("interpolation", "LINEAR"),
+                }
+            kept_channels.append((channel, new_sampler, dst_node_index, path))
         if not kept_channels:
             dropped.append(f"{name}: no channels survived; clip omitted")
             continue
@@ -209,7 +438,7 @@ def merge(source: Path, candidate: Path, output: Path, allow_drop: bool) -> int:
                 "target": {"node": dst_node_index, "path": path},
             })
         merged_animations.append({"name": name, "samplers": samplers_out, "channels": channels_out})
-        report.append(f"COPIED {name}: {len(channels_out)} channel(s)")
+        report.append(f"COPIED {name}: {len(channels_out)} channel(s)" + (" [retargeted]" if retarget and name != "Q_Face_Test" else ""))
 
     if merged_animations:
         # Candidate-native clips stay untouched; same-name source clips were

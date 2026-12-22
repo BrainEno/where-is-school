@@ -34,6 +34,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "art/character_models/q/new-Q_source.glb"
 Q29_SOURCE = ROOT / "scenes/dev/q_new_test/q_new.glb"
 OUTPUT = ROOT / "assets/models/q/new-Q.glb"
+TEX_DIR = ROOT / "assets/characters/q/textures"
+ALBEDO_TEX = TEX_DIR / "q_albedo.webp"
+NORMAL_TEX = TEX_DIR / "q_normal.webp"
 SOURCE_SHA256 = "4d2d7d5939840bdfcc8b94f111f864e1d080a715380969ec335a7e1e60509f45"
 Q29_SOURCE_SHA256 = "eea5e894174ae24f36f5569cc1a776c5d3323771dae75ea4ca5985996cbf77ec"
 # Existing production Q colours, assigned to the new export's material names. These
@@ -204,12 +207,30 @@ def prepare(data: bytes | None = None) -> bytes:
         return merged_path.read_bytes()
 
 
+def extract_textures() -> dict[Path, bytes]:
+    """Return the exact embedded albedo/normal WebP blobs from the pinned q29 GLB."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import build_q_upgrade  # noqa: PLC0415
+
+    src_doc, src_bin = build_q_upgrade.load_glb(Q29_SOURCE)
+    prim = src_doc["meshes"][0]["primitives"][0]
+    mat = src_doc["materials"][prim["material"]]
+    albedo_i = build_q_upgrade.image_source(
+        src_doc["textures"][mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]]
+    )
+    normal_i = build_q_upgrade.image_source(src_doc["textures"][mat["normalTexture"]["index"]])
+    albedo_blob, _ = build_q_upgrade.load_image_blob(src_doc, src_bin, albedo_i)
+    normal_blob, _ = build_q_upgrade.load_image_blob(src_doc, src_bin, normal_i)
+    return {ALBEDO_TEX: albedo_blob, NORMAL_TEX: normal_blob}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     try:
         result = prepare()
+        textures = extract_textures()
     except (ValueError, OSError, KeyError) as error:
         print(f"FAIL: {error}")
         return 1
@@ -217,11 +238,19 @@ def main() -> int:
         if not OUTPUT.exists() or OUTPUT.read_bytes() != result:
             print("FAIL: production Q differs; run python3 tools/prepare_q.py")
             return 1
+        for path, blob in textures.items():
+            if not path.exists() or path.read_bytes() != blob:
+                print(f"FAIL: {path.relative_to(ROOT)} differs; run python3 tools/prepare_q.py")
+                return 1
         print("PASS: new-Q.glb is reproducible from the SHA-pinned q29 model "
               "and approved 60-bone source")
     else:
         OUTPUT.parent.mkdir(parents=True, exist_ok=True)
         OUTPUT.write_bytes(result)
+        TEX_DIR.mkdir(parents=True, exist_ok=True)
+        for path, blob in textures.items():
+            path.write_bytes(blob)
+            print(f"WROTE {path.relative_to(ROOT)} ({len(blob):,} bytes)")
         print(f"WROTE assets/models/q/new-Q.glb ({len(result):,} bytes)")
     return 0
 

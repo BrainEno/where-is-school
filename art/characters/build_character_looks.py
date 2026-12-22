@@ -771,7 +771,13 @@ def render(look: dict) -> str:
     exts = detail.get("ext", ())
     maps = detail.get("maps", {})
     ext_ids = {ext_id for ext_id, _type, _path in exts}
-    load_steps = 3 + int(two_sided) + 1 + len(parts) + len(shaped) + 1 + len(exts) + len(maps)
+    unique_specs: list[dict] = []
+    seen_spec_ids: set[str] = set()
+    for spec in maps.values():
+        if spec["id"] not in seen_spec_ids:
+            seen_spec_ids.add(spec["id"])
+            unique_specs.append(spec)
+    load_steps = 3 + int(two_sided) + 1 + len(parts) + len(shaped) + 1 + len(exts) + len(unique_specs)
     lines.append(
         f'[gd_resource type="Resource" script_class="CharacterLook" load_steps={load_steps} format=3]'
     )
@@ -802,7 +808,7 @@ def render(look: dict) -> str:
         for key in sorted(settings):
             lines.append(f"shader_parameter/{key} = {parameter(settings[key])}")
         lines.append("")
-    for spec in maps.values():
+    for spec in unique_specs:
         lines.append(f'[sub_resource type="Resource" id="{spec["id"]}"]')
         for key, value in spec.items():
             if key == "id":
@@ -854,7 +860,7 @@ def main() -> int:
                 stale.append(relative)
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")
         print(f"wrote {relative} ({len(look['parts'])} parts)")
     if stale:
         print("out of date (run art/characters/build_character_looks.py): " + ", ".join(stale))
