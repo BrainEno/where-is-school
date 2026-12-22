@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import q_rig_migration as qrm  # noqa: E402
 from glb_io import decode  # noqa: E402
 
-PRODUCTION_SHA256 = "afd3de442cd420985f8e5ab6b171ede1dd9ae6ff273f5e5deea2f7163957cd60"
-PRODUCTION_BYTES = 8_294_268  # Q29 production build (art/character_models/q/Q29_PRODUCTION_SPEC.md)
+PRODUCTION_SHA256 = "1bdc1fc6f1982fd814fd6dea078ddbc4e30498e66bc38ca60cd301f4f1a62e89"
+PRODUCTION_BYTES = 3_152_768  # Rebuilt upright q29 with fitted 60-bone rig and embedded albedo+normal WebP maps
 # Size budget: Q29_PRODUCTION_SPEC.md task F targets <= 10 MiB for this entry and
 # forbids geometry reduction ("禁止缩减几何"), so the old 1536 KiB per-entry line
 # cannot survive the 60k-triangle upgrade. check_q_parity's hard gate is 12 MiB.
@@ -48,11 +48,13 @@ class QRigMigrationTest(unittest.TestCase):
         for name in ("Q_Body", "Q_Eyes", "Q_Feet", "Q_Hair", "Q_Hands", "Q_Head",
                      "Q_Hood", "Q_Hoodie", "Q_HoodieDetails"):
             self.assertIn(name, mesh_names)
-        self.assertEqual(len(doc["images"]), 1, "the garment fabric texture must stay embedded")
+        self.assertEqual(len(doc["images"]), 2, "the albedo and normal WebP maps must stay embedded")
         textured = [m.get("name") for m in doc["materials"]
                     if "baseColorTexture" in m.get("pbrMetallicRoughness", {})]
         self.assertEqual(sorted(textured),
-                         ["Q_Mat_Hoodie", "Q_Mat_HoodieRib", "Q_Mat_Trousers"])
+                         ["Q_Mat_Hair", "Q_Mat_Hoodie", "Q_Mat_HoodieRib", "Q_Mat_Iris",
+                          "Q_Mat_MouthInner", "Q_Mat_Pupil", "Q_Mat_Sclera", "Q_Mat_Shoes",
+                          "Q_Mat_Skin", "Q_Mat_SkinBody", "Q_Mat_Sole", "Q_Mat_Trousers"])
 
     # 2. skeleton hierarchy and key semantic bones
     def test_2_skeleton_hierarchy_and_semantic_bones(self):
