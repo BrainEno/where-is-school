@@ -166,155 +166,86 @@ def q_body_skin(skin: dict, hoodie: str) -> dict:
 
 
 def q_oil(base: dict) -> dict:
+    """Textured Q integrated look: preserves the q29 school-uniform albedo + normal maps
+    with soft classroom-keyed two-step shading and subtle outer garment/hair ink lines.
+
+    No procedural pigment blotches, no old-hoodie cheek/shoulder patches, no outline on
+    face/brows/eyes/mouth/hands/rib/sole so close-ups stay clean and readable.
+    """
     look = copy.deepcopy(base)
-    look["label"] = "Q: oil (experiment)"
-    look["outline_width"] = 0.011
-    look["outline"] = {"wobble": 0.35, "wobble_scale": 12.0}
+    look["label"] = "Q: textured (integrated)"
+    look["outline_width"] = 0.004
+    look["outline"] = {"wobble": 0.12, "wobble_scale": 14.0}
     parts = look["parts"]
-    # The owner's r37 note: Q's face read as uneven colour -- the oil scheme's
-    # coarse value blocks and hard bands patched the cheeks. The shipped path is
-    # the stepped pigment (imported_assets scopes pigment_blend and patch_feather
-    # to the fine-detail roles), so the value depth drops hard, the blocks get
-    # finer and the bands soften; the flush and the eye sockets stay (they are
-    # the character) but a third as strong.
-    skin = {
-        "albedo": "#CC9670",
-        "pigment_a": "#D88565",
-        "pigment_b": "#A9935E",
-        "pigment_mix": 0.26,
-        "pigment_value": 0.06,
-        "pigment_scale": 24.0,
-        "pigment_stretch": (1.0, 1.8, 0.6),
-        "shade_tint": "#C0BBA0",
-        "light_tint": "#FFEBD0",
-        "shadow_fill": 0.52,
-        "shadow_fill_lift": 0.45,
-        "half_tone": 0.6,
-        "light_edge": 0.35,
-        "edge_softness": 0.15,
-        "edge_break": 0.095,
-        "light_strength": 0.74,
+
+    tex_base = {
+        "albedo": "#FFFFFF",
+        "pigment_mix": 0.0,
+        "pigment_value": 0.0,
+        "pigment_scale": 9.0,
+        "pigment_steps": 4.0,
+        "pigment_stretch": (1.0, 2.2, 1.0),
+        "mark_strength": 0.0,
+        "patch_strength": 0.0,
+        "patch2_strength": 0.0,
+        "shade_tint": "#8E87A8",
+        "light_tint": "#FFF4E4",
+        "shadow_fill": 0.50,
+        "half_tone": 0.74,
+        "shadow_edge": -0.15,
+        "light_edge": 0.42,
+        "edge_softness": 0.24,
+        "edge_break": 0.02,
+        "light_strength": 0.96,
     }
-    parts["q_mat_skin"] = dict(
-        skin,
-        patch_center=(0.044, 1.628, 0.105),
-        patch_radius=(0.032, 0.026, 0.045),
-        patch_color="#C25E48",
-        patch_strength=0.22,
-        patch2_center=Q_EYE_SOCKET["center"],
-        patch2_radius=Q_EYE_SOCKET["radius"],
-        patch2_color="#7E5642",
-        patch2_strength=0.22,
-        mirror_center_x=0.0,
-        outline=True,
-    )
-    parts["q_mat_skinbody"] = dict(skin, outline=True)
-    parts["q_body/q_mat_skinbody"] = q_body_skin(skin, "#56693F")
-    parts["q_hands/q_mat_skinbody"] = dict(skin, outline=False)
-    parts["q_mat_hair"] = with_marks(
-        {
-            "albedo": "#1C1820",
-            "pigment_a": "#2E2A44",
-            "pigment_b": "#3A2A20",
-            "pigment_mix": 0.5,
-            "pigment_value": 0.32,
-            "pigment_scale": 8.0,
-            "pigment_stretch": (1.0, 2.5, 1.0),
-            "shade_tint": "#7C7C9C",
-            "shadow_fill": 0.42,
-            "outline": True,
-        },
-        strength=0.55,
-        color="#45425E",
-        scale=60.0,
-        across=(1.0, 0.0, 0.5),
-        width=0.35,
-        length=8.0,
-        coverage=0.3,
-        contour=0.2,
-        jitter=0.5,
-    )
-    # The owner's uniform instruction: the sweater reads as navy (0.17, 0.21, 0.33)
-    # with lighter navy rib (0.36, 0.42, 0.55); the cream shirt (Q_Hood) and the pale
-    # grey-blue trim (Q_HoodieDetails) are per-surface keys so all 16 prim slots paint
-    # without a white fallback (tests/q_model_test.gd asserts replaced == 16).
-    parts["q_mat_hoodie"] = with_marks(
-        {
-            "albedo": "#2B3654",
-            "pigment_a": "#38456B",
-            "pigment_b": "#212942",
-            "pigment_mix": 0.5,
-            "pigment_value": 0.24,
-            "pigment_scale": 6.0,
-            "pigment_stretch": (1.0, 2.6, 1.0),
-            "shade_tint": "#8F88A8",
-            "light_tint": "#FFEBC8",
-            "shadow_fill": 0.34,
-            "edge_break": 0.28,
-            "outline": True,
-        },
-        strength=0.6,
-        color="#1A2136",
-        scale=40.0,
-        across=(0.2, 1.0, 0.3),
-        width=0.35,
-        length=5.0,
-        coverage=0.06,
-        contour=0.55,
-        jitter=0.6,
-    )
-    parts["q_mat_hoodierib"] = dict(FLAT, albedo="#5C6B8C", pigment_value=0.1, outline=False)
-    parts["q_hood/q_mat_hoodie"] = with_marks(
-        {
-            "albedo": "#D9CCB3",
-            "pigment_a": "#E6DBC4",
-            "pigment_b": "#C2B59E",
-            "pigment_mix": 0.5,
-            "pigment_value": 0.24,
-            "pigment_scale": 6.0,
-            "pigment_stretch": (1.0, 2.6, 1.0),
-            "shade_tint": "#8F88A8",
-            "light_tint": "#FFEBC8",
-            "shadow_fill": 0.34,
-            "edge_break": 0.28,
-            "outline": True,
-        },
-        strength=0.6,
-        color="#B8AD99",
-        scale=40.0,
-        across=(0.2, 1.0, 0.3),
-        width=0.35,
-        length=5.0,
-        coverage=0.06,
-        contour=0.55,
-        jitter=0.6,
-    )
-    parts["q_hoodiedetails/q_mat_hoodie"] = with_marks(
-        {
-            "albedo": "#9EA6B8",
-            "pigment_a": "#ADB5C7",
-            "pigment_b": "#858CA1",
-            "pigment_mix": 0.5,
-            "pigment_value": 0.24,
-            "pigment_scale": 6.0,
-            "pigment_stretch": (1.0, 2.6, 1.0),
-            "shade_tint": "#8F88A8",
-            "light_tint": "#FFEBC8",
-            "shadow_fill": 0.34,
-            "edge_break": 0.28,
-            "outline": True,
-        },
-        strength=0.6,
-        color="#808899",
-        scale=40.0,
-        across=(0.2, 1.0, 0.3),
-        width=0.35,
-        length=5.0,
-        coverage=0.06,
-        contour=0.55,
-        jitter=0.6,
-    )
-    parts["q_mat_trousers"] = dict(parts["q_mat_trousers"], pigment_scale=5.0, pigment_value=0.22)
+    outlined_keys = {
+        "q_mat_hoodie",
+        "q_hood/q_mat_hoodie",
+        "q_hoodiedetails/q_mat_hoodie",
+        "q_mat_trousers",
+        "q_mat_shoes",
+        "q_mat_hair",
+    }
+    all_keys = [
+        "q_mat_skin",
+        "q_mat_skinbody",
+        "q_body/q_mat_skinbody",
+        "q_hands/q_mat_skinbody",
+        "q_head/q_mat_hair",
+        "q_mat_hair",
+        "q_mat_sclera",
+        "q_mat_iris",
+        "q_mat_pupil",
+        "q_mat_mouthinner",
+        "q_mat_hoodie",
+        "q_mat_hoodierib",
+        "q_hood/q_mat_hoodie",
+        "q_hoodiedetails/q_mat_hoodie",
+        "q_mat_trousers",
+        "q_mat_shoes",
+        "q_mat_sole",
+    ]
+    new_parts = {}
+    for key in all_keys:
+        new_parts[key] = dict(tex_base, outline=(key in outlined_keys))
+    look["parts"] = new_parts
+
+    q_maps_spec = {
+        "id": "maps_q_uniform",
+        "script": "6_q_maps",
+        "albedo": "4_q_albedo",
+        "albedo_mix": 1.0,
+        "normal": "5_q_normal",
+        "normal_strength": 1.0,
+    }
+    look["detail_maps"] = {
+        "ext": [
+            ("4_q_albedo", "Texture2D", "res://assets/characters/q/textures/q_albedo.webp"),
+            ("5_q_normal", "Texture2D", "res://assets/characters/q/textures/q_normal.webp"),
+            ("6_q_maps", "Script", "res://scripts/actors/character_detail_maps.gd"),
+        ],
+        "maps": {key: q_maps_spec for key in all_keys},
+    }
     return look
 
 
@@ -771,7 +702,7 @@ def shipped(protagonist: dict, q: dict) -> dict:
         "assets/characters/protagonist/protagonist_look.tres": rebuild_tuned(
             integrated(protagonist_charcoal(protagonist), "protagonist: charcoal (integrated)")
         ),
-        "assets/characters/q/q_look.tres": integrated(q_oil(q), "Q: oil (integrated)"),
+        "assets/characters/q/q_look.tres": integrated(q_oil(q), "Q: textured (integrated)"),
         "assets/characters/teacher_n/teacher_n_look.tres": integrated(n_chalk(), "N: chalk (integrated)"),
     }
 

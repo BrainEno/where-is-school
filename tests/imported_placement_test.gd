@@ -74,10 +74,9 @@ const VISUAL_PIVOT_Y := 0.9
 const NPC_TURN := PI
 ## The half turn the +Z characters need on their own visual node.
 const VISUAL_CORRECTION := PI
-## Approved new-Q, sole to crown at unit scale, as independently measured from its
-## supplied POSITION arrays. Keep the original tolerance and test BOTH placements;
-## 1.6466 m described the retired Q mesh, not a placement contract to shrink this one to.
-const Q_HEIGHT := 1.78449
+## Rebuilt upright (-13 deg X) new-Q, sole to crown at unit scale, as independently
+## measured from its POSITION arrays (was 1.78449 m on the retired A-pose Q).
+const Q_HEIGHT := 1.7539
 ## 1.654 m, substitute teacher N as exported (`teacher-n.glb`, sole to crown). N is the one
 ## character exported the way `docs/ASSET_PIPELINE.md` §1 asks — looking down −Z — so its
 ## visual needs no correction at all.

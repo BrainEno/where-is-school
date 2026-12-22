@@ -149,8 +149,8 @@ const ASSETS: Array[Dictionary] = [
 		"name": "q",
 		"file": "res://assets/models/q/new-Q.glb",
 		"wrapper": "res://scenes/environment/characters/q.tscn",
-		# Measured on the approved 60-joint A-pose, after removing its debug bone mesh.
-		"size": Vector3(1.30945, 1.78449, 0.37586),
+		# Measured on the upright (-13 deg X) fitted 60-joint rig, floor origin, +Z facing.
+		"size": Vector3(0.7825, 1.7539, 0.4380),
 		"meshes": 9,
 		"surfaces": 16,
 		"model_base": 0.0,
@@ -158,8 +158,8 @@ const ASSETS: Array[Dictionary] = [
 		"kind": "character",
 		"shape": "",
 		"anchor_height": 1.2,
-		"note": "the approved new classmate Q: 60 joints, 30 weighted finger bones, 13 face morphs, "
-			+ "six embedded actions, no textures; production-only copy from tools/prepare_q.py",
+		"note": "the approved new classmate Q: 60 fitted joints, 30 weighted finger bones, 13 face morphs, "
+			+ "six embedded actions, embedded albedo + normal WebP maps; rebuilt by tools/prepare_q.py",
 	},
 	{
 		"name": "teacher n",
