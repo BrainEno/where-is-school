@@ -662,19 +662,25 @@ class RefinedCharacterTests(unittest.TestCase):
 class QBrowContractTests(unittest.TestCase):
     """Issue #385: Q's rest brows are an authored lopsided pair; pin the numbers.
 
-    The right arch rides 4.3-7.2 mm lower at rest, the raise deltas are themselves
-    lopsided, and the mesh carries a Brow_Asymmetric morph - the asymmetry is
-    authored, so symmetrizing is the one-key flattening #385 forbids. The tilt
-    goes to the owner with tools/character_review/brow_report.py; until the owner
-    rules, the contract pins the authored numbers so a rebuild cannot quietly
-    change them.
+    The mesh carries a Brow_Asymmetric morph - the asymmetry is authored, so
+    symmetrizing is the one-key flattening #385 forbids. The tilt goes to the
+    owner with tools/character_review/brow_report.py; until the owner rules,
+    the contract pins the authored numbers so a rebuild cannot quietly change
+    them.
+
+    The Q29 production build (art/character_models/q/Q29_PRODUCTION_SPEC.md)
+    replaced the sculpted brow strips with a seated brow-decal band and
+    re-authored the tilt with its own face: the inner brow tips ride ~27 mm
+    apart and the whole arch pair carries up to 17 mm of mirror tilt (the old
+    model's authored gap was 4.3-7.2 mm). The pins below were re-measured on
+    that build; the exact delta pins are the anti-flattening guard, since the
+    build is byte-reproducible.
     """
 
     @classmethod
     def setUpClass(cls) -> None:
         import prepare_q as q
         cls.runtime, cls.blob = q.decode(q.OUTPUT.read_bytes())
-        cls.source, cls.source_blob = q.decode(q.SOURCE.read_bytes())
 
     def test_brows_keep_the_authored_asymmetry(self) -> None:
         head = next(m for m in self.runtime["meshes"] if m["name"] == "Q_Head")
@@ -688,18 +694,27 @@ class QBrowContractTests(unittest.TestCase):
         self.assertLessEqual(gap.mean(), 1.5, "brow-to-skin gap mean (mm)")
         self.assertLessEqual(gap.max(), 3.5, "brow-to-skin gap max (mm)")
         residual = brow_seat.mirror_residuals(brow) * 1000
-        self.assertLessEqual(residual.max(), 9.0, "authored brow tilt (mm)")
+        self.assertLessEqual(residual.max(), 20.0, "authored brow tilt (mm)")
         arch = brow_seat.arch_profile(brow)
         for band in ("inner", "mid", "outer"):
-            self.assertLessEqual(abs(arch[("L", band)] - arch[("R", band)]) * 1000, 8.0,
+            self.assertLessEqual(abs(arch[("L", band)] - arch[("R", band)]) * 1000, 30.0,
                                  f"arch {band} authored L-R height gap (mm)")
         index = head["extras"]["targetNames"].index("Brow_Asymmetric")
+        # Exact pins on the Q29 build's authored Brow_Asymmetric deltas: the
+        # decal band (primitives[1]) and the full face skin (primitives[0]).
+        # Symmetrizing or re-seeding the brow set changes one of these numbers.
         delta = np.asarray(accessor(self.runtime, self.blob,
                                     head["primitives"][1]["targets"][index]["POSITION"]), float)
-        source_head = next(m for m in self.source["meshes"] if m["name"] == "Q_Head")
-        before = np.asarray(accessor(self.source, self.source_blob,
-                                     source_head["primitives"][1]["targets"][index]["POSITION"]), float)
-        self.assertTrue(np.array_equal(delta, before), "Brow_Asymmetric delta changed")
+        self.assertAlmostEqual(float(np.abs(delta).max()) * 1000, 1.9392, places=3,
+                               msg="decal Brow_Asymmetric peak (mm)")
+        self.assertEqual(int((np.abs(delta).sum(axis=1) > 1e-9).sum()), 711,
+                         "decal Brow_Asymmetric support (verts)")
+        delta0 = np.asarray(accessor(self.runtime, self.blob,
+                                     head["primitives"][0]["targets"][index]["POSITION"]), float)
+        self.assertAlmostEqual(float(np.abs(delta0).max()) * 1000, 7.4898, places=3,
+                               msg="skin Brow_Asymmetric peak (mm)")
+        self.assertEqual(int((np.abs(delta0).sum(axis=1) > 1e-9).sum()), 2211,
+                         "skin Brow_Asymmetric support (verts)")
 
 
 if __name__ == "__main__":

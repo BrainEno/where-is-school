@@ -187,8 +187,15 @@ class Model:
         stride = view.get("byteStride") or width * size
         start = view.get("byteOffset", 0) + item.get("byteOffset", 0)
         buf = self.bufs[view.get("buffer", 0)]
-        return [struct.unpack_from("<" + code * width, buf, start + i * stride)
+        rows = [struct.unpack_from("<" + code * width, buf, start + i * stride)
                 for i in range(item["count"])]
+        if item.get("normalized"):
+            # glTF normalized accessors decode to floats: unsigned / (2^n - 1),
+            # signed max(c / (2^(n-1) - 1), -1). Weights (uint8) land in [0, 1].
+            div = {5120: 127.0, 5121: 255.0, 5122: 32767.0,
+                   5123: 65535.0, 5125: 4294967295.0}[item["componentType"]]
+            return [tuple(max(value / div, -1.0) for value in row) for row in rows]
+        return rows
 
     def joints(self):
         skin = self.doc["skins"][0]
