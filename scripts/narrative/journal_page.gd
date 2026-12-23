@@ -31,9 +31,11 @@ extends RefCounted
 ## Order is the player's: sections appear in the order their first entry was learned and
 ## rows keep the order of the log. The notebook is a record of this run, not an index of
 ## the content. Comparison sections keep their authored order, even if read backwards.
+const StereotypeLedger = preload("res://scripts/narrative/stereotype_ledger.gd")
 
 const ALL := -1
 const COMPARE := -2
+const STEREOTYPES := -3
 ## Every kind of knowledge, in the order the notebook offers them.
 const SOURCES: Array[int] = [
 	NarrativeEntry.Source.OBSERVED,
@@ -51,7 +53,8 @@ static func compose(
 	locale: String,
 	filter: int = ALL,
 	read_ids: Dictionary = {},
-	characters: CharacterDirectory = null
+	characters: CharacterDirectory = null,
+	stereotypes: Dictionary = {}
 ) -> Dictionary:
 	var counts := empty_counts()
 	var unread := 0
@@ -77,7 +80,7 @@ static func compose(
 		)
 		place_counts[place_key] = int(place_counts.get(place_key, 0)) + 1
 		known[entry.entry_id] = index
-		if filter == COMPARE or (filter != ALL and entry.source != filter):
+		if filter == COMPARE or filter == STEREOTYPES or (filter != ALL and entry.source != filter):
 			continue
 		if not section_at.has(place_key):
 			section_at[place_key] = sections.size()
@@ -109,6 +112,41 @@ static func compose(
 				"rows": rows,
 			})
 			shown += rows.size()
+	for npc_key: Variant in stereotypes.keys():
+		var npc_items: Variant = stereotypes[npc_key]
+		if not (npc_items is Array) or (npc_items as Array).is_empty():
+			continue
+		counts[STEREOTYPES] = int(counts[STEREOTYPES]) + (npc_items as Array).size()
+		if filter != STEREOTYPES:
+			continue
+		var srows: Array[Dictionary] = []
+		for item_raw: Variant in npc_items:
+			if not (item_raw is Dictionary):
+				continue
+			var item := item_raw as Dictionary
+			var text_key := String(item.get("text_key", ""))
+			var state_str := String(item.get("state", StereotypeLedger.STATE_ACTIVE))
+			srows.append({
+				"entry_id": StringName(String(item.get("id", ""))),
+				"npc_id": StringName(String(npc_key)),
+				"state": state_str,
+				"text_key": text_key,
+				"text": L10n.t(text_key) if L10n.has_key(text_key) else text_key,
+				"replaced_by": StringName(String(item.get("replaced_by", ""))),
+			})
+		if not srows.is_empty():
+			var npc_id := StringName(String(npc_key))
+			var npc_label := String(npc_key)
+			if characters != null:
+				npc_label = characters.get_localized_name(npc_id)
+			elif L10n.has_key("name.%s" % String(npc_key)):
+				npc_label = L10n.t("name.%s" % String(npc_key))
+			sections.append({
+				"npc_id": npc_id,
+				"npc_label": npc_label,
+				"rows": srows,
+			})
+			shown += srows.size()
 	return {
 		"filter": filter,
 		"total": int(counts[ALL]),
@@ -143,7 +181,7 @@ static func _row(
 
 
 static func empty_counts() -> Dictionary:
-	var counts := {ALL: 0, COMPARE: 0}
+	var counts := {ALL: 0, COMPARE: 0, STEREOTYPES: 0}
 	for source: int in SOURCES:
 		counts[source] = 0
 	return counts
@@ -167,6 +205,7 @@ static func filter_order() -> Array[int]:
 	var order: Array[int] = [ALL]
 	order.append_array(SOURCES)
 	order.append(COMPARE)
+	order.append(STEREOTYPES)
 	return order
 
 
@@ -203,6 +242,8 @@ static func filter_label_key(filter: int) -> String:
 		return "journal.filter.all"
 	if filter == COMPARE:
 		return "journal.filter.compare"
+	if filter == STEREOTYPES:
+		return "journal.filter.stereotypes"
 	return NarrativeEntry.badge_key_for(filter)
 
 
@@ -213,4 +254,6 @@ static func caveat_key(filter: int) -> String:
 		return "journal.caveat.all"
 	if filter == COMPARE:
 		return "journal.caveat.compare"
+	if filter == STEREOTYPES:
+		return "journal.caveat.stereotypes"
 	return "journal.caveat.%s" % NarrativeEntry.source_to_id(filter)

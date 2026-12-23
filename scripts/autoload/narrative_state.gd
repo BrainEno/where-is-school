@@ -10,6 +10,7 @@ extends Node
 ## `to_snapshot()`/`restore_snapshot()` are the data shape `SaveManager` writes and
 ## reads (ADR 0005); a restore validates every entry with the same rules `record()`
 ## uses, so a save is never a second, more permissive way in.
+const StereotypeLedger = preload("res://scripts/narrative/stereotype_ledger.gd")
 
 const OfflineDiagnostics := preload("res://scripts/autoload/diagnostics.gd")
 
@@ -19,9 +20,12 @@ signal entries_cleared
 ## entries are already in the log when this fires, so a listener can rebuild a view
 ## without diffing.
 signal entries_restored(count: int)
+signal stereotype_changed(npc_id: StringName, entry_id: StringName, state: String)
 
 var _entries: Array[NarrativeEntry] = []
 var _by_id: Dictionary = {}
+var _stereotypes: Dictionary = {}
+var _stereotype_ledger := StereotypeLedger.new()
 
 
 ## Records an entry. Returns false when the id already exists or the data is
@@ -79,7 +83,10 @@ func to_snapshot() -> Dictionary:
 	var serialized: Array = []
 	for entry in _entries:
 		serialized.append(entry.to_dict())
-	return {"entries": serialized}
+	var snap := {"entries": serialized}
+	if not _stereotypes.is_empty():
+		snap["stereotypes"] = get_stereotypes_snapshot()
+	return snap
 
 
 ## The rules `record()` applies, as a sentence. Shared with the save reader so
@@ -139,6 +146,7 @@ func restore_snapshot(snapshot: Dictionary) -> Dictionary:
 		OfflineDiagnostics.note("state.knowledge_refused", {"count": rejected.size()})
 	for problem in rejected:
 		push_error("NarrativeState.restore_snapshot: rejected %s." % problem)
+	_restore_stereotypes(snapshot.get("stereotypes", null), rejected)
 	entries_restored.emit(_entries.size())
 	return {"ok": true, "restored": _entries.size(), "rejected": rejected}
 
@@ -146,4 +154,117 @@ func restore_snapshot(snapshot: Dictionary) -> Dictionary:
 func clear() -> void:
 	_entries.clear()
 	_by_id.clear()
+	_stereotypes.clear()
 	entries_cleared.emit()
+
+
+## Records a subjective impression for `npc_id` (#533). Idempotent by (npc_id, entry_id).
+func add_stereotype(npc_id: StringName, entry_id: StringName, text_key: String = "") -> bool:
+	var npc_key := String(npc_id).strip_edges()
+	var id_key := String(entry_id).strip_edges()
+	if npc_key.is_empty() or id_key.is_empty():
+		return false
+	var resolved_key := _stereotype_ledger.resolve_text_key(entry_id, text_key)
+	var bucket: Array = _stereotypes.get(npc_key, [])
+	for existing: Variant in bucket:
+		if existing is Dictionary and String((existing as Dictionary).get("id", "")) == id_key:
+			return false
+	bucket.append({
+		"id": id_key,
+		"npc_id": npc_key,
+		"text_key": resolved_key,
+		"state": StereotypeLedger.STATE_ACTIVE,
+		"replaced_by": "",
+	})
+	_stereotypes[npc_key] = bucket
+	stereotype_changed.emit(npc_id, entry_id, StereotypeLedger.STATE_ACTIVE)
+	return true
+
+
+## Strikes an existing subjective impression (retained with strikethrough) and optionally
+## appends a replacement impression under the same NPC (#533).
+func strike_stereotype(
+	npc_id: StringName,
+	entry_id: StringName,
+	replacement_id: StringName = &"",
+	replacement_text_key: String = ""
+) -> bool:
+	var npc_key := String(npc_id).strip_edges()
+	var id_key := String(entry_id).strip_edges()
+	if not _stereotypes.has(npc_key):
+		return false
+	var bucket: Array = _stereotypes[npc_key]
+	var updated := false
+	for idx in bucket.size():
+		var item := bucket[idx] as Dictionary
+		if String(item.get("id", "")) == id_key:
+			item["state"] = StereotypeLedger.STATE_STRUCK
+			if not String(replacement_id).is_empty():
+				item["replaced_by"] = String(replacement_id)
+			bucket[idx] = item
+			updated = true
+			break
+	if not updated:
+		return false
+	_stereotypes[npc_key] = bucket
+	stereotype_changed.emit(npc_id, entry_id, StereotypeLedger.STATE_STRUCK)
+	if not String(replacement_id).is_empty():
+		add_stereotype(npc_id, replacement_id, replacement_text_key)
+	return true
+
+
+func get_stereotypes(npc_id: StringName = &"") -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if not String(npc_id).is_empty():
+		for item: Variant in _stereotypes.get(String(npc_id), []):
+			if item is Dictionary:
+				result.append((item as Dictionary).duplicate(true))
+		return result
+	for npc_key: Variant in _stereotypes.keys():
+		for item: Variant in _stereotypes[npc_key]:
+			if item is Dictionary:
+				result.append((item as Dictionary).duplicate(true))
+	return result
+
+
+func get_stereotype_npc_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for npc_key: Variant in _stereotypes.keys():
+		ids.append(StringName(String(npc_key)))
+	return ids
+
+
+func get_stereotypes_snapshot() -> Dictionary:
+	return _stereotypes.duplicate(true)
+
+
+func _restore_stereotypes(raw: Variant, rejected: Array[String]) -> void:
+	_stereotypes.clear()
+	if raw == null:
+		return
+	if not (raw is Dictionary):
+		rejected.append("'stereotypes' is not an object")
+		return
+	var raw_dict := raw as Dictionary
+	for npc_key: Variant in raw_dict.keys():
+		var list_raw: Variant = raw_dict[npc_key]
+		if not (list_raw is Array):
+			rejected.append("stereotypes for '%s' is not an array" % String(npc_key))
+			continue
+		var cleaned: Array = []
+		var seen_ids: Dictionary = {}
+		for item: Variant in list_raw:
+			if not (item is Dictionary):
+				rejected.append("a stereotype entry is not an object")
+				continue
+			var parsed := StereotypeLedger.normalize_entry(item as Dictionary)
+			if parsed["ok"] != true:
+				rejected.append(String(parsed["detail"]))
+				continue
+			var entry: Dictionary = parsed["entry"]
+			if seen_ids.has(entry["id"]):
+				continue
+			seen_ids[entry["id"]] = true
+			cleaned.append(entry)
+		if not cleaned.is_empty():
+			_stereotypes[String(npc_key)] = cleaned

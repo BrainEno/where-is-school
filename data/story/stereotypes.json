@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "npcs": [
+    {
+      "npc_id": "q",
+      "name_key": "name.q",
+      "slots": [
+        {
+          "id": "q_chubby_seatmate",
+          "text_key": "stereotype.q.chubby_seatmate"
+        },
+        {
+          "id": "q_overfamiliar",
+          "text_key": "stereotype.q.overfamiliar"
+        },
+        {
+          "id": "q_ingratiating",
+          "text_key": "stereotype.q.ingratiating"
+        },
+        {
+          "id": "q_sarcastic",
+          "text_key": "stereotype.q.sarcastic"
+        },
+        {
+          "id": "q_know_it_all",
+          "text_key": "stereotype.q.know_it_all"
+        }
+      ]
+    },
+    {
+      "npc_id": "n",
+      "name_key": "name.n",
+      "slots": []
+    },
+    {
+      "npc_id": "b",
+      "name_key": "name.b",
+      "slots": []
+    }
+  ]
+}

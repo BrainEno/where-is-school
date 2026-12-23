@@ -191,6 +191,30 @@ const Q_WALK_TALK_DONE: StringName = &"q_walk_talk_done"
 ## String: locale key of the single objective line the HUD shows, e.g.
 ## "objective.check_bag". Literal text is never stored, so the objective
 ## re-translates the moment the player switches language.
+# --- Prologue rhizome gameplay contract (#532-#536) -------------------------
+## int: protagonist familiarity score with Q; drives follow, assist and archive hooks.
+const Q_FAMILIARITY: StringName = &"q_familiarity"
+## bool: Q is following the protagonist out of the classroom in the rhizome flow.
+const Q_FOLLOWING: StringName = &"q_following"
+## String: campus bully relationship ("none" | "hostile" | "basketball_duel" | "sidekick").
+const BULLY_STATUS: StringName = &"bully_status"
+## String: protagonist identity answer mode ("unknown" | "custom_fake" | "ignored" | "found").
+const NAME_MODE: StringName = &"name_mode"
+## String: player-entered fake name persisted across classroom, archive and computer room.
+const CUSTOM_NAME: StringName = &"custom_name"
+## String: B active fantasy outcome ("skipped" | "conventional" | "absurd_success" | "absurd_fail" | "exited_early").
+const B_FANTASY_OUTCOME: StringName = &"b_fantasy_outcome"
+## String: computer-room endless update popup exit mode ("refused_10" | "hard_power_off").
+const POPUP_EXIT_MODE: StringName = &"popup_exit_mode"
+## bool: "Find Your Own Name" quest is active (set when name_mode == "unknown").
+const NAME_QUEST_ACTIVE: StringName = &"name_quest_active"
+## bool: archive lookup revealed an identity mismatch against custom_name.
+const ARCHIVE_NAME_MISMATCH_SEEN: StringName = &"archive_name_mismatch_seen"
+## bool: truancy campus bully encounter near the ground-floor yard door resolved.
+const BULLY_ENCOUNTER_DONE: StringName = &"bully_encounter_done"
+## bool: basketball-duel loss penalty (backboard rebound hit) hook was triggered.
+const BULLY_BASKETBALL_PENALTY: StringName = &"bully_basketball_penalty"
+
 const OBJECTIVE_KEY: StringName = &"objective_key"
 ## StringName: id of the location the player is currently in.
 const CURRENT_LOCATION: StringName = &"current_location"
@@ -273,6 +297,17 @@ const ALL_FLAGS: Array[StringName] = [
 	Q_WALK_TALK_DONE,
 	OBJECTIVE_KEY,
 	CURRENT_LOCATION,
+	Q_FAMILIARITY,
+	Q_FOLLOWING,
+	BULLY_STATUS,
+	NAME_MODE,
+	CUSTOM_NAME,
+	B_FANTASY_OUTCOME,
+	POPUP_EXIT_MODE,
+	NAME_QUEST_ACTIVE,
+	ARCHIVE_NAME_MISMATCH_SEEN,
+	BULLY_ENCOUNTER_DONE,
+	BULLY_BASKETBALL_PENALTY,
 ]
 
 

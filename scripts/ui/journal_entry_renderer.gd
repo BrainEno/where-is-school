@@ -2,6 +2,7 @@ class_name JournalEntryRenderer
 extends RefCounted
 ## Stateless UI builders for JournalPanel sections, comparison cards, entry rows,
 ## and filter tab focus linking. Uses MenuStyle and Palette tokens exclusively.
+const StereotypeLedger = preload("res://scripts/narrative/stereotype_ledger.gd")
 
 
 static func add_section(rows: VBoxContainer, section: Dictionary, first: bool, factor: float) -> void:
@@ -104,6 +105,8 @@ static func filter_slug(filter: int) -> String:
 		return "all"
 	if filter == JournalPage.COMPARE:
 		return "compare"
+	if filter == JournalPage.STEREOTYPES:
+		return "stereotypes"
 	return NarrativeEntry.source_to_id(filter)
 
 
@@ -243,3 +246,85 @@ static func build_chrome(
 		"back": back,
 		"hint": hint,
 	}
+
+
+static func add_page_section(
+	rows: VBoxContainer,
+	filter: int,
+	section: Dictionary,
+	first: bool,
+	factor: float
+) -> void:
+	if filter == JournalPage.COMPARE:
+		add_comparison(rows, section, factor)
+	elif filter == JournalPage.STEREOTYPES:
+		add_stereotype_section(rows, section, first, factor)
+	else:
+		add_section(rows, section, first, factor)
+
+
+static func add_stereotype_section(
+	rows: VBoxContainer,
+	section: Dictionary,
+	first: bool,
+	factor: float
+) -> void:
+	if not first:
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0.0, 8.0)
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rows.add_child(gap)
+	var heading := MenuStyle.serif_label(
+		String(section.get("npc_label", String(section.get("npc_id", "")))),
+		MenuStyle.BODY_SIZE, factor, MenuStyle.EMBER, 0.3, 1
+	)
+	heading.name = "StereotypeNpc_%s" % String(section.get("npc_id", ""))
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_child(heading)
+	for row: Variant in section.get("rows", []):
+		add_stereotype_row(row as Dictionary, rows, factor)
+
+
+static func add_stereotype_row(row: Dictionary, parent: VBoxContainer, factor: float) -> void:
+	var state_str := String(row.get("state", StereotypeLedger.STATE_ACTIVE))
+	var is_struck := state_str == StereotypeLedger.STATE_STRUCK
+	var accent := MenuStyle.MUTED if is_struck else MenuStyle.ACCENT
+	var line := HBoxContainer.new()
+	line.name = "StereotypeRow_%s" % String(row.get("entry_id", ""))
+	line.add_theme_constant_override(&"separation", 12)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.set_meta(&"entry_id", row.get("entry_id", &""))
+	line.set_meta(&"stereotype_state", state_str)
+	var mark := ColorRect.new()
+	mark.name = "Mark"
+	mark.color = Color(accent, 0.45 if is_struck else 0.85)
+	mark.custom_minimum_size = Vector2(3.0, 0.0)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(mark)
+	var text_col := VBoxContainer.new()
+	text_col.name = "Text"
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.add_theme_constant_override(&"separation", 2)
+	line.add_child(text_col)
+	var badge_key := "journal.stereotype.struck" if is_struck else "journal.stereotype.active"
+	var header := MenuStyle.paragraph(L10n.t(badge_key), MenuStyle.SMALL_SIZE, factor, accent)
+	header.name = "Header"
+	text_col.add_child(header)
+	var raw_text := String(row.get("text", ""))
+	if is_struck:
+		var struck := RichTextLabel.new()
+		struck.name = "Body"
+		struck.bbcode_enabled = true
+		struck.fit_content = true
+		struck.scroll_active = false
+		struck.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		struck.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		struck.add_theme_color_override(&"default_color", MenuStyle.MUTED)
+		struck.add_theme_font_size_override(&"normal_font_size", maxi(12, roundi(MenuStyle.BODY_SIZE * factor)))
+		struck.text = "[s]%s[/s]" % raw_text
+		text_col.add_child(struck)
+	else:
+		var body := MenuStyle.paragraph(raw_text, MenuStyle.BODY_SIZE, factor, MenuStyle.PAGE_TEXT)
+		body.name = "Body"
+		text_col.add_child(body)
+	parent.add_child(line)

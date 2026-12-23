@@ -494,6 +494,11 @@ jobs:
           # The imagined lesson: teacher B's model, distorted, and the Munch screen filter, on
           # only while expected_b is on screen (docs/IMAGINED_LESSON.md).
           run_check imagined_lesson 200 godot --headless --path . --script res://tests/imagined_lesson_test.gd || status=1
+          run_check prologue_rhizome_state 120 godot --headless --path . --script res://tests/prologue_rhizome_state_test.gd || status=1
+          run_check journal_stereotypes 120 godot --headless --path . --script res://tests/journal_stereotypes_test.gd || status=1
+          run_check bully_encounter 120 godot --headless --path . --script res://tests/bully_encounter_test.gd || status=1
+          run_check name_identity_flow 120 godot --headless --path . --script res://tests/name_identity_flow_test.gd || status=1
+          run_check terminal_update_cascade 120 godot --headless --path . --script res://tests/terminal_update_cascade_test.gd || status=1
           # The dazed look after a hurt landing: a static paste-up of the world that starts at
           # the roof contact and fades over about four minutes of play (docs/CONCUSSION_VIEW.md).
           run_check concussion_view 200 godot --headless --path . --script res://tests/concussion_view_test.gd || status=1

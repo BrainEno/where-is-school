@@ -110,6 +110,8 @@ func _ready() -> void:
 		state.connect("entry_recorded", _on_entry_recorded)
 		state.connect("entries_cleared", _on_entries_cleared)
 		state.connect("entries_restored", _on_entries_restored)
+		if state.has_signal("stereotype_changed"):
+			state.connect("stereotype_changed", _on_stereotype_changed)
 	var game_state := _game_state()
 	if game_state != null:
 		game_state.connect("story_flag_changed", _on_story_flag_changed)
@@ -332,7 +334,8 @@ func _rebuild() -> void:
 		entries = state.call("get_entries")
 	if _characters == null:
 		_characters = CharacterDirectory.load_cached()
-	_page = JournalPage.compose(entries, _catalog, L10n.current, _filter, _read, _characters)
+	var stereos: Dictionary = state.get_stereotypes_snapshot() if state != null and state.has_method("get_stereotypes_snapshot") else {}
+	_page = JournalPage.compose(entries, _catalog, L10n.current, _filter, _read, _characters, stereos)
 
 	_title.text = L10n.t("journal.title")
 	_subtitle.text = L10n.t("journal.subtitle")
@@ -359,11 +362,8 @@ func _rebuild() -> void:
 		child.queue_free()
 	var first := true
 	for section: Dictionary in _page.get("sections", []):
-		if _filter == JournalPage.COMPARE:
-			_add_comparison(section)
-		else:
-			_add_section(section, first)
-			first = false
+		JournalEntryRenderer.add_page_section(_rows, _filter, section, first, _factor)
+		first = false
 	var shown := int(_page.get("shown", 0))
 	_empty.visible = shown == 0
 	_rows.visible = shown > 0
@@ -375,14 +375,6 @@ func _rebuild() -> void:
 	else:
 		_empty.text = L10n.t("journal.empty_filter")
 	_refresh_hint()
-
-
-func _add_section(section: Dictionary, first: bool) -> void:
-	JournalEntryRenderer.add_section(_rows, section, first, _factor)
-
-
-func _add_comparison(section: Dictionary) -> void:
-	JournalEntryRenderer.add_comparison(_rows, section, _factor)
 
 
 func _add_row(row: Dictionary, parent: VBoxContainer, show_place: bool = false) -> void:
@@ -527,6 +519,11 @@ func _on_entries_cleared() -> void:
 
 
 ## A restored log is the run picked up again, not news.
+func _on_stereotype_changed(_npc: StringName, _id: StringName, _st: String) -> void:
+	if visible:
+		_queue_rebuild()
+
+
 func _on_entries_restored(_count: int) -> void:
 	mark_all_read()
 	_queue_rebuild()

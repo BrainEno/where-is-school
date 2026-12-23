@@ -4,6 +4,7 @@ extends Control
 
 const Rules = preload("res://scenes/locations/computer_room/terminal_games.gd")
 const Board = preload("res://scenes/locations/computer_room/terminal_board.gd")
+const UpdateCascade = preload("res://scenes/locations/computer_room/terminal_update_cascade.gd")
 const SNAKE_TICK := 0.16
 const BOOT_SECONDS := 2.15
 const CHECK_SECONDS := 4.45
@@ -11,11 +12,12 @@ const CHECK_KEYS := ["[   ]    [   ]    [   ]", "[ → ]    [   ]    [   ]", "[ 
 const ARROWS := [Vector2i.UP, Vector2i.LEFT, Vector2i.DOWN, Vector2i.RIGHT]
 const MOVE_ACTIONS := [&"move_forward", &"move_left", &"move_back", &"move_right"]
 
-enum Page { OFF, BOOT, DESKTOP, MINES, SNAKE }
+enum Page { OFF, BOOT, DESKTOP, MINES, SNAKE, UPDATE_CASCADE }
 var page := Page.OFF
 
 signal shutdown_requested
 signal boot_finished
+signal update_cascade_finished(exit_mode: String)
 
 @onready var _startup: Control = $Startup
 @onready var _beam: ColorRect = $Startup/Beam
@@ -38,6 +40,7 @@ var _first := false
 var _launch_index := 0
 var _snake_running := false
 var _ticks := 0.0
+var _update_cascade: UpdateCascade = null
 
 
 func _ready() -> void:
@@ -45,7 +48,11 @@ func _ready() -> void:
 	_launch[1].pressed.connect(_start_snake)
 	for i in _launch.size():
 		_launch[i].focus_entered.connect(func() -> void: _launch_index = i)
-	$BottomBar/Power.pressed.connect(func() -> void: shutdown_requested.emit())
+	$BottomBar/Power.pressed.connect(_on_power_pressed)
+	_update_cascade = UpdateCascade.new()
+	_update_cascade.name = "UpdateCascade"
+	_update_cascade.cascade_exited.connect(_on_update_cascade_exited)
+	add_child(_update_cascade)
 	$Game/Close.pressed.connect(back)
 	$Game/Restart.pressed.connect(_restart)
 	_mode.pressed.connect(_mode_pressed)
@@ -68,6 +75,8 @@ func boot(first: bool) -> void:
 	$BottomBar.show()
 	_desktop.hide()
 	_game.hide()
+	if _update_cascade != null:
+		_update_cascade.stop_cascade()
 	page = Page.BOOT
 	_render_boot()
 	set_process(true)
@@ -81,6 +90,8 @@ func stop() -> void:
 	$BottomBar.hide()
 	_desktop.hide()
 	_game.hide()
+	if _update_cascade != null:
+		_update_cascade.stop_cascade()
 
 
 func _process(delta: float) -> void:
@@ -129,7 +140,42 @@ func _show_desktop() -> void:
 	_launch[_launch_index].grab_focus()
 
 
+func start_update_cascade(state: Node = null) -> void:
+	if _update_cascade == null:
+		return
+	page = Page.UPDATE_CASCADE
+	set_process(false)
+	$Wallpaper.show()
+	$BottomBar.show()
+	_startup.hide()
+	_desktop.hide()
+	_game.hide()
+	_update_cascade.start_cascade(state)
+
+
+func get_update_cascade() -> UpdateCascade:
+	return _update_cascade
+
+
+func _on_power_pressed() -> void:
+	if page == Page.UPDATE_CASCADE and _update_cascade != null and _update_cascade.is_active():
+		_update_cascade.trigger_hard_power_off()
+		return
+	shutdown_requested.emit()
+
+
+func _on_update_cascade_exited(exit_mode: String) -> void:
+	update_cascade_finished.emit(exit_mode)
+	if exit_mode == "hard_power_off":
+		shutdown_requested.emit()
+	else:
+		_show_desktop()
+
+
 func back() -> void:
+	if page == Page.UPDATE_CASCADE and _update_cascade != null and _update_cascade.is_active():
+		_update_cascade.press_refuse_top()
+		return
 	if page == Page.MINES or page == Page.SNAKE:
 		_show_desktop()
 	elif page != Page.OFF:
@@ -188,7 +234,7 @@ func _move(direction: Vector2i) -> void:
 
 
 func handle_event(event: InputEvent) -> bool:
-	if page == Page.OFF or page == Page.BOOT:
+	if page == Page.OFF or page == Page.BOOT or page == Page.UPDATE_CASCADE:
 		return false
 	for i in MOVE_ACTIONS.size():
 		if event.is_action_pressed(MOVE_ACTIONS[i], page == Page.MINES):

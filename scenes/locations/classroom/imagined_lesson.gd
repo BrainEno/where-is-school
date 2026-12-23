@@ -51,6 +51,8 @@ var _lead_motion := 0
 var _dream := 0.0
 var _active := false
 var _tween: Tween = null
+var _branch_cue := ""
+var _irony_hook := ""
 
 @onready var _lead_mark: Marker3D = $Lead
 @onready var _gaze: Marker3D = $Gaze
@@ -217,3 +219,29 @@ func _follow_focus() -> void:
 		return
 	var screen := camera.unproject_position(focus) / size
 	wave.set_shader_parameter(&"vortex", screen.clamp(Vector2(-0.25, -0.25), Vector2(1.25, 1.25)))
+
+
+## Visual distortion cue for B's active fantasy branch (#532).
+func apply_branch_cue(outcome: String, irony_hook: String = "") -> void:
+	_branch_cue = outcome
+	_irony_hook = irony_hook
+	if outcome == PrologueRhizomeState.FANTASY_EXITED_EARLY or outcome == PrologueRhizomeState.FANTASY_SKIPPED:
+		set_active(false)
+		return
+	for material: ShaderMaterial in _materials:
+		if material == null:
+			continue
+		var boost := 1.0
+		if outcome == PrologueRhizomeState.FANTASY_ABSURD_SUCCESS:
+			boost = 1.25
+		elif outcome == PrologueRhizomeState.FANTASY_ABSURD_FAIL:
+			boost = 1.45
+		material.set_shader_parameter(&"dream", clampf(_dream * boost, 0.0, 1.5))
+
+
+func get_branch_cue() -> String:
+	return _branch_cue
+
+
+func get_irony_hook() -> String:
+	return _irony_hook
