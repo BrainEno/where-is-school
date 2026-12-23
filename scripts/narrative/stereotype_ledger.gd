@@ -56,6 +56,14 @@ func get_registered_npcs() -> Array[StringName]:
 	return _npc_order.duplicate()
 
 
+func is_valid_npc(npc_id: StringName) -> bool:
+	return _npc_order.has(npc_id)
+
+
+func has_slot(entry_id: StringName) -> bool:
+	return _slot_keys.has(entry_id)
+
+
 func get_slots_for_npc(npc_id: StringName) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for npc_raw: Variant in _catalog.get("npcs", []):

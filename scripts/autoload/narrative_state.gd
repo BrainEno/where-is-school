@@ -201,8 +201,15 @@ func strike_stereotype(
 			if String(item.get("state", "")) == StereotypeLedger.STATE_STRUCK:
 				return false
 			item["state"] = StereotypeLedger.STATE_STRUCK
-			if not String(replacement_id).is_empty():
-				item["replaced_by"] = String(replacement_id)
+			var rep_key := String(replacement_id).strip_edges()
+			if not rep_key.is_empty():
+				var rep_exists := false
+				for other: Variant in bucket:
+					if other is Dictionary and String((other as Dictionary).get("id", "")) == rep_key:
+						rep_exists = true
+						break
+				if rep_exists:
+					item["replaced_by"] = rep_key
 			bucket[idx] = item
 			updated = true
 			break

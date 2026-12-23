@@ -6,39 +6,35 @@ extends RefCounted
 
 const CONFIG_PATH := "res://data/story/prologue_rhizome.json"
 
-const BULLY_UNMET := "unmet"
+const BULLY_NONE := "none"
+const BULLY_UNMET := "none"
 const BULLY_HOSTILE := "hostile"
 const BULLY_BASKETBALL_DUEL := "basketball_duel"
 const BULLY_SIDEKICK := "sidekick"
 const BULLY_STATUSES: Array[String] = [
-	BULLY_UNMET,
+	BULLY_NONE,
 	BULLY_HOSTILE,
 	BULLY_BASKETBALL_DUEL,
 	BULLY_SIDEKICK,
 ]
 
-const NAME_UNSET := "unset"
 const NAME_UNKNOWN := "unknown"
 const NAME_CUSTOM_FAKE := "custom_fake"
 const NAME_IGNORED := "ignored"
+const NAME_FOUND := "found"
 const NAME_MODES: Array[String] = [
-	NAME_UNSET,
 	NAME_UNKNOWN,
 	NAME_CUSTOM_FAKE,
 	NAME_IGNORED,
+	NAME_FOUND,
 ]
 
-const FANTASY_NONE := "none"
+const FANTASY_NONE := ""
 const FANTASY_SKIPPED := "skipped"
 const FANTASY_CONVENTIONAL := "conventional"
 const FANTASY_ABSURD_SUCCESS := "absurd_success"
 const FANTASY_ABSURD_FAIL := "absurd_fail"
 const FANTASY_EXITED_EARLY := "exited_early"
-const FANTASY_REALISTIC_STRICT := "realistic_strict"
-const FANTASY_REALISTIC_RELAXED := "realistic_relaxed"
-const FANTASY_REALISTIC_ECCENTRIC := "realistic_eccentric"
-const FANTASY_ABSURD_WILD := "absurd_wild"
-const FANTASY_ABSURD_BIZARRE := "absurd_bizarre"
 const FANTASY_OUTCOMES: Array[String] = [
 	FANTASY_NONE,
 	FANTASY_SKIPPED,
@@ -46,14 +42,9 @@ const FANTASY_OUTCOMES: Array[String] = [
 	FANTASY_ABSURD_SUCCESS,
 	FANTASY_ABSURD_FAIL,
 	FANTASY_EXITED_EARLY,
-	FANTASY_REALISTIC_STRICT,
-	FANTASY_REALISTIC_RELAXED,
-	FANTASY_REALISTIC_ECCENTRIC,
-	FANTASY_ABSURD_WILD,
-	FANTASY_ABSURD_BIZARRE,
 ]
 
-const POPUP_NONE := "none"
+const POPUP_NONE := ""
 const POPUP_REFUSED_10 := "refused_10"
 const POPUP_HARD_POWER_OFF := "hard_power_off"
 const POPUP_EXIT_MODES: Array[String] = [
@@ -79,35 +70,60 @@ static func load_config(path: String = CONFIG_PATH, force_reload: bool = false) 
 	return {}
 
 
-static func min_familiarity() -> int:
+static func _familiarity_cfg() -> Dictionary:
 	var cfg := load_config()
-	return int(cfg.get("q_familiarity_min", 0))
+	var nested: Variant = cfg.get("q_familiarity", {})
+	return nested as Dictionary if nested is Dictionary else {}
+
+
+static func default_familiarity() -> int:
+	return int(_familiarity_cfg().get("default", 0))
+
+
+static func min_familiarity() -> int:
+	return int(_familiarity_cfg().get("min", -10))
 
 
 static func max_familiarity() -> int:
-	var cfg := load_config()
-	return int(cfg.get("q_familiarity_max", 3))
+	return int(_familiarity_cfg().get("max", 20))
 
 
 static func follow_threshold() -> int:
-	var cfg := load_config()
-	return int(cfg.get("q_follow_threshold", 1))
+	return int(_familiarity_cfg().get("follow_threshold", 2))
 
 
 static func assist_threshold() -> int:
-	var cfg := load_config()
-	return int(cfg.get("q_assist_threshold", 1))
+	return int(_familiarity_cfg().get("assist_threshold", 3))
 
 
 static func archive_accompany_threshold() -> int:
-	var cfg := load_config()
-	return int(cfg.get("q_archive_accompany_threshold", 1))
+	return int(_familiarity_cfg().get("archive_accompany_threshold", 2))
+
+
+static func allowed_bully_statuses() -> Array[String]:
+	var raw: Variant = load_config().get("bully_statuses", [])
+	if raw is Array and not (raw as Array).is_empty():
+		var out: Array[String] = []
+		for item: Variant in raw:
+			out.append(String(item))
+		return out
+	return BULLY_STATUSES.duplicate()
+
+
+static func allowed_name_modes() -> Array[String]:
+	var raw: Variant = load_config().get("name_modes", [])
+	if raw is Array and not (raw as Array).is_empty():
+		var out: Array[String] = []
+		for item: Variant in raw:
+			out.append(String(item))
+		return out
+	return NAME_MODES.duplicate()
 
 
 static func get_q_familiarity(state: Node) -> int:
 	if state == null:
-		return min_familiarity()
-	var raw: Variant = state.call("get_flag", StoryFlags.Q_FAMILIARITY, min_familiarity())
+		return default_familiarity()
+	var raw: Variant = state.call("get_flag", StoryFlags.Q_FAMILIARITY, default_familiarity())
 	return clampi(int(raw), min_familiarity(), max_familiarity())
 
 
@@ -139,27 +155,31 @@ static func evaluate_q_follow(state: Node) -> bool:
 	return following
 
 
+## Assist is strictly governed by `assist_threshold` (3), never conflated with `q_following` (2).
 static func q_will_assist(state: Node) -> bool:
-	return get_q_familiarity(state) >= assist_threshold() or is_q_following(state)
+	return get_q_familiarity(state) >= assist_threshold()
 
 
 static func should_q_assist(state: Node) -> bool:
 	return q_will_assist(state)
 
 
+## Archive accompaniment is strictly governed by `archive_accompany_threshold` (2).
 static func should_q_accompany_archive(state: Node) -> bool:
-	return get_q_familiarity(state) >= archive_accompany_threshold() or is_q_following(state)
+	return get_q_familiarity(state) >= archive_accompany_threshold()
 
 
 static func get_bully_status(state: Node) -> String:
 	if state == null:
-		return BULLY_UNMET
-	var value := String(state.call("get_flag", StoryFlags.BULLY_STATUS, BULLY_UNMET))
-	return value if BULLY_STATUSES.has(value) else BULLY_UNMET
+		return BULLY_NONE
+	var value := String(state.call("get_flag", StoryFlags.BULLY_STATUS, BULLY_NONE))
+	if value == "unmet":
+		return BULLY_NONE
+	return value if allowed_bully_statuses().has(value) else BULLY_NONE
 
 
 static func set_bully_status(state: Node, status: String) -> bool:
-	if not BULLY_STATUSES.has(status):
+	if not allowed_bully_statuses().has(status):
 		return false
 	if state != null:
 		state.call("set_flag", StoryFlags.BULLY_STATUS, status)
@@ -168,13 +188,13 @@ static func set_bully_status(state: Node, status: String) -> bool:
 
 static func get_name_mode(state: Node) -> String:
 	if state == null:
-		return NAME_UNSET
-	var value := String(state.call("get_flag", StoryFlags.NAME_MODE, NAME_UNSET))
-	return value if NAME_MODES.has(value) else NAME_UNSET
+		return NAME_UNKNOWN
+	var value := String(state.call("get_flag", StoryFlags.NAME_MODE, NAME_UNKNOWN))
+	return value if allowed_name_modes().has(value) else NAME_UNKNOWN
 
 
 static func set_name_mode(state: Node, mode: String, custom_name: String = "") -> bool:
-	if not NAME_MODES.has(mode):
+	if not allowed_name_modes().has(mode):
 		return false
 	if state != null:
 		state.call("set_flag", StoryFlags.NAME_MODE, mode)
@@ -246,6 +266,7 @@ static func snapshot_summary(state: Node) -> Dictionary:
 		"q_familiarity": get_q_familiarity(state),
 		"q_following": is_q_following(state),
 		"q_will_assist": q_will_assist(state),
+		"q_archive_accompany": should_q_accompany_archive(state),
 		"bully_status": get_bully_status(state),
 		"name_mode": get_name_mode(state),
 		"custom_name": get_custom_name(state),

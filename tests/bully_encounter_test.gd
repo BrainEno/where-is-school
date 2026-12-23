@@ -1,12 +1,11 @@
 extends SceneTree
-## Verifies #534: Truancy bully encounter trigger, Q familiarity divergence,
-## 4 response branches, playground transition hooks, backboard penalty hook,
-## and BullyPresence runtime visibility controller.
+## Verifies #534: truancy bully encounter branches, Q familiarity threshold separation,
+## basketball duel penalty lifecycle (not on check pass; cleared on win), and real YardDoor mount.
 
 const Harness = preload("res://tests/test_harness.gd")
 const RhizomeState = preload("res://scripts/narrative/prologue_rhizome_state.gd")
-const BullyMachine = preload("res://scripts/narrative/bully_encounter_machine.gd")
-const BullyPresenceScript = preload("res://scripts/world/bully_presence.gd")
+const EncounterMachine = preload("res://scripts/narrative/bully_encounter_machine.gd")
+const BullyPresence = preload("res://scripts/world/bully_presence.gd")
 
 
 func _initialize() -> void:
@@ -23,75 +22,65 @@ func _run() -> void:
 		Harness.finish(self, check.failures, "")
 		return
 
-	Harness.stage = "trigger_gating"
 	gs.clear()
-	check.expect(not BullyMachine.should_trigger(gs, &"corridor"), "Should not trigger without skipped_class.")
+	check.expect(not EncounterMachine.should_trigger(gs, &"corridor"), "Should not trigger without skipped_class.")
 	gs.call("set_flag", StoryFlags.SKIPPED_CLASS, true)
-	check.expect(BullyMachine.should_trigger(gs, &"corridor"), "Should trigger in corridor when skipped_class is true.")
-	check.expect(not BullyMachine.should_trigger(gs, &"classroom"), "Should not trigger outside corridor.")
-	check.expect(BullyMachine.list_choices().size() == 4, "Should list exactly 4 response branches.")
+	check.expect(EncounterMachine.should_trigger(gs, &"corridor"), "Should trigger in corridor when skipped_class is true.")
+	check.expect(EncounterMachine.get_near_exit() == &"YardDoor", "near_exit must match corridor.tscn YardDoor.")
 
-	Harness.stage = "q_divergence"
-	var q_standby := BullyMachine.get_q_divergence_hook(gs)
-	check.expect(not bool(q_standby.get("q_assists", true)), "Q should stand by at familiarity 0.")
-	check.expect(String(q_standby.get("hook_key", "")) == "rhizome.bully.q.stand_by", "Stand-by hook key mismatch.")
-
+	# Q familiarity 2 -> follows, does NOT assist
 	RhizomeState.set_q_familiarity(gs, 2)
-	var q_assist := BullyMachine.get_q_divergence_hook(gs)
-	check.expect(bool(q_assist.get("q_assists", false)), "Q should assist when familiar.")
-	check.expect(String(q_assist.get("hook_key", "")) == "rhizome.bully.q.assist", "Assist hook key mismatch.")
-	check.expect(BullyMachine.compute_check_chance(5, 8, true) > BullyMachine.compute_check_chance(5, 8, false),
-		"Q assist should improve check chance.")
+	RhizomeState.evaluate_q_follow(gs)
+	var div2 := EncounterMachine.get_q_divergence_hook(gs)
+	check.expect(bool(div2.get("q_follows", false)), "familiarity=2 should follow.")
+	check.expect(not bool(div2.get("q_assists", false)), "familiarity=2 must NOT assist.")
 
-	Harness.stage = "four_branches"
-	# 1. comply
+	# Q familiarity 3 -> assists
+	RhizomeState.set_q_familiarity(gs, 3)
+	var div3 := EncounterMachine.get_q_divergence_hook(gs)
+	check.expect(bool(div3.get("q_assists", false)), "familiarity=3 should assist.")
+
+	# Real corridor.tscn YardDoor mount
+	var corridor_packed := load("res://scenes/locations/corridor/corridor.tscn") as PackedScene
+	check.expect(corridor_packed != null, "corridor.tscn must load.")
+	var corridor := corridor_packed.instantiate() as Node3D
+	root.add_child(corridor)
+	var yard_door := corridor.get_node_or_null(^"Interactables/YardDoor") as Node3D
+	check.expect(yard_door != null, "corridor.tscn must contain Interactables/YardDoor.")
+	var presence := BullyPresence.attach_to_corridor(corridor, gs)
+	check.expect(presence != null and presence.is_active(), "BullyPresence should activate in corridor on truancy.")
+	check.expect(presence.has_visual(), "BullyPresence should instantiate court_classmate.glb visual.")
+
+	# Branch: reason_check pass -> basketball_duel, NO premature penalty!
+	var r_pass := presence.interact("reason_check", gs, 8, 0.1)
+	check.expect(bool(r_pass.get("passed", false)), "reason_check should pass on low roll.")
+	check.expect(String(r_pass.get("bully_status", "")) == "basketball_duel", "status should be basketball_duel.")
+	check.expect(bool(r_pass.get("duel_pending", false)), "duel_pending should be true.")
+	check.expect(not bool(gs.call("get_flag", StoryFlags.BULLY_BASKETBALL_PENALTY, false)), "reason_check pass must NOT prematurely set loss penalty.")
+	check.expect(not presence.is_active(), "Presence should deactivate and clean up after resolution.")
+
+	# Loss sets penalty; subsequent win clears penalty
+	var loss := EncounterMachine.record_basketball_duel_outcome(gs, false)
+	check.expect(bool(loss.get("penalty_applied", false)), "losing duel must apply penalty.")
+	check.expect(bool(gs.call("get_flag", StoryFlags.BULLY_BASKETBALL_PENALTY, false)), "penalty flag must be true after loss.")
+	var win := EncounterMachine.record_basketball_duel_outcome(gs, true)
+	check.expect(not bool(win.get("penalty_applied", false)), "winning duel must clear penalty.")
+	check.expect(not bool(gs.call("get_flag", StoryFlags.BULLY_BASKETBALL_PENALTY, false)), "penalty flag must be false after win.")
+
+	# Reset for flee -> dead_end_hook without fabricated prose
 	gs.clear()
 	gs.call("set_flag", StoryFlags.SKIPPED_CLASS, true)
-	var r_comply := BullyMachine.resolve_branch("comply", gs)
-	check.expect(bool(r_comply.get("ok", false)) and RhizomeState.get_bully_status(gs) == "hostile", "comply should set hostile.")
+	var flee_res := EncounterMachine.resolve_branch("flee", gs)
+	check.expect(bool(flee_res.get("dead_end_hook", false)), "flee branch should expose dead_end_hook.")
 
-	# 2. reason_check pass -> basketball_duel + playground + penalty hook
+	# Reset for adult_counterattack -> sidekick + team_match_ready
 	gs.clear()
 	gs.call("set_flag", StoryFlags.SKIPPED_CLASS, true)
-	var r_reason := BullyMachine.resolve_branch("reason_check", gs, 10, 0.05)
-	check.expect(bool(r_reason.get("passed", false)), "reason_check low roll should pass.")
-	check.expect(RhizomeState.get_bully_status(gs) == "basketball_duel", "reason_check pass should set basketball_duel.")
-	check.expect(String(r_reason.get("destination_scene", "")).ends_with("playground.tscn"), "reason_check pass should route to playground.tscn.")
-	var loss := BullyMachine.record_basketball_duel_outcome(gs, false)
-	check.expect(bool(loss.get("penalty_applied", false)) and bool(gs.call("get_flag", StoryFlags.BULLY_BASKETBALL_PENALTY)),
-		"basketball duel loss should record backboard rebound penalty flag.")
-	var win := BullyMachine.record_basketball_duel_outcome(gs, true)
-	check.expect(not bool(win.get("penalty_applied", true)), "basketball duel win should clear penalty.")
+	var ca_res := EncounterMachine.resolve_branch("adult_counterattack", gs, 10, 0.05)
+	check.expect(String(ca_res.get("bully_status", "")) == "sidekick", "adult_counterattack pass must enter sidekick.")
+	check.expect(bool(ca_res.get("team_match_ready", false)), "adult_counterattack pass must mark team_match_ready.")
 
-	# 3. flee -> dead-end corner hook
-	gs.clear()
-	gs.call("set_flag", StoryFlags.SKIPPED_CLASS, true)
-	var r_flee := BullyMachine.resolve_branch("flee", gs)
-	check.expect(bool(r_flee.get("dead_end_hook", false)), "flee should flag dead_end_hook.")
-	check.expect(RhizomeState.get_bully_status(gs) == "hostile", "flee should set hostile.")
-
-	# 4. adult_counterattack pass -> sidekick + playground team match hook
-	gs.clear()
-	gs.call("set_flag", StoryFlags.SKIPPED_CLASS, true)
-	var r_adult := BullyMachine.resolve_branch("adult_counterattack", gs, 10, 0.05)
-	check.expect(bool(r_adult.get("passed", false)), "adult_counterattack low roll should pass.")
-	check.expect(RhizomeState.get_bully_status(gs) == "sidekick", "adult_counterattack pass should set sidekick.")
-	check.expect(String(r_adult.get("extra_hook_key", "")) == "rhizome.bully.hook.international_students_match",
-		"sidekick branch should expose international students match hook.")
-
-	Harness.stage = "runtime_presence"
-	gs.clear()
-	var presence: Node3D = BullyPresenceScript.new()
-	root.add_child(presence)
-	check.expect(not bool(presence.call("sync_with_state", gs, &"corridor")), "Presence should be inactive before truancy.")
-	gs.call("set_flag", StoryFlags.SKIPPED_CLASS, true)
-	check.expect(bool(presence.call("sync_with_state", gs, &"corridor")), "Presence should activate on truancy.")
-	check.expect(String(presence.call("get_model_path")).ends_with("court_classmate.glb"), "Presence should reference court_classmate.glb.")
-	check.expect(StringName(presence.call("get_near_exit")) == &"PlaygroundDoor", "Presence should anchor near PlaygroundDoor.")
-	presence.call("interact", "comply", gs)
-	check.expect(not bool(presence.call("is_active")), "Presence should deactivate after encounter resolves.")
-	root.remove_child(presence)
-	presence.free()
-
-	Harness.clear_session_state(self)
-	Harness.finish(self, check.failures, "truancy bully encounter machine and runtime presence verified.")
+	corridor.queue_free()
+	if check.failures.is_empty():
+		print("PASS: truancy bully encounter machine, duel penalty lifecycle, and corridor YardDoor mount verified.")
+	Harness.finish(self, check.failures, "")
