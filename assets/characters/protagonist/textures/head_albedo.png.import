@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://77zjo4gxtmfmr"
-path="res://.godot/imported/head_albedo.png-7c1f0d4a9b3e5c62f0d1a4b8e7c93d52.ctex"
+uid="uid://cbqkyn3xb0fkn"
+path="res://.godot/imported/head_albedo.png-c8284629de066e50467cf62e0463e09e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/characters/protagonist/textures/head_albedo.png"
-dest_files=["res://.godot/imported/head_albedo.png-7c1f0d4a9b3e5c62f0d1a4b8e7c93d52.ctex"]
+dest_files=["res://.godot/imported/head_albedo.png-c8284629de066e50467cf62e0463e09e.ctex"]
 
 [params]
 

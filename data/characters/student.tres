@@ -8,3 +8,5 @@ character_id = &"student"
 display_name = "Classmate"
 short_role = "classmate"
 accent_color = Color(0.65, 0.68, 0.62, 1)
+portrait_path = "res://assets/ui/portraits/student.webp"
+portrait_crop = Rect2(0.18, 0.14, 0.64, 0.56)

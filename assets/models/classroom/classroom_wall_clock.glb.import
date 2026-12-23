@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_wall_clock.glb-af689c9e364c16bf4ed1e31dba6
 
 source_file="res://assets/models/classroom/classroom_wall_clock.glb"
 dest_files=["res://.godot/imported/classroom_wall_clock.glb-af689c9e364c16bf4ed1e31dba623b54.scn"]
+
 [params]
 
 nodes/root_type=""

@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_biology_chart.glb-9fa48ef32eff08c5827213e2
 
 source_file="res://assets/models/classroom/classroom_biology_chart.glb"
 dest_files=["res://.godot/imported/classroom_biology_chart.glb-9fa48ef32eff08c5827213e2f33441d6.scn"]
+
 [params]
 
 nodes/root_type=""

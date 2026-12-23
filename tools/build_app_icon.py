@@ -59,10 +59,12 @@ SMALL_SIZE = 128
 
 # Palette anchors, taken from `assets/materials/classroom/` so the icon belongs to the same
 # room as the rest of the art: board slate, plaster ivory, mustard light, honey wood.
-SLATE = (0.125, 0.212, 0.180, 1.0)
-IVORY = (0.886, 0.847, 0.745, 1.0)
-LIGHT = (0.984, 0.965, 0.902, 1.0)
-HONEY = (0.690, 0.502, 0.275, 1.0)
+# Art Brut / Neo-Expressionist gallery palette: deep sumi-ink doorway, aged cream rag paper,
+# pale parchment light slit, and dried crimson-rose ground wash.
+SLATE = (0.082, 0.075, 0.090, 1.0)
+IVORY = (0.937, 0.906, 0.839, 1.0)
+LIGHT = (0.988, 0.969, 0.914, 1.0)
+HONEY = (0.800, 0.275, 0.341, 1.0)
 
 
 def _rgba(color: tuple[float, float, float, float]) -> tuple[int, int, int, int]:

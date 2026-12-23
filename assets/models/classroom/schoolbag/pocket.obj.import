@@ -1,14 +1,17 @@
 [remap]
 
 importer="wavefront_obj"
+importer_version=1
 type="Mesh"
 uid="uid://g3aewdq7a2hh"
 path="res://.godot/imported/pocket.obj-eccc52f3e96d7e1d5aab4293455bc698.mesh"
 
 [deps]
 
+files=["res://.godot/imported/pocket.obj-eccc52f3e96d7e1d5aab4293455bc698.mesh"]
+
 source_file="res://assets/models/classroom/schoolbag/pocket.obj"
-dest_files=["res://.godot/imported/pocket.obj-eccc52f3e96d7e1d5aab4293455bc698.mesh"]
+dest_files=["res://.godot/imported/pocket.obj-eccc52f3e96d7e1d5aab4293455bc698.mesh", "res://.godot/imported/pocket.obj-eccc52f3e96d7e1d5aab4293455bc698.mesh"]
 
 [params]
 

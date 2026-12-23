@@ -1,14 +1,17 @@
 [remap]
 
 importer="wavefront_obj"
+importer_version=1
 type="Mesh"
 uid="uid://bmyalgwv02n0c"
 path="res://.godot/imported/hook.obj-99f54975e1ae98e354eba714411aa395.mesh"
 
 [deps]
 
+files=["res://.godot/imported/hook.obj-99f54975e1ae98e354eba714411aa395.mesh"]
+
 source_file="res://assets/models/classroom/schoolbag/hook.obj"
-dest_files=["res://.godot/imported/hook.obj-99f54975e1ae98e354eba714411aa395.mesh"]
+dest_files=["res://.godot/imported/hook.obj-99f54975e1ae98e354eba714411aa395.mesh", "res://.godot/imported/hook.obj-99f54975e1ae98e354eba714411aa395.mesh"]
 
 [params]
 

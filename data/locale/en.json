@@ -407,6 +407,15 @@
     "crt.update.refuse_counter": "Declined: {count} / {limit}",
     "crt.update.exit_refused": "[Slot: Update cascade stopped after 10 declines]",
     "crt.update.exit_power": "[Slot: CRT forced off via hardware power switch]",
-    "rhizome.name.modal.empty_error": "Please enter a name."
+    "rhizome.name.modal.empty_error": "Please enter a name.",
+    "hud.minimap.title": "CAMPUS MAP",
+    "hud.minimap.show": "Map [M]",
+    "hud.minimap.hide": "Hide Map [M]",
+    "hud.minimap.copy": "Copy Coords",
+    "hud.minimap.copied": "Copied!",
+    "hud.minimap.north": "N",
+    "hud.minimap.south": "S",
+    "hud.minimap.east": "E",
+    "hud.minimap.west": "W"
   }
 }

@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_blackboard.glb-4e4eac8ab5bca2cda1f0643dddb
 
 source_file="res://assets/models/classroom/classroom_blackboard.glb"
 dest_files=["res://.godot/imported/classroom_blackboard.glb-4e4eac8ab5bca2cda1f0643dddbd4a4a.scn"]
+
 [params]
 
 nodes/root_type=""

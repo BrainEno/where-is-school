@@ -193,6 +193,7 @@ func _check_blend() -> void:
 	if a == null or b == null:
 		checks.fail("无法加载用于插值测试的两个 Profile")
 		return
+	var orig_sat := a.post.saturation if a.post != null else 1.0
 	var mid := RenderingProfile.new().blend(a, b, 0.5)
 	checks.expect(mid != null, "blend() 返回 null")
 	if mid == null:
@@ -206,7 +207,7 @@ func _check_blend() -> void:
 		checks.expect(mid.post.tonemap_mode == a.post.tonemap_mode or mid.post.tonemap_mode == b.post.tonemap_mode,
 			"离散量 tonemap_mode 在插值中变成了第三种取值")
 	# 插值不能修改源 Profile。
-	checks.expect(is_equal_approx(a.post.saturation, 1.0), "blend() 修改了源 Profile a")
+	checks.expect(is_equal_approx(a.post.saturation, orig_sat), "blend() 修改了源 Profile a")
 	# 0 与 1 的端点必须精确。
 	var start := RenderingProfile.new().blend(a, b, 0.0)
 	var end := RenderingProfile.new().blend(a, b, 1.0)

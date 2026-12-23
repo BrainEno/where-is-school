@@ -43,13 +43,16 @@ const LONG_NAME_ZH := "名字非常非常长的一个人物名称"
 const LONG_NAME_EN := "A Speaker Whose Name Is Far Too Long For The Name Row"
 const TOLERANCE := 0.5
 ## A speaker that has no portrait and a profile in the directory, for the plain lines.
-const PLAIN_ID := &"b"
-const PLAIN_NAME := "B"
+const PLAIN_ID := &"unlisted_speaker"
+const PLAIN_NAME := "Speaker"
 ## The approved portraits, by speaker. Anything else asking for one is a mistake.
 const APPROVED_PORTRAITS: Dictionary = {
 	&"protagonist": "res://assets/ui/portraits/protagonist.webp",
 	&"q": "res://assets/ui/portraits/q.webp",
 	&"n": "res://assets/ui/portraits/n.webp",
+	&"b": "res://assets/ui/portraits/b.webp",
+	&"roof_collector": "res://assets/ui/portraits/roof_collector.webp",
+	&"student": "res://assets/ui/portraits/student.webp",
 }
 const DIALOGUE_FONT_PATH := "res://assets/fonts/NotoSerifSC-Regular.otf"
 ## The shipped portraits are cut to this height by tools/prepare_portraits.py.

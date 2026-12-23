@@ -19,6 +19,9 @@ extends Control
 ## spare stage (ART_BIBLE, "Outdoor spaces") drawn in `_draw()`, not an illustration.
 
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
+const TITLE_ARTWORK_PATH := "res://assets/ui/title_art_brut.webp"
+const ART_BRUT_ROSE := Color(0.80, 0.275, 0.341, 0.90)
+var _title_artwork: Texture2D = null
 
 signal entry_activated(id: StringName)
 
@@ -47,6 +50,8 @@ func _ready() -> void:
 	# One face on the page: the hint and the line under Continue in the serif too.
 	theme = MenuStyle.page_theme()
 	_factor = MenuStyle.menu_text_scale(self)
+	if ResourceLoader.exists(TITLE_ARTWORK_PATH):
+		_title_artwork = load(TITLE_ARTWORK_PATH) as Texture2D
 	queue_redraw()
 	_column = VBoxContainer.new()
 	_column.name = "Column"
@@ -403,55 +408,28 @@ func _draw() -> void:
 	if view.x <= 0.0 or view.y <= 0.0:
 		return
 	draw_rect(Rect2(Vector2.ZERO, view), MenuStyle.INK)
-	_draw_stage(view)
-	MenuStyle.draw_vignette(self, view, Color(0.0, 0.0, 0.0, 0.5))
+	if _title_artwork != null:
+		var tex_size := _title_artwork.get_size()
+		if tex_size.x > 0.0 and tex_size.y > 0.0:
+			var scale_factor := maxf(view.x / tex_size.x, view.y / tex_size.y)
+			var draw_size := tex_size * scale_factor
+			var offset := (view - draw_size) * 0.5
+			draw_texture_rect(_title_artwork, Rect2(offset, draw_size), false)
+	# Layered sumi-ink reading scrim on the left half so serif menu typography stays crisp
+	# while the Art Brut schoolhouse & crimson-rose wash breathe on the right.
+	var scrim_w := view.x * 0.54
+	var bands := 10
+	for i in range(bands):
+		var t0 := float(i) / float(bands)
+		var t1 := float(i + 1) / float(bands)
+		var alpha := 0.84 * pow(1.0 - t0, 1.35)
+		draw_rect(
+			Rect2(scrim_w * t0, 0.0, scrim_w * (t1 - t0) + 1.0, view.y),
+			Color(0.075, 0.068, 0.082, alpha)
+		)
 	_draw_margin()
 
 
-## The backdrop: a warm cast from the upper right, a bare horizon, and one distant building
-## cut from two colour fields, with a pole and a scrap of flag beside it. Everything sits to
-## the right of the column, so nothing crosses the text.
-func _draw_stage(view: Vector2) -> void:
-	var warm := Color(0.2, 0.11, 0.075, 1.0)
-	draw_polygon(
-		PackedVector2Array([
-			Vector2(view.x * 0.45, 0.0), Vector2(view.x, 0.0), Vector2(view.x, view.y * 0.7),
-			Vector2(view.x * 0.45, view.y * 0.7),
-		]),
-		PackedColorArray([MenuStyle.INK, warm, MenuStyle.INK, MenuStyle.INK])
-	)
-	var horizon := view.y * 0.62
-	draw_rect(Rect2(0.0, horizon, view.x, view.y - horizon), MenuStyle.GROUND)
-	var block := Rect2(view.x * 0.64, view.y * 0.33, view.x * 0.2, horizon - view.y * 0.33)
-	MenuStyle.draw_rough_slab(self, block.grow(4.0), Color(MenuStyle.OCHRE, 0.2), 7, 9.0)
-	MenuStyle.draw_rough_slab(self, block, Color(MenuStyle.BRICK, 0.88), 3, 5.0)
-	# Two rows of windows, dark and slightly uneven: a school, not a diagram of one.
-	var pane := Vector2(block.size.x * 0.09, block.size.y * 0.13)
-	for row in range(2):
-		for column in range(4):
-			var corner := block.position + Vector2(
-				block.size.x * (0.12 + 0.21 * float(column)), block.size.y * (0.22 + 0.32 * float(row))
-			)
-			draw_rect(Rect2(corner, pane), Color(MenuStyle.INK, 0.62 + 0.04 * float(column % 2)))
-	var line := Color(MenuStyle.ACCENT, 0.2)
-	draw_line(Vector2(view.x * 0.5, horizon), Vector2(view.x * 0.98, horizon), line, 1.0)
-	var pole_x := view.x * 0.89
-	draw_line(
-		Vector2(pole_x, horizon), Vector2(pole_x, view.y * 0.2), Color(MenuStyle.ACCENT, 0.32), 1.5
-	)
-	MenuStyle.draw_rough_slab(
-		self, Rect2(pole_x + 1.0, view.y * 0.2, view.x * 0.028, view.y * 0.03),
-		Color(MenuStyle.EMBER, 0.72), 11, 2.0, false, true
-	)
-	for stroke in range(3):
-		var y := horizon + view.y * (0.06 + 0.07 * float(stroke))
-		MenuStyle.draw_dry_brush(
-			self, Vector2(view.x * (0.56 + 0.05 * float(stroke)), y), Vector2(view.x * 0.97, y),
-			Color(MenuStyle.ACCENT, 0.07), 20 + stroke, 5.0
-		)
-
-
-## The ember rule down the margin of the column, and a short one under the name.
 func _draw_margin() -> void:
 	if _column == null or _title == null or _entries_box == null:
 		return
@@ -468,7 +446,7 @@ func _draw_margin() -> void:
 		end_y = minf(end_y, _touch_scroll.get_rect().end.y)
 	draw_line(
 		Vector2(x, start_y), Vector2(x, end_y),
-		Color(MenuStyle.EMBER, 0.85), 2.0
+		ART_BRUT_ROSE, 2.0
 	)
 	var under := title_box.end.y + 12.0
 	if _touch_scroll == null or _touch_scroll.get_rect().has_point(Vector2(title_box.position.x + 4.0, under)):

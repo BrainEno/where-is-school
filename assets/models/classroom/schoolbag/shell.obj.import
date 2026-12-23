@@ -1,14 +1,17 @@
 [remap]
 
 importer="wavefront_obj"
+importer_version=1
 type="Mesh"
 uid="uid://bngws2sago0fc"
 path="res://.godot/imported/shell.obj-f35f615ef44f255df594edfff4c372d4.mesh"
 
 [deps]
 
+files=["res://.godot/imported/shell.obj-f35f615ef44f255df594edfff4c372d4.mesh"]
+
 source_file="res://assets/models/classroom/schoolbag/shell.obj"
-dest_files=["res://.godot/imported/shell.obj-f35f615ef44f255df594edfff4c372d4.mesh"]
+dest_files=["res://.godot/imported/shell.obj-f35f615ef44f255df594edfff4c372d4.mesh", "res://.godot/imported/shell.obj-f35f615ef44f255df594edfff4c372d4.mesh"]
 
 [params]
 

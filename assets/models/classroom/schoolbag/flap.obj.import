@@ -1,14 +1,17 @@
 [remap]
 
 importer="wavefront_obj"
+importer_version=1
 type="Mesh"
 uid="uid://rluen0g7ovyt"
 path="res://.godot/imported/flap.obj-004f40f9cb573ba022792a01e6a67ec2.mesh"
 
 [deps]
 
+files=["res://.godot/imported/flap.obj-004f40f9cb573ba022792a01e6a67ec2.mesh"]
+
 source_file="res://assets/models/classroom/schoolbag/flap.obj"
-dest_files=["res://.godot/imported/flap.obj-004f40f9cb573ba022792a01e6a67ec2.mesh"]
+dest_files=["res://.godot/imported/flap.obj-004f40f9cb573ba022792a01e6a67ec2.mesh", "res://.godot/imported/flap.obj-004f40f9cb573ba022792a01e6a67ec2.mesh"]
 
 [params]
 

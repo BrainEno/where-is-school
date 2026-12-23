@@ -10,6 +10,7 @@ path="res://.godot/imported/classroom_teacher_lectern.glb-18e446b0956361b9f787cc
 
 source_file="res://assets/models/classroom/classroom_teacher_lectern.glb"
 dest_files=["res://.godot/imported/classroom_teacher_lectern.glb-18e446b0956361b9f787ccb0866e158a.scn"]
+
 [params]
 
 nodes/root_type=""

@@ -64,25 +64,39 @@ class Portrait:
 PORTRAITS = (
     Portrait(
         "protagonist",
-        "protagonist.png",
-        (20, 20, 1125, 1354),
-        "2b8494996f8569977a94b4a79e34aa866ae98f933d1b563bfc2aed5aad9c7b2b",
+        "protagonist_art_brut.webp",
+        (0, 0, 825, 1100),
+        "b0c33da555e2ffec752aaeff5368f058b02fa2efae5ac042ab06c4dd0fa09264",
     ),
     Portrait(
         "q",
-        "q.png",
-        # The redrawn Q is 896x1200 and framed for the panel's face crop: the head and
-        # the pointing hand fill the upper two thirds, with the burnt-orange wash around
-        # them. The crop keeps the whole head, both shoulders and the hand, and gives up
-        # the empty paper above it and the cropped torso below.
-        (90, 48, 806, 816),
-        "3d73b25001d4540802dacc052f0d561b57caeb86668b271b78faef7e5520ca60",
+        "q_art_brut.webp",
+        (0, 0, 825, 1100),
+        "4da7d077035b6f5dc1f942eff4c7a74323cfbcd6799ba5c9fbeb462ba9c925bc",
     ),
     Portrait(
         "n",
-        "n.webp",
-        (180, 30, 1150, 1500),
-        "2417a5b79db609d754ad2bc78705bf0fad495af7f4fa7ab82f65612679feae3d",
+        "n_art_brut.webp",
+        (0, 0, 825, 1100),
+        "4d49a022681a36e784a8f0590c0862222702a4733b4da5aa88ae7fb9267d43d2",
+    ),
+    Portrait(
+        "b",
+        "b_art_brut.webp",
+        (0, 0, 825, 1100),
+        "54c613cb31aaadc3144bee4fc9d43d6fefc9471db9a28543e48929ba9a7280f3",
+    ),
+    Portrait(
+        "roof_collector",
+        "roof_collector_art_brut.webp",
+        (0, 0, 825, 1100),
+        "85f907884997e578876b69a4b6a7d969aeebbe94f1c81628079dfee8eb79c3a0",
+    ),
+    Portrait(
+        "student",
+        "student_art_brut.webp",
+        (0, 0, 825, 1100),
+        "8e393514cd60f4b1c5d5b827da2876403707fece2803de9f19e21dc4d97f9950",
     ),
 )
 
