@@ -92,6 +92,7 @@ Profile 只描述「画面应该是什么样」，控制器只写自己负责的
 | `GameHud` | [`scripts/ui/hud.gd`](../scripts/ui/hud.gd) | Localized objective, interaction hint and notebook notices; thin presentation of director-owned state. |
 | `GameSessionHelpers` | [`scripts/ui/game_session_helpers.gd`](../scripts/ui/game_session_helpers.gd) | Stateless save-reset, scene-swap, and failure-report helpers extracted from `Session` (`game_session.gd`). |
 | `GameUI` | [`scripts/ui/game_ui.gd`](../scripts/ui/game_ui.gd) | Typed access to the persistent HUD, dialogue, backlog, fades and overlays. |
+| `MinimapCoordinateHud` | [`scripts/ui/minimap_coordinate_hud.gd`](../scripts/ui/minimap_coordinate_hud.gd) | Toggleable N/S/E/W minimap and live coordinate clipboard copy HUD. |
 | `ImaginationOverlay` | [`scripts/ui/imagination_overlay.gd`](../scripts/ui/imagination_overlay.gd) | Mark subjective beats visibly as imagined, not observed world events. |
 | `InputHint` | [`scripts/ui/input_hint.gd`](../scripts/ui/input_hint.gd) | Localized action labels from the active device and live bindings; do not hard-code key names in another UI. |
 | `JournalEntryRenderer` | [`scripts/ui/journal_entry_renderer.gd`](../scripts/ui/journal_entry_renderer.gd) | Format notebook entries, route badges, and pair comparisons for `JournalPanel`; no knowledge-store ownership. |
