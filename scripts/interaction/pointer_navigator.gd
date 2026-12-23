@@ -446,65 +446,13 @@ func _begin_approach(target: Interactable) -> void:
 ## A spot inside the object's interaction radius, on the navigation mesh, with a real
 ## route to it and a clear view of the object. The nearest one wins.
 func _find_approach_spot(target: Interactable) -> Variant:
-	if not is_instance_valid(target):
-		return null
-	var map := _player.navigation_agent.get_navigation_map()
-	if not _map_has_geometry(map):
-		return null
-	var origin := target.global_position
-	# The controller, not the hotspot sphere, defines actual interaction reach.
-	# Leave room for the player's arrival tolerance so a finished path is still in reach.
-	var reach := maxf(_interaction.max_distance - _player.arrival_radius - 0.05, 0.45)
-	var best: Vector3 = Vector3.ZERO
-	var best_cost := INF
-	for fraction: float in ring_fractions:
-		var radius: float = clampf(_interaction.max_distance * fraction, 0.45, reach)
-		for index in ring_samples:
-			var angle := TAU * float(index) / float(ring_samples)
-			var candidate := origin + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-			var snapped := NavigationServer3D.map_get_closest_point(map, candidate)
-			if Vector2(snapped.x - candidate.x, snapped.z - candidate.z).length() > 0.6:
-				continue
-			var target_gap := Vector2(snapped.x - origin.x, snapped.z - origin.z).length()
-			if target_gap < 0.35 or target_gap > reach:
-				continue
-			var player_gap := Vector2(snapped.x - _player.global_position.x, snapped.z - _player.global_position.z).length()
-			if player_gap <= _player.arrival_radius:
-				# A path to this point would finish immediately, before the player
-				# can move to the clear line of sight found for the point.
-				continue
-			# Everything below is measured from the floor the character would stand on, not
-			# from the object's anchor. The anchor of a door or a notice is at chest height,
-			# and using its height here drew the amber ring floating in the air beside the
-			# door - in perspective, a ring a metre up reads as a ring in the wrong place -
-			# and put the line-of-sight eye a metre above the character's real eyes.
-			var floor_y := snapped.y
-			var path := NavigationServer3D.map_get_path(
-				map, _player.global_position, Vector3(snapped.x, floor_y + 0.05, snapped.z), true
-			)
-			if path.size() < 2 or path[-1].distance_to(snapped) > 0.25:
-				# NavigationServer may return a partial path on a disconnected island.
-				continue
-			if not _interaction.is_in_reach_at(snapped, target):
-				continue
-			if not _interaction.has_line_of_sight_from(
-				Vector3(snapped.x, floor_y + _interaction.eye_height, snapped.z), target
-			):
-				# Standing there would put a wall or a desk between the character and
-				# the thing they meant to use.
-				continue
-			var cost := _path_length(path)
-			if cost < best_cost:
-				best_cost = cost
-				best = Vector3(snapped.x, floor_y, snapped.z)
-	return null if best_cost == INF else best
+	return PointerNavApproach.find_approach_spot(
+		_player, _interaction, target, ring_fractions, ring_samples
+	)
 
 
 func _path_length(path: PackedVector3Array) -> float:
-	var total := 0.0
-	for index in range(1, path.size()):
-		total += Vector2(path[index].x - path[index - 1].x, path[index].z - path[index - 1].z).length()
-	return total
+	return PointerNavApproach.path_length(path)
 
 
 ## Match the recovery system's falling threshold: floor contact may take a physics
@@ -588,148 +536,54 @@ func _on_path_cancelled() -> void:
 # --- Destination cue ---------------------------------------------------------
 
 
-## The object the cue is made of lives in `scripts/interaction/destination_cue.gd`; this
-## section only decides which of its three roles a click produced. Keeping the drawing
-## out of the navigator means the cue can be photographed and tested without a navigation
-## mesh, and the navigator keeps deciding and nothing else.
 func _ensure_cue() -> void:
-	if not marker_enabled or _cue != null:
-		return
-	var parent: Node = _player.get_parent() if _player != null else null
-	# Created on first use, never in _ready(): adding a child to a node that is still
-	# setting up its own children fails, and an orphan cue would report a transform error
-	# on every click.
-	if parent == null or not parent.is_inside_tree():
-		return
-	_cue = DestinationCue.new()
-	_cue.name = "DestinationCue"
-	parent.add_child(_cue)
+	_cue = PointerCueHelper.ensure_cue(_player, _cue, marker_enabled)
 
 
-## A walk to the floor was accepted.
 func _mark_destination(point: Vector3) -> void:
-	_announce(WorldCue.ROLE_DESTINATION)
-	if not marker_enabled:
-		return
-	_ensure_cue()
-	if _cue == null:
-		return
-	_cue.show_destination(point, _ground_normal_at(point))
+	_cue = PointerCueHelper.show_role(
+		self, _player, _cue, marker_enabled, WorldCue.ROLE_DESTINATION, point, _ground_normal_at(point)
+	)
 
 
-## A walk that ends by using something was accepted: same cue, amber, at the spot the
-## walk ends on.
 func _mark_target(point: Vector3) -> void:
-	_announce(WorldCue.ROLE_TARGET)
-	if not marker_enabled:
-		return
-	_ensure_cue()
-	if _cue == null:
-		return
-	_cue.show_target(point, _ground_normal_at(point))
+	_cue = PointerCueHelper.show_role(
+		self, _player, _cue, marker_enabled, WorldCue.ROLE_TARGET, point, _ground_normal_at(point)
+	)
 
 
-## The click was heard and refused.
 func _mark_refused(point: Vector3) -> void:
-	_announce(WorldCue.ROLE_REFUSED)
-	if not marker_enabled:
-		return
-	_ensure_cue()
-	if _cue == null:
-		return
-	_cue.show_refused(point, _ground_normal_at(point))
+	_cue = PointerCueHelper.show_role(
+		self, _player, _cue, marker_enabled, WorldCue.ROLE_REFUSED, point, _ground_normal_at(point)
+	)
 
 
-## The cue is heard as well as seen, and the role that decides the colour decides the
-## sound: the same three words reach `scripts/audio/cue_audio.gd`. The autoload is looked
-## up by path, not by a global identifier, so a headless test that registers no autoloads
-## gets a silent cue instead of a failing script. `marker_enabled` gates both senses: a bare
-## capture is bare in the ears as well as in the frame.
 func _announce(role: String) -> void:
-	if not marker_enabled:
-		return
-	var audio := get_node_or_null("/root/CueAudio")
-	if audio == null or not audio.has_method("play"):
-		return
-	audio.play(StringName(role))
+	PointerCueHelper.announce(self, role, marker_enabled)
 
 
-## Takes down the cue only if it marks a walk (a destination or a target).
 func _clear_walk_cue() -> void:
-	var role := get_cue_role()
-	if role == WorldCue.ROLE_DESTINATION or role == WorldCue.ROLE_TARGET:
-		_clear_cue()
+	_cue = PointerCueHelper.clear_walk_cue(_cue)
 
 
 func _clear_cue(immediate: bool = false) -> void:
-	if _cue == null:
-		return
-	if not is_instance_valid(_cue):
-		_cue = null
-		return
-	_cue.dismiss(immediate)
+	_cue = PointerCueHelper.clear_cue(_cue, immediate)
 
 
-## The cue the clicks currently draw, or null before the first click. Public for the
-## tests and for the capture run.
 func get_cue() -> DestinationCue:
 	return _cue
 
 
-## `"destination"`, `"target"`, `"refused"`, or `""` when nothing is drawn. The colour of
-## the cue is a decision this node made, so the state is readable from here instead of
-## from pixels.
 func get_cue_role() -> String:
-	if _cue == null or not is_instance_valid(_cue):
-		return ""
-	return _cue.get_role()
+	return PointerCueHelper.get_cue_role(_cue)
 
 
-## How the ground under a point is tilted, so the ring lies on it instead of cutting into
-## it. One short ray, only on an accepted or refused click — never per frame.
-## The floor directly under `point`: where a cue about an object belongs when the object
-## itself is in the air (a door's anchor, a notice on a pole). Falls back to `point` when
-## there is nothing under it within reach, so a cue is never lost, only left unsnapped.
 func _ground_point_under(point: Vector3) -> Vector3:
-	if _player == null:
-		return point
-	var world := _player.get_world_3d()
-	if world == null or world.direct_space_state == null:
-		return point
-	var query := PhysicsRayQueryParameters3D.create(
-		point + Vector3.UP * 0.3, point + Vector3.DOWN * GROUND_PROBE_DEPTH, ground_mask
-	)
-	query.collide_with_bodies = true
-	query.collide_with_areas = false
-	query.exclude = [_player.get_rid()]
-	var hit := world.direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return point
-	return hit.get("position", point)
+	return PointerNavApproach.ground_point_under(_player, point, ground_mask, GROUND_PROBE_DEPTH)
 
 
 func _ground_normal_at(point: Vector3) -> Vector3:
-	if _player == null:
-		return Vector3.UP
-	var world := _player.get_world_3d()
-	if world == null:
-		return Vector3.UP
-	var space := world.direct_space_state
-	if space == null:
-		return Vector3.UP
-	var query := PhysicsRayQueryParameters3D.create(
-		point + Vector3.UP * 0.6, point + Vector3.DOWN * 0.6, ground_mask
-	)
-	query.collide_with_bodies = true
-	query.collide_with_areas = false
-	query.exclude = [_player.get_rid()]
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return Vector3.UP
-	var normal: Vector3 = hit.get("normal", Vector3.UP)
-	if normal.length_squared() <= 0.0001:
-		return Vector3.UP
-	return normal
+	return PointerNavApproach.ground_normal_at(_player, point, ground_mask)
 
 
 ## The rule lives in `NavMapUtil`, which the companion and the pointer use too: a walk may

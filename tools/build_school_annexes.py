@@ -31,7 +31,7 @@ COMMON = {
 PALETTES = {
     "archive": ((8.8, 6.9), 2.86, (199, 171, 126), (105, 71, 62), (162, 126, 88), (73, 51, 68)),
     "plan_room": ((8.8, 6.9), 2.86, (135, 154, 155), (54, 81, 91), (58, 103, 122), (48, 66, 83)),
-    "projection_room": ((8.8, 6.9), 2.86, (96, 64, 81), (57, 44, 60), (74, 53, 71), (51, 42, 61)),
+    "projection_room": ((4.54, 5.38), 0.0, (96, 64, 81), (57, 44, 60), (74, 53, 71), (51, 42, 61)),
     "computer_room": ((10.1, 7.2), 3.45, (139, 137, 153), (76, 80, 100), (92, 100, 111), (50, 48, 67)),
     "vacant_office": ((8.8, 6.9), 2.86, (216, 212, 200), (131, 130, 126), (188, 186, 180), (96, 93, 96)),
     "principal_office": ((9.2, 6.9), 2.86, (124, 89, 101), (61, 48, 76), (68, 63, 94), (54, 46, 69)),
@@ -191,31 +191,31 @@ shader_parameter/phase_offset = {phase}
 shader_parameter/fade = {fade}
 '''
     b.pigments.update({"velvet": (71, 42, 58), "spill": (180, 114, 80), "sprocket": (222, 169, 102)})
-    for i, x in enumerate((-3.65,-3.32,-2.93,3.69,4.02)):
-        b.box(f"Baffle{i}", "PaperAssembly", (x,1.41,-3.276+i*.016), (.31,2.56,.15), "velvet",
-              rot=(0, 0, -2 if i < 3 else 2), shadow=True)
-    b.box("ScreenBacking", "PaperAssembly", (.42,1.44,-3.237), (5.91,2.48,.081), "ink", shadow=True)
-    b.flat("FilmLoop", "PaperAssembly", quad(b, 5.72, 2.29), "exposure", (.42,1.44,-3.184))
-    b.box("ScreenRoller", "PaperAssembly", (.42,2.687,-3.184), (6.06,.11,.126), "ink", shadow=True)
-    b.box("LowerRod", "PaperAssembly", (.42,.245,-3.17), (5.8,.045,.073), "ink", rot=(0,0,1))
-    b.flat("DelayedPrint", "PaperAssembly", quad(b, 2.19, 1.08), "ghost", (-4.262,1.64,-1.66), (0,90,-9))
-    flat_mark(b,"Spill",[(-2.77,-3.08),(3.37,-3.08),(1.46,1.30),(.28,1.18)],"spill")
-    flat_mark(b,"SpillShadow",[(.47,-3.04),(1.25,-3.04),(1.10,1.18),(.68,1.18)],"ink",.016)
-    for i in range(7):
-        b.box(f"Sprocket{i}", "FloorComposition", (-2.60+i*.36,.018,-2.86+i*.51),(.20-i*.013,.012,.16),
-              "sprocket", rot=(0,-33,0))
-    p=table(b,"ProjectionCart",(.94,0,.16),1.68,.84,top="navy")
-    b.box("Projector",p,(-.17,.946,-.028),(.69,.316,.52),"cream",rot=(0,9,0),shadow=True)
-    b.round("Housing",p,(-.15,1.00,-.31),.109,.16,"ink",rot=(90,0,0),sides=12)
-    b.round("Glass",p,(-.15,1.00,-.401),.066,.035,"phosphor",rot=(90,0,0),sides=12)
+    for i, x in enumerate((-1.92, -1.66, 1.72, 1.98)):
+        b.box(f"Baffle{i}", "PaperAssembly", (x, 1.41, -2.52 + i*.014), (.24, 2.48, .12), "velvet",
+              rot=(0, 0, -2 if i < 2 else 2), shadow=True)
+    b.box("ScreenBacking", "PaperAssembly", (.05, 1.44, -2.48), (3.32, 2.26, .081), "ink", shadow=True)
+    b.flat("FilmLoop", "PaperAssembly", quad(b, 3.16, 2.08), "exposure", (.05, 1.44, -2.426))
+    b.box("ScreenRoller", "PaperAssembly", (.05, 2.58, -2.426), (3.44, .11, .126), "ink", shadow=True)
+    b.box("LowerRod", "PaperAssembly", (.05, .30, -2.41), (3.24, .045, .073), "ink", rot=(0, 0, 1))
+    b.flat("DelayedPrint", "PaperAssembly", quad(b, 1.66, .92), "ghost", (-2.13, 1.64, -.92), (0, 90, -9))
+    flat_mark(b, "Spill", [(-1.42, -2.35), (1.58, -2.35), (1.02, .72), (.04, .64)], "spill")
+    flat_mark(b, "SpillShadow", [(.18, -2.30), (.78, -2.30), (.72, .62), (.36, .62)], "ink", .016)
+    for i in range(6):
+        b.box(f"Sprocket{i}", "FloorComposition", (-1.34 + i*.26, .018, -2.18 + i*.44), (.16 - i*.01, .012, .13),
+              "sprocket", rot=(0, -33, 0))
+    p = table(b, "ProjectionCart", (.52, 0, -.12), 1.32, .74, top="navy")
+    b.box("Projector", p, (-.14, .946, -.024), (.62, .30, .48), "cream", rot=(0, 9, 0), shadow=True)
+    b.round("Housing", p, (-.12, 1.00, -.28), .102, .15, "ink", rot=(90, 0, 0), sides=12)
+    b.round("Glass", p, (-.12, 1.00, -.365), .062, .032, "phosphor", rot=(90, 0, 0), sides=12)
     for i in range(4):
-        b.box(f"Vent{i}",p,(-.35+i*.111,1.107,.039),(.028,.008,.24),"putty",rot=(0,9,0))
+        b.box(f"Vent{i}", p, (-.31 + i*.098, 1.098, .036), (.026, .008, .22), "putty", rot=(0, 9, 0))
     for i in range(3):
-        paper(b,f"Acetate{i}",p,(.46,.794+i*.006,.15),.43,.32,"ruled",8-i*10,floor=True)
-    cabinet(b,"ApertureCabinet",(-3.63,-2.95),1.06,1.13,3,"navy")
-    for i, (x,z,yaw) in enumerate(((-1.74,1.47,167), (-2.72,.98,151), (-2.02,-.36,214))):
-        chair(b,f"ViewingSeat{i}",(x,0,z),yaw,"velvet")
-    read(b,"projection_room",p,(.85,.91,.48),("Projector","Housing","Glass"),(.55,.80,16,44,(0,0,-.10)))
+        paper(b, f"Acetate{i}", p, (.34, .794 + i*.006, .12), .38, .28, "ruled", 8 - i*10, floor=True)
+    cabinet(b, "ApertureCabinet", (-1.56, -2.22), .92, 1.08, 3, "navy")
+    for i, (x, z, yaw) in enumerate(((-1.42, 1.02, 167), (-1.52, -.12, 151), (-1.22, -1.16, 214))):
+        chair(b, f"ViewingSeat{i}", (x, 0, z), yaw, "velvet")
+    read(b, "projection_room", p, (.48, .91, .26), ("Projector", "Housing", "Glass"), (.55, .80, 16, 44, (0, 0, -.10)))
 
 
 def phosphor(b, channel):

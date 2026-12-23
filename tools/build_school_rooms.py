@@ -126,9 +126,10 @@ tonemap_exposure = 0.76
     return b
 
 
-def walls(b, dims, role, door_at, *, door_on_east=False):
+def walls(b, dims, role, door_at, *, door_on_east=False, door_wall=None):
     # Roofless cutaway. The near cheeks are still solid: there is no invisible clipping box.
     w, d = dims
+    resolved_wall = door_wall or ("east" if door_on_east else "south")
     solid(b, "Slab", ".", (0, -.08, 0), (w+.22, .16, d+.22), "floor")
     for name, span, cross, yaw, height, window_side in (
         ("North", (-w/2, w/2), -d/2, 0, 2.88, True),
@@ -136,7 +137,7 @@ def walls(b, dims, role, door_at, *, door_on_east=False):
         ("South", (-w/2, w/2), d/2, 180, .88, False),
         ("East", (-d/2, d/2), w/2, -90, .88, False),
     ):
-        doorway = name == ("East" if door_on_east else "South")
+        doorway = name.lower() == resolved_wall
         breaks = [(door_at-ROOM_PORTAL_WIDTH/2, door_at+ROOM_PORTAL_WIDTH/2)] if doorway else []
         for i, (lo, hi) in enumerate(complement(*span, breaks)):
             pos = ((lo+hi)/2, 0, cross) if name in ("North", "South") else (cross, 0, (lo+hi)/2)
@@ -151,7 +152,12 @@ def walls(b, dims, role, door_at, *, door_on_east=False):
                 b.box("Plaster", p, (0, (height+cap+.06)/2, 0), (width, height-cap-.06, .19), "plaster", shadow=True)
                 b.box("Rail", p, (0, height-.077, .106), (width, .062, .043), "trim")
     b.bind("door", door_path(role), "PackedScene")
-    pos, yaw = ((w/2, 0, door_at), 90) if door_on_east else ((door_at, 0, d/2), 0)
+    if resolved_wall == "east":
+        pos, yaw = (w/2, 0, door_at), 90
+    elif resolved_wall == "west":
+        pos, yaw = (-w/2, 0, door_at), -90
+    else:
+        pos, yaw = (door_at, 0, d/2), 0
     b.nodes.append('[node name="Door" parent="." instance=ExtResource("door")]\n'
                    f'position = {vec3(pos)}\nrotation_degrees = {vec3((0,yaw,0))}\n')
 
@@ -400,8 +406,8 @@ def wash_station(b):
     b.box("Soap", p, (-3.65,y+.049,.52), (.13,.036,.10), "soap", rot=(0,-13,0))
 
 
-def wash_mirror(b):
-    b.node("Mirror", "WallWest0", position=vec3((.81,1.66,.12)))
+def wash_mirror(b, local_x=.81):
+    b.node("Mirror", "WallWest0", position=vec3((local_x,1.66,.12)))
     p = "WallWest0/Mirror"
     b.box("Frame", p, (0,0,0), (3.16,.81,.066), "edge", shadow=True)
     b.box("Silver", p, (0,0,.037), (3.06,.722,.021), "mirror")
@@ -477,8 +483,14 @@ def restroom(role="restroom", phase=0):
         pigments.update({"trace_blue": (75,91,116), "trace_mint": (164,196,180)})
     b = start_room(role, pigments, ambient, backdrop, daylight, sun=.69, sun_yaw=-4)
     paint_wear(b, phase, only={"floor", "plaster", "lower", "ceramic", "wet"})
-    walls(b, (WASH_WIDTH,WASH_DEPTH), role, WASH_DOOR_Z, door_on_east=True)
-    for name, w in (("WallNorth0", WASH_WIDTH), ("WallWest0", WASH_DEPTH)):
+    # 01 restroom opens west off the gallery (door on East wall, heading 90 = West).
+    # 02/03 restrooms open east off the east wing ends (door on West wall, heading -90 = East)
+    # so walking through the threshold preserves facing direction without a 180-degree flip.
+    west_entry = phase in (1, 2)
+    door_z = 1.95 if west_entry else WASH_DOOR_Z
+    walls(b, (WASH_WIDTH, WASH_DEPTH), role, door_z, door_wall="west" if west_entry else "east")
+    west_wall_len = (door_z - ROOM_PORTAL_WIDTH / 2) - (-WASH_DEPTH / 2) if west_entry else WASH_DEPTH
+    for name, w in (("WallNorth0", WASH_WIDTH), ("WallWest0", west_wall_len)):
         for i in range(1, 6):
             b.box(f"BedJoint{i}", name, (0,i*.20,.097), (w-.026,.009,.006), "tile_gap")
         for row in range(6):
@@ -498,11 +510,11 @@ def restroom(role="restroom", phase=0):
     b.box("StripInner", ".", (-2.54,.005,0), (.045,.006,6.16), "repair")
     if phase == 2:
         # The broken enamel line is interrupted by the solid leaf, then repeats
-        # just inside. It does not cut a new passage through the adjoining office.
-        for i, (x, z) in enumerate(((3.66,1.31),(3.35,1.31),(3.35,1.62),(3.04,1.62),(3.04,1.93))):
+        # just inside the west threshold, stepping east into the room.
+        for i, (x, z) in enumerate(((-3.66,1.75),(-3.35,1.75),(-3.35,2.06),(-3.04,2.06),(-3.04,2.37))):
             b.box(f"LandingEcho{i}", ".", (x,.010,z), (.29,.010,.29),
                   "trace_mint" if i % 2 == 0 else "trace_blue")
-    wash_mirror(b)
+    wash_mirror(b, local_x=-0.255 if west_entry else 0.81)
     fittings = b.bind("wash_fittings", "res://scenes/environment/props/restroom_fittings.tscn", "PackedScene")
     b.nodes.append(f'[node name="Fittings" parent="." instance={fittings}]\n')
     grime(b, phase)
@@ -513,21 +525,29 @@ def restroom(role="restroom", phase=0):
         b.box(f"FrameZ{i}", "FloorDrain", (0,.004,side*.131), (.236,.008,.028), "trim")
     b.drain("Grate", "FloorDrain", (0,.015,0), .117, "steel", "edge")
     b.box("Patch", "FloorDrain", (-.196,.0036,.168), (.073,.008,.083), "repair")
-    # Service riser, mechanical sleeves, and one replaced tile. The rest of the wall is quiet.
-    b.round("ServicePipe", "WallWest0", (-2.65,1.17,.203), .044,2.34,"valve", sides=12, shadow=True)
+    # Service riser, mechanical sleeves, and one replaced tile. On west-entry rooms,
+    # mount the riser on the solid north wall corner instead of across the doorway.
+    riser_wall = "WallNorth0" if west_entry else "WallWest0"
+    riser_x = -3.70 if west_entry else -2.65
+    tile_x = -3.15 if west_entry else -2.19
+    cover_x = -3.05 if west_entry else -2.11
+    b.round("ServicePipe", riser_wall, (riser_x,1.17,.203), .044,2.34,"valve", sides=12, shadow=True)
     for i, y in enumerate((.22, .94, 1.87)):
-        b.round(f"Sleeve{i}", "WallWest0", (-2.65,y,.203), .056,.077,"steel", sides=12)
-        b.box(f"Saddle{i}", "WallWest0", (-2.65,y,.137), (.154,.076,.079), "edge")
-    b.box("ReplacedTile", "WallWest0", (-2.19, .706,.101), (.553,.171,.008), "repair")
-    b.box("AccessCover", "WallWest0", (-2.11,1.385,.102), (.38,.31,.035), "trim")
-    for i, x in enumerate((-2.24,-1.98)):
-        b.round(f"Fastener{i}", "WallWest0", (x,1.483,.125), .015,.014,"steel", rot=(90,0,0))
+        b.round(f"Sleeve{i}", riser_wall, (riser_x,y,.203), .056,.077,"steel", sides=12)
+        b.box(f"Saddle{i}", riser_wall, (riser_x,y,.137), (.154,.076,.079), "edge")
+    b.box("ReplacedTile", riser_wall, (tile_x, .706,.101), (.553,.171,.008), "repair")
+    b.box("AccessCover", riser_wall, (cover_x,1.385,.102), (.38,.31,.035), "trim")
+    for i, x in enumerate((cover_x - .13, cover_x + .13)):
+        b.round(f"Fastener{i}", riser_wall, (x,1.483,.125), .015,.014,"steel", rot=(90,0,0))
     b.box("LightTray", "WallNorth0", (-1.54,2.575,.392), (1.10,.077,.20), "edge")
     b.box("WashTube", "WallNorth0", (-1.54,2.527,.392), (.972,.033,.13), "ceramic")
     b.node("WashLight", ".", "OmniLight3D", position=vec3((-3.27,2.58,-1.89)),
            light_color=srgb(fluorescent), light_energy=.52, omni_range=3.7)
 
-    add_route(b, role, (2.73,0,WASH_DOOR_Z), (3.64,.80,WASH_DOOR_Z), 90)
+    if west_entry:
+        add_route(b, role, (-2.73, 0, door_z), (-3.64, .80, door_z), -90)
+    else:
+        add_route(b, role, (2.73, 0, door_z), (3.64, .80, door_z), 90)
     look(b, "BasinsLook", f"{role}_basins", (-2.97,1.02,-.98), ("Fittings/Basins/Bowl0","Fittings/Basins/Bowl1","Fittings/Basins/Tap0Spout","Fittings/Basins/Tap1Spout",
          "WallWest0/Mirror/MirrorClip1"),
          ("Fittings/Basins/Apron", "WallWest0"), 1.50, (.66,.91,16,49,(-.30,0,.02)))
