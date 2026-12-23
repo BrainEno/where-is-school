@@ -16,7 +16,10 @@ permissions:
 jobs:
   validate:
     name: Import, smoke test, and gameplay tests
-    runs-on: ubuntu-latest
+    # Pin to Ubuntu 24.04 (CPython 3.12), matching test-tooling.yml and
+    # tools/requirements.txt so numpy==2.2.6 installs from wheels and avoids
+    # Python 3.14 temporary-elision bugs in build_q_upgrade.py.
+    runs-on: ubuntu-24.04
     # Individual checks still have their own timeouts; leave room for the full suite.
     timeout-minutes: 45
     steps:

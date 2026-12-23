@@ -101,6 +101,18 @@ func _ready() -> void:
 	apply_treatment(treatment)
 
 
+func _exit_tree() -> void:
+	# Clear surface overrides before Godot's dummy renderer tears down duplicated
+	# ShaderMaterial RIDs during scene teardown, avoiding null-material lookups
+	# in RendererDummy::MaterialStorage::material_get_instance_shader_parameters.
+	if _model == null or not is_instance_valid(_model):
+		return
+	for mesh_instance in _meshes():
+		for surface in mesh_instance.mesh.get_surface_count():
+			if mesh_instance.get_surface_override_material(surface) != null:
+				mesh_instance.set_surface_override_material(surface, null)
+
+
 func _process(delta: float) -> void:
 	if treatment != Treatment.PAINTED or look == null:
 		return
