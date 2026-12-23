@@ -406,6 +406,7 @@
     "crt.update.btn_power": "硬件电源",
     "crt.update.refuse_counter": "已拒绝：{count} / {limit}",
     "crt.update.exit_refused": "【占位：累计拒绝 10 次退出弹窗】",
-    "crt.update.exit_power": "【占位：按下硬件电源强行断电】"
+    "crt.update.exit_power": "【占位：按下硬件电源强行断电】",
+    "rhizome.name.modal.empty_error": "请输入一个名字。"
   }
 }

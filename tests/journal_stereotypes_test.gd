@@ -22,12 +22,12 @@ func _run() -> void:
 		return
 
 	Harness.stage = "catalog"
-	var ledger := StereotypeLedger.load_cached(true)
+	var ledger := StereotypeLedger.new()
 	check.expect(ledger != null, "StereotypeLedger should load.")
-	var q_slots := ledger.npc_slots(&"q")
+	var q_slots := ledger.get_slots_for_npc(&"q")
 	check.expect(q_slots.size() >= 5, "Q should have at least 5 stereotype placeholder slots, got %d." % q_slots.size())
-	check.expect(ledger.has_npc(&"n"), "StereotypeLedger should include NPC group n.")
-	check.expect(ledger.has_npc(&"b"), "StereotypeLedger should include NPC group b.")
+	check.expect(ledger.get_registered_npcs().has(&"n"), "StereotypeLedger should include NPC group n.")
+	check.expect(ledger.get_registered_npcs().has(&"b"), "StereotypeLedger should include NPC group b.")
 
 	Harness.stage = "narrative_state_crud"
 	ns.clear()
@@ -68,8 +68,8 @@ func _run() -> void:
 	ns.call("restore_snapshot", snap)
 
 	Harness.stage = "journal_page_and_renderer"
-	var catalog := JournalCatalog.load_cached()
-	var chars := CharacterDirectory.load_cached()
+	var catalog := JournalCatalog.new()
+	var chars := CharacterDirectory.new()
 	var stereos: Dictionary = ns.call("get_stereotypes_snapshot")
 	var page := JournalPage.compose([], catalog, L10n.current, JournalPage.STEREOTYPES, {}, chars, stereos)
 	check.expect(int((page["counts"] as Dictionary).get(JournalPage.STEREOTYPES, 0)) == 3, "STEREOTYPES count should be 3.")
