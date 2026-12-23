@@ -106,7 +106,7 @@ func _run() -> void:
 		_check_stable_art(annex)
 		_check_stable_surfaces(annex)
 		var stable := annex.get_node_or_null(^"StableYard") as Node3D
-		_check.expect(stable != null and is_equal_approx(stable.position.x, -4.0)
+		_check.expect(stable != null and is_equal_approx(stable.position.x, -6.8)
 			and annex.has_node(^"StableLaneConnector"), "Stable must be separated from the restroom with a connected lane.")
 		_check.expect(corridor.has_node(^"TeachingBlock/GroundFloor/GlassEntrance")
 			and corridor.has_node(^"TeachingBlock/GroundFloor/LockedServiceGate/Lock"),
@@ -212,7 +212,7 @@ func _check_stable_surfaces(annex: Node) -> void:
 				and lane_dirt == yard_dirt and front.uv1_world_triplanar,
 				"The stable soil is no longer the front yard's dirt")
 		var bounds := connector.mesh.get_aabb()
-		_check.expect(is_equal_approx(connector.position.x + bounds.position.x, -24.75),
+		_check.expect(is_equal_approx(connector.position.x + bounds.position.x, -27.55),
 			"The connector overlaps or leaves a gap at the yard soil edge")
 	# Round 22: the corner posts stand proud of the stall front and end walls, not flush with
 	# them; bottoms on the floor and tops under the upper floor are buried, so only x and z.
@@ -296,7 +296,7 @@ func _check_restroom_shell(corridor: Node) -> void:
 	var half := (solid.shape as BoxShape3D).size * .5
 	var bounds := solid.global_transform * AABB(-half, half * 2.0)
 	var door := corridor.get_node_or_null(^"Interactables/RestroomDoor") as Node3D
-	_check.expect(bounds.position.x > -31.0 and bounds.end.x < -26.8 and bounds.position.z < 6.0
+	_check.expect(bounds.position.x > -33.6 and bounds.end.x < -26.8 and bounds.position.z > 8.0
 		and bounds.end.z < 14.68 and bounds.size.y > 3.0,
 		"The restroom shell must fill the gap between the yard and the end wall, clear of the lane.")
 	if door != null:

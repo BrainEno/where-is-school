@@ -384,7 +384,7 @@ Q = {
     "face_states": {
         "listening": {"Brow_Raise": 0.14, "Mouth_Close": 0.08},
         "attention": {"Brow_Raise": 0.22, "Brow_Compress": 0.05},
-        "friendly": {"Brow_Raise": 0.08, "Jaw_Open": 0.05, "Mouth_Close": 0.03},
+        "friendly": {"Brow_Raise": 0.30, "Mouth_Wide": 0.35, "Jaw_Open": 0.14},
     },
     # The shipped form is the extracted q_new.gltf (scenes/environment/characters/q.tscn),
     # whose head morphs import as Eye_Blink_L/Eye_Blink_R on new-Q.glb. The painted look

@@ -112,56 +112,31 @@ const SPRINT_LATCH_IDLE_SECONDS := 0.6
 
 var _control_enabled: bool = true
 var _touch_move := Vector2.ZERO
-## Whether the wake beat currently has the model seated. Mirrors the model's own state so a
-## repeated `set_wake_pose(1.0)` does not restart the sit or the get-up.
-var _wake_seated: bool = false
-## Standing up owns horizontal movement until BOTH bones and pivot are upright.
-## The pending path remains live, but its corners/watchdog are not advanced.
-var _getting_up: bool = false
-var _get_up_animated: bool = false
-var _get_up_elapsed: float = 0.0
-var _get_up_tilt: float = 0.0
-var _get_up_height: float = STANDING_HIP_HEIGHT
-var _sitting_down := false
-var _sit_elapsed := 0.0
-var _seat_motion: SeatMotion = null
+var _seat: PlayerSeatHandler = null
 ## Measured from the capsule in `_ready()`, not exported: it is the scene's shape.
 var _body_radius: float = 0.4
 var _facing_direction: Vector3 = Vector3(0.0, 0.0, -1.0)
-var _path_active: bool = false
-var _path_target: Vector3 = Vector3.ZERO
-var _path_progress_elapsed: float = 0.0
-## How many times the current walk may ask the map for a fresh route after stalling before
-## it gives up. One: a body that catches on a corner it was routed too tightly around can
-## still walk the same destination from where it actually stands, and a route asked for
-## from the wall the body is pressed against is a different route. A body that stalls
-## twice has found something a second route does not fix.
-##
-## Only `request_path_to()` - a walk somebody asked for - fills it. The re-route itself
-## goes through `_route_to()`, which leaves it alone: a re-route that refilled the budget
-## would let a body pressed against something the map does not know about re-route
-## forever (#145).
-var _stall_repaths_left: int = 0
-var _path_last_position: Vector3 = Vector3.ZERO
-## The route the navigation map returned for the current request, in order.
-var _path_legs := PackedVector3Array()
-## Which leg of that route the body is walking towards.
-var _path_index: int = 0
+var _path: PlayerPathFollower = null
 ## The protagonist model's idle/walk animator, found under `%Visual`.
 var _character_animator: CharacterVisualAnimation = null
 ## How the sprint input works (`Settings.SPRINT_MODES`): "hold" (the default; jog while it
 ## is down) or "toggle" (one press jogs, the next walks). Followed from the setting.
 var sprint_mode: StringName = &"hold"
-## In toggle mode: whether the jog is on.
 var _sprint_latched := false
-## In toggle mode: how long the body has stood still with the jog on.
 var _sprint_idle := 0.0
-## Bent over and slow (`set_crouching()`); the weight eases the hips down and back up.
 var _crouching := false
 var _crouch_weight := 0.0
+var _stall_repaths_left: int:
+	get: return _path._stall_repaths_left if _path != null else 0
+var _path_progress_elapsed: float:
+	get: return _path._progress_elapsed if _path != null else 0.0
+var _wake_seated: bool:
+	get: return _seat.wake_seated if _seat != null else false
 
 
 func _ready() -> void:
+	_seat = PlayerSeatHandler.new(self)
+	_path = PlayerPathFollower.new(self)
 	_body_radius = BodyStepUp.measure_capsule_radius(self)
 	_character_animator = _find_character_animator()
 	if _character_animator != null:
@@ -197,19 +172,21 @@ func _physics_process(delta: float) -> void:
 			input_vector = _touch_move
 			from_touch = not input_vector.is_zero_approx()
 
-	if _path_active and input_vector.length() > manual_cancel_threshold:
+	if is_path_active() and input_vector.length() > manual_cancel_threshold:
 		# A hand on the keys always wins, including while a path awaits standing.
 		cancel_path()
 	update_sprint_latch(input_vector, delta)
 
-	if _wake_seated and _seat_motion == null:
-		_attach_wake_seat()
-	if _wake_seated and (input_vector.length_squared() > 0.0001 or _path_active):
-		_begin_get_up_from_seat()
-	if _sitting_down:
-		_update_sit_down(delta)
-	if _getting_up:
-		_update_get_up_pose(delta)
+	if _seat == null:
+		_seat = PlayerSeatHandler.new(self)
+	if _seat.wake_seated and _seat._seat_motion == null:
+		_seat.attach_wake_seat()
+	if _seat.wake_seated and (input_vector.length_squared() > 0.0001 or is_path_active()):
+		_seat.begin_get_up_from_seat()
+	if _seat.sitting_down:
+		_seat.update_sit_down(delta)
+	if _seat.getting_up:
+		_seat.update_get_up_pose(delta)
 	if is_seat_transition_active():
 		# Preserve a pending route without advancing its corners/watchdog. Gravity
 		# still runs; the action drives the visual, not the collision capsule.
@@ -219,7 +196,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var move_direction := Vector3.ZERO
-	if _path_active:
+	if is_path_active():
 		move_direction = _path_direction(delta)
 	elif input_vector.length_squared() > 0.0001:
 		move_direction = _camera_relative(input_vector)
@@ -239,7 +216,7 @@ func set_touch_move(direction: Vector2) -> void:
 	_touch_move = direction.limit_length() if _control_enabled else Vector2.ZERO
 	if not _touch_move.is_zero_approx():
 		cancel_path()
-	elif was_steering and not _path_active and _bound_movement().is_zero_approx():
+	elif was_steering and not is_path_active() and _bound_movement().is_zero_approx():
 		# Thumb up (or another owner takes control): no residual glide. Do not touch
 		# vertical motion or stop a concurrently held physical movement action.
 		velocity.x = 0.0
@@ -317,7 +294,7 @@ func update_sprint_latch(input_vector: Vector2, delta: float) -> void:
 		_sprint_idle = 0.0
 	if not _sprint_latched:
 		return
-	if input_vector.length_squared() > 0.0001 or _path_active:
+	if input_vector.length_squared() > 0.0001 or is_path_active():
 		_sprint_idle = 0.0
 		return
 	_sprint_idle += delta
@@ -443,170 +420,57 @@ func _update_visual_facing(delta: float) -> void:
 ## Returns false when control is locked, the touch stick is steering, or a route is not
 ## available. In particular, a second finger cannot leave a walk queued behind the thumb.
 ## A false return leaves any previous walk untouched.
+func _ensure_path() -> PlayerPathFollower:
+	if _path == null:
+		_path = PlayerPathFollower.new(self)
+	return _path
+
+
 func request_path_to(destination: Vector3) -> bool:
-	if not _control_enabled or not _touch_move.is_zero_approx() or navigation_agent == null:
-		return false
-	var map := navigation_agent.get_navigation_map()
-	if not _map_has_geometry(map):
-		return false
-	var closest := NavigationServer3D.map_get_closest_point(map, destination)
-	if Vector2(closest.x - destination.x, closest.z - destination.z).length() > 0.75:
-		return false
-	if absf(closest.y - destination.y) > 1.5:
-		# A point well above or below the mesh is not a place to walk to: without this
-		# a request fifteen metres in the air would collapse onto the floor below and
-		# look like it had been accepted.
-		return false
-	var target := Vector3(closest.x, destination.y + 0.05, closest.z)
-	if _flat_distance(target) <= arrival_radius:
-		# Already standing there: nothing to walk, but the request is satisfied.
-		_path_target = target
-		_finish_path()
-		return true
-	if not _route_to(map, target):
-		return false
-	# A new walk: it gets its own re-route, whatever the walk it replaces had left.
-	_stall_repaths_left = STALL_REPATHS_PER_WALK
-	return true
+	return _ensure_path().request_path_to(destination)
 
 
-## Asks the map for a route from where the body stands to `target` and starts following
-## it. Shared by a requested walk and by the stall re-route; it never touches the re-route
-## budget, which belongs to the request (see `_stall_repaths_left`). Returns false, leaving
-## the current walk as it was, when the map has no route.
 func _route_to(map: RID, target: Vector3) -> bool:
-	var path := NavigationServer3D.map_get_path(map, global_position, target, true)
-	# A nonempty path can terminate at the edge of a disconnected island. Never
-	# accept that partial route as a promise that the requested destination is reachable.
-	var snapped_target := NavigationServer3D.map_get_closest_point(map, target)
-	if path.size() < 2 or path[-1].distance_to(snapped_target) > 0.25:
-		return false
-	_path_active = true
-	_path_target = target
-	_path_legs = path
-	# The first point is where the body already is.
-	_path_index = 1
-	_path_progress_elapsed = 0.0
-	_path_last_position = global_position
-	navigation_agent.target_position = target
-	return true
+	return _ensure_path().route_to(map, target)
 
 
-## The route the current walk is following, for tests and diagnostics.
 func get_path_legs() -> PackedVector3Array:
-	return _path_legs
+	return _path.legs if _path != null else PackedVector3Array()
 
 
 func get_path_index() -> int:
-	return _path_index
+	return _path.index if _path != null else 0
 
 
 func cancel_path() -> void:
-	if not _path_active:
-		return
-	_path_active = false
-	_path_legs = PackedVector3Array()
-	_path_index = 0
-	_stall_repaths_left = 0
-	if navigation_agent != null:
-		# Pointing the agent at the body clears the path it is holding.
-		navigation_agent.target_position = global_position
-	path_cancelled.emit()
+	if _path != null:
+		_path.cancel_path()
 
 
 func is_path_active() -> bool:
-	return _path_active
+	return _path != null and _path.active
 
 
 func get_path_target() -> Vector3:
-	return _path_target
+	return _path.target if _path != null else Vector3.ZERO
 
 
-## Direction to ask for this frame while following the navigation path. Ends the walk
-## (with the matching signal) when it has arrived, lost its path, or stalled.
 func _path_direction(delta: float) -> Vector3:
-	if _flat_distance(_path_target) <= arrival_radius:
-		_finish_path()
-		return Vector3.ZERO
-	if _path_legs.size() < 2:
-		_finish_path()
-		return Vector3.ZERO
-
-	# Progress watchdog, measured by how far the *body* actually moved rather than by
-	# the straight-line distance to the target: going around a wall can legitimately
-	# take the character away from its destination for a moment.
-	var moved := global_position.distance_to(_path_last_position)
-	_path_last_position = global_position
-	if moved > 0.01:
-		_path_progress_elapsed = 0.0
-	else:
-		_path_progress_elapsed += delta
-		if _path_progress_elapsed > stall_timeout:
-			# A route that rounds a corner more tightly than the body can follow presses
-			# the body into the wall it should have walked around, and the body stops
-			# without being anywhere it cannot go. Asking the map again from where the
-			# body actually is gives a route around *that* corner; if the fresh route
-			# stalls too, the walk ends as it always did.
-			if _stall_repaths_left > 0 and _reroute():
-				return Vector3.ZERO
-			_abort_path()
-			return Vector3.ZERO
-
-	# Walk the route: every corner the body has reached is dropped. The route comes
-	# from the navigation map, so it already bends around everything the map knows
-	# about; following it in order keeps a walk from turning back on itself.
-	var here := Vector3(global_position.x, 0.0, global_position.z)
-	while _path_index < _path_legs.size() - 1:
-		var leg := Vector3(_path_legs[_path_index].x, 0.0, _path_legs[_path_index].z)
-		if leg.distance_to(here) <= waypoint_radius:
-			_path_index += 1
-		else:
-			break
-
-	var next_point := _path_legs[_path_index]
-	var to_next := next_point - global_position
-	to_next.y = 0.0
-	if to_next.length() < 0.05:
-		# Standing on the last corner: the target itself is the only thing left.
-		var to_target := _path_target - global_position
-		to_target.y = 0.0
-		return to_target.normalized() if to_target.length() > 0.05 else Vector3.ZERO
-	return to_next.normalized()
+	return _ensure_path().step_direction(delta)
 
 
-## Spends one re-route on a fresh route to the same target from where the body stands.
-## The target is kept as the request settled it: it is already a point on the mesh, so
-## it is not snapped (or raised) again. Returns false when there is no route, and the
-## caller ends the walk; the re-route is spent either way.
 func _reroute() -> bool:
-	_stall_repaths_left -= 1
-	if not _control_enabled or navigation_agent == null:
-		return false
-	var map := navigation_agent.get_navigation_map()
-	if not _map_has_geometry(map) or not _route_to(map, _path_target):
-		return false
-	path_rerouted.emit()
-	return true
+	return _ensure_path().reroute()
 
 
 func _finish_path() -> void:
-	_path_active = false
-	_path_legs = PackedVector3Array()
-	_path_index = 0
-	_stall_repaths_left = 0
-	if navigation_agent != null:
-		navigation_agent.target_position = global_position
-	path_finished.emit()
+	if _path != null:
+		_path.finish_path()
 
 
 func _abort_path() -> void:
-	_path_active = false
-	_path_legs = PackedVector3Array()
-	_path_index = 0
-	_stall_repaths_left = 0
-	if navigation_agent != null:
-		navigation_agent.target_position = global_position
-	path_cancelled.emit()
+	if _path != null:
+		_path.abort_path()
 
 
 func _flat_distance(point: Vector3) -> float:
@@ -614,8 +478,6 @@ func _flat_distance(point: Vector3) -> float:
 	return Vector2(delta.x, delta.z).length()
 
 
-## The rule lives in `NavMapUtil`, which the companion and the pointer use too: a walk may
-## only be planned on a map that holds geometry (issue #212).
 func _map_has_geometry(map: RID) -> bool:
 	return NavMapUtil.has_geometry(map)
 
@@ -641,204 +503,56 @@ func get_facing_direction() -> Vector3:
 	return _facing_direction
 
 
-## 1 = asleep over the desk, 0.5 = seated upright, 0 = standing (e.g. resume).
+func _ensure_seat() -> PlayerSeatHandler:
+	if _seat == null:
+		_seat = PlayerSeatHandler.new(self)
+	return _seat
+
+
 func set_wake_pose(amount: float) -> void:
-	if visual == null:
-		return
-	var clamped := clampf(amount, 0.0, 1.0)
-	if clamped < SEATED_WAKE_POSE:
-		_abandon_seat_transition()
-	var seated := clamped >= SEATED_WAKE_POSE
-	_set_wake_seated(seated)
-	if seated and _seat_motion == null:
-		_attach_wake_seat()
-	if _seat_motion != null:
-		var slump := inverse_lerp(SEATED_WAKE_POSE, 1.0, clamped)
-		_seat_motion.set_seated_pivot(deg_to_rad(wake_tilt_degrees) * slump)
-	else:
-		visual.rotation_degrees.x = wake_tilt_degrees * clamped
-		visual.position = Vector3.UP * (STANDING_HIP_HEIGHT - SEATED_HIP_DROP * clampf(clamped / SEATED_WAKE_POSE, 0.0, 1.0))
+	_ensure_seat().set_wake_pose(amount)
 
 
-## Straighten from the waking slump without unloading the seat or standing before Q.
 func settle_wake_seated_pose(duration: float) -> Tween:
-	if visual == null:
-		return null
-	_set_wake_seated(true)
-	if _seat_motion == null:
-		_attach_wake_seat()
-	if _seat_motion == null:
-		visual.position.y = STANDING_HIP_HEIGHT - SEATED_HIP_DROP
-	var target_tilt := 0.0 if _seat_motion != null else wake_tilt_degrees * SEATED_WAKE_POSE
-	if duration <= 0.0:
-		visual.rotation_degrees.x = target_tilt
-		return null
-	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(visual, "rotation_degrees:x", target_tilt, duration)
-	return tween
+	return _ensure_seat().settle_wake_seated_pose(duration)
 
 
-## The character can be staged seated by tests anywhere. Only adopt a chair when
-## configuration AND position identify it as the real wake seat, never the nearest
-## arbitrary desk. The host installs the classroom after the initial wake pose.
 func _attach_wake_seat() -> void:
-	if visual == null or _character_animator == null:
-		return
-	for node in get_tree().get_nodes_in_group(SEATED_CHAIR_GROUP):
-		var chair := node as PushableChair
-		if chair == null or not chair.is_seatable() or chair.is_pushed_back():
-			continue
-		if global_position.distance_to(chair.home_mark()) > 0.12:
-			continue
-		_seat_motion = SeatMotion.new(chair, visual, _character_animator, STANDING_HIP_HEIGHT)
-		face_toward(-chair.global_basis.z)
-		var tilt := maxf(0.0, visual.rotation_degrees.x * 2.0 - wake_tilt_degrees)
-		_seat_motion.set_seated_pivot(deg_to_rad(tilt))
-		return
+	_ensure_seat().attach_wake_seat()
 
 
-## Runs after the idle animation's writes; never accumulates an offset onto last frame's IK.
 func _plant_seated_feet() -> void:
-	if _wake_seated and not is_seat_transition_active() and _seat_motion != null \
-			and is_instance_valid(_seat_motion.chair):
-		_seat_motion.plant_seated()
+	_ensure_seat().plant_seated_feet()
 
 
 func is_seated() -> bool:
-	return _wake_seated
+	return _seat != null and _seat.wake_seated
 
 
 func is_getting_up() -> bool:
-	return _getting_up
+	return _seat != null and _seat.getting_up
 
 
 func is_seat_transition_active() -> bool:
-	return _getting_up or _sitting_down
+	return _seat != null and _seat.is_seat_transition_active()
 
 
-## Sit only after the room has moved and turned the actor onto the actual seat mark.
-## A refused or obstructed approach never plays a sitting pose in the aisle.
 func sit_down(chair: PushableChair) -> bool:
-	if _wake_seated or is_seat_transition_active() or visual == null or _character_animator == null:
-		return false
-	if chair == null or not chair.is_seatable() or global_position.distance_to(chair.home_mark()) > 0.025:
-		return false
-	if get_facing_direction().dot(-chair.global_basis.z) < 0.995:
-		return false
-	_sitting_down = true
-	_sit_elapsed = 0.0
-	_seat_motion = SeatMotion.new(chair, visual, _character_animator, STANDING_HIP_HEIGHT)
-	_seat_motion.start()
-	_seat_motion.sample_sit(0.0)
-	return true
-
-
-func _update_sit_down(delta: float) -> void:
-	_sit_elapsed += delta
-	var progress := clampf(_sit_elapsed / SeatMotion.SIT_SECONDS, 0.0, 1.0)
-	_seat_motion.sample_sit(progress)
-	if progress >= 1.0:
-		_seat_motion.chair.snap_home()
-		_set_wake_seated(true)
-		_sitting_down = false
-		_character_animator.release_sampled_action()
+	return _ensure_seat().sit_down(chair)
 
 
 func stand_up() -> void:
-	_begin_get_up_from_seat()
-
-
-func _begin_get_up_from_seat() -> void:
-	if not _wake_seated or is_seat_transition_active():
-		return
-	_getting_up = true
-	_get_up_elapsed = 0.0
-	_get_up_tilt = visual.rotation.x if visual != null else 0.0
-	_get_up_height = visual.position.y if visual != null else STANDING_HIP_HEIGHT
-	if _seat_motion != null:
-		_seat_motion.start()
-		_seat_motion.sample_stand(0.0)
-		_set_wake_seated(false)
-	else:
-		_set_wake_seated(false)
-		_get_up_animated = _character_animator != null and _character_animator.play_action("get_up", WAKE_GET_UP_SECONDS)
-
-
-func _update_get_up_pose(delta: float) -> void:
-	_get_up_elapsed += delta
-	if _seat_motion != null:
-		var progress := clampf(_get_up_elapsed / SeatMotion.STAND_SECONDS, 0.0, 1.0)
-		_seat_motion.sample_stand(progress)
-		if progress >= 1.0:
-			_seat_motion.chair.snap_back()
-			_seat_motion = null
-			_finish_get_up()
-			_character_animator.release_sampled_action()
-		return
-	var progress := clampf(_get_up_elapsed / WAKE_GET_UP_SECONDS, 0.0, 1.0)
-	if _get_up_animated:
-		progress = _character_animator.get_action_progress()
-	if visual != null:
-		var weight := 0.5 - cos(PI * progress) * 0.5
-		visual.rotation.x = lerpf(_get_up_tilt, 0.0, weight)
-		visual.position.y = lerpf(_get_up_height, STANDING_HIP_HEIGHT, _hip_rise_weight(progress))
-	if progress >= 1.0:
-		_finish_get_up()
-
-
-func _hip_rise_weight(progress: float) -> float:
-	for index in range(HIP_RISE_KEYS.size() - 1):
-		var a := HIP_RISE_KEYS[index]
-		var b := HIP_RISE_KEYS[index + 1]
-		if progress <= b.x:
-			return lerpf(a.y, b.y, smoothstep(a.x, b.x, progress))
-	return 1.0
+	_ensure_seat().begin_get_up_from_seat()
 
 
 func _on_get_up_action_finished(clip_name: StringName) -> void:
-	if _getting_up and clip_name == &"get_up":
-		_finish_get_up()
+	if _seat != null:
+		_seat.on_get_up_action_finished(clip_name)
 
 
-func _finish_get_up() -> void:
-	if visual != null:
-		visual.rotation.x = 0.0
-		visual.position = Vector3.UP * STANDING_HIP_HEIGHT
-	_getting_up = false
-	_get_up_animated = false
-
-
-## Location placement never inherits a half-run transfer or a chair from the old room.
 func _abandon_seat_transition() -> void:
-	if _seat_motion != null:
-		var chair := _seat_motion.chair
-		if is_instance_valid(chair) and is_seat_transition_active():
-			# Return to the stop from which this transfer started.
-			if chair.is_pushed_back():
-				chair.snap_back()
-			else:
-				chair.snap_home()
-		_seat_motion = null
-		_set_wake_seated(false)
-		_character_animator.release_sampled_action()
-		_finish_get_up()
-	elif is_seat_transition_active():
-		_finish_get_up()
-	_sitting_down = false
-
-
-func _set_wake_seated(seated: bool) -> void:
-	if seated == _wake_seated:
-		return
-	_wake_seated = seated
-	if _character_animator != null:
-		_character_animator.set_seated(seated)
-	elif visual != null:
-		# A placement-only model may implement the old seated interface without a rig.
-		for child in visual.get_children():
-			if child.has_method("set_seated"):
-				child.call("set_seated", seated)
-				break
+	if _seat != null:
+		_seat.abandon_seat_transition()
 
 
 ## The wake beat rolls the view. The rig owns the roll; the player keeps the two

@@ -437,7 +437,7 @@ func _apply_variant(variant: String) -> bool:
 			# other character whose model carries a face channel keep the PAINTED treatment
 			# and its kept-material check below, and the old painted look is compared against
 			# the new GLB in the compare_p dual-session (base GLB + old look vs new GLB).
-			if variant == "before" and not _model_has_face_channel(_cast[label]["animator"]):
+			if (variant == "before" or variant == "baseline") and not _model_has_face_channel(_cast[label]["animator"]):
 				treatment = CharacterLookApplier.Treatment.ORIGINAL
 				_note(
 					"variant %s: %s is the textured model (no face channel); capturing native materials, not the historical painted look"
@@ -1003,11 +1003,19 @@ func _face_weight_strip(
 	)
 	# A channel that draws the same pixels at every weight is the defect this frame
 	# exists to catch: report it instead of publishing a strip as evidence it moved.
+	# Historical baseline/before variants may carry the unfixed weights that the PR
+	# is replacing, so record their low motion in the log without failing the fix.
 	if largest < 0.0015:
-		_failures.append(
-			"%s: %s moved %.3f%% of the head box at full weight - the face did not change."
-			% [shot_name, what, largest * 100.0]
-		)
+		if variant == "baseline" or variant == "before":
+			_note(
+				"%s: historical %s moved %.3f%% of the head box at full weight (below 0.15%% gate; baseline exempt)."
+				% [shot_name, what, largest * 100.0]
+			)
+		else:
+			_failures.append(
+				"%s: %s moved %.3f%% of the head box at full weight - the face did not change."
+				% [shot_name, what, largest * 100.0]
+			)
 	return sheet
 
 

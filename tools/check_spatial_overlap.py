@@ -115,6 +115,33 @@ def vector3(text: str) -> tuple[float, float, float]:
     return (float(parts[0]), float(parts[1]), float(parts[2]))
 
 
+def parse_transform3d(text: str) -> Transform | None:
+    """Parse Transform3D(bx.x, by.x, bz.x, bx.y, by.y, bz.y, bx.z, by.z, bz.z, ox, oy, oz)."""
+    match = re.search(r"Transform3D\(([^)]*)\)", text)
+    if not match:
+        return None
+    parts = [part.strip() for part in match.group(1).split(",")]
+    if len(parts) != 12:
+        return None
+    vals = [float(p) for p in parts]
+    basis = [
+        [vals[0], vals[1], vals[2]],
+        [vals[3], vals[4], vals[5]],
+        [vals[6], vals[7], vals[8]],
+    ]
+    return Transform(basis, (vals[9], vals[10], vals[11]))
+
+
+def compose_transform(parent: Transform, local: Transform) -> Transform:
+    basis = [
+        [sum(parent.basis[i][k] * local.basis[k][j] for k in range(3)) for j in range(3)]
+        for i in range(3)
+    ]
+    moved = rotate(parent.basis, local.origin)
+    origin = (parent.origin[0] + moved[0], parent.origin[1] + moved[1], parent.origin[2] + moved[2])
+    return Transform(basis, origin)
+
+
 # --------------------------------------------------------------------------- #
 # Transforms and boxes
 # --------------------------------------------------------------------------- #
@@ -277,11 +304,15 @@ class LocationModel:
         self.broken: set[str] = set()
         self.body_layers: dict[str, int] = {}
         for node_path, parent, attrs, props in self.nodes:
+            local_t3d = parse_transform3d(props["transform"]) if "transform" in props else None
             if parent is None:
-                pos = vector3(props["position"]) if "position" in props else (0.0, 0.0, 0.0)
-                rot = vector3(props["rotation_degrees"]) if "rotation_degrees" in props else (0.0, 0.0, 0.0)
-                scale = vector3(props["scale"]) if "scale" in props else (1.0, 1.0, 1.0)
-                self.transforms[node_path] = compose(IDENTITY, pos, rot, scale)
+                if local_t3d is not None:
+                    self.transforms[node_path] = local_t3d
+                else:
+                    pos = vector3(props["position"]) if "position" in props else (0.0, 0.0, 0.0)
+                    rot = vector3(props["rotation_degrees"]) if "rotation_degrees" in props else (0.0, 0.0, 0.0)
+                    scale = vector3(props["scale"]) if "scale" in props else (1.0, 1.0, 1.0)
+                    self.transforms[node_path] = compose(IDENTITY, pos, rot, scale)
                 continue
             parent_path = parent if parent != "." else ""
             if parent_path and parent_path not in self.transforms:
@@ -290,10 +321,13 @@ class LocationModel:
                 self.transforms[node_path] = IDENTITY
                 continue
             base = self.transforms.get(parent_path, IDENTITY)
-            pos = vector3(props["position"]) if "position" in props else (0.0, 0.0, 0.0)
-            rot = vector3(props["rotation_degrees"]) if "rotation_degrees" in props else (0.0, 0.0, 0.0)
-            scale = vector3(props["scale"]) if "scale" in props else (1.0, 1.0, 1.0)
-            self.transforms[node_path] = compose(base, pos, rot, scale)
+            if local_t3d is not None:
+                self.transforms[node_path] = compose_transform(base, local_t3d)
+            else:
+                pos = vector3(props["position"]) if "position" in props else (0.0, 0.0, 0.0)
+                rot = vector3(props["rotation_degrees"]) if "rotation_degrees" in props else (0.0, 0.0, 0.0)
+                scale = vector3(props["scale"]) if "scale" in props else (1.0, 1.0, 1.0)
+                self.transforms[node_path] = compose(base, pos, rot, scale)
             if attrs.get("type") == "StaticBody3D" or "collision_layer" in props:
                 self.body_layers[node_path] = int(props.get("collision_layer", "1"))
 
@@ -529,9 +563,36 @@ def main() -> int:
         "overlay overlap is expected and never happens at runtime.\n"
     )
 
+    # [4] Multi-floor campus architectural blueprint audit
+    blueprint_errors: list[str] = []
+    print("== [4/4] campus spatial blueprint zero-overlap audit ==")
+    try:
+        tools_dir = os.path.join(REPO_ROOT, "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        from architecture.campus_blueprint import build_campus_blueprint, validate_blueprint
+
+        bp = build_campus_blueprint()
+        bp_result = validate_blueprint(bp)
+        blueprint_errors = [f.message for f in bp_result.errors]
+        total_rooms = sum(len(floor.rooms) for floor in bp.floors)
+        print(
+            f"blueprint floors: {len(bp.floors)}, rooms/bays: {total_rooms}, "
+            f"errors: {len(blueprint_errors)}"
+        )
+        for err in blueprint_errors:
+            print(f"  [BLUEPRINT] {err}")
+    except Exception as exc:  # pragma: no cover - defensive fallback
+        blueprint_errors = [f"failed to load campus blueprint: {exc}"]
+        print(f"  [BLUEPRINT] {blueprint_errors[0]}")
+    print()
+
     # Result
     if buried:
         print(f"RESULT: FAIL ({buried} spawn/exit point(s) buried in a collidable solid)")
+        return 1
+    if blueprint_errors and args.strict:
+        print(f"RESULT: FAIL ({len(blueprint_errors)} campus blueprint violation(s) with --strict)")
         return 1
     if suspect_pairs and args.strict:
         print(f"RESULT: FAIL ({suspect_pairs} suspect penetration(s) with --strict)")

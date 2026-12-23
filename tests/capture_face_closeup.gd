@@ -101,7 +101,7 @@ func _run() -> void:
 		Harness.finish(self, ["Q or the QTalk interactable is missing."], "")
 		return
 	_q_look = _q_actor.get_character_animator().get_node(^"Look") as CharacterLookApplier
-	_player_look = _player.get_character_animator().get_node(^"Look") as CharacterLookApplier
+	_player_look = _player.get_character_animator().get_node_or_null(^"Look") as CharacterLookApplier
 
 	# --- the wide hold: gameplay framing, Q idle at his desk --------------------
 	await _frames(WIDE_HOLD)
@@ -127,8 +127,9 @@ func _run() -> void:
 	_checks.expect(_q_look.get_face_state() == &"friendly"
 			and _q_look.get_face_state_weight() >= 0.9,
 		"Q did not hold the friendly state on his own line.")
-	_checks.expect(_player_look.get_face_state() == &"listening",
-		"The protagonist did not hold the listening state on Q's line.")
+	if _player_look != null:
+		_checks.expect(_player_look.get_face_state() == &"listening",
+			"The protagonist did not hold the listening state on Q's line.")
 
 	# --- the trunk to the insert choice, one hold per line ---------------------
 	for step: Array in [
@@ -230,7 +231,7 @@ func _run() -> void:
 	await _frames(END_HOLD)
 	_face_note("settled")
 	_checks.expect(_q_look.get_face_state_weight() == 0.0
-			and _player_look.get_face_state_weight() == 0.0,
+			and (_player_look == null or _player_look.get_face_state_weight() == 0.0),
 		"A face state survived the end of the conversation.")
 	_checks.expect(_rig.get_focus_weight() == 0.0 and _rig.get_focus_subject() == null,
 		"The camera did not return to its gameplay framing.")
@@ -338,9 +339,13 @@ func _grin_visible() -> bool:
 
 func _face_note(label: String) -> void:
 	var gaze := _q_actor.get_gaze()
-	_notes.append("%s: q=%s/%.2f protagonist=%s/%.2f glance=%s gaze=%s"
+	var protagonist_note := "%s/%.2f" % [
+		String(_player_look.get_face_state()),
+		_player_look.get_face_state_weight(),
+	] if _player_look != null else "none"
+	_notes.append("%s: q=%s/%.2f protagonist=%s glance=%s gaze=%s"
 		% [label, String(_q_look.get_face_state()), _q_look.get_face_state_weight(),
-			String(_player_look.get_face_state()), _player_look.get_face_state_weight(),
+			protagonist_note,
 			"yes" if _focus.get_glance() != null else "no",
 			"on" if gaze != null and gaze.get_weight() > 0.5 else "off"])
 

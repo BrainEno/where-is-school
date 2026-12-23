@@ -1421,13 +1421,14 @@ def build_playground(for_courtyard_view: bool = False):
     s.box("CourtFarHalf", (0, 0.008, -9.5), (21.8, 0.012, 11.0), "dusk", None, False)
 
     # the school behind the yard: a back wall, barred windows, a fire door
-    # The collider stops at the east block's west face (x = 20): it used to run to
-    # x = 23, three metres inside the estate block. The drawn wall keeps its length -
-    # that end is hidden inside the block - so only the solid changes.
-    s.box("SchoolBackWall", (0, 6.0, -21), (46, 12, 2.0), "wall", ["camera_occluder"],
-          shape_size=(43, 12, 2.0), shape_pos=(-1.5, 0, 0))
-    s.box("SchoolPlinth", (0, 0.6, -19.9), (46, 1.2, 0.4), "concrete")
-    for i, x in enumerate((-16.0, -9.0, 9.0, 16.0)):
+    # Terminates cleanly at the east gable (x = 10.0, width 33.0 over x = [-23, 10]) so the
+    # open passage behind the shipping container to the container yard (x = 13.0) and north
+    # grove (x = 18.6) no longer runs straight into solid brick.
+    s.box("SchoolBackWall", (0, 6.0, -21), (33, 12, 2.0), "wall", ["camera_occluder"],
+          shape_size=(33, 12, 2.0), shape_pos=(-6.5, 0, 0))
+    s.box("SchoolPlinth", (0, 0.6, -19.9), (33, 1.2, 0.4), "concrete",
+          shape_size=(33, 1.2, 0.4), shape_pos=(-6.5, 0, 0))
+    for i, x in enumerate((-16.0, -9.0, 7.5)):
         for j, y in enumerate((3.2, 6.2)):
             s.box(f"BackWindow_{i}_{j}", (x, y, -19.85), (2.2, 1.4, 0.14), "glass", None, False)
             s.box(f"BackBars_{i}_{j}", (x, y, -19.75), (2.2, 0.05, 0.04), "metal", None, False)

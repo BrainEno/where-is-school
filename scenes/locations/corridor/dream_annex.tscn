@@ -1259,7 +1259,7 @@ size = Vector3(1.2, 1.8, 0.012)
 size = Vector3(0.16, 0.006, 38)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art52"]
-size = Vector3(32.46, 0.006, 0.16)
+size = Vector3(39.18, 0.006, 0.16)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art53"]
 size = Vector3(0.22, 0.005, 0.09)
@@ -1890,13 +1890,13 @@ size = Vector3(0.07, 2, 0.07)
 size = Vector3(0.9, 0.42, 0.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_art118"]
-size = Vector3(4.05, 0.1, 3.77)
+size = Vector3(6.85, 0.1, 3.77)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art119"]
-size = Vector3(4.05, 0.27, 3.77)
+size = Vector3(6.85, 0.27, 3.77)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_art120"]
-size = Vector2(4, 3.77)
+size = Vector2(6.8, 3.77)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_art121"]
 size = Vector3(19.45, 0.1, 3.77)
@@ -3216,7 +3216,7 @@ rotation_degrees = Vector3(0, 31, 78)
 cast_shadow = 0
 
 [node name="NorthBay0" type="Node3D" parent="ExamFloor"]
-position = Vector3(-3.5, 3.6, -45)
+position = Vector3(-5, 3.6, -45)
 rotation_degrees = Vector3(0, 0, 0)
 
 [node name="Notice0" type="Node3D" parent="ExamFloor/NorthBay0"]
@@ -3344,7 +3344,7 @@ rotation_degrees = Vector3(0, 31, 78)
 cast_shadow = 0
 
 [node name="NorthBay1" type="Node3D" parent="ExamFloor"]
-position = Vector3(11.2, 3.6, -45)
+position = Vector3(14.6, 3.6, -45)
 rotation_degrees = Vector3(0, 0, 0)
 
 [node name="Notice0" type="Node3D" parent="ExamFloor/NorthBay1"]
@@ -4337,7 +4337,7 @@ material_override = SubResource("Mat_vermilion")
 cast_shadow = 0
 
 [node name="FloorRuleTurn" type="MeshInstance3D" parent="ExamFloor"]
-position = Vector3(2.25, 3.608, -44.62)
+position = Vector3(5.61, 3.608, -44.62)
 mesh = SubResource("BoxMesh_art52")
 material_override = SubResource("Mat_vermilion")
 cast_shadow = 0
@@ -5370,7 +5370,7 @@ material_override = SubResource("Mat_graphite")
 cast_shadow = 0
 
 [node name="NowServing" type="Node3D" parent="ExamFloor"]
-position = Vector3(16.88, 3.6, -40.9)
+position = Vector3(23.6, 3.6, -40.9)
 
 [node name="Pole" type="MeshInstance3D" parent="ExamFloor/NowServing"]
 position = Vector3(0, 1, 0)
@@ -5401,10 +5401,10 @@ outline_size = 0
 modulate = Color(0.961, 0.941, 0.886, 1)
 
 [node name="StableYard" type="Node3D" parent="."]
-position = Vector3(-4, 0, 0)
+position = Vector3(-6.8, 0, 0)
 
 [node name="StableLaneConnector" type="StaticBody3D" parent="."]
-position = Vector3(-22.775, -3.4, 16.565)
+position = Vector3(-24.175, -3.4, 16.565)
 rotation_degrees = Vector3(0, 0, 0)
 collision_layer = 1
 collision_mask = 0
@@ -5420,7 +5420,7 @@ material_override = SubResource("Mat_upper_concrete")
 cast_shadow = 0
 
 [node name="StableLaneConnectorEarth" type="MeshInstance3D" parent="."]
-position = Vector3(-22.75, -3.396, 16.565)
+position = Vector3(-24.15, -3.396, 16.565)
 mesh = SubResource("PlaneMesh_art120")
 material_override = SubResource("Mat_stable_earth_80db0e56e48c45ba")
 cast_shadow = 0

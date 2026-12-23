@@ -48,8 +48,8 @@ const TEXTURE_MAX_SIDE := 2048
 ## [position, collision box size].
 const SOLIDS := {
 	"YardGround": [Vector3(0, -0.1, 0), Vector3(46, 0.2, 40)],
-	"SchoolBackWall": [Vector3(0, 6.0, -21), Vector3(43, 12, 2.0)],
-	"SchoolPlinth": [Vector3(0, 0.6, -19.9), Vector3(46, 1.2, 0.4)],
+	"SchoolBackWall": [Vector3(0, 6.0, -21), Vector3(33, 12, 2.0)],
+	"SchoolPlinth": [Vector3(0, 0.6, -19.9), Vector3(33, 1.2, 0.4)],
 	"FencePostGapWest": [Vector3(-8.4, 1.1, -18.6), Vector3(0.16, 2.2, 0.2)],
 	"FencePostGapEast": [Vector3(-19.4, 1.1, -18.6), Vector3(0.16, 2.2, 0.2)],
 	"SouthFenceWest": [Vector3(-12.5, 1.1, 19.6), Vector3(21, 2.2, 0.16)],
@@ -139,9 +139,10 @@ const SPAWNS := {
 	"FromContainerYard": Vector3(13.0, 0.0, -17.6),
 	"FromGrove": Vector3(18.6, 0.0, -17.9),
 }
-## Godot 4.7.2 bake with the smaller shed, no return-board posts, and (round 21) the
-## razor-wire edges, the alley threshold and the skipping girl's box.
-const NAV_POLYGONS := 132
+## Godot 4.7.2 bake with the smaller shed, no return-board posts, the razor-wire edges,
+## the alley threshold, the skipping girl's box, and SchoolBackWall/SchoolPlinth ending
+## cleanly at the x = 10.0 east gable.
+const NAV_POLYGONS := 130
 
 ## [focus material, backdrop material, why]; separation in value or colourfulness.
 const HIERARCHY_PAIRS := [
@@ -421,9 +422,10 @@ func _check_container_shell(body: StaticBody3D) -> void:
 func _shape_origin(path: String) -> Vector3:
 	if path == "YardBench":
 		return Vector3(0.0, 0.52, 0.0)
-	if path == "SchoolBackWall":
-		# The collider stops at the east block's face; the drawn wall keeps its length.
-		return Vector3(-1.5, 0.0, 0.0)
+	if path == "SchoolBackWall" or path == "SchoolPlinth":
+		# The school back wall and plinth terminate cleanly at the east gable (x = 10.0)
+		# so the passage to the container yard and north grove is open.
+		return Vector3(-6.5, 0.0, 0.0)
 	return Vector3.ZERO
 
 

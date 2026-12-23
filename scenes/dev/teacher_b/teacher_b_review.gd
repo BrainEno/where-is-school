@@ -132,8 +132,9 @@ func _place_shot(next_shot: String, show_lead: bool = false) -> void:
 	lead.visible = is_lead
 	lead.get_animation_player().pause()
 	lead.get_skeleton().reset_bone_poses()
-	var lead_look := lead.get_node("Look") as CharacterLookApplier
-	lead_look.blinking = false
+	var lead_look := lead.get_node_or_null("Look") as CharacterLookApplier
+	if lead_look != null:
+		lead_look.blinking = false
 	teacher.position = MARK
 	lead.position = MARK
 	# Native front axes differ; neither mesh is resized for its comparison.

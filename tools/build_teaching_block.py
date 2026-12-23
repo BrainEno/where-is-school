@@ -36,7 +36,7 @@ RISE = 3.6
 MAIN_X = (-2.2, 2.2)
 MAIN_Z = (-30, 6.95)
 TURN_Z = (-30, -25.5)
-EAST_END = 29.0
+EAST_END = 34.0
 YARD_X = 15.6
 YARD_WIDTH = 3.2
 YARD_APPROACH_Z = TURN_Z[1]
@@ -48,8 +48,8 @@ YARD_OFFSET = (YARD_X + 3.0, YARD_Y, YARD_PORTAL_Z + 19.90)
 UPPER_X = (-14.25, -9.75)
 UPPER_Z = (-45.0, -6.5)
 UPPER_TURN = (-45.0, -40.5)
-UPPER_END = 20.65
-OFFICE_X = 18.48
+UPPER_END = 34.0
+OFFICE_X = 25.20
 RESTROOM_Z = 12.56
 ROOM_PORTAL_WIDTH = 1.84
 # A second stair hall, beyond the biology rear door (+Z). Both branches leave
@@ -146,10 +146,10 @@ BAKE_FLOOR_DATUM = -3.9166
 # the shifted floors/landings are architecture; routes do not secretly teleport.
 LOWER_WEST = [(-1.55, 10, "101", 5.6, 0), (-15.25, 9.5, "102", 5.2, -0.22),
               (-24.8, 9.0, "104", 6.4, 0.18)]
-LOWER_NORTH = [(11.45, 10, "104", 5.8, -0.31), (23.05, 9.52, "105", 6.3, 0)]
+LOWER_NORTH = [(7.10, 9.0, "104", 5.8, -0.31), (27.95, 9.5, "105", 6.3, 0)]
 UPPER_WEST = [(-12.2, 9, "201", 6.6, 0), (-23.5, 9.5, "202", 5.1, 0.22),
               (-35.1, 10, "202", 6.1, -0.30)]
-UPPER_NORTH = [(-3.5, 9.5, "204", 5.6, 0.22), (11.2, 10.5, "205", 7.2, -0.45)]
+UPPER_NORTH = [(-5.00, 8.5, "204", 5.6, 0.22), (14.60, 10.0, "205", 7.2, -0.45)]
 
 DOOR_WIDTH = 1.205
 DOOR_HEIGHT = 2.207
@@ -816,7 +816,7 @@ def north_door():
 def directory_wall(b, parent):
     pivot, height = -16.205, 3.05
     wall = b.shell("DirectoryWall", parent, (pivot, GROUND_Y, GROUND_Z[0]), groups=("camera_occluder",))
-    for i, (lo, hi) in enumerate(complement(-23.31, GROUND_X[1], [threshold_gap(ARCHIVE), (-11.69, -9.85)])):
+    for i, (lo, hi) in enumerate(complement(-23.31, GROUND_X[1], [(-11.69, -9.85)])):
         x, width = (lo+hi)/2-pivot, hi-lo
         b.shape(f"Solid{i}", wall, (x,height/2,0), (width,height,.22))
         b.box(f"Dado{i}", wall, (x,.47,0), (width,.94,.22), "clay_red")
@@ -1005,18 +1005,20 @@ def rear_stair_and_ground_wing(b):
                 "night_blue", "arch_chalk")
     stairwell_door(b, g, (11.55, 13.65))
     directory_wall(b, g)
-    # The old plan-room aperture now leads into a short 01 east wing. It ends
-    # before the rear stair; the plan-room portal and its return share the new
-    # wall. The intervening classroom is only a locked visual leaf.
-    east_x, east_z = (-11.85, -5.20), (6.55, ground_z[0] + .02)
+    # The 01 east wing runs east to X=-2.50: Archive opens off its north wall
+    # (full 8.8x6.9 volume with zero overlap) and PlanRoom opens off its east
+    # end wall (full 8.8x6.9 volume). The intervening classroom 103 is a locked leaf.
+    east_x, east_z = (-11.85, -2.50), (6.55, ground_z[0] + .02)
     slab(b, g, "EastWingFloor", east_x, east_z, GROUND_Y, "gallery_tile")
-    for i, (lo, hi) in enumerate(complement(*east_x, [threshold_gap(PLAN_ROOM)])):
+    for i, (lo, hi) in enumerate(complement(*east_x, [threshold_gap(ARCHIVE)])):
         solid_wall(b, g, f"EastWingNorth{i}", ((lo+hi)/2, GROUND_Y, east_z[0]), hi-lo,
                    base="entry_glaze", field="municipal_rose")
-    for name, x in (("EastWingWest", east_x[0]), ("EastWingEnd", east_x[1])):
-        solid_wall(b, g, name, (x, GROUND_Y, (east_z[0]+east_z[1])/2), east_z[1]-east_z[0],
-                   yaw=90, base="entry_glaze", field="municipal_rose")
-    b.node("ClosedClassroom", g, position=vec3((-9.55, GROUND_Y, east_z[0]+.13)))
+    solid_wall(b, g, "EastWingWest", (east_x[0], GROUND_Y, (east_z[0]+east_z[1])/2), east_z[1]-east_z[0],
+               yaw=90, base="entry_glaze", field="municipal_rose")
+    for i, (lo, hi) in enumerate(complement(east_z[0], east_z[1], [threshold_gap(PLAN_ROOM, True)])):
+        solid_wall(b, g, f"EastWingEnd{i}", (east_x[1], GROUND_Y, (lo+hi)/2), hi-lo,
+                   yaw=-90, base="entry_glaze", field="municipal_rose")
+    b.node("ClosedClassroom", g, position=vec3((-6.20, GROUND_Y, east_z[0]+.13)))
     closed = child_path(g, "ClosedClassroom")
     b.box("Leaf", closed, (0, 1.03, 0), (1.16, 2.06, .035), "iron_green")
     # Round 23: an outer iron grille (铁栅门) over the classroom door, padlocked.
@@ -1040,7 +1042,7 @@ def rear_stair_and_ground_wing(b):
     lane_door(b, g, ground_z[1])
     # Round 32: the bike chained by the doors, and an extinguisher beside the north iron door.
     porch_bike(b, g)
-    extinguisher(b, g, "EntryExtinguisher", (-8.95, GROUND_Y + 1.25, 6.68), 0, "night_blue")
+    extinguisher(b, g, "EntryExtinguisher", (-7.40, GROUND_Y + 1.25, 6.68), 0, "night_blue")
     # Paint shares the plaster's XY centre so its baked pores line up with the coat.
     # Exterior face on the stable-lane side: paint sits 4 mm above the 0.11 m plaster face.
     # Parent it to the wall so the usual occluder fade treats both as one surface.
@@ -1113,10 +1115,43 @@ def rear_stair_and_ground_wing(b):
 # between the end wall and the yard's east edge: one blocking, camera-fading body with a
 # plinth, the facade's rose plaster and chalk cornice, a flat roof behind a coping, high
 # frosted windows lit from inside, an extract grille and a downpipe.
-WASH_X = (-30.85, GROUND_X[0] - 0.12)
-WASH_Z = (5.52, GROUND_Z[1] + 0.11)
+WASH_X = (-33.40, GROUND_X[0] - 0.12)
+WASH_Z = (8.25, GROUND_Z[1] + 0.11)
 WASH_HEIGHT = 3.3
 ROOF_PROUD = .025
+
+
+def vacant_office_exterior(b, parent):
+    """Cantilevered masonry annex enclosing 02's vacant_office outside EastGlazing.
+
+    Previously vacant_office opened directly through the east glazing into empty air
+    above the courtyard. This shell gives the boarded bay a real brick-and-plaster
+    volume carried on four concrete piers down to GROUND_Y (-3.4 m), stopping clear
+    of the adjacent open courtyard window (Bay0_2 at z = -15.36).
+    """
+    x0, x1 = 2.22, 9.22
+    z0, z1 = -23.60, -17.20
+    w, d, h = x1 - x0, z1 - z0, 3.25
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    p = b.shell("VacantOfficeExterior", parent, (cx, 0.0, cz), groups=("camera_occluder",))
+    b.shape("Solid", p, (0, h / 2, 0), (w, h, d))
+    b.box("FloorSlab", p, (0, -0.14, 0), (w + 0.12, 0.28, d + 0.12), "upper_concrete", shadow=True)
+    b.box("Plinth", p, (0, 0.48, 0), (w + 0.04, 0.96, d + 0.04), "office_sage", shadow=True)
+    b.box("Plaster", p, (0, (0.96 + h - 0.22) / 2, 0), (w, h - 1.18, d), "walk_plaster", shadow=True)
+    b.box("Cornice", p, (0, h - 0.11, 0), (w + 0.08, 0.22, d + 0.08), "arch_chalk", shadow=True)
+    b.box("Roof", p, (0, h + ROOF_PROUD - 0.02, 0), (w - 0.3, 0.04, d - 0.3), "roof")
+    for i, (px, pz) in enumerate(((-w / 2 + 0.55, -d / 2 + 0.55), (w / 2 - 0.55, -d / 2 + 0.55),
+                                  (-w / 2 + 0.55, d / 2 - 0.55), (w / 2 - 0.55, d / 2 - 0.55))):
+        pier_h = -GROUND_Y - 0.28
+        b.box(f"SupportPier{i}", p, (px, -0.28 - pier_h / 2, pz), (0.48, pier_h, 0.48), "yard/plinth", shadow=True)
+    # High clerestory windows on the east face so the cantilevered bay reads as an office.
+    east = w / 2
+    for i, wz in enumerate((-2.6, 0.0, 2.6)):
+        b.node(f"Clerestory{i}", p, position=vec3((east, 2.28, wz)), rotation_degrees=vec3((0, 90, 0)))
+        q = child_path(p, f"Clerestory{i}")
+        b.box("Frame", q, (0, 0, 0.02), (1.42, 0.66, 0.04), "gallery_frame")
+        b.box("Pane", q, (0, 0, 0.045), (1.30, 0.54, 0.02), "peek_glass")
+        b.box("Sill", q, (0, -0.36, 0.06), (1.52, 0.05, 0.12), "arch_chalk")
 
 
 def restroom_exterior(b, parent):
@@ -1204,8 +1239,11 @@ def gallery_details(b, lower, upper):
           (1.42, 0.01, 0.07), "apricot")
     # The same ledger rule turns the end corner and becomes broken enamel by the
     # washroom. Staff and washroom keep separate handles and separate thresholds.
-    for i, (x, z, w, d) in enumerate(((19.68,-44.17,.72,.07),(20.14,-44.06,.07,.29),
-                                      (20.14,-43.79,.07,.14),(20.14,-43.54,.07,.19))):
+    rule_end = UPPER_END - 0.51
+    for i, (x, z, w, d) in enumerate(((OFFICE_X + 1.20, -44.17, .72, .07),
+                                      (rule_end, -44.06, .07, .29),
+                                      (rule_end, -43.79, .07, .14),
+                                      (rule_end, -43.54, .07, .19))):
         b.box(f"OfficeReturnRule{i}", upper, (x, RISE+.010, z), (w, .01, d),
               "apricot" if not i else "night_lilac")
     b.node("HourRegister", upper, position=vec3((UPPER_END, RISE, -44.56)),
@@ -1770,7 +1808,7 @@ def ground_floor_style(b, g):
                        (-15.4, 12.0, 0.36), (-12.3, 12.9, 0.5), (-11.8, 12.3, 0.33)), GROUND_Y)
     mop_and_bucket(b, g, "DutyMop", (-22.75, GROUND_Y, 10.95), 0)
     iron_door(b, g, "IronDoorWest", (-11.74, GROUND_Y, 8.4), 90, "corridor_iron_door_west", "↓")
-    iron_door(b, g, "IronDoorNorth", (-8.15, GROUND_Y, 6.66), 0, "corridor_iron_door_north", "01")
+    iron_door(b, g, "IronDoorNorth", (-4.20, GROUND_Y, 6.66), 0, "corridor_iron_door_north", "01")
 
 
 def teaching_block():
@@ -1784,7 +1822,7 @@ def teaching_block():
           emission="Color(0.82, 0.9, 0.86, 1)", emission_energy_multiplier="0.6")
     ruled = b.bind("ruled_floor_tile", f"{STAGE}/textures/corridor_floor_far.png", "Texture2D")
     spans = {"lower": MAIN_Z[1]-MAIN_Z[0], "lower_turn": EAST_END-MAIN_X[1],
-             "upper": UPPER_Z[1]-UPPER_Z[0], "upper_turn": 18.25-UPPER_X[1]}
+             "upper": UPPER_Z[1]-UPPER_Z[0], "upper_turn": UPPER_END-UPPER_X[1]}
     for label, length in spans.items():
         b.mat(label, albedo_color="Color(0.69, 0.66, 0.66, 1)" if label.startswith("lower") else
               "Color(0.65, 0.68, 0.74, 1)", albedo_texture=ruled, texture_filter=3,
@@ -1815,6 +1853,7 @@ def teaching_block():
     # is whole. `threshold_gap(VACANT, True)` still boards the vacant-office bay.
     glass_run(b, l, "EastGlazing", True, 2.1, 0, -25.5, 6.95,
               insert=threshold_gap(VACANT, True))
+    vacant_office_exterior(b, l)
     glass_run(b, l, "SouthGlazing", False, TURN_Z[1], 0, MAIN_X[1], EAST_END-.11, (yard_gap,))
     # Round 41: the north stair channel and the 01 vestibule behind the north door.
     # The walkway's north end opens at the slab's own edge (z -30) into a flight that
@@ -1945,16 +1984,16 @@ def foundations(b):
           (28.3, 0.18, ENTRANCE_APRON_END-5.8), f"yard/{ground}")
     for name, x, z, w, d, top in (
         ("LowerWest", -5.35, -11.55, 6.2, 36.5, -0.34),
-        ("LowerNorth", 13.4, -33.0, 30.6, 6.0, -0.34),
+        ("LowerNorth", (EAST_END-2.2)/2, -33.0, EAST_END+2.2, 6.0, -0.34),
         ("UpperWest", -17.2, -25.7, 5.9, 38.5, RISE-0.60),
         ("UpperNorth", (UPPER_END-14.25)/2, -48.2, UPPER_END+14.25, 6.4, RISE-0.65),
     ):
         b.box(name, p, (x, (top+YARD_Y)/2, z), (w, top-YARD_Y, d), "yard/plinth")
     for tag, top, positions in (
         ("Lower", -0.24, [(2.0, z) for z in (-22, -13, -4, 5)] +
-         [(x, -25.75) for x in (5, 11, 21, 28.2)]),
+         [(x, -25.75) for x in (5, 11, 21, 28.2, EAST_END-0.8)]),
         ("Upper", RISE-0.24, [(-9.96, z) for z in (-37.4, -28, -16)] +
-         [(x, -40.66) for x in (-7.4, 9.6, 17.6, UPPER_END-0.55)]),
+         [(x, -40.66) for x in (-7.4, 9.6, 17.6, 26.0, UPPER_END-0.55)]),
     ):
         for i, (x, z) in enumerate(positions):
             b.box(f"{tag}Column{i}", p, (x, (top+YARD_Y)/2, z), (0.47, top-YARD_Y, 0.47), "yard/plinth")

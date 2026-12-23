@@ -399,16 +399,17 @@ def village(b, y):
 
 def stable_yard(b):
     y = "StableYard"
-    # Move the complete yard west, away from the separate restroom volume.
-    # The connecting strip remains at the entrance so the route stays walkable.
-    b.node(y, ".", position=vec3((-4, 0, 0)))
-    slab(b, ".", "StableLaneConnector", (-24.8, -20.75), LANE_Z, G)
+    # Move the complete yard west (-6.8 m), clearing the full-depth restroom volume
+    # and the north-side laboratory with zero overlap. The connecting strip spans
+    # from the side door entrance to the shifted lane mouth so the route stays walkable.
+    b.node(y, ".", position=vec3((-6.8, 0, 0)))
+    slab(b, ".", "StableLaneConnector", (-27.6, -20.75), LANE_Z, G)
     # The connector is a flat walking surface, but shares the yard's soil; the dirt is laid
     # in world space (round 22), so it meets the relief with no offset.
-    connector_x, connector_z = -22.75, sum(LANE_Z) / 2
+    connector_x, connector_z = (-27.55 + -20.75) / 2, sum(LANE_Z) / 2
     connector_soil = dream_stable.earth_material(b)
-    # Meet the relief at x = -24.75 rather than overlapping its last five centimetres.
-    b.flat("StableLaneConnectorEarth", ".", plane(b, 4.0, LANE_Z[1]-LANE_Z[0]), connector_soil,
+    # Meet the relief at x = -27.55 rather than overlapping its last five centimetres.
+    b.flat("StableLaneConnectorEarth", ".", plane(b, 6.8, LANE_Z[1]-LANE_Z[0]), connector_soil,
            (connector_x, G + .004, connector_z))
     yard_ground(b, y)
     low_wall(b, y, "WallSouth", (LANE_X[0], LANE_X[1]), LANE_Z[1] + .15, True)
