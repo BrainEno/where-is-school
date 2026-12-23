@@ -1125,11 +1125,12 @@ def vacant_office_exterior(b, parent):
     """Cantilevered masonry annex enclosing 02's vacant_office outside EastGlazing.
 
     Previously vacant_office opened directly through the east glazing into empty air
-    above the courtyard. This shell gives the 8.8x6.9 m room a real brick-and-plaster
-    volume carried on four concrete piers down to GROUND_Y (-3.4 m).
+    above the courtyard. This shell gives the boarded bay a real brick-and-plaster
+    volume carried on four concrete piers down to GROUND_Y (-3.4 m), stopping clear
+    of the adjacent open courtyard window (Bay0_2 at z = -15.36).
     """
-    x0, x1 = 2.12, 9.22
-    z0, z1 = -23.19, -14.17
+    x0, x1 = 2.22, 9.22
+    z0, z1 = -23.60, -17.20
     w, d, h = x1 - x0, z1 - z0, 3.25
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     p = b.shell("VacantOfficeExterior", parent, (cx, 0.0, cz), groups=("camera_occluder",))

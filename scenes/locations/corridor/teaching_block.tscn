@@ -1058,22 +1058,22 @@ size = Vector3(0.3725, 0.19, 0.24)
 size = Vector3(0.3605, 0.32, 0.016)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_art191"]
-size = Vector3(7.1, 3.25, 9.02)
+size = Vector3(7, 3.25, 6.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art192"]
-size = Vector3(7.22, 0.28, 9.14)
+size = Vector3(7.12, 0.28, 6.52)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art193"]
-size = Vector3(7.14, 0.96, 9.06)
+size = Vector3(7.04, 0.96, 6.44)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art194"]
-size = Vector3(7.1, 2.07, 9.02)
+size = Vector3(7, 2.07, 6.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art195"]
-size = Vector3(7.18, 0.22, 9.1)
+size = Vector3(7.08, 0.22, 6.48)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art196"]
-size = Vector3(6.8, 0.04, 8.72)
+size = Vector3(6.7, 0.04, 6.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art197"]
 size = Vector3(0.48, 3.12, 0.48)
@@ -8865,7 +8865,7 @@ material_override = SubResource("Mat_office_sage")
 cast_shadow = 0
 
 [node name="VacantOfficeExterior" type="StaticBody3D" parent="LowerFloor" groups=["camera_occluder"]]
-position = Vector3(5.67, 0, -18.68)
+position = Vector3(5.72, 0, -20.4)
 rotation_degrees = Vector3(0, 0, 0)
 collision_layer = 1
 collision_mask = 0
@@ -8901,27 +8901,27 @@ material_override = SubResource("Mat_roof")
 cast_shadow = 0
 
 [node name="SupportPier0" type="MeshInstance3D" parent="LowerFloor/VacantOfficeExterior"]
-position = Vector3(-3, -1.84, -3.96)
+position = Vector3(-2.95, -1.84, -2.65)
 mesh = SubResource("BoxMesh_art197")
 material_override = ExtResource("yard_plinth")
 
 [node name="SupportPier1" type="MeshInstance3D" parent="LowerFloor/VacantOfficeExterior"]
-position = Vector3(3, -1.84, -3.96)
+position = Vector3(2.95, -1.84, -2.65)
 mesh = SubResource("BoxMesh_art197")
 material_override = ExtResource("yard_plinth")
 
 [node name="SupportPier2" type="MeshInstance3D" parent="LowerFloor/VacantOfficeExterior"]
-position = Vector3(-3, -1.84, 3.96)
+position = Vector3(-2.95, -1.84, 2.65)
 mesh = SubResource("BoxMesh_art197")
 material_override = ExtResource("yard_plinth")
 
 [node name="SupportPier3" type="MeshInstance3D" parent="LowerFloor/VacantOfficeExterior"]
-position = Vector3(3, -1.84, 3.96)
+position = Vector3(2.95, -1.84, 2.65)
 mesh = SubResource("BoxMesh_art197")
 material_override = ExtResource("yard_plinth")
 
 [node name="Clerestory0" type="Node3D" parent="LowerFloor/VacantOfficeExterior"]
-position = Vector3(3.55, 2.28, -2.6)
+position = Vector3(3.5, 2.28, -2.6)
 rotation_degrees = Vector3(0, 90, 0)
 
 [node name="Frame" type="MeshInstance3D" parent="LowerFloor/VacantOfficeExterior/Clerestory0"]
@@ -8943,7 +8943,7 @@ material_override = SubResource("Mat_arch_chalk")
 cast_shadow = 0
 
 [node name="Clerestory1" type="Node3D" parent="LowerFloor/VacantOfficeExterior"]
-position = Vector3(3.55, 2.28, 0)
+position = Vector3(3.5, 2.28, 0)
 rotation_degrees = Vector3(0, 90, 0)
 
 [node name="Frame" type="MeshInstance3D" parent="LowerFloor/VacantOfficeExterior/Clerestory1"]
@@ -8965,7 +8965,7 @@ material_override = SubResource("Mat_arch_chalk")
 cast_shadow = 0
 
 [node name="Clerestory2" type="Node3D" parent="LowerFloor/VacantOfficeExterior"]
-position = Vector3(3.55, 2.28, 2.6)
+position = Vector3(3.5, 2.28, 2.6)
 rotation_degrees = Vector3(0, 90, 0)
 
 [node name="Frame" type="MeshInstance3D" parent="LowerFloor/VacantOfficeExterior/Clerestory2"]
