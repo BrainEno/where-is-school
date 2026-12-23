@@ -278,11 +278,11 @@ func _check_page() -> void:
 
 	_expect(JournalPage.step_filter(JournalPage.ALL, 1) == NarrativeEntry.Source.OBSERVED,
 		"B: the kind after All is not Seen.")
-	_expect(JournalPage.step_filter(JournalPage.ALL, -1) == JournalPage.COMPARE,
-		"B: the tabs do not wrap backwards to Compare.")
+	_expect(JournalPage.step_filter(JournalPage.ALL, -1) == JournalPage.STEREOTYPES,
+		"B: the tabs do not wrap backwards to Stereotypes.")
 	_expect(JournalPage.step_filter(NarrativeEntry.Source.IMAGINED, 1) == JournalPage.COMPARE,
 		"B: Compare is not adjacent to Imagined.")
-	_expect(JournalPage.step_filter(JournalPage.COMPARE, 1) == JournalPage.ALL,
+	_expect(JournalPage.step_filter(JournalPage.STEREOTYPES, 1) == JournalPage.ALL,
 		"B: the tabs do not wrap forwards to All.")
 	for filter: int in JournalPage.filter_order():
 		for locale: String in L10n.locales:
@@ -764,6 +764,7 @@ func _check_comparison_panel(menu: PauseMenu, journal: JournalPanel) -> void:
 	await _key(KEY_N)
 	await _frames(2)
 	await _key(KEY_LEFT)
+	await _key(KEY_LEFT)
 	var compare := journal.get_filter_button(JournalPage.COMPARE)
 	_expect(compare != null and compare.has_focus(), "F: Left from All did not reach Compare.")
 	await _key(KEY_ENTER)
@@ -813,8 +814,10 @@ func _check_comparison_panel(menu: PauseMenu, journal: JournalPanel) -> void:
 		return journal.get_row_ids() == expected and journal.get_unread_count() == 0, 2.0),
 		"F: restoring existing knowledge did not rebuild the same pair as read.")
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	await _pad(JOY_BUTTON_A)
 	_expect(journal.get_filter() == JournalPage.ALL, "F: the controller could not go back to All.")
+	await _pad(JOY_BUTTON_DPAD_LEFT)
 	await _pad(JOY_BUTTON_DPAD_LEFT)
 	await _pad(JOY_BUTTON_A)
 	_expect(journal.get_filter() == JournalPage.COMPARE and journal.get_row_ids() == expected,

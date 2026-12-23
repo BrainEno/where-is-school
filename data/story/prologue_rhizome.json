@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "q_familiarity": {
+    "default": 0,
+    "min": -10,
+    "max": 20,
+    "follow_threshold": 2,
+    "assist_threshold": 3,
+    "archive_accompany_threshold": 2
+  },
+  "bully_statuses": [
+    "none",
+    "hostile",
+    "basketball_duel",
+    "sidekick"
+  ],
+  "name_modes": [
+    "unknown",
+    "custom_fake",
+    "ignored",
+    "found"
+  ],
+  "b_fantasy_outcomes": [
+    "",
+    "skipped",
+    "conventional",
+    "absurd_success",
+    "absurd_fail",
+    "exited_early"
+  ],
+  "popup_exit_modes": [
+    "",
+    "refused_10",
+    "hard_power_off"
+  ],
+  "voice_contract": {
+    "allowed_voices": [
+      "insight",
+      "scrutiny",
+      "echo",
+      "imagination",
+      "inference",
+      "resonance"
+    ],
+    "deprecated_voices": [
+      "road_sense",
+      "whimsy"
+    ]
+  }
+}
