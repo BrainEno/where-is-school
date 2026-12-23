@@ -40,9 +40,9 @@ static func should_trigger(state: Node, location_id: StringName = &"corridor") -
 	if location_id != target_loc:
 		return false
 	var truancy_flag := StringName(String(trigger.get("requires_truancy_flag", "skipped_class")))
-	if not bool(state.call("get_flag", truancy_flag)):
+	if not bool(state.call("get_flag", truancy_flag, false)):
 		return false
-	if bool(state.call("get_flag", StoryFlags.BULLY_ENCOUNTER_DONE)):
+	if bool(state.call("get_flag", StoryFlags.BULLY_ENCOUNTER_DONE, false)):
 		return false
 	return RhizomeState.get_bully_status(state) == "unmet"
 
