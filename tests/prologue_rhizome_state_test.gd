@@ -1,6 +1,6 @@
 extends SceneTree
-## Verifies #532: PrologueRhizomeState facade, BFantasyBranchMachine 5-branch state
-## machine with lightweight imagination check, and ImaginedLesson cue hooks.
+## Verifies #532: PrologueRhizomeState static facade, BFantasyBranchMachine 5-branch
+## state machine with lightweight imagination check, and ImaginedLesson cue hooks.
 
 const Harness = preload("res://tests/test_harness.gd")
 const RhizomeState = preload("res://scripts/narrative/prologue_rhizome_state.gd")
@@ -54,37 +54,44 @@ func _run() -> void:
 	check.expect(not RhizomeState.set_popup_exit_mode(gs, "nope"), "invalid popup_exit_mode should be rejected.")
 
 	Harness.stage = "b_fantasy_branches"
-	var branches := BFantasy.list_branches()
-	check.expect(branches.size() == 5, "BFantasy should expose 5 branches, got %d." % branches.size())
-	var low_chance := BFantasy.compute_imagination_chance(1, 8)
-	var high_chance := BFantasy.compute_imagination_chance(10, 8)
-	check.expect(high_chance > low_chance, "Higher imagination should yield higher probability.")
+	var machine := BFantasy.new()
+	check.expect(machine.get_check_voice() == "imagination", "B fantasy check must use imagination voice.")
+	check.expect(not machine.uses_physical_dice(), "B fantasy check must not use physical dice animation.")
 
-	var seen_outcomes: Array[String] = []
-	for branch_id in BFantasy.BRANCH_ORDER:
-		var res := BFantasy.resolve_branch(branch_id, gs, 8, 0.05)
-		check.expect(bool(res.get("ok", false)), "Branch %s should resolve ok." % branch_id)
-		var outcome := String(res.get("outcome", ""))
-		check.expect(RhizomeState.get_b_fantasy_outcome(gs) == outcome, "GameState should store b_fantasy_outcome for %s." % branch_id)
-		check.expect(not String(res.get("irony_hook_key", "")).is_empty(), "Branch %s should expose irony_hook_key." % branch_id)
-		seen_outcomes.append(outcome)
-	check.expect(seen_outcomes.size() == 5, "All 5 B fantasy outcomes should resolve.")
+	machine.begin_fantasy()
+	check.expect(machine.is_in_fantasy(), "begin_fantasy should enter fantasy state.")
+	var r_skip := machine.skip_fantasy(gs)
+	check.expect(String(r_skip.get("outcome", "")) == RhizomeState.FANTASY_SKIPPED, "skip_fantasy should set skipped.")
+	check.expect(RhizomeState.get_b_fantasy_outcome(gs) == RhizomeState.FANTASY_SKIPPED, "GameState should store skipped.")
 
-	var absurd_fail := BFantasy.resolve_branch("absurd_bizarre", gs, 1, 0.99)
-	check.expect(not bool(absurd_fail.get("passed", true)), "High roll against low imagination should fail check.")
+	machine.begin_fantasy()
+	var r_conv := machine.choose_conventional(gs)
+	check.expect(String(r_conv.get("outcome", "")) == RhizomeState.FANTASY_CONVENTIONAL, "choose_conventional should set conventional.")
+
+	machine.begin_fantasy()
+	var r_abs_ok := machine.choose_absurd(gs, 5, 10)
+	check.expect(String(r_abs_ok.get("outcome", "")) == RhizomeState.FANTASY_ABSURD_SUCCESS, "low roll absurd should succeed.")
+
+	machine.begin_fantasy()
+	var r_abs_fail := machine.choose_absurd(gs, 1, 2)
+	check.expect(String(r_abs_fail.get("outcome", "")) == RhizomeState.FANTASY_ABSURD_FAIL, "high roll absurd should fail.")
+
+	machine.begin_fantasy()
+	var r_early := machine.exit_fantasy_early(gs)
+	check.expect(String(r_early.get("outcome", "")) == RhizomeState.FANTASY_EXITED_EARLY, "exit_fantasy_early should set exited_early.")
 
 	Harness.stage = "imagined_lesson_hook"
 	var lesson: Node = ImaginedLessonScript.new()
-	lesson.call("apply_branch_cue", "absurd_wild", "rhizome.b_fantasy.irony.absurd")
-	check.expect(String(lesson.call("get_branch_cue")) == "absurd_wild", "ImaginedLesson should store branch cue.")
+	lesson.call("apply_branch_cue", "absurd_success", "rhizome.b_fantasy.irony.absurd")
+	check.expect(String(lesson.call("get_branch_cue")) == "absurd_success", "ImaginedLesson should store branch cue.")
 	check.expect(String(lesson.call("get_irony_hook")) == "rhizome.b_fantasy.irony.absurd", "ImaginedLesson should store irony hook.")
 	lesson.free()
 
 	Harness.stage = "snapshot_roundtrip"
-	var snap: Dictionary = gs.call("to_snapshot")
+	var snap: Dictionary = gs.call("get_snapshot")
 	gs.clear()
 	check.expect(RhizomeState.get_bully_status(gs) == "unmet", "clear() should reset rhizome flags.")
-	gs.call("restore_snapshot", snap)
+	gs.call("replace_snapshot", snap)
 	check.expect(RhizomeState.get_bully_status(gs) == "basketball_duel", "snapshot should restore bully_status.")
 	check.expect(RhizomeState.get_custom_name(gs) == "K.", "snapshot should restore custom_name.")
 	check.expect(RhizomeState.get_popup_exit_mode(gs) == "refused_10", "snapshot should restore popup_exit_mode.")

@@ -10,7 +10,6 @@ const CONFIG_PATH := "res://data/story/b_fantasy_branches.json"
 const REQUIRED_VOICE := "imagination"
 
 var _config: Dictionary = {}
-var _rhizome := PrologueRhizomeState.new()
 var _in_fantasy := false
 var _last_result: Dictionary = {}
 
@@ -54,7 +53,7 @@ func skip_fantasy(state: Node) -> Dictionary:
 	_in_fantasy = false
 	if state != null:
 		state.set_flag(StoryFlags.EXPECTATION_SKIPPED, true)
-	_rhizome.set_b_fantasy_outcome(state, PrologueRhizomeState.FANTASY_SKIPPED)
+	PrologueRhizomeState.set_b_fantasy_outcome(state, PrologueRhizomeState.FANTASY_SKIPPED)
 	var branch := _branch_cfg("skipped")
 	_last_result = {
 		"outcome": PrologueRhizomeState.FANTASY_SKIPPED,
@@ -69,7 +68,7 @@ func choose_conventional(state: Node) -> Dictionary:
 	_in_fantasy = true
 	if state != null:
 		state.set_flag(StoryFlags.EXPECTATION_PLAYED, true)
-	_rhizome.set_b_fantasy_outcome(state, PrologueRhizomeState.FANTASY_CONVENTIONAL)
+	PrologueRhizomeState.set_b_fantasy_outcome(state, PrologueRhizomeState.FANTASY_CONVENTIONAL)
 	var branch := _branch_cfg("conventional")
 	var hooks: Array = branch.get("authority_hooks", [])
 	_last_result = {
@@ -118,7 +117,7 @@ func choose_absurd(
 	)
 	if state != null:
 		state.set_flag(StoryFlags.EXPECTATION_PLAYED, true)
-	_rhizome.set_b_fantasy_outcome(state, outcome)
+	PrologueRhizomeState.set_b_fantasy_outcome(state, outcome)
 
 	var branch := _branch_cfg(outcome)
 	var irony_hook: Dictionary = {}
@@ -154,7 +153,7 @@ func exit_fantasy_early(state: Node) -> Dictionary:
 	if state != null:
 		state.set_flag(StoryFlags.EXPECTATION_LEFT_EARLY, true)
 		state.set_flag(StoryFlags.EXPECTATION_PLAYED, true)
-	_rhizome.set_b_fantasy_outcome(state, PrologueRhizomeState.FANTASY_EXITED_EARLY)
+	PrologueRhizomeState.set_b_fantasy_outcome(state, PrologueRhizomeState.FANTASY_EXITED_EARLY)
 	var branch := _branch_cfg("exited_early")
 	_last_result = {
 		"outcome": PrologueRhizomeState.FANTASY_EXITED_EARLY,

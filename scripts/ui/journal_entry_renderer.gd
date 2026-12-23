@@ -183,13 +183,14 @@ static func build_chrome(
 
 	var filters := HFlowContainer.new()
 	filters.name = "Filters"
-	filters.add_theme_constant_override(&"h_separation", 8)
-	filters.add_theme_constant_override(&"v_separation", 6)
+	filters.add_theme_constant_override(&"h_separation", 4 if mobile_enabled else 8)
+	filters.add_theme_constant_override(&"v_separation", 4 if mobile_enabled else 6)
 	column.add_child(filters)
 	var order := JournalPage.filter_order()
 	var filter_buttons := {}
 	for filter: int in order:
-		var button := MenuStyle.entry_button("", MenuStyle.BODY_SIZE, factor)
+		var tab_size := MenuStyle.SMALL_SIZE if mobile_enabled else MenuStyle.BODY_SIZE
+		var button := MenuStyle.entry_button("", tab_size, factor)
 		button.name = "Filter_%s" % filter_slug(filter)
 		MenuStyle.style_form_entry(button)
 		button.autowrap_mode = TextServer.AUTOWRAP_OFF

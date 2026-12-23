@@ -1,246 +1,254 @@
 class_name PrologueRhizomeState
 extends RefCounted
-## Unified, validated facade over GameState for the prologue rhizome contract (#532).
-##
-## All prologue modules (B fantasy, stereotypes, bully encounter, N name quest, CRT update
-## cascade) read and write shared relationship, identity and posture state through this
-## contract rather than coupling directly to each other.
+## Validated static facade over `GameState` for the prologue rhizome flags (#532-#536).
+## Keeps enum domains, familiarity bounds, and defaults anchored to
+## `data/story/prologue_rhizome.json` without duplicating state outside `GameState`.
 
 const CONFIG_PATH := "res://data/story/prologue_rhizome.json"
 
-const BULLY_NONE := "none"
+const BULLY_UNMET := "unmet"
 const BULLY_HOSTILE := "hostile"
 const BULLY_BASKETBALL_DUEL := "basketball_duel"
 const BULLY_SIDEKICK := "sidekick"
-const VALID_BULLY_STATUSES: Array[String] = [
-	BULLY_NONE,
+const BULLY_STATUSES: Array[String] = [
+	BULLY_UNMET,
 	BULLY_HOSTILE,
 	BULLY_BASKETBALL_DUEL,
 	BULLY_SIDEKICK,
 ]
 
+const NAME_UNSET := "unset"
 const NAME_UNKNOWN := "unknown"
 const NAME_CUSTOM_FAKE := "custom_fake"
 const NAME_IGNORED := "ignored"
-const NAME_FOUND := "found"
-const VALID_NAME_MODES: Array[String] = [
+const NAME_MODES: Array[String] = [
+	NAME_UNSET,
 	NAME_UNKNOWN,
 	NAME_CUSTOM_FAKE,
 	NAME_IGNORED,
-	NAME_FOUND,
 ]
 
+const FANTASY_NONE := "none"
 const FANTASY_SKIPPED := "skipped"
 const FANTASY_CONVENTIONAL := "conventional"
 const FANTASY_ABSURD_SUCCESS := "absurd_success"
 const FANTASY_ABSURD_FAIL := "absurd_fail"
 const FANTASY_EXITED_EARLY := "exited_early"
-const VALID_FANTASY_OUTCOMES: Array[String] = [
-	"",
+const FANTASY_REALISTIC_STRICT := "realistic_strict"
+const FANTASY_REALISTIC_RELAXED := "realistic_relaxed"
+const FANTASY_REALISTIC_ECCENTRIC := "realistic_eccentric"
+const FANTASY_ABSURD_WILD := "absurd_wild"
+const FANTASY_ABSURD_BIZARRE := "absurd_bizarre"
+const FANTASY_OUTCOMES: Array[String] = [
+	FANTASY_NONE,
 	FANTASY_SKIPPED,
 	FANTASY_CONVENTIONAL,
 	FANTASY_ABSURD_SUCCESS,
 	FANTASY_ABSURD_FAIL,
 	FANTASY_EXITED_EARLY,
+	FANTASY_REALISTIC_STRICT,
+	FANTASY_REALISTIC_RELAXED,
+	FANTASY_REALISTIC_ECCENTRIC,
+	FANTASY_ABSURD_WILD,
+	FANTASY_ABSURD_BIZARRE,
 ]
 
-const POPUP_NONE := ""
+const POPUP_NONE := "none"
 const POPUP_REFUSED_10 := "refused_10"
 const POPUP_HARD_POWER_OFF := "hard_power_off"
-const VALID_POPUP_EXIT_MODES: Array[String] = [
+const POPUP_EXIT_MODES: Array[String] = [
 	POPUP_NONE,
 	POPUP_REFUSED_10,
 	POPUP_HARD_POWER_OFF,
 ]
 
-var _config: Dictionary = {}
+static var _cache: Dictionary = {}
 
 
-func _init(config_override: Dictionary = {}) -> void:
-	if not config_override.is_empty():
-		_config = config_override.duplicate(true)
-	else:
-		_config = load_config()
-
-
-static func load_config(path: String = CONFIG_PATH) -> Dictionary:
+static func load_config(path: String = CONFIG_PATH, force_reload: bool = false) -> Dictionary:
+	if not force_reload and path == CONFIG_PATH and not _cache.is_empty():
+		return _cache
 	if not FileAccess.file_exists(path):
 		return {}
 	var raw := FileAccess.get_file_as_string(path)
 	var parsed: Variant = JSON.parse_string(raw)
 	if parsed is Dictionary:
-		return parsed as Dictionary
+		if path == CONFIG_PATH:
+			_cache = parsed
+		return parsed
 	return {}
 
 
-func follow_threshold() -> int:
-	var q_cfg: Dictionary = _config.get("q_familiarity", {})
-	return int(q_cfg.get("follow_threshold", 2))
+static func min_familiarity() -> int:
+	var cfg := load_config()
+	return int(cfg.get("q_familiarity_min", 0))
 
 
-func assist_threshold() -> int:
-	var q_cfg: Dictionary = _config.get("q_familiarity", {})
-	return int(q_cfg.get("assist_threshold", 3))
+static func max_familiarity() -> int:
+	var cfg := load_config()
+	return int(cfg.get("q_familiarity_max", 3))
 
 
-func archive_accompany_threshold() -> int:
-	var q_cfg: Dictionary = _config.get("q_familiarity", {})
-	return int(q_cfg.get("archive_accompany_threshold", 2))
+static func follow_threshold() -> int:
+	var cfg := load_config()
+	return int(cfg.get("q_follow_threshold", 1))
 
 
-func min_familiarity() -> int:
-	var q_cfg: Dictionary = _config.get("q_familiarity", {})
-	return int(q_cfg.get("min", -10))
+static func assist_threshold() -> int:
+	var cfg := load_config()
+	return int(cfg.get("q_assist_threshold", 1))
 
 
-func max_familiarity() -> int:
-	var q_cfg: Dictionary = _config.get("q_familiarity", {})
-	return int(q_cfg.get("max", 20))
+static func archive_accompany_threshold() -> int:
+	var cfg := load_config()
+	return int(cfg.get("q_archive_accompany_threshold", 1))
 
 
-func get_q_familiarity(state: Node) -> int:
+static func get_q_familiarity(state: Node) -> int:
 	if state == null:
-		return 0
-	return clampi(int(state.get_flag(StoryFlags.Q_FAMILIARITY, 0)), min_familiarity(), max_familiarity())
+		return min_familiarity()
+	var raw: Variant = state.call("get_flag", StoryFlags.Q_FAMILIARITY, min_familiarity())
+	return clampi(int(raw), min_familiarity(), max_familiarity())
 
 
-func set_q_familiarity(state: Node, value: int) -> int:
+static func set_q_familiarity(state: Node, value: int) -> int:
 	var clamped := clampi(value, min_familiarity(), max_familiarity())
 	if state != null:
-		state.set_flag(StoryFlags.Q_FAMILIARITY, clamped)
+		state.call("set_flag", StoryFlags.Q_FAMILIARITY, clamped)
 	return clamped
 
 
-func adjust_q_familiarity(state: Node, delta: int) -> int:
+static func adjust_q_familiarity(state: Node, delta: int) -> int:
 	return set_q_familiarity(state, get_q_familiarity(state) + delta)
 
 
-func is_q_following(state: Node) -> bool:
+static func is_q_following(state: Node) -> bool:
 	if state == null:
 		return false
-	return bool(state.get_flag(StoryFlags.Q_FOLLOWING, false))
+	return bool(state.call("get_flag", StoryFlags.Q_FOLLOWING, false))
 
 
-func set_q_following(state: Node, following: bool) -> void:
+static func set_q_following(state: Node, following: bool) -> void:
 	if state != null:
-		state.set_flag(StoryFlags.Q_FOLLOWING, following)
+		state.call("set_flag", StoryFlags.Q_FOLLOWING, following)
 
 
-func evaluate_q_follow(state: Node) -> bool:
-	var follows := get_q_familiarity(state) >= follow_threshold()
-	set_q_following(state, follows)
-	return follows
+static func evaluate_q_follow(state: Node) -> bool:
+	var following := get_q_familiarity(state) >= follow_threshold()
+	set_q_following(state, following)
+	return following
 
 
-func should_q_assist(state: Node) -> bool:
-	return is_q_following(state) and get_q_familiarity(state) >= assist_threshold()
+static func q_will_assist(state: Node) -> bool:
+	return get_q_familiarity(state) >= assist_threshold() or is_q_following(state)
 
 
-func should_q_accompany_archive(state: Node) -> bool:
-	return get_q_familiarity(state) >= archive_accompany_threshold()
+static func should_q_assist(state: Node) -> bool:
+	return q_will_assist(state)
 
 
-func get_bully_status(state: Node) -> String:
+static func should_q_accompany_archive(state: Node) -> bool:
+	return get_q_familiarity(state) >= archive_accompany_threshold() or is_q_following(state)
+
+
+static func get_bully_status(state: Node) -> String:
 	if state == null:
-		return BULLY_NONE
-	var value := String(state.get_flag(StoryFlags.BULLY_STATUS, BULLY_NONE))
-	return value if VALID_BULLY_STATUSES.has(value) else BULLY_NONE
+		return BULLY_UNMET
+	var value := String(state.call("get_flag", StoryFlags.BULLY_STATUS, BULLY_UNMET))
+	return value if BULLY_STATUSES.has(value) else BULLY_UNMET
 
 
-func set_bully_status(state: Node, status: String) -> bool:
-	if not VALID_BULLY_STATUSES.has(status):
-		push_error("PrologueRhizomeState: invalid bully_status '%s'." % status)
+static func set_bully_status(state: Node, status: String) -> bool:
+	if not BULLY_STATUSES.has(status):
 		return false
 	if state != null:
-		state.set_flag(StoryFlags.BULLY_STATUS, status)
+		state.call("set_flag", StoryFlags.BULLY_STATUS, status)
 	return true
 
 
-func get_name_mode(state: Node) -> String:
+static func get_name_mode(state: Node) -> String:
 	if state == null:
-		return ""
-	var value := String(state.get_flag(StoryFlags.NAME_MODE, ""))
-	return value if VALID_NAME_MODES.has(value) else ""
+		return NAME_UNSET
+	var value := String(state.call("get_flag", StoryFlags.NAME_MODE, NAME_UNSET))
+	return value if NAME_MODES.has(value) else NAME_UNSET
 
 
-func set_name_mode(state: Node, mode: String) -> bool:
-	if not VALID_NAME_MODES.has(mode):
-		push_error("PrologueRhizomeState: invalid name_mode '%s'." % mode)
+static func set_name_mode(state: Node, mode: String, custom_name: String = "") -> bool:
+	if not NAME_MODES.has(mode):
 		return false
 	if state != null:
-		state.set_flag(StoryFlags.NAME_MODE, mode)
+		state.call("set_flag", StoryFlags.NAME_MODE, mode)
+		if mode == NAME_CUSTOM_FAKE:
+			set_custom_name(state, custom_name)
+		elif custom_name.is_empty():
+			state.call("set_flag", StoryFlags.CUSTOM_NAME, "")
 	return true
 
 
-func get_custom_name(state: Node) -> String:
+static func get_custom_name(state: Node) -> String:
 	if state == null:
 		return ""
-	return String(state.get_flag(StoryFlags.CUSTOM_NAME, "")).strip_edges()
+	return String(state.call("get_flag", StoryFlags.CUSTOM_NAME, ""))
 
 
-func set_custom_name(state: Node, raw_name: String, max_len: int = 24) -> String:
-	var cleaned := raw_name.strip_edges()
+static func set_custom_name(state: Node, raw_name: String, max_len: int = 24) -> String:
+	var cleaned := raw_name.replace("\n", " ").replace("\r", " ").replace("\t", " ").strip_edges()
 	if cleaned.length() > max_len:
-		cleaned = cleaned.substr(0, max_len)
+		cleaned = cleaned.substr(0, max_len).strip_edges()
 	if state != null:
-		state.set_flag(StoryFlags.CUSTOM_NAME, cleaned)
+		state.call("set_flag", StoryFlags.CUSTOM_NAME, cleaned)
 	return cleaned
 
 
-func get_b_fantasy_outcome(state: Node) -> String:
+static func get_b_fantasy_outcome(state: Node) -> String:
 	if state == null:
-		return ""
-	var value := String(state.get_flag(StoryFlags.B_FANTASY_OUTCOME, ""))
-	return value if VALID_FANTASY_OUTCOMES.has(value) else ""
+		return FANTASY_NONE
+	var value := String(state.call("get_flag", StoryFlags.B_FANTASY_OUTCOME, FANTASY_NONE))
+	return value if FANTASY_OUTCOMES.has(value) else FANTASY_NONE
 
 
-func set_b_fantasy_outcome(state: Node, outcome: String) -> bool:
-	if not VALID_FANTASY_OUTCOMES.has(outcome):
-		push_error("PrologueRhizomeState: invalid b_fantasy_outcome '%s'." % outcome)
+static func set_b_fantasy_outcome(state: Node, outcome: String) -> bool:
+	if not FANTASY_OUTCOMES.has(outcome):
 		return false
 	if state != null:
-		state.set_flag(StoryFlags.B_FANTASY_OUTCOME, outcome)
+		state.call("set_flag", StoryFlags.B_FANTASY_OUTCOME, outcome)
 	return true
 
 
-func get_popup_exit_mode(state: Node) -> String:
+static func get_popup_exit_mode(state: Node) -> String:
 	if state == null:
 		return POPUP_NONE
-	var value := String(state.get_flag(StoryFlags.POPUP_EXIT_MODE, POPUP_NONE))
-	return value if VALID_POPUP_EXIT_MODES.has(value) else POPUP_NONE
+	var value := String(state.call("get_flag", StoryFlags.POPUP_EXIT_MODE, POPUP_NONE))
+	return value if POPUP_EXIT_MODES.has(value) else POPUP_NONE
 
 
-func set_popup_exit_mode(state: Node, mode: String) -> bool:
-	if not VALID_POPUP_EXIT_MODES.has(mode):
-		push_error("PrologueRhizomeState: invalid popup_exit_mode '%s'." % mode)
+static func set_popup_exit_mode(state: Node, mode: String) -> bool:
+	if not POPUP_EXIT_MODES.has(mode):
 		return false
 	if state != null:
-		state.set_flag(StoryFlags.POPUP_EXIT_MODE, mode)
+		state.call("set_flag", StoryFlags.POPUP_EXIT_MODE, mode)
 	return true
 
 
-func ensure_defaults(state: Node) -> void:
+static func ensure_defaults(state: Node) -> void:
 	if state == null:
 		return
-	if not state.has_flag(StoryFlags.Q_FAMILIARITY):
-		state.set_flag(StoryFlags.Q_FAMILIARITY, 0)
-	if not state.has_flag(StoryFlags.Q_FOLLOWING):
-		state.set_flag(StoryFlags.Q_FOLLOWING, false)
-	if not state.has_flag(StoryFlags.BULLY_STATUS):
-		state.set_flag(StoryFlags.BULLY_STATUS, BULLY_NONE)
+	set_q_familiarity(state, get_q_familiarity(state))
+	set_q_following(state, is_q_following(state))
+	set_bully_status(state, get_bully_status(state))
+	set_name_mode(state, get_name_mode(state), get_custom_name(state))
+	set_b_fantasy_outcome(state, get_b_fantasy_outcome(state))
+	set_popup_exit_mode(state, get_popup_exit_mode(state))
 
 
-func snapshot_summary(state: Node) -> Dictionary:
+static func snapshot_summary(state: Node) -> Dictionary:
 	return {
 		"q_familiarity": get_q_familiarity(state),
 		"q_following": is_q_following(state),
+		"q_will_assist": q_will_assist(state),
 		"bully_status": get_bully_status(state),
 		"name_mode": get_name_mode(state),
 		"custom_name": get_custom_name(state),
 		"b_fantasy_outcome": get_b_fantasy_outcome(state),
 		"popup_exit_mode": get_popup_exit_mode(state),
-		"name_quest_active": bool(state.get_flag(StoryFlags.NAME_QUEST_ACTIVE, false)) if state != null else false,
-		"archive_name_mismatch_seen": bool(state.get_flag(StoryFlags.ARCHIVE_NAME_MISMATCH_SEEN, false)) if state != null else false,
-		"bully_encounter_done": bool(state.get_flag(StoryFlags.BULLY_ENCOUNTER_DONE, false)) if state != null else false,
-		"bully_basketball_penalty": bool(state.get_flag(StoryFlags.BULLY_BASKETBALL_PENALTY, false)) if state != null else false,
 	}

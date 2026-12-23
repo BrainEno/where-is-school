@@ -49,7 +49,7 @@ var _objective: Label = null
 var _progress: Label = null
 ## Returns `ReadingProgress.measure()`'s dictionary; asked again on every rebuild.
 var _progress_source: Callable = Callable()
-var _filters: HFlowContainer = null
+var _filters: Container = null
 var _caveat: Label = null
 var _scroll: ScrollContainer = null
 var _rows: VBoxContainer = null
