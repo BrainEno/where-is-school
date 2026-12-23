@@ -529,7 +529,7 @@ cast_shadow = 0
 [node name="EarthYard" parent="Yard" instance=ExtResource("earth_yard")]
 
 [node name="CactusPlot" parent="Yard" instance=ExtResource("cactus_plot")]
-position = Vector3(-16, 0, -4)
+position = Vector3(-13.5, 0, 14.5)
 
 [node name="Court" type="Node3D" parent="Yard"]
 
