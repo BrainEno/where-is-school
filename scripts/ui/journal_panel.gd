@@ -83,103 +83,25 @@ func _init() -> void:
 func _ready() -> void:
 	theme = MenuStyle.page_theme()
 	_factor = UiTextScale.current(self)
-	add_child(MenuStyle.backdrop())
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_%s" % side, int(OUTER_MARGIN))
-	add_child(margin)
-	_outer = margin
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(center)
-	_panel = PanelContainer.new()
-	_panel.name = "Panel"
-	_panel.add_theme_stylebox_override(&"panel", MenuStyle.sheet_style())
-	center.add_child(_panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
-	_panel.add_child(column)
-
-	_scroll = ScrollContainer.new()
-	_scroll.name = "Scroll"
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var context := column
-	if MobileLayout.enabled:
-		# Longer route and progress lines must scroll with the notes instead of
-		# squeezing them out of a short safe area at the largest text size.
-		context = VBoxContainer.new()
-		context.name = "Reading"
-		context.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		context.add_theme_constant_override(&"separation", 10)
-		_scroll.add_child(context)
-
-	_title = MenuStyle.serif_label("", MenuStyle.TITLE_SIZE, _factor, MenuStyle.PAPER, 0.6, 3)
-	_title.name = "Title"
-	column.add_child(_title)
-	_subtitle = MenuStyle.paragraph("", MenuStyle.SMALL_SIZE, _factor, MenuStyle.MUTED)
-	_subtitle.name = "Subtitle"
-	context.add_child(_subtitle)
-	_route = MenuStyle.paragraph("", MenuStyle.SMALL_SIZE, _factor, MenuStyle.ACCENT)
-	_route.name = "Route"
-	context.add_child(_route)
-	_objective = MenuStyle.paragraph("", MenuStyle.SMALL_SIZE, _factor, MenuStyle.PAGE_TEXT)
-	_objective.name = "Objective"
-	context.add_child(_objective)
-	_progress = MenuStyle.paragraph("", MenuStyle.SMALL_SIZE, _factor, MenuStyle.MUTED)
-	_progress.name = "ReadingProgress"
-	_progress.visible = false
-	context.add_child(_progress)
-	context.add_child(MenuStyle.rule(56.0))
-
-	_filters = HFlowContainer.new()
-	_filters.name = "Filters"
-	_filters.add_theme_constant_override(&"h_separation", 8)
-	_filters.add_theme_constant_override(&"v_separation", 6)
-	column.add_child(_filters)
-	var order := JournalPage.filter_order()
-	for filter: int in order:
-		var button := MenuStyle.entry_button("", MenuStyle.BODY_SIZE, _factor)
-		button.name = "Filter_%s" % _filter_slug(filter)
-		MenuStyle.style_form_entry(button)
-		button.autowrap_mode = TextServer.AUTOWRAP_OFF
-		button.toggle_mode = true
-		button.pressed.connect(set_filter.bind(filter))
-		button.gui_input.connect(_on_filter_gui_input)
-		_filters.add_child(button)
-		_filter_buttons[filter] = button
-	_link_filter_focus(order)
-
-	_caveat = MenuStyle.paragraph("", MenuStyle.SMALL_SIZE, _factor, MenuStyle.MUTED)
-	_caveat.name = "Caveat"
-	context.add_child(_caveat)
-
-	column.add_child(_scroll)
-	_rows = VBoxContainer.new()
-	_rows.name = "Rows"
-	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows.add_theme_constant_override(&"separation", 10)
-	var rows_parent: Control = context if MobileLayout.enabled else _scroll
-	rows_parent.add_child(_rows)
-	_empty = MenuStyle.paragraph("", MenuStyle.BODY_SIZE, _factor, MenuStyle.MUTED)
-	_empty.name = "Empty"
-	_empty.visible = false
-	context.add_child(_empty)
-
-	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override(&"separation", 16)
-	column.add_child(footer)
-	_back = MenuStyle.page_entry("", MenuStyle.BODY_SIZE, _factor)
-	_back.name = "Back"
-	_back.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_back.pressed.connect(close)
-	footer.add_child(_back)
-	_hint = MenuStyle.paragraph("", MenuStyle.SMALL_SIZE, _factor, MenuStyle.MUTED)
-	_hint.name = "Hint"
-	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	footer.add_child(_hint)
+	var ui := JournalEntryRenderer.build_chrome(
+		self, _factor, OUTER_MARGIN, MobileLayout.enabled,
+		set_filter, _on_filter_gui_input, close
+	)
+	_outer = ui["outer"]
+	_panel = ui["panel"]
+	_scroll = ui["scroll"]
+	_title = ui["title"]
+	_subtitle = ui["subtitle"]
+	_route = ui["route"]
+	_objective = ui["objective"]
+	_progress = ui["progress"]
+	_filters = ui["filters"]
+	_filter_buttons = ui["filter_buttons"]
+	_caveat = ui["caveat"]
+	_rows = ui["rows"]
+	_empty = ui["empty"]
+	_back = ui["back"]
+	_hint = ui["hint"]
 
 	var state := _narrative_state()
 	if state != null:
@@ -456,91 +378,15 @@ func _rebuild() -> void:
 
 
 func _add_section(section: Dictionary, first: bool) -> void:
-	if not first:
-		var gap := Control.new()
-		gap.custom_minimum_size = Vector2(0.0, 8.0)
-		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_rows.add_child(gap)
-	var heading := MenuStyle.serif_label(
-		L10n.t(String(section.get("place_key", JournalCatalog.ELSEWHERE_KEY))),
-		MenuStyle.BODY_SIZE, _factor, MenuStyle.EMBER, 0.3, 1
-	)
-	heading.name = "Section_%d" % _rows.get_child_count()
-	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows.add_child(heading)
-	for row: Variant in section.get("rows", []):
-		_add_row(row as Dictionary, _rows)
+	JournalEntryRenderer.add_section(_rows, section, first, _factor)
 
 
-## Stack the two entries in one card so both remain legible at narrow widths and at
-## large text sizes. The existing entry rows still own source colours and labels.
 func _add_comparison(section: Dictionary) -> void:
-	var card := PanelContainer.new()
-	# The frame is decorative; drags must reach the notebook's ScrollContainer.
-	card.mouse_filter = Control.MOUSE_FILTER_PASS
-	card.name = "Comparison_%s" % section["comparison_id"]
-	var style := MenuStyle.panel_style()
-	style.content_margin_left = 16.0
-	style.content_margin_right = 16.0
-	style.content_margin_top = 12.0
-	style.content_margin_bottom = 12.0
-	card.add_theme_stylebox_override(&"panel", style)
-	_rows.add_child(card)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
-	card.add_child(column)
-	var title := MenuStyle.paragraph(L10n.t(section["title_key"]), MenuStyle.ENTRY_SIZE, _factor, MenuStyle.PAPER)
-	title.name = "Topic"
-	column.add_child(title)
-	for row: Dictionary in section["rows"]:
-		_add_row(row, column, true)
-	var question := MenuStyle.paragraph(
-		L10n.t(section["question_key"]), MenuStyle.BODY_SIZE, _factor, MenuStyle.ACCENT
-	)
-	question.name = "Question"
-	column.add_child(question)
+	JournalEntryRenderer.add_comparison(_rows, section, _factor)
 
 
 func _add_row(row: Dictionary, parent: VBoxContainer, show_place: bool = false) -> void:
-	var source := int(row.get("source", NarrativeEntry.Source.OBSERVED))
-	var color := _source_color(source)
-	var line := HBoxContainer.new()
-	line.name = "Row_%s" % String(row.get("entry_id", ""))
-	line.add_theme_constant_override(&"separation", 12)
-	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.set_meta(&"entry_id", row.get("entry_id", &""))
-	line.set_meta(&"is_new", bool(row.get("is_new", false)))
-	var mark := ColorRect.new()
-	mark.name = "Mark"
-	mark.color = Color(color, 0.8)
-	mark.custom_minimum_size = Vector2(3.0, 0.0)
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(mark)
-	var text := VBoxContainer.new()
-	text.name = "Text"
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override(&"separation", 2)
-	line.add_child(text)
-	var parts := PackedStringArray([L10n.t(String(row.get("badge_key", "")))])
-	if show_place:
-		parts.append(L10n.t(String(row.get("place_key", JournalCatalog.ELSEWHERE_KEY))))
-	var attribution := String(row.get("attribution", ""))
-	if not attribution.is_empty():
-		parts.append(attribution)
-	if bool(row.get("is_new", false)):
-		parts.append(L10n.t("journal.new"))
-	var header := MenuStyle.paragraph(
-		L10n.t("menu.caption_separator").join(parts), MenuStyle.SMALL_SIZE, _factor, color
-	)
-	header.name = "Header"
-	text.add_child(header)
-	var body := MenuStyle.paragraph(
-		String(row.get("text", "")), MenuStyle.BODY_SIZE, _factor, MenuStyle.PAGE_TEXT
-	)
-	body.name = "Body"
-	text.add_child(body)
-	parent.add_child(line)
+	JournalEntryRenderer.add_row(row, parent, _factor, show_place)
 
 
 func _refresh_route() -> void:
@@ -604,18 +450,11 @@ func _entry_rows() -> Array[Node]:
 
 
 static func _source_color(source: int) -> Color:
-	return Palette.source_accent(NarrativeEntry.source_to_id(source))
+	return JournalEntryRenderer.source_color(source)
 
 
 static func _filter_slug(filter: int) -> String:
-	if filter == JournalPage.ALL:
-		return "all"
-	if filter == JournalPage.COMPARE:
-		return "compare"
-	return NarrativeEntry.source_to_id(filter)
-
-
-# --- Input ----------------------------------------------------------------------------
+	return JournalEntryRenderer.filter_slug(filter)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -634,28 +473,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_scroll_by_event(event)
 		return
-	# The notebook owns the input while it is up; the language and window keys still work.
 	if event is InputEventKey or event is InputEventJoypadButton:
 		if not event.is_action_pressed(&"toggle_language") \
 				and not event.is_action_pressed(&"toggle_fullscreen"):
 			get_viewport().set_input_as_handled()
 
 
-## ←/→ walk the tabs in order and wrap, whatever the row looks like: at a narrow window
-## or the largest text the flow wraps, and the nearest button to the right on screen is
-## then not the next tab. ↑/↓ stay put, because they scroll (see below).
 func _link_filter_focus(order: Array[int]) -> void:
-	var count := order.size()
-	for index in count:
-		var button: Button = _filter_buttons[order[index]]
-		var next: Button = _filter_buttons[order[(index + 1) % count]]
-		var previous: Button = _filter_buttons[order[(index - 1 + count) % count]]
-		button.focus_neighbor_right = button.get_path_to(next)
-		button.focus_neighbor_left = button.get_path_to(previous)
-		button.focus_neighbor_top = button.get_path_to(button)
-		button.focus_neighbor_bottom = button.get_path_to(button)
-		button.focus_next = button.focus_neighbor_right
-		button.focus_previous = button.focus_neighbor_left
+	JournalEntryRenderer.link_filter_focus(_filter_buttons, order)
 
 
 ## ↑/↓ on a tab scroll the page instead of leaving the tab strip: the rows are text,

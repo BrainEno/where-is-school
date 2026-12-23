@@ -154,7 +154,7 @@ each of the fourteen has, against the capsule the game actually uses
 | north_grove | FromGym | 2.6 | 0.540 | GroveTree5Trunk |
 | playground | FromAlley | 2.0 | 4.000 | AlleyThreshold |
 | playground | FromCorridor | 1.6 | 1.000 | ShedFootingWest |
-| playground | FromGrove | 2.6 | 2.524 | SchoolBackWall |
+| playground | FromGrove | 2.6 | 4.332 | EstateBlockEast |
 | street | FromResidential | 5.8 | 0.781 | ShopBlock |
 
 Thirteen of the fourteen have more than half a metre of room; round 41's
