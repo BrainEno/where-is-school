@@ -142,7 +142,7 @@ const SPAWNS := {
 ## Godot 4.7.2 bake with the smaller shed, no return-board posts, the razor-wire edges,
 ## the alley threshold, the skipping girl's box, and SchoolBackWall/SchoolPlinth ending
 ## cleanly at the x = 10.0 east gable.
-const NAV_POLYGONS := 130
+const NAV_POLYGONS := 138
 
 ## [focus material, backdrop material, why]; separation in value or colourfulness.
 const HIERARCHY_PAIRS := [

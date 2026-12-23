@@ -405,12 +405,15 @@ func _check_north_lane_is_the_way() -> void:
 	var location := await _enter(FRONT_YARD, &"FromCorridor")
 	if location == null:
 		return
-	for piece in ["NorthRailWest", "NorthRailEast", "SchoolWallNorthLaneDoor"]:
+	for piece in ["NorthRailWest", "NorthRailEast", "FlowerbedVaultRail", "FlowerbedVaultCurb"]:
 		var node := location.get_node_or_null(NodePath(piece))
 		if node == null:
 			_failures.append("The lane's piece '%s' is missing." % piece)
 		elif not node.is_in_group("camera_occluder"):
 			_failures.append("The lane's piece '%s' is not a camera occluder." % piece)
+	var to_grove := _find_interactable(location, &"front_yard_to_grove") as LocationExit
+	if to_grove == null or not to_grove.vault_railing:
+		_failures.append("front_yard_to_grove must be a vault_railing exit over the flowerbed railing.")
 	var map := _player.navigation_agent.get_navigation_map()
 	_player.teleport(Transform3D(Basis.IDENTITY, Vector3(-0.6, 1.65, -6.0)))
 	# Same-frame query as above: the teleport is synchronous and the map is current.
@@ -425,11 +428,14 @@ func _check_north_lane_is_the_way() -> void:
 	var grove := await _enter(NORTH_GROVE, &"FromFrontYard")
 	if grove == null:
 		return
-	var doors := grove.get_node_or_null(^"GroveLaneDoors")
-	if doors == null:
-		_failures.append("The grove's lane door is missing.")
-	elif not doors.is_in_group("camera_occluder"):
-		_failures.append("The grove's lane door is not a camera occluder.")
+	var vault_rail := grove.get_node_or_null(^"FlowerbedVaultRailEast")
+	if vault_rail == null:
+		_failures.append("The grove's east flowerbed vault railing is missing.")
+	elif not vault_rail.is_in_group("camera_occluder"):
+		_failures.append("The grove's east flowerbed vault railing is not a camera occluder.")
+	var to_yard := _find_interactable(grove, &"north_grove_to_front_yard") as LocationExit
+	if to_yard == null or not to_yard.vault_railing:
+		_failures.append("north_grove_to_front_yard must be a vault_railing exit.")
 	var grove_map := _player.navigation_agent.get_navigation_map()
 	_player.teleport(Transform3D(Basis.IDENTITY, Vector3(-0.6, 1.65, -19.2)))
 	# Same-frame query as above: the teleport is synchronous and the map is current.
