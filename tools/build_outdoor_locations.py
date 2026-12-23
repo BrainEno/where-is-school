@@ -1733,7 +1733,7 @@ def build_north_grove():
     # the railing onto the off-map GymYardBand behind the north wall.
     s.box("FlowerbedVaultRailEast", (-0.6, 0.58, corner - 0.15), (2.0, 0.52, 0.10), "metal", occ,
           shape_size=(2.2, 2.6, 0.30), shape_pos=(0.0, 0.72, 0.0))
-    s.box("FlowerbedVaultRailWest", (GROVE_WEST_X, 0.425, -18.85), (0.10, 0.85, 2.1), "metal", occ)
+    s.box("FlowerbedVaultRailWest", (GROVE_WEST_X - 0.85, 0.425, -18.85), (0.10, 0.85, 2.1), "metal", occ)
     # Round 28: the gym's door (体育馆的门) in the north wall, where the east leg's walk
     # ends against it; through it the porch runs to the gym's south face (the stage pass
     # frames the leaf and draws the porch and the shell beyond, both scenes see them).
