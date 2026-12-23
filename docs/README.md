@@ -70,6 +70,7 @@
 | [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) | 产品意图与范围 | 现行 | 仓库所有者 | 2026-11-17 | 叙事约束见 [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md) |
 | [PROLOGUE_ART_MIGRATION.md](PROLOGUE_ART_MIGRATION.md) | 序章美术迁移与证据记录 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行截图证据说明见 [screenshots/README.md](screenshots/README.md) |
 | [PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md](PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md) | 生物老师 B 的主观幻想、异想天开、交织分支与人物刻板印象设计补充 | 提案/待所有者 | 仓库所有者 | 2026-11-23 | 不取代 [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md)；具体作者文本留白，待后续定稿；首段注明本轮六声部决定优先于旧「独立异想天开」提案 |
+| [PROLOGUE_GAMEPLAY_DIRECTION.zh-CN.md](PROLOGUE_GAMEPLAY_DIRECTION.zh-CN.md) | 序章精选高价值玩法指导、德勒兹根茎式状态契约与 Agent 红线 | 现行 | 仓库所有者 | 2026-12-23 | 承接 [PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md](PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md) 并对齐 #280 六声部决议；具体对白与留白由作者撰写 |
 | [PROTOTYPE_BRIEF.md](PROTOTYPE_BRIEF.md) | 首个可玩垂直切片验收范围 | 现行 | 仓库所有者 | 2026-11-17 | 人工验收见 [PLAYTEST_CHECKLIST.md](PLAYTEST_CHECKLIST.md) |
 | [Q_MODEL_MIGRATION.md](Q_MODEL_MIGRATION.md) | Q 正式模型迁移记录 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行来源台账见 [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md)；现行头部编辑见 [B/Q 头部精修](../art/character_models/sculpt/README.md) |
 | [RELEASE.md](RELEASE.md) | 双平台发布与导出验证流程 | 现行 | 工程 Agent | 2026-11-18 | 发行审计见 [ASSET_LICENSE_AUDIT.md](ASSET_LICENSE_AUDIT.md) |
