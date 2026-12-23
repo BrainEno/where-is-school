@@ -41,7 +41,7 @@ def build():
         court = -11 < x < 11 and -15 < z < 11
         # Round 20: the cactus plot's 3 x 3 m square of soil, let into the concrete
         # (`CACTUS_PLOT` in tools/build_outdoor_locations.py; playground_art/source/cactus_plot.py).
-        plot = -17.5 < x < -14.5 and -5.5 < z < -2.5
+        plot = -15.0 < x < -12.0 and 13.0 < z < 16.0
         if not (court or plot):
             visible.extend(tri)
     mesh.indices = visible

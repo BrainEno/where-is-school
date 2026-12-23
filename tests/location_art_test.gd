@@ -116,7 +116,7 @@ const LOCATIONS := {
 		# (run, stub, door leaf, header: 4), and the lane adds the two floors, two rails,
 		# four posts and the beam gate (9); the exit keeps its sphere, and now outlines
 		# the lane door's one mesh.
-		"shapes": 144,
+		"shapes": 142,
 		"interactables": 9,
 		"spawns": ["FromCorridor", "FromStreet", "FromGrove", "FromBlockNorth"],
 		"exits": {

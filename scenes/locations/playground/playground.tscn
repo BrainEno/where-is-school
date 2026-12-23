@@ -1,4 +1,4 @@
-[gd_scene load_steps=248 format=3]
+[gd_scene load_steps=244 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/location_root.gd" id="1_location_root"]
 [ext_resource type="PackedScene" path="res://scenes/interaction/interactable.tscn" id="12_interactable"]
@@ -166,100 +166,109 @@ size = Vector3(2.2, 1.4, 0.14)
 size = Vector3(2.2, 0.05, 0.04)
 
 [sub_resource type="BoxMesh" id="BoxMesh_24"]
-size = Vector3(2.2, 1.4, 0.14)
-
-[sub_resource type="BoxMesh" id="BoxMesh_25"]
-size = Vector3(2.2, 0.05, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_26"]
-size = Vector3(2.2, 1.4, 0.14)
-
-[sub_resource type="BoxMesh" id="BoxMesh_27"]
-size = Vector3(2.2, 0.05, 0.04)
-
-[sub_resource type="BoxMesh" id="BoxMesh_28"]
 size = Vector3(1.4, 2.6, 0.14)
 
-[sub_resource type="BoxMesh" id="BoxMesh_29"]
+[sub_resource type="BoxMesh" id="BoxMesh_25"]
 size = Vector3(2.0, 0.24, 1.0)
 
-[sub_resource type="BoxMesh" id="BoxMesh_30"]
+[sub_resource type="BoxMesh" id="BoxMesh_26"]
 size = Vector3(24, 2.0, 0.14)
 
-[sub_resource type="BoxMesh" id="BoxMesh_31"]
+[sub_resource type="BoxMesh" id="BoxMesh_27"]
 size = Vector3(11, 2.0, 0.14)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_32"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_28"]
 size = Vector3(0.16, 2.2, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_28"]
+size = Vector3(0.16, 2.2, 0.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_29"]
+size = Vector3(0.16, 2.2, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_29"]
+size = Vector3(0.16, 2.2, 0.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_30"]
+size = Vector3(21, 2.2, 0.16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_30"]
+size = Vector3(21, 2.2, 0.16)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_31"]
+size = Vector3(21, 2.2, 0.16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_31"]
+size = Vector3(21, 2.2, 0.16)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_32"]
+size = Vector3(46, 10, 8)
 
 [sub_resource type="BoxMesh" id="BoxMesh_32"]
-size = Vector3(0.16, 2.2, 0.2)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_33"]
-size = Vector3(0.16, 2.2, 0.2)
+size = Vector3(46, 10, 8)
 
 [sub_resource type="BoxMesh" id="BoxMesh_33"]
-size = Vector3(0.16, 2.2, 0.2)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_34"]
-size = Vector3(21, 2.2, 0.16)
+size = Vector3(0.2, 2.5, 0.2)
 
 [sub_resource type="BoxMesh" id="BoxMesh_34"]
-size = Vector3(21, 2.2, 0.16)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_35"]
-size = Vector3(21, 2.2, 0.16)
+size = Vector3(0.2, 2.5, 0.2)
 
 [sub_resource type="BoxMesh" id="BoxMesh_35"]
-size = Vector3(21, 2.2, 0.16)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_36"]
-size = Vector3(46, 10, 8)
-
-[sub_resource type="BoxMesh" id="BoxMesh_36"]
-size = Vector3(46, 10, 8)
-
-[sub_resource type="BoxMesh" id="BoxMesh_37"]
-size = Vector3(0.2, 2.5, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_38"]
-size = Vector3(0.2, 2.5, 0.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_39"]
 size = Vector3(4.2, 0.12, 0.12)
 
-[sub_resource type="BoxMesh" id="BoxMesh_40"]
+[sub_resource type="BoxMesh" id="BoxMesh_36"]
 size = Vector3(3.2, 2.8, 0.06)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_41"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_37"]
 size = Vector3(8, 12, 40)
+
+[sub_resource type="BoxMesh" id="BoxMesh_37"]
+size = Vector3(8, 12, 40)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_38"]
+size = Vector3(0.6, 2.8, 26.7)
+
+[sub_resource type="BoxMesh" id="BoxMesh_38"]
+size = Vector3(0.6, 2.8, 26.7)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_39"]
+size = Vector3(0.6, 2.8, 1.52)
+
+[sub_resource type="BoxMesh" id="BoxMesh_39"]
+size = Vector3(0.6, 2.8, 1.52)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_40"]
+size = Vector3(0.2, 2.8, 12.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_40"]
+size = Vector3(0.2, 2.8, 12.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_41"]
+size = Vector3(3.8, 2.2, 0.16)
 
 [sub_resource type="BoxMesh" id="BoxMesh_41"]
-size = Vector3(8, 12, 40)
+size = Vector3(3.8, 2.2, 0.16)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_42"]
-size = Vector3(0.6, 2.8, 26.7)
+size = Vector3(0.18, 3.2, 0.18)
 
 [sub_resource type="BoxMesh" id="BoxMesh_42"]
-size = Vector3(0.6, 2.8, 26.7)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_43"]
-size = Vector3(0.6, 2.8, 1.52)
+size = Vector3(0.18, 3.2, 0.18)
 
 [sub_resource type="BoxMesh" id="BoxMesh_43"]
-size = Vector3(0.6, 2.8, 1.52)
+size = Vector3(1.8, 1.1, 0.08)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_44"]
-size = Vector3(0.2, 2.8, 12.6)
+size = Vector3(0.05, 0.05, 0.45)
 
 [sub_resource type="BoxMesh" id="BoxMesh_44"]
-size = Vector3(0.2, 2.8, 12.6)
+size = Vector3(0.05, 0.05, 0.45)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_45"]
-size = Vector3(3.8, 2.2, 0.16)
+size = Vector3(1.2, 0.2, 1.2)
 
 [sub_resource type="BoxMesh" id="BoxMesh_45"]
-size = Vector3(3.8, 2.2, 0.16)
+size = Vector3(1.2, 0.2, 1.2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_46"]
 size = Vector3(0.18, 3.2, 0.18)
@@ -283,172 +292,151 @@ size = Vector3(1.2, 0.2, 1.2)
 size = Vector3(1.2, 0.2, 1.2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_50"]
-size = Vector3(0.18, 3.2, 0.18)
+size = Vector3(6.0, 3.0, 3.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_50"]
-size = Vector3(0.18, 3.2, 0.18)
+size = Vector3(6.0, 3.0, 3.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_51"]
-size = Vector3(1.8, 1.1, 0.08)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_52"]
-size = Vector3(0.05, 0.05, 0.45)
-
-[sub_resource type="BoxMesh" id="BoxMesh_52"]
-size = Vector3(0.05, 0.05, 0.45)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_53"]
-size = Vector3(1.2, 0.2, 1.2)
-
-[sub_resource type="BoxMesh" id="BoxMesh_53"]
-size = Vector3(1.2, 0.2, 1.2)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_54"]
-size = Vector3(6.0, 3.0, 3.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_54"]
-size = Vector3(6.0, 3.0, 3.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_55"]
 size = Vector3(6.4, 0.2, 3.5)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_56"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_52"]
 size = Vector3(1.4, 0.4, 1.4)
 
-[sub_resource type="BoxMesh" id="BoxMesh_56"]
+[sub_resource type="BoxMesh" id="BoxMesh_52"]
 size = Vector3(1.4, 0.4, 1.4)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_57"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_53"]
 size = Vector3(1.4, 0.6, 1.4)
 
-[sub_resource type="BoxMesh" id="BoxMesh_57"]
+[sub_resource type="BoxMesh" id="BoxMesh_53"]
 size = Vector3(1.4, 0.6, 1.4)
 
-[sub_resource type="BoxMesh" id="BoxMesh_58"]
+[sub_resource type="BoxMesh" id="BoxMesh_54"]
 size = Vector3(2.6, 1.1, 1.4)
 
-[sub_resource type="BoxMesh" id="BoxMesh_59"]
+[sub_resource type="BoxMesh" id="BoxMesh_55"]
 size = Vector3(0.9, 0.05, 0.16)
 
-[sub_resource type="BoxMesh" id="BoxMesh_60"]
+[sub_resource type="BoxMesh" id="BoxMesh_56"]
 size = Vector3(0.06, 0.06, 0.06)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_61"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_57"]
 size = Vector3(0.14, 2.8, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_57"]
+size = Vector3(0.14, 2.8, 0.14)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_58"]
+size = Vector3(0.14, 2.8, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_58"]
+size = Vector3(0.14, 2.8, 0.14)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_59"]
+size = Vector3(0.14, 2.8, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_59"]
+size = Vector3(0.14, 2.8, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_60"]
+size = Vector3(0.12, 0.12, 4.0)
 
 [sub_resource type="BoxMesh" id="BoxMesh_61"]
-size = Vector3(0.14, 2.8, 0.14)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_62"]
-size = Vector3(0.14, 2.8, 0.14)
+size = Vector3(0.12, 0.12, 4.0)
 
 [sub_resource type="BoxMesh" id="BoxMesh_62"]
-size = Vector3(0.14, 2.8, 0.14)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_63"]
-size = Vector3(0.14, 2.8, 0.14)
+size = Vector3(0.12, 0.12, 4.0)
 
 [sub_resource type="BoxMesh" id="BoxMesh_63"]
-size = Vector3(0.14, 2.8, 0.14)
+size = Vector3(0.12, 0.12, 4.0)
 
 [sub_resource type="BoxMesh" id="BoxMesh_64"]
-size = Vector3(0.12, 0.12, 4.0)
-
-[sub_resource type="BoxMesh" id="BoxMesh_65"]
-size = Vector3(0.12, 0.12, 4.0)
-
-[sub_resource type="BoxMesh" id="BoxMesh_66"]
-size = Vector3(0.12, 0.12, 4.0)
-
-[sub_resource type="BoxMesh" id="BoxMesh_67"]
-size = Vector3(0.12, 0.12, 4.0)
-
-[sub_resource type="BoxMesh" id="BoxMesh_68"]
 size = Vector3(0.14, 0.14, 4.2)
 
-[sub_resource type="BoxMesh" id="BoxMesh_69"]
+[sub_resource type="BoxMesh" id="BoxMesh_65"]
 size = Vector3(1.0, 0.22, 0.42)
 
-[sub_resource type="BoxMesh" id="BoxMesh_70"]
+[sub_resource type="BoxMesh" id="BoxMesh_66"]
 size = Vector3(1.0, 0.22, 0.42)
 
-[sub_resource type="BoxMesh" id="BoxMesh_71"]
+[sub_resource type="BoxMesh" id="BoxMesh_67"]
 size = Vector3(1.0, 0.22, 0.42)
 
-[sub_resource type="BoxMesh" id="BoxMesh_72"]
+[sub_resource type="BoxMesh" id="BoxMesh_68"]
 size = Vector3(0.92, 0.22, 0.4)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_73"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_69"]
 size = Vector3(0.8, 0.2, 2.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_69"]
+size = Vector3(0.8, 0.2, 2.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_70"]
+size = Vector3(0.8, 0.2, 2.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_70"]
+size = Vector3(0.8, 0.2, 2.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_71"]
+size = Vector3(0.14, 2.0, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_71"]
+size = Vector3(0.14, 2.0, 0.14)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_72"]
+size = Vector3(0.14, 2.0, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_72"]
+size = Vector3(0.14, 2.0, 0.14)
 
 [sub_resource type="BoxMesh" id="BoxMesh_73"]
-size = Vector3(0.8, 0.2, 2.6)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_74"]
-size = Vector3(0.8, 0.2, 2.6)
+size = Vector3(0.12, 0.12, 2.6)
 
 [sub_resource type="BoxMesh" id="BoxMesh_74"]
-size = Vector3(0.8, 0.2, 2.6)
+size = Vector3(0.12, 0.12, 2.6)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_75"]
-size = Vector3(0.14, 2.0, 0.14)
+size = Vector3(0.9, 0.1, 1.6)
 
 [sub_resource type="BoxMesh" id="BoxMesh_75"]
-size = Vector3(0.14, 2.0, 0.14)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_76"]
-size = Vector3(0.14, 2.0, 0.14)
+size = Vector3(0.9, 0.1, 1.6)
 
 [sub_resource type="BoxMesh" id="BoxMesh_76"]
-size = Vector3(0.14, 2.0, 0.14)
-
-[sub_resource type="BoxMesh" id="BoxMesh_77"]
-size = Vector3(0.12, 0.12, 2.6)
-
-[sub_resource type="BoxMesh" id="BoxMesh_78"]
-size = Vector3(0.12, 0.12, 2.6)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_79"]
-size = Vector3(0.9, 0.1, 1.6)
-
-[sub_resource type="BoxMesh" id="BoxMesh_79"]
-size = Vector3(0.9, 0.1, 1.6)
-
-[sub_resource type="BoxMesh" id="BoxMesh_80"]
 size = Vector3(0.6, 0.5, 0.1)
 
-[sub_resource type="BoxMesh" id="BoxMesh_81"]
+[sub_resource type="BoxMesh" id="BoxMesh_77"]
 size = Vector3(0.16, 0.12, 0.22)
 
-[sub_resource type="BoxMesh" id="BoxMesh_82"]
+[sub_resource type="BoxMesh" id="BoxMesh_78"]
 size = Vector3(0.16, 0.12, 0.22)
 
-[sub_resource type="BoxMesh" id="BoxMesh_83"]
+[sub_resource type="BoxMesh" id="BoxMesh_79"]
 size = Vector3(0.16, 0.12, 0.22)
 
-[sub_resource type="BoxMesh" id="BoxMesh_84"]
+[sub_resource type="BoxMesh" id="BoxMesh_80"]
 size = Vector3(16.0, 0.02, 0.02)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_85"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_81"]
 size = Vector3(0.16, 1.8, 0.16)
 
-[sub_resource type="BoxMesh" id="BoxMesh_85"]
+[sub_resource type="BoxMesh" id="BoxMesh_81"]
 size = Vector3(0.16, 1.8, 0.16)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_86"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_82"]
 size = Vector3(0.5, 4.0, 0.5)
 
-[sub_resource type="BoxMesh" id="BoxMesh_86"]
+[sub_resource type="BoxMesh" id="BoxMesh_82"]
 size = Vector3(0.5, 4.0, 0.5)
 
-[sub_resource type="BoxMesh" id="BoxMesh_87"]
+[sub_resource type="BoxMesh" id="BoxMesh_83"]
 size = Vector3(3.6, 2.2, 3.6)
 
-[sub_resource type="BoxMesh" id="BoxMesh_88"]
+[sub_resource type="BoxMesh" id="BoxMesh_84"]
 size = Vector3(0.42, 2.0, 0.42)
 
-[sub_resource type="BoxMesh" id="BoxMesh_89"]
-size = Vector3(0.5, 1.2, 0.1)
+[sub_resource type="BoxMesh" id="BoxMesh_85"]
+size = Vector3(0.5, 0.85, 0.1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art33"]
 size = Vector3(5.9, 0.24, 0.05)
@@ -636,7 +624,7 @@ size = Vector2(6, 2.4)
 size = Vector3(19.225, 1.2, 0.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art134"]
-size = Vector3(12.225, 1.2, 0.4)
+size = Vector3(25.225, 1.2, 0.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art146"]
 size = Vector3(1.3, 1, 0.03)
@@ -728,7 +716,6 @@ position = Vector3(-6.5, 0, 0)
 shape = SubResource("BoxShape3D_10")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SchoolBackWall"]
-position = Vector3(-6.5, 0, 0)
 mesh = SubResource("BoxMesh_10")
 material_override = ExtResource("art_school_wall")
 
@@ -741,7 +728,6 @@ shape = SubResource("BoxShape3D_11")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SchoolPlinth"]
 visible = false
-position = Vector3(-6.5, 0, 0)
 mesh = SubResource("BoxMesh_11")
 material_override = ExtResource("art_plinth")
 
@@ -807,93 +793,93 @@ material_override = ExtResource("art_metal_ink")
 
 [node name="FireDoor" type="MeshInstance3D" parent="."]
 position = Vector3(-3.0, 1.3, -19.9)
-mesh = SubResource("BoxMesh_28")
+mesh = SubResource("BoxMesh_24")
 material_override = ExtResource("art_fire_door")
 
 [node name="FireStep" type="MeshInstance3D" parent="."]
 position = Vector3(-3.0, 0.12, -19.3)
-mesh = SubResource("BoxMesh_29")
+mesh = SubResource("BoxMesh_25")
 material_override = ExtResource("art_concrete")
 
 [node name="FenceRunNorth" type="MeshInstance3D" parent="."]
 position = Vector3(10.0, 1.0, -18.6)
-mesh = SubResource("BoxMesh_30")
+mesh = SubResource("BoxMesh_26")
 material_override = ExtResource("art_fence_panel")
 
 [node name="FenceRunGap" type="MeshInstance3D" parent="."]
 position = Vector3(-14.0, 1.0, -18.6)
-mesh = SubResource("BoxMesh_31")
+mesh = SubResource("BoxMesh_27")
 material_override = ExtResource("art_fence_gap")
 
 [node name="FencePostGapWest" type="StaticBody3D" parent="."]
 position = Vector3(-8.4, 1.1, -18.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FencePostGapWest"]
-shape = SubResource("BoxShape3D_32")
+shape = SubResource("BoxShape3D_28")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="FencePostGapWest"]
-mesh = SubResource("BoxMesh_32")
+mesh = SubResource("BoxMesh_28")
 material_override = ExtResource("art_metal_ink")
 
 [node name="FencePostGapEast" type="StaticBody3D" parent="."]
 position = Vector3(-19.4, 1.1, -18.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FencePostGapEast"]
-shape = SubResource("BoxShape3D_33")
+shape = SubResource("BoxShape3D_29")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="FencePostGapEast"]
-mesh = SubResource("BoxMesh_33")
+mesh = SubResource("BoxMesh_29")
 material_override = ExtResource("art_metal_ink")
 
 [node name="SouthFenceWest" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-12.5, 1.1, 19.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SouthFenceWest"]
-shape = SubResource("BoxShape3D_34")
+shape = SubResource("BoxShape3D_30")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SouthFenceWest"]
-mesh = SubResource("BoxMesh_34")
+mesh = SubResource("BoxMesh_30")
 material_override = ExtResource("art_fence_panel_tall")
 
 [node name="SouthFenceEast" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(12.5, 1.1, 19.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SouthFenceEast"]
-shape = SubResource("BoxShape3D_35")
+shape = SubResource("BoxShape3D_31")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SouthFenceEast"]
-mesh = SubResource("BoxMesh_35")
+mesh = SubResource("BoxMesh_31")
 material_override = ExtResource("art_fence_panel_tall")
 
 [node name="EstateBlockSouth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(0, 5.0, 26)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EstateBlockSouth"]
-shape = SubResource("BoxShape3D_36")
+shape = SubResource("BoxShape3D_32")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="EstateBlockSouth"]
-mesh = SubResource("BoxMesh_36")
+mesh = SubResource("BoxMesh_32")
 material_override = ExtResource("art_estate")
 
 [node name="SouthGatePostWest" type="MeshInstance3D" parent="."]
 position = Vector3(-2.0, 1.25, 19.6)
-mesh = SubResource("BoxMesh_37")
+mesh = SubResource("BoxMesh_33")
 material_override = ExtResource("art_metal_ink")
 
 [node name="SouthGatePostEast" type="MeshInstance3D" parent="."]
 position = Vector3(2.0, 1.25, 19.6)
-mesh = SubResource("BoxMesh_38")
+mesh = SubResource("BoxMesh_34")
 material_override = ExtResource("art_metal_ink")
 
 [node name="SouthGateLintel" type="MeshInstance3D" parent="."]
 position = Vector3(0.0, 2.45, 19.6)
-mesh = SubResource("BoxMesh_39")
+mesh = SubResource("BoxMesh_35")
 material_override = ExtResource("art_metal_ink")
 
 [node name="SouthGateLight" type="MeshInstance3D" parent="."]
 position = Vector3(0.0, 1.4, 21.2)
 rotation_degrees = Vector3(0, 45, 0)
-mesh = SubResource("BoxMesh_40")
+mesh = SubResource("BoxMesh_36")
 material_override = ExtResource("art_lane_light")
 cast_shadow = 0
 
@@ -901,377 +887,377 @@ cast_shadow = 0
 position = Vector3(24, 6.0, -2)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EstateBlockEast"]
-shape = SubResource("BoxShape3D_41")
+shape = SubResource("BoxShape3D_37")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="EstateBlockEast"]
-mesh = SubResource("BoxMesh_41")
+mesh = SubResource("BoxMesh_37")
 material_override = ExtResource("art_estate")
 
 [node name="RazorWireWest" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-22.75, 1.4, -6.35)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="RazorWireWest"]
-shape = SubResource("BoxShape3D_42")
+shape = SubResource("BoxShape3D_38")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="RazorWireWest"]
 visible = false
-mesh = SubResource("BoxMesh_42")
+mesh = SubResource("BoxMesh_38")
 material_override = ExtResource("art_fence_panel_tall")
 
 [node name="RazorWireEast" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(22.75, 1.4, 18.76)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="RazorWireEast"]
-shape = SubResource("BoxShape3D_43")
+shape = SubResource("BoxShape3D_39")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="RazorWireEast"]
 visible = false
-mesh = SubResource("BoxMesh_43")
+mesh = SubResource("BoxMesh_39")
 material_override = ExtResource("art_fence_panel_tall")
 
 [node name="SiteEdgeWest" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(-22.95, 1.4, 13.3)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SiteEdgeWest"]
-shape = SubResource("BoxShape3D_44")
+shape = SubResource("BoxShape3D_40")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SiteEdgeWest"]
 visible = false
-mesh = SubResource("BoxMesh_44")
+mesh = SubResource("BoxMesh_40")
 material_override = ExtResource("art_fence_panel_tall")
 
 [node name="AlleyThreshold" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(0.0, 1.1, 19.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="AlleyThreshold"]
-shape = SubResource("BoxShape3D_45")
+shape = SubResource("BoxShape3D_41")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="AlleyThreshold"]
 visible = false
-mesh = SubResource("BoxMesh_45")
+mesh = SubResource("BoxMesh_41")
 material_override = ExtResource("art_fence_panel_tall")
 
 [node name="HoopNearPole" type="StaticBody3D" parent="."]
 position = Vector3(-8.0, 1.6, 7.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HoopNearPole"]
-shape = SubResource("BoxShape3D_46")
+shape = SubResource("BoxShape3D_42")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="HoopNearPole"]
-mesh = SubResource("BoxMesh_46")
+mesh = SubResource("BoxMesh_42")
 material_override = ExtResource("art_hoop_pole")
 
 [node name="HoopNearBoard" type="MeshInstance3D" parent="."]
 position = Vector3(-8.0, 3.05, 7.5)
-mesh = SubResource("BoxMesh_47")
+mesh = SubResource("BoxMesh_43")
 material_override = ExtResource("art_backboard")
 
 [node name="HoopNearRim" type="StaticBody3D" parent="."]
 position = Vector3(-8.0, 2.6, 7.2)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HoopNearRim"]
-shape = SubResource("BoxShape3D_48")
+shape = SubResource("BoxShape3D_44")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="HoopNearRim"]
-mesh = SubResource("BoxMesh_48")
+mesh = SubResource("BoxMesh_44")
 material_override = ExtResource("art_hoop_rim")
 
 [node name="HoopNearFooting" type="StaticBody3D" parent="."]
 position = Vector3(-8.0, 0.1, 7.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HoopNearFooting"]
-shape = SubResource("BoxShape3D_49")
+shape = SubResource("BoxShape3D_45")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="HoopNearFooting"]
-mesh = SubResource("BoxMesh_49")
+mesh = SubResource("BoxMesh_45")
 material_override = ExtResource("art_concrete_patch")
 
 [node name="HoopFarPole" type="StaticBody3D" parent="."]
 position = Vector3(8.0, 1.6, -11.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HoopFarPole"]
-shape = SubResource("BoxShape3D_50")
+shape = SubResource("BoxShape3D_46")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="HoopFarPole"]
-mesh = SubResource("BoxMesh_50")
+mesh = SubResource("BoxMesh_46")
 material_override = ExtResource("art_hoop_pole")
 
 [node name="HoopFarBoard" type="MeshInstance3D" parent="."]
 position = Vector3(8.0, 3.05, -11.5)
-mesh = SubResource("BoxMesh_51")
+mesh = SubResource("BoxMesh_47")
 material_override = ExtResource("art_backboard")
 
 [node name="HoopFarRim" type="StaticBody3D" parent="."]
 position = Vector3(8.0, 2.6, -11.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HoopFarRim"]
-shape = SubResource("BoxShape3D_52")
+shape = SubResource("BoxShape3D_48")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="HoopFarRim"]
-mesh = SubResource("BoxMesh_52")
+mesh = SubResource("BoxMesh_48")
 material_override = ExtResource("art_hoop_rim")
 
 [node name="HoopFarFooting" type="StaticBody3D" parent="."]
 position = Vector3(8.0, 0.1, -11.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="HoopFarFooting"]
-shape = SubResource("BoxShape3D_53")
+shape = SubResource("BoxShape3D_49")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="HoopFarFooting"]
-mesh = SubResource("BoxMesh_53")
+mesh = SubResource("BoxMesh_49")
 material_override = ExtResource("art_concrete")
 
 [node name="ShedBody" type="StaticBody3D" parent="." groups=["camera_occluder"]]
 position = Vector3(4.8, 1.5, -16.9)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ShedBody"]
-shape = SubResource("BoxShape3D_54")
+shape = SubResource("BoxShape3D_50")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="ShedBody"]
-mesh = SubResource("BoxMesh_54")
+mesh = SubResource("BoxMesh_50")
 material_override = ExtResource("art_shed_wall")
 
 [node name="ShedRoof" type="MeshInstance3D" parent="."]
 position = Vector3(4.8, 3.1, -16.9)
-mesh = SubResource("BoxMesh_55")
+mesh = SubResource("BoxMesh_51")
 material_override = ExtResource("art_shed_roof")
 
 [node name="ShedFootingWest" type="StaticBody3D" parent="."]
 position = Vector3(-1.3, 0.2, -16.4)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ShedFootingWest"]
-shape = SubResource("BoxShape3D_56")
+shape = SubResource("BoxShape3D_52")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="ShedFootingWest"]
 visible = false
-mesh = SubResource("BoxMesh_56")
+mesh = SubResource("BoxMesh_52")
 material_override = ExtResource("art_concrete")
 
 [node name="ShedFootingEast" type="StaticBody3D" parent="."]
 position = Vector3(1.05, 0.3, -16.4)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ShedFootingEast"]
-shape = SubResource("BoxShape3D_57")
+shape = SubResource("BoxShape3D_53")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="ShedFootingEast"]
 visible = false
-mesh = SubResource("BoxMesh_57")
+mesh = SubResource("BoxMesh_53")
 material_override = ExtResource("art_concrete")
 
 [node name="ShedHedge" type="MeshInstance3D" parent="."]
 visible = false
 position = Vector3(-0.4, 0.55, -17.9)
-mesh = SubResource("BoxMesh_58")
+mesh = SubResource("BoxMesh_54")
 material_override = ExtResource("art_hedge")
 
 [node name="PaleUnderHedge" type="MeshInstance3D" parent="."]
 position = Vector3(0.2, 0.45, -17.9)
-mesh = SubResource("BoxMesh_59")
+mesh = SubResource("BoxMesh_55")
 material_override = ExtResource("art_pale")
 
 [node name="PingPongBall" type="MeshInstance3D" parent="."]
 position = Vector3(-0.15, 0.16, -16.4)
-mesh = SubResource("BoxMesh_60")
+mesh = SubResource("BoxMesh_56")
 material_override = ExtResource("art_ball")
 
 [node name="FramePost_0" type="StaticBody3D" parent="."]
 position = Vector3(18.0, 1.4, 7.0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FramePost_0"]
-shape = SubResource("BoxShape3D_61")
+shape = SubResource("BoxShape3D_57")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="FramePost_0"]
-mesh = SubResource("BoxMesh_61")
+mesh = SubResource("BoxMesh_57")
 material_override = ExtResource("art_frame_yellow")
 
 [node name="FramePost_1" type="StaticBody3D" parent="."]
 position = Vector3(18.0, 1.4, 9.0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FramePost_1"]
-shape = SubResource("BoxShape3D_62")
+shape = SubResource("BoxShape3D_58")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="FramePost_1"]
-mesh = SubResource("BoxMesh_62")
+mesh = SubResource("BoxMesh_58")
 material_override = ExtResource("art_frame_yellow")
 
 [node name="FramePost_2" type="StaticBody3D" parent="."]
 position = Vector3(18.0, 1.4, 11.0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FramePost_2"]
-shape = SubResource("BoxShape3D_63")
+shape = SubResource("BoxShape3D_59")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="FramePost_2"]
-mesh = SubResource("BoxMesh_63")
+mesh = SubResource("BoxMesh_59")
 material_override = ExtResource("art_frame_yellow")
 
 [node name="FrameRung_0" type="MeshInstance3D" parent="."]
 position = Vector3(18.0, 0.9, 9.0)
-mesh = SubResource("BoxMesh_64")
+mesh = SubResource("BoxMesh_60")
 material_override = ExtResource("art_frame_yellow")
 
 [node name="FrameRung_1" type="MeshInstance3D" parent="."]
 position = Vector3(18.0, 1.4, 9.0)
-mesh = SubResource("BoxMesh_65")
+mesh = SubResource("BoxMesh_61")
 material_override = ExtResource("art_frame_yellow")
 
 [node name="FrameRung_2" type="MeshInstance3D" parent="."]
 position = Vector3(18.0, 1.9, 9.0)
-mesh = SubResource("BoxMesh_66")
+mesh = SubResource("BoxMesh_62")
 material_override = ExtResource("art_frame_yellow")
 
 [node name="FrameRung_3" type="MeshInstance3D" parent="."]
 position = Vector3(18.0, 2.4, 9.0)
-mesh = SubResource("BoxMesh_67")
+mesh = SubResource("BoxMesh_63")
 material_override = ExtResource("art_frame_yellow")
 
 [node name="FrameTopBar" type="MeshInstance3D" parent="."]
 position = Vector3(18.0, 2.85, 9.0)
-mesh = SubResource("BoxMesh_68")
+mesh = SubResource("BoxMesh_64")
 material_override = ExtResource("art_frame_yellow")
 
 [node name="TyreStack_0" type="MeshInstance3D" parent="."]
 visible = false
 position = Vector3(-2.4, 0.12, -15.3)
-mesh = SubResource("BoxMesh_69")
+mesh = SubResource("BoxMesh_65")
 material_override = ExtResource("art_tyre")
 
 [node name="TyreStack_1" type="MeshInstance3D" parent="."]
 visible = false
 position = Vector3(-2.4, 0.36, -15.3)
-mesh = SubResource("BoxMesh_70")
+mesh = SubResource("BoxMesh_66")
 material_override = ExtResource("art_tyre")
 
 [node name="TyreStack_2" type="MeshInstance3D" parent="."]
 visible = false
 position = Vector3(-2.4, 0.6, -15.3)
-mesh = SubResource("BoxMesh_71")
+mesh = SubResource("BoxMesh_67")
 material_override = ExtResource("art_tyre")
 
 [node name="TyreLoose" type="MeshInstance3D" parent="."]
 visible = false
 position = Vector3(-1.2999999999999998, 0.12, -14.4)
-mesh = SubResource("BoxMesh_72")
+mesh = SubResource("BoxMesh_68")
 material_override = ExtResource("art_tyre")
 
 [node name="ContainerFootingA" type="StaticBody3D" parent="."]
 position = Vector3(9.4, 0.1, -15.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ContainerFootingA"]
-shape = SubResource("BoxShape3D_73")
+shape = SubResource("BoxShape3D_69")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="ContainerFootingA"]
-mesh = SubResource("BoxMesh_73")
+mesh = SubResource("BoxMesh_69")
 material_override = ExtResource("art_concrete")
 
 [node name="ContainerFootingB" type="StaticBody3D" parent="."]
 position = Vector3(14.6, 0.1, -15.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ContainerFootingB"]
-shape = SubResource("BoxShape3D_74")
+shape = SubResource("BoxShape3D_70")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="ContainerFootingB"]
-mesh = SubResource("BoxMesh_74")
+mesh = SubResource("BoxMesh_70")
 material_override = ExtResource("art_concrete")
 
 [node name="FitnessPost_0" type="StaticBody3D" parent="."]
 position = Vector3(-20.6, 1.0, 4.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FitnessPost_0"]
-shape = SubResource("BoxShape3D_75")
+shape = SubResource("BoxShape3D_71")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="FitnessPost_0"]
-mesh = SubResource("BoxMesh_75")
+mesh = SubResource("BoxMesh_71")
 material_override = ExtResource("art_metal_ink")
 
 [node name="FitnessPost_1" type="StaticBody3D" parent="."]
 position = Vector3(-20.6, 1.0, 7.2)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FitnessPost_1"]
-shape = SubResource("BoxShape3D_76")
+shape = SubResource("BoxShape3D_72")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="FitnessPost_1"]
-mesh = SubResource("BoxMesh_76")
+mesh = SubResource("BoxMesh_72")
 material_override = ExtResource("art_metal_ink")
 
 [node name="FitnessBarHigh" type="MeshInstance3D" parent="."]
 position = Vector3(-20.6, 1.95, 6.0)
-mesh = SubResource("BoxMesh_77")
+mesh = SubResource("BoxMesh_73")
 material_override = ExtResource("art_metal_ink")
 
 [node name="FitnessBarLow" type="MeshInstance3D" parent="."]
 position = Vector3(-20.6, 1.05, 6.0)
-mesh = SubResource("BoxMesh_78")
+mesh = SubResource("BoxMesh_74")
 material_override = ExtResource("art_metal_ink")
 
 [node name="SitupFrame" type="StaticBody3D" parent="."]
 position = Vector3(-20.4, 0.42, 9.4)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SitupFrame"]
-shape = SubResource("BoxShape3D_79")
+shape = SubResource("BoxShape3D_75")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SitupFrame"]
-mesh = SubResource("BoxMesh_79")
+mesh = SubResource("BoxMesh_75")
 material_override = ExtResource("art_metal_ink")
 
 [node name="SitupFootBar" type="MeshInstance3D" parent="."]
 position = Vector3(-20.4, 0.62, 10.2)
-mesh = SubResource("BoxMesh_80")
+mesh = SubResource("BoxMesh_76")
 material_override = ExtResource("art_metal_ink")
 
 [node name="Bird_0" type="MeshInstance3D" parent="."]
 position = Vector3(4.6, 3.26, -15.3)
-mesh = SubResource("BoxMesh_81")
+mesh = SubResource("BoxMesh_77")
 material_override = ExtResource("art_metal_ink")
 
 [node name="Bird_1" type="MeshInstance3D" parent="."]
 position = Vector3(5.5, 3.26, -15.25)
-mesh = SubResource("BoxMesh_82")
+mesh = SubResource("BoxMesh_78")
 material_override = ExtResource("art_metal_ink")
 
 [node name="Bird_2" type="MeshInstance3D" parent="."]
 position = Vector3(-3.0, 1.75, -18.5)
-mesh = SubResource("BoxMesh_83")
+mesh = SubResource("BoxMesh_79")
 material_override = ExtResource("art_metal_ink")
 
 [node name="BirdWire" type="MeshInstance3D" parent="."]
 position = Vector3(2.0, 2.9, -18.55)
-mesh = SubResource("BoxMesh_84")
+mesh = SubResource("BoxMesh_80")
 material_override = ExtResource("art_metal_ink")
 
 [node name="TapPost" type="StaticBody3D" parent="."]
 position = Vector3(-6.0, 0.9, 14.0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="TapPost"]
-shape = SubResource("BoxShape3D_85")
+shape = SubResource("BoxShape3D_81")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="TapPost"]
 visible = false
-mesh = SubResource("BoxMesh_85")
+mesh = SubResource("BoxMesh_81")
 material_override = ExtResource("art_exit_steel")
 
 [node name="TreeTrunk" type="StaticBody3D" parent="."]
 position = Vector3(20.0, 2.0, 15.0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="TreeTrunk"]
-shape = SubResource("BoxShape3D_86")
+shape = SubResource("BoxShape3D_82")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="TreeTrunk"]
-mesh = SubResource("BoxMesh_86")
+mesh = SubResource("BoxMesh_82")
 material_override = ExtResource("art_trunk")
 
 [node name="TreeCrown" type="MeshInstance3D" parent="."]
 position = Vector3(20.0, 4.6, 15.0)
-mesh = SubResource("BoxMesh_87")
+mesh = SubResource("BoxMesh_83")
 material_override = ExtResource("art_crown")
 
 [node name="GroveStubTree" type="MeshInstance3D" parent="."]
 position = Vector3(19.55, 1.0, -19.7)
-mesh = SubResource("BoxMesh_88")
+mesh = SubResource("BoxMesh_84")
 material_override = ExtResource("art_trunk")
 
 [node name="GroveStubRail" type="MeshInstance3D" parent="."]
-position = Vector3(19.9, 0.6, -19.7)
-mesh = SubResource("BoxMesh_89")
+position = Vector3(19.9, 0.425, -19.7)
+mesh = SubResource("BoxMesh_85")
 material_override = ExtResource("art_metal_ink")
 
 [node name="YardBench" parent="." instance=ExtResource("18_prop")]
@@ -1289,7 +1275,7 @@ position = Vector3(12, 0, -15.5)
 position = Vector3(12, 0, -15.5)
 
 [node name="CactusPlot" parent="." instance=ExtResource("22_prop")]
-position = Vector3(-16.0, 0.0, -4.0)
+position = Vector3(-13.5, 0.0, 14.5)
 
 [node name="PlaygroundArt" parent="." instance=ExtResource("yard_scenery")]
 
@@ -1908,7 +1894,7 @@ mesh = SubResource("BoxMesh_art133")
 material_override = ExtResource("art_plinth")
 
 [node name="PlinthEast" type="MeshInstance3D" parent="SchoolPlinth"]
-position = Vector3(3.8875, 0, 0)
+position = Vector3(10.3875, 0, 0)
 mesh = SubResource("BoxMesh_art134")
 material_override = ExtResource("art_plinth")
 
@@ -2078,6 +2064,7 @@ outline_paths = PackedStringArray("../../GroveStubTree", "../../GroveStubRail")
 destination_scene = "res://scenes/locations/north_grove/north_grove.tscn"
 destination_spawn = &"FromPlayground"
 destination_id = &"north_grove"
+vault_railing = true
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 
