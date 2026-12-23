@@ -419,6 +419,8 @@ class Scene:
                 lines.append(f'destination_scene = "{item["scene"]}"')
                 lines.append(f'destination_spawn = &"{item["spawn"]}"')
                 lines.append(f'destination_id = &"{item["id_dest"]}"')
+            if item.get("vault_railing"):
+                lines.append("vault_railing = true")
             if item.get('required_flag'):
                 lines.append(f'required_flag = &"{item["required_flag"]}"')
                 lines.append(f'blocked_inspection_id = &"{item["blocked_inspection"]}"')
@@ -897,30 +899,19 @@ def build_front_yard():
     s.box("SchoolWallNorthStub", (0.7, SCHOOL_WALL_H / 2, -20.7), (0.6, SCHOOL_WALL_H, 0.3), "wall", occ)
     s.box("SchoolWallNorthEast", (8.95, SCHOOL_WALL_H / 2, -20.7), (12.7, SCHOOL_WALL_H, 0.3), "wall", occ)
     s.box("SchoolWallNorthDoor", (1.8, GROVE_WALL_H / 2, -20.7), (1.6, GROVE_WALL_H, 0.12), "metal", occ)
-    s.box("SchoolWallNorthLaneDoor", (-0.6, 1.05, -20.7), (2.0, 2.1, 0.12), "metal", occ)
-    s.box("SchoolWallNorthLaneDoorHeader", (-0.6, 2.35, -20.7), (2.0, 0.5, 0.12), "wall", occ)
-    # Round 34: the lane (小树林的窄通道) - the narrow way the owner asked for between
-    # the teaching block's north face and the strip: north over the rail gap under the
-    # beam gate, one person wide between the rails, to the wall's lane door. The floors
-    # are the walk (the yard's ground ends at the NorthRail); the strip tree at
-    # (-0.65, -19.5) stands in the last stretch, so the walk threads it on the east.
+    # Exterior overhaul: the narrow path behind the green teaching block connects the east
+    # garden directly to the raised flowerbed / small grove (花坛即小树林). No metal wall door
+    # or overhead steel chute: the path runs between low concrete flowerbed curbs to a low
+    # climbable iron railing (0.85 m) that the player vaults over into the grove.
+    s.box("FlowerbedVaultCurb", (-0.6, 0.16, -20.65), (2.1, 0.32, 0.26), "concrete", occ)
+    s.box("FlowerbedVaultRail", (-0.6, 0.58, -20.65), (2.0, 0.52, 0.10), "metal", occ)
     s.box("GroveLaneFloor", (-0.55, 0.1, -12.4), (2.3, 0.2, 8.2), "concrete")
     s.box("GroveLaneFloorNorth", (-0.25, 0.1, -18.59), (2.5, 0.2, 4.18), "concrete")
-    s.box("GroveLaneRailWest", (-1.55, 0.6, -12.425), (0.12, 1.2, 8.25), "metal", occ)
-    s.box("GroveLaneRailEast", (0.45, 0.6, -12.425), (0.12, 1.2, 8.25), "metal", occ)
+    s.box("GroveLaneCurbWest", (-1.58, 0.22, -12.425), (0.18, 0.44, 8.25), "concrete", occ)
+    s.box("GroveLaneCurbEast", (0.48, 0.22, -12.425), (0.18, 0.44, 8.25), "concrete", occ)
     for lane_x, lane_z in ((-1.55, -8.5), (0.45, -8.5)):
         s.box(f"GroveLaneRailPost{'W' if lane_x < 0 else 'E'}8",
-              (lane_x, 0.65, lane_z), (0.16, 1.3, 0.16), "metal", occ)
-    # the beam gate stands on two full-height posts just outside the rail lines, so the
-    # gate reads as a real portal over the walk. The bake quantizes headroom to 0.25 m
-    # voxel rows measured from the scene's lowest source vertex - here the yard ground's
-    # -0.2 bottom - so the lane floor's 0.2 top and a beam foot 2.25 m up were only seven
-    # rows apart, one short of the agent's 2.0 m height, and the bake sealed the lane
-    # behind the gate (round 34's four unreachable spawns). The foot now sits 2.70 m up:
-    # nine rows over the floor top, one row of spare change whatever the scene's phase.
-    for lane_x, name in ((-1.65, "GroveLaneArchPostWest"), (0.55, "GroveLaneArchPostEast")):
-        s.box(name, (lane_x, 1.35, -16.55), (0.18, 2.7, 0.18), "metal", occ)
-    s.box("GroveLaneBeam", (-0.55, 2.95, -16.55), (2.5, 0.5, 0.45), "wall", occ)
+              (lane_x, 0.45, lane_z), (0.14, 0.9, 0.14), "metal", occ)
     # the dead trees: a trunk to walk round, and a fader box round the crown (layer 8 only)
     bw, bh = FRONT_YARD_TREE_BOX
     for i, (x, z, _variant, _yaw) in enumerate(FRONT_YARD_TREES):
@@ -1025,9 +1016,9 @@ def build_front_yard():
         # block - the narrow way the owner asked for. The mouth by the gate's north
         # pier stays as dressing (the equipment room keeps its story beat beside it).
         {"name": "ToNorthGrove", "pos": (-0.1, 0.9, -19.9), "id": "front_yard_to_grove",
-         "prompt_key": "prompt.to_grove", "radius": 0.9,
-         "outline": ("SchoolWallNorthLaneDoor/MeshInstance3D",),
-         "support": ("../../SchoolWallNorthLaneDoor",),
+         "prompt_key": "prompt.to_grove", "radius": 1.1, "vault_railing": True,
+         "outline": ("FlowerbedVaultRail/MeshInstance3D", "FlowerbedVaultCurb/MeshInstance3D"),
+         "support": ("../../FlowerbedVaultRail", "../../FlowerbedVaultCurb"),
          "scene": "res://scenes/locations/north_grove/north_grove.tscn", "spawn": "FromFrontYard",
          "id_dest": "north_grove"},
         # Round 27, phase 3: back inside through the block's north door (北门), from its
@@ -1374,7 +1365,7 @@ def build_alley():
 # (`RoofWayDown.HIDE`, (8.4, 0, -15.3) in the yard).
 SHED_CENTRE = (4.8, 1.5, -16.9)
 TYRES = (-2.4, -15.3)
-CACTUS_PLOT = (-16.0, 0.0, -4.0)
+CACTUS_PLOT = (-13.5, 0.0, 14.5)
 # The razor-wire fences on the open edges (round 21): (body centre, body size). The west
 # one runs from the school plinth to the building site's north side (z 7); the east one
 # fills the gap between the flats' south face (z 18) and the south fence. Along the site
@@ -1650,7 +1641,7 @@ def build_playground(for_courtyard_view: bool = False):
         # the school's back wall (the grove's west opening is this strip carried on past the
         # corner; docs/MAP_PLAN.md §5, phase 2).
         {"name": "ToNorthGrove", "pos": (18.6, 0.9, -17.9), "id": "playground_to_grove",
-         "prompt_key": "prompt.court_to_grove", "radius": 1.3,
+         "prompt_key": "prompt.court_to_grove", "radius": 1.3, "vault_railing": True,
          "outline": ("GroveStubTree", "GroveStubRail"),
          "scene": "res://scenes/locations/north_grove/north_grove.tscn", "spawn": "FromPlayground",
          "id_dest": "north_grove"},
@@ -1659,7 +1650,7 @@ def build_playground(for_courtyard_view: bool = False):
     # against the flats. Mesh only: the bake and the pinned polygon count must not move,
     # and nothing walks here that the trunk would need to stop.
     s.box("GroveStubTree", (19.55, 1.0, -19.7), (0.42, 2.0, 0.42), "soil", None, False)
-    s.box("GroveStubRail", (19.9, 0.6, -19.7), (0.5, 1.2, 0.1), "metal", None, False)
+    s.box("GroveStubRail", (19.9, 0.425, -19.7), (0.5, 0.85, 0.1), "metal", None, False)
     s.spawns = [
         # Round 36: entering the court from the alley is a doorway arrival too: the body
         # faces into the court (-Z, the marker's own heading) and walks 2 m off the gate.
@@ -1733,14 +1724,16 @@ def build_north_grove():
     s.box("GroveWallNorthWest", (-12.85, GROVE_WALL_H / 2, corner - 0.15), (22.5, GROVE_WALL_H, 0.3), "wall", occ)
     s.box("GroveWallNorthStub", (0.7, GROVE_WALL_H / 2, corner - 0.15), (0.6, GROVE_WALL_H, 0.3), "wall", occ)
     s.box("GroveWallNorthEast", (3.0, GROVE_WALL_H / 2, corner - 0.15), (0.8, GROVE_WALL_H, 0.3), "wall", occ)
-    s.box("GroveLaneDoors", (-0.6, 1.05, corner - 0.15), (2.0, 2.1, 0.14), "metal", occ)
-    s.box("GroveLaneDoorsHeader", (-0.6, 2.35, corner - 0.15), (2.0, 0.5, 0.14), "wall", occ)
-    s.box("GroveLanePostWest", (-1.75, 1.35, -20.0), (0.5, 2.7, 0.5), "wall", occ)
-    s.box("GroveLanePostEast", (0.55, 1.35, -20.0), (0.5, 2.7, 0.5), "wall", occ)
-    # the same portal pair as the front yard's lane gate, and the same foot: 2.70 m over
-    # the strip's ground. 2.25 left exactly the eight rows the agent needs - a pass with
-    # nothing in hand, one new scene vertex away from sealing the lane's walk again.
-    s.box("GroveLaneBeam", (-0.6, 2.95, -20.0), (2.9, 0.5, 0.5), "wall", occ)
+    # Exterior overhaul: low masonry flowerbed curb + climbable iron railing on the east
+    # garden boundary (matching front_yard's FlowerbedVaultRail) and west basketball-court
+    # boundary, so the small grove reads as a continuous east-to-west raised flowerbed.
+    s.box("FlowerbedCurbEast", (-0.6, 0.16, corner - 0.15), (2.1, 0.32, 0.26), "concrete", occ)
+    # Visually a low 0.85 m climbable flowerbed railing; its solid collider extends full
+    # wall height (matching the neighbouring school wall runs) so Recast never bakes over
+    # the railing onto the off-map GymYardBand behind the north wall.
+    s.box("FlowerbedVaultRailEast", (-0.6, 0.58, corner - 0.15), (2.0, 0.52, 0.10), "metal", occ,
+          shape_size=(2.2, 2.6, 0.30), shape_pos=(0.0, 0.72, 0.0))
+    s.box("FlowerbedVaultRailWest", (GROVE_WEST_X - 0.85, 0.425, -18.85), (0.10, 0.85, 2.1), "metal", occ)
     # Round 28: the gym's door (体育馆的门) in the north wall, where the east leg's walk
     # ends against it; through it the porch runs to the gym's south face (the stage pass
     # frames the leaf and draws the porch and the shell beyond, both scenes see them).
@@ -1789,18 +1782,17 @@ def build_north_grove():
         # the teaching block. The mouth by the gate pier stays dressing; the yard's
         # equipment room keeps its story beat beside it.
         {"name": "ToFrontYard", "pos": (-0.6, 0.9, -19.6), "id": "north_grove_to_front_yard",
-         "prompt_key": "prompt.grove_to_yard", "radius": 0.8,
-         "outline": ("GroveLaneDoors/MeshInstance3D",),
-         "support": ("../../GroveLaneDoors",),
+         "prompt_key": "prompt.grove_to_yard", "radius": 1.0, "vault_railing": True,
+         "outline": ("FlowerbedVaultRailEast/MeshInstance3D", "FlowerbedCurbEast/MeshInstance3D"),
+         "support": ("../../FlowerbedVaultRailEast", "../../FlowerbedCurbEast"),
          "scene": "res://scenes/locations/front_yard/front_yard.tscn", "spawn": "FromGrove",
          "id_dest": "front_yard"},
-        # Out to the court, at the strip's west end: the wall stops here (the one gap) and
-        # the railing's last post marks where the trees give up.
+        # Out to the basketball court, vaulting over the west flowerbed railing.
         {"name": "ToPlayground", "pos": (-23.3, 0.9, -18.85),
          "id": "north_grove_to_playground",
-         "prompt_key": "prompt.grove_to_court", "radius": 1.3,
-         "outline": ("GroveRailPostWest",),
-         "support": ("../../GroveRailPostWest",),
+         "prompt_key": "prompt.grove_to_court", "radius": 1.3, "vault_railing": True,
+         "outline": ("FlowerbedVaultRailWest/MeshInstance3D", "GroveRailPostWest"),
+         "support": ("../../FlowerbedVaultRailWest", "../../GroveRailPostWest"),
          "scene": "res://scenes/locations/playground/playground.tscn", "spawn": "FromGrove",
          "id_dest": "playground"},
         # Round 28: through the gym's door (体育馆的门) into the porch it opens on - the

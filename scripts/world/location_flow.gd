@@ -111,7 +111,10 @@ func handle_exit(exit: LocationExit) -> void:
 		return
 	# The door is only heard when it actually opens: the two returns above are the door
 	# staying shut, and a swing sound on a refusal would say the opposite of the text.
-	_play_world_sound(&"play_door")
+	# Railing-vault exits (flowerbed / small grove) climb over the low fence instead of
+	# swinging a door.
+	if not exit.vault_railing:
+		_play_world_sound(&"play_door")
 	await _transition_to(exit)
 
 
@@ -129,12 +132,66 @@ func _play_world_sound(method: StringName) -> void:
 func _transition_to(exit: LocationExit) -> void:
 	# Loading the next location frees this one, and `exit` with it, so everything the
 	# transition needs afterwards is copied first.
+	var opts: Dictionary = {"label": "exit '%s'" % exit.interact_id}
+	if exit.vault_railing:
+		var rail_pos := exit.global_position
+		opts["departure"] = func() -> void: await _vault_over_railing(rail_pos)
+		opts["fade_out"] = 0.45
 	await transition_to(
 		exit.destination_scene,
 		exit.destination_spawn,
 		exit.destination_id,
-		{"label": "exit '%s'" % exit.interact_id}
+		opts
 	)
+
+
+## Procedural railing-vault departure: faces the flowerbed/grove railing, crouches briefly,
+## and arcs smoothly over the 0.85 m railing before the cross-fade completes.
+func _vault_over_railing(rail_pos: Vector3) -> void:
+	if _player == null or not is_instance_valid(_player) or _host == null or not _host.is_inside_tree():
+		return
+	var start_pos := _player.global_position
+	var flat_dir := Vector3(rail_pos.x - start_pos.x, 0.0, rail_pos.z - start_pos.z)
+	if flat_dir.length_squared() < 0.001:
+		flat_dir = _player.get_facing_direction()
+		flat_dir.y = 0.0
+	if flat_dir.length_squared() < 0.001:
+		flat_dir = Vector3.FORWARD
+	flat_dir = flat_dir.normalized()
+	_player.face_toward(flat_dir)
+	var visual := _player.get_node_or_null(^"Visual") as Node3D
+	var base_vis_rot := visual.rotation if visual != null else Vector3.ZERO
+	var duration := 0.48
+	var elapsed := 0.0
+	var tree := _host.get_tree()
+	while elapsed < duration:
+		await tree.process_frame
+		if _player == null or not is_instance_valid(_player):
+			return
+		elapsed += _player.get_process_delta_time()
+		var u := clampf(elapsed / duration, 0.0, 1.0)
+		var arc_y := 0.0
+		var forward := 0.0
+		var lean := 0.0
+		if u < 0.14:
+			var c := u / 0.14
+			arc_y = -0.07 * sin(c * PI)
+			lean = -0.10 * c
+		elif u < 0.86:
+			var v := (u - 0.14) / 0.72
+			arc_y = 0.90 * sin(v * PI)
+			forward = 1.10 * v
+			lean = -0.26 * sin(v * PI)
+		else:
+			var l := (u - 0.86) / 0.14
+			arc_y = -0.05 * sin(l * PI)
+			forward = 1.10 + 0.12 * l
+			lean = -0.06 * (1.0 - l)
+		_player.global_position = start_pos + flat_dir * forward + Vector3.UP * arc_y
+		if visual != null and is_instance_valid(visual):
+			visual.rotation = Vector3(base_vis_rot.x + lean, base_vis_rot.y, base_vis_rot.z)
+	if visual != null and is_instance_valid(visual):
+		visual.rotation = base_vis_rot
 
 
 ## Takes the player to `destination_spawn` in `destination_scene`, the same way an exit

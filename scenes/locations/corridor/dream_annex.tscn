@@ -1,7 +1,8 @@
-[gd_scene load_steps=402 format=3]
+[gd_scene load_steps=403 format=3]
 
 [ext_resource type="Shader" path="res://assets/shaders/school/dream_escalator.gdshader" id="dream_escalator"]
 [ext_resource type="Shader" path="res://assets/shaders/school/dream_motion.gdshader" id="dream_motion"]
+[ext_resource type="Texture2D" path="res://scenes/environment/props/playground_art/textures/plaster_tile.png" id="stage_plaster_tile"]
 [ext_resource type="Texture2D" path="res://scenes/environment/props/stage_art/textures/yard_dirt.png" id="front_yard_dirt"]
 [ext_resource type="Shader" path="res://assets/shaders/school/stable_earth.gdshader" id="stable_earth"]
 [ext_resource type="ArrayMesh" path="res://scenes/locations/corridor/stable_meshes/yard_earth.tres" id="stable_yard_earth"]
@@ -516,7 +517,11 @@ shader_parameter/pivot = Vector3(0, 0, 0)
 diffuse_mode = 3
 specular_mode = 2
 roughness = 1.0
-albedo_color = Color(0.435, 0.427, 0.475, 1)
+albedo_color = Color(0.518, 0.518, 0.51, 1)
+albedo_texture = ExtResource("stage_plaster_tile")
+texture_filter = 3
+uv1_triplanar = true
+uv1_scale = Vector3(0.35, 0.35, 0.35)
 
 [sub_resource type="ShaderMaterial" id="Mat_stable_earth_80db0e56e48c45ba"]
 shader = ExtResource("stable_earth")

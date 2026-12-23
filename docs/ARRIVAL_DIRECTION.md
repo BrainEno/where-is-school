@@ -144,7 +144,7 @@ each of the fourteen has, against the capsule the game actually uses
 | corridor | FromBlockNorth | 1.3 | - | nothing in the way |
 | front_yard | FromCorridor | 3.0 | 2.800 | PorchRailNorthGap |
 | front_yard | FromStreet | 2.4 | 2.903 | GatePierSouth |
-| front_yard | FromGrove | 2.4 | 1.046 | GroveLaneRailWest |
+| front_yard | FromGrove | 2.4 | 1.240 | DeadTree8Trunk |
 | **front_yard** | **FromBlockNorth** | **2.6** | **0.354** | **SchoolPlinth** |
 | gym | FromGrove | 2.8 | 1.280 | GymDoorWest |
 | north_grove | FromFrontYard | 1.6 | 0.660 | GroveRailPostCorner |

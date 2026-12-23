@@ -219,22 +219,22 @@ EXTERNAL = {
     "rose_plaster": "res://assets/materials/corridor/graffiti/rose_plaster.tres",
 }
 SOLIDS = {
-    "gallery_frame": (64, 73, 83), "gallery_base": (109, 114, 132), "cool_trim": (62, 65, 98),
-    "room_blue": (85, 100, 123), "room_pale": (137, 137, 145), "room_ink": (44, 52, 63),
-    "room_wood": (117, 93, 79), "upper_concrete": (111, 109, 121), "roof": (105, 107, 126),
-    "warm_tile": (141, 111, 84),
-    # Pigment, not a different rendering model: faded rose concrete, petrol blue
-    # and one hot, enamelled wayfinding colour against the classroom palette.
-    "chalk_rose": (197, 171, 168), "deep_plum": (69, 56, 77),
-    "fern_blue": (86, 128, 140), "night_blue": (48, 66, 86),
-    "iron_red": (160, 91, 77), "apricot": (232, 173, 109),
-    "arch_chalk": (222, 199, 171), "landing_stone": (152, 139, 146),
-    "municipal_rose": (185, 116, 108), "directory_black": (49, 40, 59),
-    "clay_red": (143, 77, 75), "brass_rule": (218, 153, 81),
-    "atrium_mint": (140, 188, 179), "entry_glaze": (42, 69, 73),
-    "office_sage": (112, 148, 136), "office_ochre": (190, 153, 101),
-    "night_lilac": (154, 145, 179), "blue_hour": (63, 69, 106),
-    "signal_ivory": (211, 204, 182),
+    "gallery_frame": (68, 74, 80), "gallery_base": (122, 124, 126), "cool_trim": (76, 82, 90),
+    "room_blue": (92, 102, 114), "room_pale": (142, 142, 140), "room_ink": (46, 52, 58),
+    "room_wood": (114, 94, 80), "upper_concrete": (132, 132, 130), "roof": (112, 114, 118),
+    "warm_tile": (138, 134, 128),
+    # Exterior overhaul: grounded, weathered institutional concrete, lime plaster,
+    # muted slate, and oxidized iron tones matching the basketball court (playground_art).
+    "chalk_rose": (176, 173, 168), "deep_plum": (68, 72, 80),
+    "fern_blue": (88, 112, 116), "night_blue": (56, 66, 76),
+    "iron_red": (126, 86, 78), "apricot": (172, 150, 118),
+    "arch_chalk": (188, 185, 178), "landing_stone": (146, 145, 141),
+    "municipal_rose": (148, 130, 124), "directory_black": (48, 48, 54),
+    "clay_red": (128, 82, 78), "brass_rule": (182, 146, 94),
+    "atrium_mint": (134, 146, 140), "entry_glaze": (46, 66, 68),
+    "office_sage": (106, 122, 116), "office_ochre": (162, 144, 112),
+    "night_lilac": (138, 140, 146), "blue_hour": (66, 74, 88),
+    "signal_ivory": (196, 192, 180),
     # Round 23: the stairwells and what the novel leaves on the stairs.
     "cement": (126, 124, 128), "cement_dark": (92, 92, 99), "ghost_step": (104, 102, 108),
     "iron_green": (62, 90, 80), "iron_rust": (126, 80, 62), "shutter_steel": (118, 124, 132), "tyre_rubber": (40, 40, 46),
@@ -294,7 +294,18 @@ class Build(Builder):
             key = name.removeprefix("yard/")
             return self.bind(f"yard_{key}", f"{YARD}/materials/{key}.tres", "Material")
         if name not in self.local_mats:
-            self.mat(name, albedo_color=srgb(SOLIDS[name]))
+            textured = {
+                "upper_concrete", "roof", "warm_tile", "chalk_rose", "arch_chalk",
+                "landing_stone", "municipal_rose", "atrium_mint", "office_sage",
+                "night_lilac", "gallery_base", "cement", "cement_dark", "ghost_step",
+                "room_pale",
+            }
+            if name in textured:
+                tex = self.bind("stage_plaster_tile", f"{YARD}/textures/plaster_tile.png", "Texture2D")
+                self.mat(name, albedo_color=srgb(SOLIDS[name]), albedo_texture=tex,
+                         texture_filter=3, uv1_triplanar="true", uv1_scale=vec3((0.35, 0.35, 0.35)))
+            else:
+                self.mat(name, albedo_color=srgb(SOLIDS[name]))
         return f'SubResource("Mat_{name}")'
 
     def mat(self, name, **props):
@@ -612,12 +623,21 @@ def flight(b, parent, name, origin, yaw, run, rise, width, steps, accent,
                       (width-0.018, 0.043, 0.040), cap)
     for sign, side in ((-1, "West"), (1, "East")):
         x = sign*(width/2+0.065)
+        # Structural concrete side stringer beneath the tread line on every flight.
+        b.box(side + "Stringer", p, (sign * (width / 2 - 0.04), rise / 2 - 0.18, -run / 2),
+              (0.10, 0.32, length + 0.06), "cement_dark", (pitch, 0, 0))
         if guard == "wall":
             guard_body = b.shell(side + "Guard", p, (x, rise/2, -run/2), (pitch, 0, 0), ("camera_occluder",))
             b.shape("Guard", guard_body, (0, wall_height/2 - 0.1, 0), (0.14, wall_height, length))
             b.box("Panel", guard_body, (0, 0.45, 0), (0.14, 1.1, length), cap)
             b.box("Plaster", guard_body, (0, (wall_height + 0.9)/2 - 0.1, 0), (0.14, wall_height - 1.1, length),
                   panel)
+            # Wall-mounted tubular steel handrail at 0.92 m along stairwell walls.
+            rail_in = -sign * 0.11
+            b.box("Handrail", guard_body, (rail_in, 0.92, 0), (0.045, 0.045, length - 0.15), "gallery_frame")
+            for k in range(4):
+                rz = -length / 2 + 0.4 + k * (length - 0.8) / 3
+                b.box(f"Bracket{k}", guard_body, (rail_in * 0.5, 0.88, rz), (0.10, 0.035, 0.035), "gallery_frame")
             continue
         groups = () if guard == "bare" else ("camera_occluder",)
         guard_body = b.shell(side + "Guard", p, (x, rise/2, -run/2), (pitch, 0, 0), groups)
@@ -944,13 +964,13 @@ def rear_stair_and_ground_wing(b):
     up_y = RISE/2
     flight(b, s, "UpLowerFlight", (junction_x[0], 0, z_axis), 90,
            junction_x[0]-up_x[1], up_y, up_width, 10, "cement",
-           cap="cement_dark", tread="cement", guard="bare", nosing=False)
+           panel="iron_green", cap="gallery_frame", tread="cement", guard="bars", nosing=True)
     slab(b, s, "UpLanding", up_x, junction_z, up_y, "folded_tile")
     guard_edges(b, s, "UpLandingRail", up_x, junction_z, up_y,
-                {"East": [across], "North": [high_track]}, "iron_red", "cement_dark", bare=True)
+                {"East": [across], "North": [high_track]}, "iron_green", "gallery_frame", bare=False)
     flight(b, s, "UpUpperFlight", (sum(high_track)/2, up_y, junction_z[0]), 0,
            junction_z[0]-UPPER_JOIN_Z, up_y, high_track[1]-high_track[0], 10, "cement",
-           cap="cement_dark", tread="cement", guard="bare", nosing=False)
+           panel="iron_green", cap="gallery_frame", tread="cement", guard="bars", nosing=True)
     # Round 23: the red stair has no handrail and steps of nearly equal height. Its
     # landing keeps what someone stacked there: tyres in the corner, a rolled carpet.
     tyres = b.shell("LandingTyres", s, (up_x[0]+0.45, up_y, junction_z[1]-0.45))
@@ -1820,13 +1840,13 @@ def teaching_block():
     b.mat("lamp_tube", shading_mode=0, albedo_color="Color(0.88, 0.75, 0.51, 1)")
     b.mat("wash_frost", albedo_color="Color(0.74, 0.82, 0.8, 1)", roughness="0.35", emission_enabled="true",
           emission="Color(0.82, 0.9, 0.86, 1)", emission_energy_multiplier="0.6")
-    ruled = b.bind("ruled_floor_tile", f"{STAGE}/textures/corridor_floor_far.png", "Texture2D")
+    yard_ground = b.bind("yard_ground_tile", f"{YARD}/textures/ground_tile.png", "Texture2D")
     spans = {"lower": MAIN_Z[1]-MAIN_Z[0], "lower_turn": EAST_END-MAIN_X[1],
              "upper": UPPER_Z[1]-UPPER_Z[0], "upper_turn": UPPER_END-UPPER_X[1]}
     for label, length in spans.items():
-        b.mat(label, albedo_color="Color(0.69, 0.66, 0.66, 1)" if label.startswith("lower") else
-              "Color(0.65, 0.68, 0.74, 1)", albedo_texture=ruled, texture_filter=3,
-              uv1_scale=vec3((1, length/4, 1)))
+        b.mat(label, albedo_color="Color(0.84, 0.83, 0.81, 1)" if label.startswith("lower") else
+              "Color(0.80, 0.81, 0.83, 1)", albedo_texture=yard_ground, texture_filter=3,
+              roughness="0.96", uv1_scale=vec3((1.2, length/3.6, 1)))
     l, u, s = "LowerFloor", "UpperFloor", "Stairs"
     for name in (l, u, s):
         b.node(name, ".")
@@ -1882,7 +1902,8 @@ def teaching_block():
     glass_run(b, u, "SouthGlazing", False, -40.5, RISE, -9.75+.13, UPPER_END-.11, (upper_gap,))
     # The short flight closes the loop near the biology room. The far stair breaks
     # alignment by 4.5 m across its deep intermediate landing before it climbs again.
-    flight(b, s, "WestFlight", (-2.2, 0, WEST_STAIR_Z), 90, 7.55, RISE, WEST_STAIR_WIDTH, 20, "warm_tile")
+    flight(b, s, "WestFlight", (-2.2, 0, WEST_STAIR_Z), 90, 7.55, RISE, WEST_STAIR_WIDTH, 20, "warm_tile",
+           panel="iron_green", cap="gallery_frame", tread="cement", guard="bars", nosing=True)
     dressing_materials(b)
     # Round 41 (owner's call): the walkway's north end is the way DOWN to the 01 lobby,
     # not up to 03. The old central NorthFlight climbed to a half landing and then
@@ -1954,13 +1975,14 @@ def teaching_block():
     lamp(b, "ExitLamp", p, (0, 2.87, 0.2), 0.88)
     # Reuse the small painted field; pigment, repeat and rule direction change on 01.
     for name, colour, repeat in (
-        ("folded_tile", (0.66, 0.60, 0.63), 1.3),
-        ("gallery_tile", (0.75, 0.55, 0.56), 4.4),
-        ("apron_tile", (0.53, 0.64, 0.62), 1.2),
-        ("recess_tile", (0.45, 0.54, 0.59), 1.3),
+        ("folded_tile", (0.78, 0.77, 0.75), 1.4),
+        ("gallery_tile", (0.76, 0.75, 0.73), 4.6),
+        ("apron_tile", (0.73, 0.73, 0.71), 1.4),
+        ("recess_tile", (0.70, 0.71, 0.72), 1.4),
     ):
         b.mat(name, albedo_color=srgb(tuple(round(c*255) for c in colour)),
-              albedo_texture=ruled, texture_filter=3, uv1_scale=vec3((1, repeat, 1)))
+              albedo_texture=yard_ground, texture_filter=3, roughness="0.96",
+              uv1_scale=vec3((1.2, repeat, 1)))
     rear_stair_and_ground_wing(b)
     # PackedScene must see GroundFloor before the two portals that it owns.
     annex_portals(b)
