@@ -19,6 +19,9 @@ extends Interactable
 ## text says someone does. While the exit refuses the player they turn and watch them
 ## (`ExitWatch`); nobody else in the room reacts. Empty: no one is watching this door.
 @export var blocked_watcher_ids: Array[StringName] = []
+## When true, activating this exit plays a procedural railing-vault arc over the
+## flowerbed/grove fence instead of opening a door.
+@export var vault_railing: bool = false
 
 @export_category("Milestone end")
 ## When true the exit does not change location: it ends the implemented slice
