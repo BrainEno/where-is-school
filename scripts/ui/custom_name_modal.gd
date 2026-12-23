@@ -30,7 +30,7 @@ func _build_ui() -> void:
 	var backdrop := ColorRect.new()
 	backdrop.name = "Backdrop"
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.05, 0.04, 0.08, 0.72)
+	backdrop.color = MenuStyle.INK_WASH
 	add_child(backdrop)
 
 	var center := CenterContainer.new()
@@ -42,7 +42,7 @@ func _build_ui() -> void:
 	_panel.name = "Panel"
 	_panel.custom_minimum_size = Vector2(440.0, 220.0)
 	var style := StyleBoxFlat.new()
-	style.bg_color = MenuStyle.PAPER_BG if "PAPER_BG" in MenuStyle else Color(0.12, 0.11, 0.15, 0.96)
+	style.bg_color = MenuStyle.PANEL
 	style.border_color = MenuStyle.ACCENT
 	style.set_border_width_all(2)
 	style.set_content_margin_all(20)
