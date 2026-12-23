@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "check_voice": "imagination",
+  "use_physical_dice": false,
+  "absurd_check": {
+    "difficulty": 9,
+    "base_threshold": 7,
+    "modifiers": [
+      {
+        "flag": "saw_set_square",
+        "delta": 1,
+        "label_key": "rhizome.b_fantasy.mod.set_square"
+      },
+      {
+        "flag": "textbook_missing",
+        "delta": 1,
+        "label_key": "rhizome.b_fantasy.mod.textbook_missing"
+      }
+    ]
+  },
+  "branches": {
+    "skipped": {
+      "outcome": "skipped",
+      "prompt_key": "rhizome.b_fantasy.choice.skip",
+      "response_key": "rhizome.b_fantasy.hook.skipped",
+      "cue": "none"
+    },
+    "conventional": {
+      "outcome": "conventional",
+      "prompt_key": "rhizome.b_fantasy.choice.conventional",
+      "response_key": "rhizome.b_fantasy.hook.conventional",
+      "authority_hooks": [
+        {
+          "id": "stand_punishment",
+          "text_key": "rhizome.b_fantasy.hook.authority_stand"
+        },
+        {
+          "id": "ruler_palm",
+          "text_key": "rhizome.b_fantasy.hook.authority_ruler"
+        }
+      ],
+      "cue": "authority_pressure"
+    },
+    "absurd_success": {
+      "outcome": "absurd_success",
+      "prompt_key": "rhizome.b_fantasy.choice.absurd",
+      "response_key": "rhizome.b_fantasy.hook.absurd_success",
+      "cue": "protagonist_leads"
+    },
+    "absurd_fail": {
+      "outcome": "absurd_fail",
+      "prompt_key": "rhizome.b_fantasy.choice.absurd",
+      "response_key": "rhizome.b_fantasy.hook.absurd_fail",
+      "irony_hooks": [
+        {
+          "id": "stand_to_under_desk",
+          "command_key": "rhizome.b_fantasy.irony.cmd_stand",
+          "action_key": "rhizome.b_fantasy.irony.act_under_desk"
+        },
+        {
+          "id": "bag_to_spill",
+          "command_key": "rhizome.b_fantasy.irony.cmd_bag",
+          "action_key": "rhizome.b_fantasy.irony.act_spill"
+        }
+      ],
+      "cue": "authority_escalated"
+    },
+    "exited_early": {
+      "outcome": "exited_early",
+      "prompt_key": "rhizome.b_fantasy.choice.exit",
+      "response_key": "rhizome.b_fantasy.hook.exited_early",
+      "cue": "fade_out"
+    }
+  }
+}

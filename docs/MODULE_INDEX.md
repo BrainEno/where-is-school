@@ -286,6 +286,15 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 | `ClassroomScreenControl` | [`scenes/locations/classroom/classroom_screen_control.gd`](../scenes/locations/classroom/classroom_screen_control.gd) | Classroom-specific staged projection-screen toggle; leaves story/save state unchanged. |
 | `ClassroomChairControl` | [`scenes/locations/classroom/classroom_chair_control.gd`](../scenes/locations/classroom/classroom_chair_control.gd) | Classroom-specific staged sit/stand on the chair the protagonist wakes in; keeps the prompt in step with the body and leaves story/save state unchanged. |
 | `ImaginedLesson` | [`scenes/locations/classroom/imagined_lesson.gd`](../scenes/locations/classroom/imagined_lesson.gd) | Classroom-only presentation of the imagined teacher B during `expected_b` (distorted figure, after-images, Munch screen filter); switched by `ClassroomPresentation`, never an actor and never saved. See [IMAGINED_LESSON.md](IMAGINED_LESSON.md). |
+| `BFantasyBranchMachine` | [`scripts/narrative/b_fantasy_branch_machine.gd`](../scripts/narrative/b_fantasy_branch_machine.gd) | 5-path B fantasy state machine with lightweight imagination probability check and irony hooks. |
+| `BullyEncounterMachine` | [`scripts/narrative/bully_encounter_machine.gd`](../scripts/narrative/bully_encounter_machine.gd) | Truancy bully encounter state machine with Q familiarity divergence and 4 response branches. |
+| `RhizomeRoomHooks` | [`scripts/world/rhizome_room_hooks.gd`](../scripts/world/rhizome_room_hooks.gd) | Runtime location_entered dispatcher for corridor bully presence and archive name-mode hooks (#534, #535). |
+| `BullyPresence` | [`scripts/world/bully_presence.gd`](../scripts/world/bully_presence.gd) | Runtime presence controller spawning court_classmate.glb near YardDoor on truancy. |
+| `CustomNameModal` | [`scripts/ui/custom_name_modal.gd`](../scripts/ui/custom_name_modal.gd) | Modal text-input overlay for entering a custom fake name in Teacher N's name-question flow. |
+| `NameIdentityFlow` | [`scripts/narrative/name_identity_flow.gd`](../scripts/narrative/name_identity_flow.gd) | 3-way Teacher N name-question flow, archive entrance hooks, and read-only CRT user echo. |
+| `PrologueRhizomeState` | [`scripts/narrative/prologue_rhizome_state.gd`](../scripts/narrative/prologue_rhizome_state.gd) | Validated facade over GameState for prologue rhizome flags. |
+| `StereotypeLedger` | [`scripts/narrative/stereotype_ledger.gd`](../scripts/narrative/stereotype_ledger.gd) | Catalog loader and state helpers for NPC stereotype impressions (active/struck). |
+| `TerminalUpdateCascade` | [`scenes/locations/computer_room/terminal_update_cascade.gd`](../scenes/locations/computer_room/terminal_update_cascade.gd) | 2000s Windows / Dreamcore CRT endless update popup cascade with dual-interrupt exit. |
 
 <!-- class-name-index:end -->
 

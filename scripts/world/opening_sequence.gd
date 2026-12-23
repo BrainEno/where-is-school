@@ -256,6 +256,7 @@ func _resolve_nodes() -> bool:
 	_ui = get_node_or_null(ui_path) as GameUI
 	_dialogue = get_node_or_null(dialogue_path) as DialogueController
 	_locations = get_node_or_null(location_host_path) as LocationHost
+	if _locations != null: _locations.location_entered.connect(preload("res://scripts/world/rhizome_room_hooks.gd").on_location_entered.bind(self))
 	_companion = get_node_or_null(companion_path) as CompanionController
 	_bell_audio = get_node_or_null(bell_audio_path) as AudioStreamPlayer
 	_wake_audio = get_node_or_null(wake_audio_path) as AudioStreamPlayer
@@ -591,10 +592,9 @@ func _on_story_flag_changed(flag: StringName, _previous: Variant, value: Variant
 func _wait_for_flag(flag: StringName, limit_seconds: float) -> void:
 	await _beats.wait_for_flag(flag, limit_seconds)
 
-
 func _has_flag(flag: StringName) -> bool:
 	return bool(_game_state().get_flag(flag, false))
 
-
 func _game_state() -> Node:
 	return get_node(^"/root/GameState")
+

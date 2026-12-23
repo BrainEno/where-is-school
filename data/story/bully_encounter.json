@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "trigger": {
+    "location": "corridor",
+    "near_exit": "YardDoor",
+    "model_path": "res://assets/models/classmates/court_classmate.glb",
+    "requires_truancy_flag": "skipped_class"
+  },
+  "q_divergence": {
+    "assist_hook_key": "rhizome.bully.q.assist",
+    "stand_by_hook_key": "rhizome.bully.q.stand_by"
+  },
+  "branches": {
+    "comply": {
+      "prompt_key": "rhizome.bully.choice.comply",
+      "outcome_key": "rhizome.bully.hook.comply",
+      "bully_status": "hostile",
+      "destination_scene": "",
+      "destination_spawn": ""
+    },
+    "reason_check": {
+      "prompt_key": "rhizome.bully.choice.reason",
+      "check_voice": "inference",
+      "difficulty": 8,
+      "success_key": "rhizome.bully.hook.basketball_duel",
+      "fail_key": "rhizome.bully.hook.reason_fail",
+      "bully_status_success": "basketball_duel",
+      "bully_status_fail": "hostile",
+      "destination_scene": "res://scenes/locations/playground/playground.tscn",
+      "destination_spawn": "FromCorridor",
+      "loss_penalty_hook_key": "rhizome.bully.hook.backboard_rebound_penalty"
+    },
+    "flee": {
+      "prompt_key": "rhizome.bully.choice.flee",
+      "outcome_key": "rhizome.bully.hook.dead_end_corner",
+      "bully_status": "hostile",
+      "destination_scene": "",
+      "destination_spawn": ""
+    },
+    "adult_counterattack": {
+      "prompt_key": "rhizome.bully.choice.counterattack",
+      "check_voice": "insight",
+      "difficulty": 9,
+      "success_key": "rhizome.bully.hook.sidekick_team",
+      "fail_key": "rhizome.bully.hook.counterattack_fail",
+      "bully_status_success": "sidekick",
+      "bully_status_fail": "hostile",
+      "destination_scene": "res://scenes/locations/playground/playground.tscn",
+      "destination_spawn": "FromCorridor",
+      "team_match_hook_key": "rhizome.bully.hook.international_students_match"
+    }
+  }
+}
