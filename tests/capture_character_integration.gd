@@ -437,7 +437,7 @@ func _apply_variant(variant: String) -> bool:
 			# other character whose model carries a face channel keep the PAINTED treatment
 			# and its kept-material check below, and the old painted look is compared against
 			# the new GLB in the compare_p dual-session (base GLB + old look vs new GLB).
-			if variant == "before" and not _model_has_face_channel(_cast[label]["animator"]):
+			if (variant == "before" or variant == "baseline") and not _model_has_face_channel(_cast[label]["animator"]):
 				treatment = CharacterLookApplier.Treatment.ORIGINAL
 				_note(
 					"variant %s: %s is the textured model (no face channel); capturing native materials, not the historical painted look"
