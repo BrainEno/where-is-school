@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "custom_name_max_length": 24,
+  "choices": {
+    "ask_own_name": {
+      "prompt_key": "rhizome.name.choice.ask_own",
+      "name_mode": "unknown",
+      "activates_quest": true,
+      "quest_title_key": "rhizome.name.quest.find_name",
+      "q_joke_hook_key": "rhizome.name.q.joke_tease",
+      "q_accompany_hook_key": "rhizome.name.q.accompany_archive",
+      "solo_archive_hook_key": "rhizome.name.solo_archive"
+    },
+    "custom_fake": {
+      "prompt_key": "rhizome.name.choice.custom_fake",
+      "name_mode": "custom_fake",
+      "activates_quest": false,
+      "modal_title_key": "rhizome.name.modal.title",
+      "modal_placeholder_key": "rhizome.name.modal.placeholder"
+    },
+    "pretend_unheard": {
+      "prompt_key": "rhizome.name.choice.ignored",
+      "name_mode": "ignored",
+      "activates_quest": false
+    }
+  },
+  "archive_hooks": {
+    "custom_fake_mismatch_key": "rhizome.name.archive.mismatch_hook",
+    "unknown_quest_entry_key": "rhizome.name.archive.quest_entry_hook",
+    "ignored_entry_key": "rhizome.name.archive.ignored_hook"
+  }
+}

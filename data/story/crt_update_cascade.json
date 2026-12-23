@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "refuse_limit": 10,
+  "max_visible_popups": 18,
+  "initial_spawn_interval_sec": 1.15,
+  "min_spawn_interval_sec": 0.14,
+  "escalation_factor": 0.8,
+  "boot_banner_key": "crt.update.boot_banner",
+  "boot_user_echo_key": "crt.update.boot_user_echo",
+  "popup_title_key": "crt.update.popup_title",
+  "popup_body_key": "crt.update.popup_body",
+  "popup_user_body_key": "crt.update.popup_user_body",
+  "btn_accept_key": "crt.update.btn_accept",
+  "btn_refuse_key": "crt.update.btn_refuse",
+  "btn_power_key": "crt.update.btn_power",
+  "refuse_counter_key": "crt.update.refuse_counter",
+  "exit_refused_key": "crt.update.exit_refused",
+  "exit_power_key": "crt.update.exit_power"
+}
