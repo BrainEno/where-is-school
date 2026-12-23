@@ -1,0 +1,800 @@
+{
+  "blueprint": {
+    "schema_version": "1.0.0",
+    "floors": [
+      {
+        "floor_id": "01",
+        "label_zh": "一层 / 地下回廊",
+        "label_en": "Ground Floor (01)",
+        "elevation_y": -3.4,
+        "ceiling_height": 3.1,
+        "corridors": [
+          {
+            "segment_id": "01_gallery",
+            "floor": "01",
+            "elevation_y": -3.4,
+            "footprint": {
+              "x_min": -26.8,
+              "z_min": 10.55,
+              "x_max": -9.1,
+              "z_max": 14.55
+            },
+            "kind": "gallery"
+          },
+          {
+            "segment_id": "01_recess",
+            "floor": "01",
+            "elevation_y": -3.4,
+            "footprint": {
+              "x_min": -26.8,
+              "z_min": 5.65,
+              "x_max": -23.2,
+              "z_max": 10.55
+            },
+            "kind": "recess"
+          },
+          {
+            "segment_id": "01_east_wing",
+            "floor": "01",
+            "elevation_y": -3.4,
+            "footprint": {
+              "x_min": -11.85,
+              "z_min": 6.55,
+              "x_max": -2.5,
+              "z_max": 10.55
+            },
+            "kind": "wing"
+          },
+          {
+            "segment_id": "01_entrance_apron",
+            "floor": "01",
+            "elevation_y": -3.4,
+            "footprint": {
+              "x_min": -20.75,
+              "z_min": 14.55,
+              "x_max": -14.75,
+              "z_max": 18.6
+            },
+            "kind": "apron"
+          }
+        ],
+        "rooms": [
+          {
+            "room_id": "restroom",
+            "label_zh": "一层厕所",
+            "label_en": "Ground Restroom",
+            "floor": "01",
+            "kind": "playable_room",
+            "elevation_y": -3.4,
+            "height": 3.3,
+            "footprint": {
+              "x_min": -33.34,
+              "z_min": 8.33,
+              "x_max": -26.8,
+              "z_max": 16.79
+            },
+            "area_m2": 55.33,
+            "doorway": {
+              "door_id": "to_restroom",
+              "floor": "01",
+              "position": [
+                -26.8,
+                -3.4,
+                12.56
+              ],
+              "yaw_deg": 90,
+              "inward_cardinal": "west",
+              "destination_id": "restroom",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromRestroom",
+              "gated": false,
+              "interior_wall": "east",
+              "enclosed": true
+            },
+            "notes": "Full 6.54m masonry exterior shell matches interior depth; 0.41m clear of StableYard."
+          },
+          {
+            "room_id": "stable_yard",
+            "label_zh": "西侧马棚院落",
+            "label_en": "West Stable Yard",
+            "floor": "01",
+            "kind": "exterior_yard",
+            "elevation_y": -3.4,
+            "height": 6.0,
+            "footprint": {
+              "x_min": -47.0,
+              "z_min": 4.6,
+              "x_max": -33.75,
+              "z_max": 14.68
+            },
+            "area_m2": 133.56,
+            "notes": "Shifted west (X=-6.8) to eliminate 15.2 m^2 overlap with Ground Restroom and Laboratory."
+          },
+          {
+            "room_id": "laboratory",
+            "label_zh": "旧实验室",
+            "label_en": "Old Laboratory",
+            "floor": "01",
+            "kind": "playable_room",
+            "elevation_y": -3.4,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -32.8,
+              "z_min": -8.67,
+              "x_max": -17.2,
+              "z_max": 5.65
+            },
+            "area_m2": 223.39,
+            "doorway": {
+              "door_id": "to_laboratory",
+              "floor": "01",
+              "position": [
+                -25.0,
+                -3.4,
+                5.65
+              ],
+              "yaw_deg": 0,
+              "inward_cardinal": "north",
+              "destination_id": "laboratory",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromLaboratory",
+              "gated": false,
+              "interior_wall": "south",
+              "enclosed": true
+            },
+            "notes": "North of 01_Recess; completely clear of StableYard, Projection Room, and Archive."
+          },
+          {
+            "room_id": "projection_room",
+            "label_zh": "投影准备室",
+            "label_en": "Projection Room",
+            "floor": "01",
+            "kind": "playable_room",
+            "elevation_y": -3.4,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -23.2,
+              "z_min": 5.67,
+              "x_max": -17.6,
+              "z_max": 10.43
+            },
+            "area_m2": 26.66,
+            "doorway": {
+              "door_id": "to_projection_room",
+              "floor": "01",
+              "position": [
+                -23.2,
+                -3.4,
+                8.05
+              ],
+              "yaw_deg": -90,
+              "inward_cardinal": "east",
+              "destination_id": "projection_room",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromProjectionRoom",
+              "gated": true,
+              "interior_wall": "west",
+              "enclosed": true
+            },
+            "notes": "Hidden niche behind 01_Recess screen; sized to 4.54x5.38m with 0.00 m^2 overlap."
+          },
+          {
+            "room_id": "archive",
+            "label_zh": "档案室",
+            "label_en": "Archive",
+            "floor": "01",
+            "kind": "playable_room",
+            "elevation_y": -3.4,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -15.01,
+              "z_min": -0.57,
+              "x_max": -5.99,
+              "z_max": 6.55
+            },
+            "area_m2": 64.22,
+            "doorway": {
+              "door_id": "to_archive",
+              "floor": "01",
+              "position": [
+                -10.5,
+                -3.4,
+                6.55
+              ],
+              "yaw_deg": 0,
+              "inward_cardinal": "north",
+              "destination_id": "archive",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromArchive",
+              "gated": true,
+              "interior_wall": "south",
+              "enclosed": true
+            },
+            "notes": "Full 8.8x6.9m masonry bay north of 01_EastWing; clear of Laboratory, Projection Room, and Plan Room."
+          },
+          {
+            "room_id": "plan_room",
+            "label_zh": "图纸室",
+            "label_en": "Plan Room",
+            "floor": "01",
+            "kind": "playable_room",
+            "elevation_y": -3.4,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -2.5,
+              "z_min": 4.04,
+              "x_max": 4.62,
+              "z_max": 13.06
+            },
+            "area_m2": 64.22,
+            "doorway": {
+              "door_id": "to_plan_room",
+              "floor": "01",
+              "position": [
+                -2.5,
+                -3.4,
+                8.55
+              ],
+              "yaw_deg": -90,
+              "inward_cardinal": "east",
+              "destination_id": "plan_room",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromPlanRoom",
+              "gated": true,
+              "interior_wall": "west",
+              "enclosed": true
+            },
+            "notes": "Full 8.8x6.9m bay east of 01_EastWing (6.55m east of Archive), 0.00 m^2 overlap."
+          }
+        ]
+      },
+      {
+        "floor_id": "02",
+        "label_zh": "二层教学走廊",
+        "label_en": "Second Floor (02)",
+        "elevation_y": 0.0,
+        "ceiling_height": 3.1,
+        "corridors": [
+          {
+            "segment_id": "02_main",
+            "floor": "02",
+            "elevation_y": 0.0,
+            "footprint": {
+              "x_min": -2.2,
+              "z_min": -30.0,
+              "x_max": 2.1,
+              "z_max": 7.0
+            },
+            "kind": "gallery"
+          },
+          {
+            "segment_id": "02_turn",
+            "floor": "02",
+            "elevation_y": 0.0,
+            "footprint": {
+              "x_min": 2.1,
+              "z_min": -30.0,
+              "x_max": 34.0,
+              "z_max": -25.5
+            },
+            "kind": "gallery"
+          }
+        ],
+        "rooms": [
+          {
+            "room_id": "lower_west_1_101",
+            "label_zh": "教室 101",
+            "label_en": "Classroom 101",
+            "floor": "02",
+            "kind": "classroom_bay",
+            "elevation_y": 0.0,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -7.8,
+              "z_min": -6.55,
+              "x_max": -2.2,
+              "z_max": 3.45
+            },
+            "area_m2": 56.0
+          },
+          {
+            "room_id": "lower_west_2_102",
+            "label_zh": "教室 102",
+            "label_en": "Classroom 102",
+            "floor": "02",
+            "kind": "classroom_bay",
+            "elevation_y": 0.0,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -7.4,
+              "z_min": -20.0,
+              "x_max": -2.2,
+              "z_max": -10.5
+            },
+            "area_m2": 49.4
+          },
+          {
+            "room_id": "lower_west_3_103",
+            "label_zh": "教室 103",
+            "label_en": "Classroom 103",
+            "floor": "02",
+            "kind": "classroom_bay",
+            "elevation_y": 0.0,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -8.1,
+              "z_min": -29.8,
+              "x_max": -2.2,
+              "z_max": -21.5
+            },
+            "area_m2": 48.97
+          },
+          {
+            "room_id": "lower_north_1_104",
+            "label_zh": "教室 104",
+            "label_en": "Classroom 104",
+            "floor": "02",
+            "kind": "classroom_bay",
+            "elevation_y": 0.0,
+            "height": 3.1,
+            "footprint": {
+              "x_min": 2.6,
+              "z_min": -35.8,
+              "x_max": 11.6,
+              "z_max": -30.0
+            },
+            "area_m2": 52.2
+          },
+          {
+            "room_id": "lower_north_2_105",
+            "label_zh": "教室 105",
+            "label_en": "Classroom 105",
+            "floor": "02",
+            "kind": "classroom_bay",
+            "elevation_y": 0.0,
+            "height": 3.1,
+            "footprint": {
+              "x_min": 23.2,
+              "z_min": -36.3,
+              "x_max": 32.7,
+              "z_max": -30.0
+            },
+            "area_m2": 59.85
+          },
+          {
+            "room_id": "computer_room",
+            "label_zh": "计算机教室",
+            "label_en": "Computer Lab",
+            "floor": "02",
+            "kind": "playable_room",
+            "elevation_y": 0.0,
+            "height": 3.1,
+            "footprint": {
+              "x_min": 12.21,
+              "z_min": -37.42,
+              "x_max": 22.53,
+              "z_max": -30.0
+            },
+            "area_m2": 76.57,
+            "doorway": {
+              "door_id": "to_computer_room",
+              "floor": "02",
+              "position": [
+                17.37,
+                0.0,
+                -30.0
+              ],
+              "yaw_deg": 0,
+              "inward_cardinal": "north",
+              "destination_id": "computer_room",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromComputerRoom",
+              "gated": true,
+              "interior_wall": "south",
+              "enclosed": true
+            },
+            "notes": "Dedicated central north bay between 104 and 105; 0.00 m^2 overlap."
+          },
+          {
+            "room_id": "vacant_office",
+            "label_zh": "空办公室",
+            "label_en": "Staff Workroom",
+            "floor": "02",
+            "kind": "playable_room",
+            "elevation_y": 0.0,
+            "height": 3.1,
+            "footprint": {
+              "x_min": 2.1,
+              "z_min": -23.19,
+              "x_max": 9.22,
+              "z_max": -14.17
+            },
+            "area_m2": 64.22,
+            "doorway": {
+              "door_id": "to_vacant_office",
+              "floor": "02",
+              "position": [
+                2.1,
+                0.0,
+                -18.68
+              ],
+              "yaw_deg": -90,
+              "inward_cardinal": "east",
+              "destination_id": "vacant_office",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromVacantOffice",
+              "gated": true,
+              "interior_wall": "west",
+              "enclosed": true
+            },
+            "notes": "Enclosed by cantilevered East Annex masonry box on concrete piers down to GROUND_Y."
+          },
+          {
+            "room_id": "restroom_02",
+            "label_zh": "二层厕所",
+            "label_en": "Second-Floor Restroom",
+            "floor": "02",
+            "kind": "playable_room",
+            "elevation_y": 0.0,
+            "height": 3.1,
+            "footprint": {
+              "x_min": 34.0,
+              "z_min": -31.98,
+              "x_max": 40.54,
+              "z_max": -23.52
+            },
+            "area_m2": 55.33,
+            "doorway": {
+              "door_id": "to_restroom_02",
+              "floor": "02",
+              "position": [
+                34.0,
+                0.0,
+                -27.75
+              ],
+              "yaw_deg": -90,
+              "inward_cardinal": "east",
+              "destination_id": "restroom_02",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromRestroom02",
+              "gated": false,
+              "interior_wall": "west",
+              "enclosed": true
+            },
+            "notes": "East gable at X=34.0 stacked directly beneath restroom_03; interior door on west wall."
+          }
+        ]
+      },
+      {
+        "floor_id": "03",
+        "label_zh": "三层考场走廊",
+        "label_en": "Third Floor (03)",
+        "elevation_y": 3.6,
+        "ceiling_height": 3.1,
+        "corridors": [
+          {
+            "segment_id": "03_main",
+            "floor": "03",
+            "elevation_y": 3.6,
+            "footprint": {
+              "x_min": -14.25,
+              "z_min": -45.0,
+              "x_max": -9.75,
+              "z_max": -6.5
+            },
+            "kind": "gallery"
+          },
+          {
+            "segment_id": "03_turn",
+            "floor": "03",
+            "elevation_y": 3.6,
+            "footprint": {
+              "x_min": -9.75,
+              "z_min": -45.0,
+              "x_max": 34.0,
+              "z_max": -40.5
+            },
+            "kind": "gallery"
+          }
+        ],
+        "rooms": [
+          {
+            "room_id": "upper_west_1_201",
+            "label_zh": "教室 201",
+            "label_en": "Classroom 201",
+            "floor": "03",
+            "kind": "classroom_bay",
+            "elevation_y": 3.6,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -20.85,
+              "z_min": -16.7,
+              "x_max": -14.25,
+              "z_max": -7.7
+            },
+            "area_m2": 59.4
+          },
+          {
+            "room_id": "upper_west_2_202",
+            "label_zh": "教室 202",
+            "label_en": "Classroom 202",
+            "floor": "03",
+            "kind": "classroom_bay",
+            "elevation_y": 3.6,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -19.35,
+              "z_min": -28.25,
+              "x_max": -14.25,
+              "z_max": -18.75
+            },
+            "area_m2": 48.45
+          },
+          {
+            "room_id": "upper_west_3_203",
+            "label_zh": "教室 203",
+            "label_en": "Classroom 203",
+            "floor": "03",
+            "kind": "classroom_bay",
+            "elevation_y": 3.6,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -20.35,
+              "z_min": -40.0,
+              "x_max": -14.25,
+              "z_max": -30.5
+            },
+            "area_m2": 57.95
+          },
+          {
+            "room_id": "upper_north_1_204",
+            "label_zh": "教室 204",
+            "label_en": "Classroom 204",
+            "floor": "03",
+            "kind": "classroom_bay",
+            "elevation_y": 3.6,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -9.25,
+              "z_min": -50.6,
+              "x_max": -0.75,
+              "z_max": -45.0
+            },
+            "area_m2": 47.6
+          },
+          {
+            "room_id": "upper_north_2_205",
+            "label_zh": "教室 205",
+            "label_en": "Classroom 205",
+            "floor": "03",
+            "kind": "classroom_bay",
+            "elevation_y": 3.6,
+            "height": 3.1,
+            "footprint": {
+              "x_min": 9.6,
+              "z_min": -52.2,
+              "x_max": 19.6,
+              "z_max": -45.0
+            },
+            "area_m2": 72.0
+          },
+          {
+            "room_id": "principal_office",
+            "label_zh": "校长室",
+            "label_en": "Principal's Office",
+            "floor": "03",
+            "kind": "playable_room",
+            "elevation_y": 3.6,
+            "height": 3.1,
+            "footprint": {
+              "x_min": -0.51,
+              "z_min": -52.12,
+              "x_max": 8.91,
+              "z_max": -45.0
+            },
+            "area_m2": 67.07,
+            "doorway": {
+              "door_id": "to_principal_office",
+              "floor": "03",
+              "position": [
+                4.2,
+                3.6,
+                -45.0
+              ],
+              "yaw_deg": 0,
+              "inward_cardinal": "north",
+              "destination_id": "principal_office",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromPrincipalOffice",
+              "gated": true,
+              "interior_wall": "south",
+              "enclosed": true
+            },
+            "notes": "Dedicated bay between 204 and 205 along the 03 north wall; 0.00 m^2 overlap."
+          },
+          {
+            "room_id": "staff_office",
+            "label_zh": "教师办公室",
+            "label_en": "Staff Office",
+            "floor": "03",
+            "kind": "playable_room",
+            "elevation_y": 3.6,
+            "height": 3.1,
+            "footprint": {
+              "x_min": 20.74,
+              "z_min": -51.42,
+              "x_max": 29.66,
+              "z_max": -45.0
+            },
+            "area_m2": 57.27,
+            "doorway": {
+              "door_id": "to_staff_office",
+              "floor": "03",
+              "position": [
+                25.2,
+                3.6,
+                -45.0
+              ],
+              "yaw_deg": 0,
+              "inward_cardinal": "north",
+              "destination_id": "staff_office",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromStaffOffice",
+              "gated": false,
+              "interior_wall": "south",
+              "enclosed": true
+            },
+            "notes": "Dedicated east-north bay clear of both 205 and Restroom03."
+          },
+          {
+            "room_id": "restroom_03",
+            "label_zh": "三层厕所",
+            "label_en": "Third-Floor Restroom",
+            "floor": "03",
+            "kind": "playable_room",
+            "elevation_y": 3.6,
+            "height": 3.1,
+            "footprint": {
+              "x_min": 34.0,
+              "z_min": -46.98,
+              "x_max": 40.54,
+              "z_max": -38.52
+            },
+            "area_m2": 55.33,
+            "doorway": {
+              "door_id": "to_restroom_03",
+              "floor": "03",
+              "position": [
+                34.0,
+                3.6,
+                -42.75
+              ],
+              "yaw_deg": -90,
+              "inward_cardinal": "east",
+              "destination_id": "restroom_03",
+              "destination_spawn": "FromCorridor",
+              "return_spawn": "FromRestroom03",
+              "gated": false,
+              "interior_wall": "west",
+              "enclosed": true
+            },
+            "notes": "Aligned vertically above restroom_02 at X=34.0; interior door on west wall."
+          }
+        ]
+      }
+    ],
+    "stairs": [
+      {
+        "stair_id": "west_flight",
+        "from_floor": "02",
+        "to_floor": "03",
+        "from_y": 0.0,
+        "to_y": 3.6,
+        "footprint": {
+          "x_min": -9.75,
+          "z_min": -10.25,
+          "x_max": -2.2,
+          "z_max": -6.65
+        },
+        "direction": "west"
+      },
+      {
+        "stair_id": "north_down_centre",
+        "from_floor": "02",
+        "to_floor": "01",
+        "from_y": 0.0,
+        "to_y": -3.4,
+        "footprint": {
+          "x_min": -1.4,
+          "z_min": -37.2,
+          "x_max": 1.4,
+          "z_max": -30.0
+        },
+        "direction": "north"
+      },
+      {
+        "stair_id": "yard_flight",
+        "from_floor": "02",
+        "to_floor": "01",
+        "from_y": 0.0,
+        "to_y": -3.4,
+        "footprint": {
+          "x_min": 13.8,
+          "z_min": -25.5,
+          "x_max": 17.4,
+          "z_max": -18.0
+        },
+        "direction": "south"
+      },
+      {
+        "stair_id": "rear_stair_down",
+        "from_floor": "02",
+        "to_floor": "01",
+        "from_y": 0.0,
+        "to_y": -3.4,
+        "footprint": {
+          "x_min": -9.1,
+          "z_min": 10.55,
+          "x_max": -2.2,
+          "z_max": 14.55
+        },
+        "direction": "west"
+      },
+      {
+        "stair_id": "rear_stair_up",
+        "from_floor": "02",
+        "to_floor": "03",
+        "from_y": 0.0,
+        "to_y": 3.6,
+        "footprint": {
+          "x_min": -14.25,
+          "z_min": -0.65,
+          "x_max": -9.05,
+          "z_max": 6.95
+        },
+        "direction": "north"
+      }
+    ],
+    "exterior_connections": [
+      {
+        "connection_id": "front_yard_to_north_grove",
+        "source_location": "front_yard",
+        "source_exit": "ToNorthGrove",
+        "target_location": "north_grove",
+        "target_spawn": "FromFrontYard",
+        "walk_direction": "north",
+        "arrival_facing": "south",
+        "boundary_clearance_ok": true,
+        "notes": "GroveLane passes through the north wall gate; GroveBlockFacade aligns with SchoolBlock."
+      },
+      {
+        "connection_id": "playground_to_container_yard",
+        "source_location": "playground",
+        "source_exit": "ToContainerYard",
+        "target_location": "container_yard",
+        "target_spawn": "FromPlayground",
+        "walk_direction": "north",
+        "arrival_facing": "north",
+        "boundary_clearance_ok": true,
+        "notes": "SchoolBackWall terminates at X=10.0 east gable; chain-link fence gap opens cleanly north."
+      },
+      {
+        "connection_id": "playground_to_north_grove",
+        "source_location": "playground",
+        "source_exit": "ToNorthGrove",
+        "target_location": "north_grove",
+        "target_spawn": "FromPlayground",
+        "walk_direction": "north_east",
+        "arrival_facing": "east",
+        "boundary_clearance_ok": true,
+        "notes": "East of X=10.0 transitions cleanly to the perimeter strip without brick wall obstruction."
+      }
+    ]
+  },
+  "audit": {
+    "passed": true,
+    "error_count": 0,
+    "warning_count": 0,
+    "findings": []
+  }
+}

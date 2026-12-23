@@ -490,58 +490,9 @@ func start_new_game(world: Node = null, enter_world: bool = true) -> Dictionary:
 ## screen that is always safe to be on.
 func _abort(report: Dictionary, steps: PackedStringArray, save: Node, world: Node,
 		snapshot: Dictionary, reason: String, detail: String, recovery: String) -> Dictionary:
-	var tree := get_tree()
-	var rollback: PackedStringArray = []
-
-	# The session first: it is the part the player can still have back.
-	if not _restore_session(snapshot):
-		push_error("Session: the session could not be put back after '%s'." % reason)
-		rollback.append("state_restore_failed")
-	else:
-		rollback.append("state_restored")
-
-	# Then the file: a staged copy is put back where the game reads it, and proved.
-	var staged_path := String(report.get("staged_path", ""))
-	if save != null and not staged_path.is_empty():
-		var restored: Dictionary = save.call("restore_staged", staged_path)
-		report["recovery_path"] = String(restored.get("path", ""))
-		if bool(restored.get("ok", false)):
-			rollback.append("save_restored")
-			# The file is back where the game reads it, so it is no longer a leftover.
-			var kept: Array = []
-			for path: Variant in report.get("leftovers", []):
-				if String(path) != staged_path:
-					kept.append(path)
-			report["leftovers"] = kept
-		else:
-			report["recovery_path"] = staged_path
-			rollback.append("save_restore_failed")
-			push_error("Session: the staged save could not be put back: %s"
-				% String(restored.get("detail", "")))
-
-	# Then the world, if it is still there to switch back on.
-	if world != null and is_instance_valid(world):
-		_restore_world(world)
-		rollback.append("world_restored")
-
-	if save != null and save.has_method("suspend_writes"):
-		save.call("suspend_writes", false)
-	rollback.append("writes_released")
-
-	# Somewhere safe to be: the old world if it survived, otherwise the title screen.
-	if tree.current_scene != null and tree.current_scene.scene_file_path == TITLE_SCENE:
-		# The title screen is already the safe destination; reloading it would free the
-		# caller before it can display the failure report.
-		rollback.append("stayed_on_title")
-	elif world != null and is_instance_valid(world) and tree.current_scene == world:
-		rollback.append("stayed_in_world")
-	else:
-		var target := TITLE_SCENE
-		var error := _go_to(target, "the title screen")
-		report["scene_error"] = error
-		rollback.append("title_entered" if error == OK else "title_failed")
-
-	report["rollback"] = rollback
+	report["rollback"] = GameSessionHelpers.perform_rollback(
+		self, report, save, world, snapshot, reason, TITLE_SCENE, _go_to
+	)
 	report["reason"] = reason
 	report["detail"] = "%s (%s)" % [detail, recovery]
 	return _conclude(report, steps)
@@ -565,162 +516,51 @@ func _conclude(report: Dictionary, steps: PackedStringArray) -> Dictionary:
 
 
 func _blank_report() -> Dictionary:
-	return {
-		"ok": false,
-		"reason": "",
-		"detail": "",
-		"steps": PackedStringArray(),
-		"rollback": PackedStringArray(),
-		"had_save": false,
-		"had_world": false,
-		"staged_path": "",
-		"staged_removed": false,
-		"save_path": FALLBACK_SAVE_PATH,
-		"broken_path": FALLBACK_BROKEN_PATH,
-		"recovery_path": "",
-		"leftovers": [],
-		"scene": "",
-		"scene_error": 0,
-		"world_scene": world_scene,
-		"save_left": false,
-		"leftover_flags": 0,
-		"leftover_entries": 0,
-		"kept_quarantine": false,
-		"quarantine_lost": false,
-		"strays_removed": [],
-	}
+	return GameSessionHelpers.blank_report(FALLBACK_SAVE_PATH, FALLBACK_BROKEN_PATH, world_scene)
 
 
-## The running game: the current scene when it is a world, or - when a check added the
-## world by hand and never made it the current scene - the child of the root that carries
-## the opening director.
-##
-## A title screen is deliberately not a "world": a new game started from it must not
-## silence, bind or free anything, because there is no session to protect yet. So when the
-## current scene is something else, that is the answer, and the root is not searched for a
-## stray world to take over.
 func _find_world() -> Node:
-	var tree := get_tree()
-	if tree.current_scene != null:
-		return tree.current_scene if _is_world(tree.current_scene) else null
-	for child in tree.root.get_children():
-		if _is_world(child):
-			return child
-	return null
+	return GameSessionHelpers.find_world(get_tree())
 
 
 func _is_world(node: Node) -> bool:
-	return node != null and node.get_node_or_null(^"OpeningSequence") != null
+	return GameSessionHelpers.is_world(node)
 
 
 func _silence_world(world: Node) -> void:
-	if world != null and is_instance_valid(world):
-		var director := world.get_node_or_null(^"OpeningSequence")
-		if director != null and "autosave_enabled" in director:
-			director.set("autosave_enabled", false)
-	var save := _save()
-	if save != null and save.has_method("unbind_world"):
-		save.call("unbind_world")
+	GameSessionHelpers.silence_world(world, _save())
 
 
-## The undo of `_silence_world`, for a transaction that had to stop early.
 func _restore_world(world: Node, autosave: bool = true) -> void:
-	if world == null or not is_instance_valid(world):
-		return
-	var director := world.get_node_or_null(^"OpeningSequence")
-	if director != null and "autosave_enabled" in director:
-		director.set("autosave_enabled", autosave)
-	var save := _save()
-	if save != null and save.has_method("bind_world"):
-		save.call("bind_world", world)
+	GameSessionHelpers.restore_world(world, _save(), autosave)
 
 
 func _snapshot_session() -> Dictionary:
-	var snapshot := {"flags": {}, "entries": []}
-	var game_state := get_node_or_null(^"/root/GameState")
-	if game_state != null:
-		snapshot["flags"] = (game_state.call("get_snapshot") as Dictionary).duplicate(true)
-	var narrative := get_node_or_null(^"/root/NarrativeState")
-	if narrative != null:
-		var serialized: Dictionary = narrative.call("to_snapshot")
-		snapshot["entries"] = (serialized.get("entries", []) as Array).duplicate(true)
-	return snapshot
+	return GameSessionHelpers.snapshot_session(self)
 
 
 func _restore_session(snapshot: Dictionary) -> bool:
-	var restored := true
-	var game_state := get_node_or_null(^"/root/GameState")
-	if game_state != null:
-		game_state.call("replace_snapshot", (snapshot.get("flags", {}) as Dictionary).duplicate(true))
-	var narrative := get_node_or_null(^"/root/NarrativeState")
-	if narrative != null:
-		var result: Dictionary = narrative.call(
-			"restore_snapshot", {"entries": (snapshot.get("entries", []) as Array).duplicate(true)}
-		)
-		restored = result.get("ok", false) == true
-	return restored
+	return GameSessionHelpers.restore_session(self, snapshot)
 
 
 func _clear_session() -> void:
-	var game_state := get_node_or_null(^"/root/GameState")
-	if game_state != null:
-		game_state.call("clear")
-	var narrative := get_node_or_null(^"/root/NarrativeState")
-	if narrative != null:
-		narrative.call("clear")
-	_release_held_inputs()
+	GameSessionHelpers.clear_session(self)
 
 
 func _leftovers(save: Node, quarantine_before: PackedByteArray) -> Dictionary:
-	var found := {"save": false, "flags": 0, "entries": 0,
-		"quarantine_kept": false, "quarantine_lost": false}
-	if save != null and save.has_method("has_save"):
-		# `has_save()` also recovers a save left behind by an interrupted write, which is
-		# exactly what must not happen in the middle of this transaction — but writes are
-		# still suspended here, and that is what stops it.
-		found["save"] = bool(save.call("has_save"))
-	var game_state := get_node_or_null(^"/root/GameState")
-	if game_state != null:
-		found["flags"] = (game_state.call("get_snapshot") as Dictionary).size()
-	var narrative := get_node_or_null(^"/root/NarrativeState")
-	if narrative != null:
-		found["entries"] = (narrative.call("get_entries") as Array).size()
-
-	var after := _read_quarantine(save)
-	found["quarantine_kept"] = not after.is_empty()
-	if quarantine_before.is_empty():
-		found["quarantine_lost"] = false
-	else:
-		found["quarantine_lost"] = after != quarantine_before
-		found["quarantine_kept"] = not found["quarantine_lost"]
-	return found
+	return GameSessionHelpers.leftovers(self, save, quarantine_before, FALLBACK_BROKEN_PATH)
 
 
 func _read_quarantine(save: Node) -> PackedByteArray:
-	var path := _save_constant(save, "BROKEN_PATH", FALLBACK_BROKEN_PATH)
-	if not FileAccess.file_exists(path):
-		return PackedByteArray()
-	return FileAccess.get_file_as_bytes(path)
+	return GameSessionHelpers.read_quarantine(save, FALLBACK_BROKEN_PATH)
 
 
-## A constant from the save node's own script, so the paths here cannot drift from the ones
-## the writer uses without this file noticing.
-func _save_constant(save: Node, name: String, fallback: String) -> String:
-	if save == null:
-		return fallback
-	var script := save.get_script() as Script
-	if script == null:
-		return fallback
-	var constants := script.get_script_constant_map()
-	if constants.has(name):
-		return String(constants[name])
-	return fallback
+func _save_constant(save: Node, const_name: String, fallback: String) -> String:
+	return GameSessionHelpers.save_constant(save, const_name, fallback)
 
 
 func _release_held_inputs() -> void:
-	for action: StringName in InputMap.get_actions():
-		if Input.is_action_pressed(action):
-			Input.action_release(action)
+	GameSessionHelpers.release_held_inputs()
 
 
 func _go_to(scene: String, what: String) -> int:

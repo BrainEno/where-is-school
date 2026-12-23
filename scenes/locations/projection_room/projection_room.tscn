@@ -1,4 +1,4 @@
-[gd_scene load_steps=98 format=3]
+[gd_scene load_steps=93 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/location_root.gd" id="location"]
 [ext_resource type="Script" path="res://scripts/world/location_navigation.gd" id="navigation"]
@@ -157,237 +157,222 @@ tonemap_mode = 2
 tonemap_exposure = 0.76
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_art1"]
-size = Vector3(9.02, 0.16, 7.12)
+size = Vector3(4.76, 0.16, 5.6)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art2"]
-size = Vector3(9.02, 0.16, 7.12)
+size = Vector3(4.76, 0.16, 5.6)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_art3"]
-size = Vector3(8.8, 2.88, 0.19)
+size = Vector3(4.54, 2.88, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art4"]
-size = Vector3(8.8, 1.2, 0.19)
+size = Vector3(4.54, 1.2, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art5"]
-size = Vector3(8.8, 0.06, 0.216)
+size = Vector3(4.54, 0.06, 0.216)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art6"]
-size = Vector3(8.8, 0.118, 0.038)
+size = Vector3(4.54, 0.118, 0.038)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art7"]
-size = Vector3(8.8, 1.62, 0.19)
+size = Vector3(4.54, 1.62, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art8"]
-size = Vector3(8.8, 0.062, 0.043)
+size = Vector3(4.54, 0.062, 0.043)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_art9"]
-size = Vector3(6.9, 2.88, 0.19)
+size = Vector3(5.38, 2.88, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art10"]
-size = Vector3(6.9, 1.2, 0.19)
+size = Vector3(5.38, 1.2, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art11"]
-size = Vector3(6.9, 0.06, 0.216)
+size = Vector3(5.38, 0.06, 0.216)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art12"]
-size = Vector3(6.9, 0.118, 0.038)
+size = Vector3(5.38, 0.118, 0.038)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art13"]
-size = Vector3(6.9, 1.62, 0.19)
+size = Vector3(5.38, 1.62, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art14"]
-size = Vector3(6.9, 0.062, 0.043)
+size = Vector3(5.38, 0.062, 0.043)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_art15"]
-size = Vector3(6.34, 0.88, 0.19)
+size = Vector3(1.35, 0.88, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art16"]
-size = Vector3(6.34, 0.818, 0.19)
+size = Vector3(1.35, 0.818, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art17"]
-size = Vector3(6.34, 0.06, 0.216)
+size = Vector3(1.35, 0.06, 0.216)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art18"]
-size = Vector3(6.34, 0.118, 0.038)
+size = Vector3(1.35, 0.118, 0.038)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_art19"]
-size = Vector3(0.62, 0.88, 0.19)
+size = Vector3(5.38, 0.88, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art20"]
-size = Vector3(0.62, 0.818, 0.19)
+size = Vector3(5.38, 0.818, 0.19)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art21"]
-size = Vector3(0.62, 0.06, 0.216)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art22"]
-size = Vector3(0.62, 0.118, 0.038)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_art23"]
-size = Vector3(6.9, 0.88, 0.19)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art24"]
-size = Vector3(6.9, 0.818, 0.19)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art25"]
 size = Vector3(0.12, 0.22, 0.02)
 
+[sub_resource type="BoxMesh" id="BoxMesh_art22"]
+size = Vector3(0.24, 2.48, 0.12)
+
+[sub_resource type="BoxMesh" id="BoxMesh_art23"]
+size = Vector3(3.32, 2.26, 0.081)
+
+[sub_resource type="QuadMesh" id="QuadMesh_art24"]
+size = Vector2(3.16, 2.08)
+
+[sub_resource type="BoxMesh" id="BoxMesh_art25"]
+size = Vector3(3.44, 0.11, 0.126)
+
 [sub_resource type="BoxMesh" id="BoxMesh_art26"]
-size = Vector3(0.31, 2.56, 0.15)
+size = Vector3(3.24, 0.045, 0.073)
 
-[sub_resource type="BoxMesh" id="BoxMesh_art27"]
-size = Vector3(5.91, 2.48, 0.081)
+[sub_resource type="QuadMesh" id="QuadMesh_art27"]
+size = Vector2(1.66, 0.92)
 
-[sub_resource type="QuadMesh" id="QuadMesh_art28"]
-size = Vector2(5.72, 2.29)
+[sub_resource type="ArrayMesh" id="ArrayMesh_art28"]
+_surfaces = [{
+"aabb": AABB(-1.4200000, 0.0110000, -2.3500000, 3.0000000, 0.0000000, 3.0700000),
+"format": 34359742471,
+"index_count": 6,
+"index_data": PackedByteArray("AAABAAIAAAACAAMA"),
+"primitive": 3,
+"vertex_count": 4,
+"vertex_data": PackedByteArray("j8K1v1g5NDxmZhbAcT3KP1g5NDxmZhbAXI+CP1g5NDzsUTg/CtcjPVg5NDwK1yM//3///////7//f///////v/9///////+//3///////78=")
+}]
 
-[sub_resource type="BoxMesh" id="BoxMesh_art29"]
-size = Vector3(6.06, 0.11, 0.126)
+[sub_resource type="ArrayMesh" id="ArrayMesh_art29"]
+_surfaces = [{
+"aabb": AABB(0.1800000, 0.0160000, -2.3000000, 0.6000000, 0.0000000, 2.9200000),
+"format": 34359742471,
+"index_count": 6,
+"index_data": PackedByteArray("AAABAAIAAAACAAMA"),
+"primitive": 3,
+"vertex_count": 4,
+"vertex_data": PackedByteArray("7FE4Pm8SgzwzMxPAFK5HP28SgzwzMxPA7FE4P28SgzxSuB4/7FG4Pm8SgzxSuB4//3///////7//f///////v/9///////+//3///////78=")
+}]
 
 [sub_resource type="BoxMesh" id="BoxMesh_art30"]
-size = Vector3(5.8, 0.045, 0.073)
+size = Vector3(0.16, 0.012, 0.13)
 
-[sub_resource type="QuadMesh" id="QuadMesh_art31"]
-size = Vector2(2.19, 1.08)
+[sub_resource type="BoxMesh" id="BoxMesh_art31"]
+size = Vector3(0.15, 0.012, 0.13)
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_art32"]
-_surfaces = [{
-"aabb": AABB(-2.7700000, 0.0110000, -3.0800000, 6.1400000, 0.0000000, 4.3800000),
-"format": 34359742471,
-"index_count": 6,
-"index_data": PackedByteArray("AAABAAIAAAACAAMA"),
-"primitive": 3,
-"vertex_count": 4,
-"vertex_data": PackedByteArray("rkcxwFg5NDy4HkXAFK5XQFg5NDy4HkXASOG6P1g5NDxmZqY/KVyPPlg5NDw9Cpc//3///////7//f///////v/9///////+//3///////78=")
-}]
+[sub_resource type="BoxMesh" id="BoxMesh_art32"]
+size = Vector3(0.14, 0.012, 0.13)
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_art33"]
-_surfaces = [{
-"aabb": AABB(0.4700000, 0.0160000, -3.0400000, 0.7800000, 0.0000000, 4.2200000),
-"format": 34359742471,
-"index_count": 6,
-"index_data": PackedByteArray("AAABAAIAAAACAAMA"),
-"primitive": 3,
-"vertex_count": 4,
-"vertex_data": PackedByteArray("16PwPm8Sgzxcj0LAAACgP28Sgzxcj0LAzcyMP28Sgzw9Cpc/exQuP28Sgzw9Cpc//3///////7//f///////v/9///////+//3///////78=")
-}]
+[sub_resource type="BoxMesh" id="BoxMesh_art33"]
+size = Vector3(0.13, 0.012, 0.13)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art34"]
-size = Vector3(0.2, 0.012, 0.16)
+size = Vector3(0.12, 0.012, 0.13)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art35"]
-size = Vector3(0.187, 0.012, 0.16)
+size = Vector3(0.11, 0.012, 0.13)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art36"]
-size = Vector3(0.174, 0.012, 0.16)
+size = Vector3(1.32, 0.076, 0.74)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art37"]
-size = Vector3(0.161, 0.012, 0.16)
+size = Vector3(1.2, 0.135, 0.08)
 
-[sub_resource type="BoxMesh" id="BoxMesh_art38"]
-size = Vector3(0.148, 0.012, 0.16)
+[sub_resource type="BoxShape3D" id="BoxShape3D_art38"]
+size = Vector3(1.32, 0.79, 0.74)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art39"]
-size = Vector3(0.135, 0.012, 0.16)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art40"]
-size = Vector3(0.122, 0.012, 0.16)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art41"]
-size = Vector3(1.68, 0.076, 0.84)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art42"]
-size = Vector3(1.56, 0.135, 0.08)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_art43"]
-size = Vector3(1.68, 0.79, 0.84)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art44"]
 size = Vector3(0.062, 0.72, 0.062)
 
-[sub_resource type="BoxMesh" id="BoxMesh_art45"]
-size = Vector3(0.69, 0.316, 0.52)
+[sub_resource type="BoxMesh" id="BoxMesh_art40"]
+size = Vector3(0.62, 0.3, 0.48)
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_art46"]
-top_radius = 0.109
-bottom_radius = 0.109
-height = 0.16
+[sub_resource type="CylinderMesh" id="CylinderMesh_art41"]
+top_radius = 0.102
+bottom_radius = 0.102
+height = 0.15
 radial_segments = 12
 rings = 0
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_art47"]
-top_radius = 0.066
-bottom_radius = 0.066
-height = 0.035
+[sub_resource type="CylinderMesh" id="CylinderMesh_art42"]
+top_radius = 0.062
+bottom_radius = 0.062
+height = 0.032
 radial_segments = 12
 rings = 0
+
+[sub_resource type="BoxMesh" id="BoxMesh_art43"]
+size = Vector3(0.026, 0.008, 0.22)
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_art44"]
+_surfaces = [{
+"aabb": AABB(-0.1959175, 0.0000000, -0.1567622, 0.4028512, 0.0000000, 0.3240865),
+"format": 34359742471,
+"index_count": 24,
+"index_data": PackedByteArray("AAABAAIAAwAEAAUABgAHAAgACQAKAAsADAANAA4ADwAQABEAEgATABQAFQAWABcA"),
+"primitive": 3,
+"vertex_count": 24,
+"vertex_data": PackedByteArray("AAAAAAAAAAAAAAAAbOktvgAAAABDhiC+UK6wvQAAAAD4SRq+AAAAAAAAAAAAAAAAUK6wvQAAAAD4SRq+gbAGvAAAAABy0Qe+AAAAAAAAAAAAAAAAgbAGvAAAAABy0Qe+N2KEPQAAAABbdwe+AAAAAAAAAAAAAAAAN2KEPQAAAABbdwe+YSsVPgAAAADyjN29AAAAAAAAAAAAAAAAYSsVPgAAAADyjN29cOZTPgAAAACcjdu9AAAAAAAAAAAAAAAAcOZTPgAAAACcjdu9W3YoPgAAAAAQVys+AAAAAAAAAAAAAAAAW3YoPgAAAAAQVys+lp5IvgAAAAAIx+I9AAAAAAAAAAAAAAAAlp5IvgAAAAAIx+I9bOktvgAAAABDhiC+/3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+/")
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_art45"]
+_surfaces = [{
+"aabb": AABB(-0.1944770, 0.0000000, -0.1415087, 0.3855473, 0.0000000, 0.2845783),
+"format": 34359742471,
+"index_count": 24,
+"index_data": PackedByteArray("AAABAAIAAwAEAAUABgAHAAgACQAKAAsADAANAA4ADwAQABEAEgATABQAFQAWABcA"),
+"primitive": 3,
+"vertex_count": 24,
+"vertex_data": PackedByteArray("AAAAAAAAAAAAAAAA/SRHvgAAAADExf+9qpTjvQAAAADUmgi+AAAAAAAAAAAAAAAAqpTjvQAAAADUmgi+iv/+vAAAAAAASwS+AAAAAAAAAAAAAAAAiv/+vAAAAAAASwS+q6YmPQAAAAD85hC+AAAAAAAAAAAAAAAAq6YmPQAAAAD85hC+qVX/PQAAAADQ/ga+AAAAAAAAAAAAAAAAqVX/PQAAAADQ/ga+UJ49PgAAAACn5xC+AAAAAAAAAAAAAAAAUJ49PgAAAACn5xC+6adDPgAAAADfews+AAAAAAAAAAAAAAAA6adDPgAAAADfews+wuExvgAAAADZgBI+AAAAAAAAAAAAAAAAwuExvgAAAADZgBI+/SRHvgAAAADExf+9/3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+/")
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_art46"]
+_surfaces = [{
+"aabb": AABB(-0.2132092, 0.0000000, -0.1715140, 0.4250301, 0.0000000, 0.3425750),
+"format": 34359742471,
+"index_count": 24,
+"index_data": PackedByteArray("AAABAAIAAwAEAAUABgAHAAgACQAKAAsADAANAA4ADwAQABEAEgATABQAFQAWABcA"),
+"primitive": 3,
+"vertex_count": 24,
+"vertex_data": PackedByteArray("AAAAAAAAAAAAAAAAhVNavgAAAACAuba9ZcgHvgAAAAA5iuW9AAAAAAAAAAAAAAAAZcgHvgAAAAA5iuW9rHNZvQAAAAAOf/m9AAAAAAAAAAAAAAAArHNZvQAAAAAOf/m9feJ9PAAAAACA7xW+AAAAAAAAAAAAAAAAfeJ9PAAAAACA7xW+dZLMPQAAAAAaHRu+AAAAAAAAAAAAAAAAdZLMPQAAAAAaHRu+QJMhPgAAAABfoS++AAAAAAAAAAAAAAAAQJMhPgAAAABfoS++kudYPgAAAABux849AAAAAAAAAAAAAAAAkudYPgAAAABux849Sr0VvgAAAACdKi8+AAAAAAAAAAAAAAAASr0VvgAAAACdKi8+hVNavgAAAACAuba9/3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+/")
+}]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_art47"]
+size = Vector3(0.92, 1.08, 0.55)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art48"]
-size = Vector3(0.028, 0.008, 0.24)
+size = Vector3(0.92, 1.08, 0.55)
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_art49"]
-_surfaces = [{
-"aabb": AABB(-0.2219110, 0.0000000, -0.1788585, 0.4562847, 0.0000000, 0.3697941),
-"format": 34359742471,
-"index_count": 24,
-"index_data": PackedByteArray("AAABAAIAAwAEAAUABgAHAAgACQAKAAsADAANAA4ADwAQABEAEgATABQAFQAWABcA"),
-"primitive": 3,
-"vertex_count": 24,
-"vertex_data": PackedByteArray("AAAAAAAAAAAAAAAAW5VEvgAAAACxJje+w3zHvQAAAADCKDC+AAAAAAAAAAAAAAAAw3zHvQAAAADCKDC+PxAVvAAAAACQLRu+AAAAAAAAAAAAAAAAPxAVvAAAAACQLRu+q0CWPQAAAABP5Bq+AAAAAAAAAAAAAAAAq0CWPQAAAABP5Bq+dAApPgAAAACwnf29AAAAAAAAAAAAAAAAdAApPgAAAACwnf29qP9vPgAAAABWh/u9AAAAAAAAAAAAAAAAqP9vPgAAAABWh/u9H2Y+PgAAAACahEM+AAAAAAAAAAAAAAAAH2Y+PgAAAACahEM+ojxjvgAAAADL3wE+AAAAAAAAAAAAAAAAojxjvgAAAADL3wE+W5VEvgAAAACxJje+/3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+/")
-}]
+[sub_resource type="BoxMesh" id="BoxMesh_art49"]
+size = Vector3(0.844, 0.2777, 0.033)
 
-[sub_resource type="ArrayMesh" id="ArrayMesh_art50"]
-_surfaces = [{
-"aabb": AABB(-0.2201179, 0.0000000, -0.1617033, 0.4363852, 0.0000000, 0.3251412),
-"format": 34359742471,
-"index_count": 24,
-"index_data": PackedByteArray("AAABAAIAAwAEAAUABgAHAAgACQAKAAsADAANAA4ADwAQABEAEgATABQAFQAWABcA"),
-"primitive": 3,
-"vertex_count": 24,
-"vertex_data": PackedByteArray("AAAAAAAAAAAAAAAAl2ZhvgAAAAB5OxK+bdEAvgAAAACjKRy+AAAAAAAAAAAAAAAAbdEAvgAAAACjKRy+N3wQvQAAAADkMxe+AAAAAAAAAAAAAAAAN3wQvQAAAADkMxe+Zlo8PQAAAACQlSW+AAAAAAAAAAAAAAAAZlo8PQAAAACQlSW+DmoQPgAAAAB0Ohq+AAAAAAAAAAAAAAAADmoQPgAAAAB0Ohq+iINWPgAAAABuhyW+AAAAAAAAAAAAAAAAiINWPgAAAABuhyW+KXVdPgAAAAA2fB8+AAAAAAAAAAAAAAAAKXVdPgAAAAA2fB8+cTtJvgAAAABBXCc+AAAAAAAAAAAAAAAAcTtJvgAAAABBXCc+l2ZhvgAAAAB5OxK+/3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+/")
-}]
-
-[sub_resource type="ArrayMesh" id="ArrayMesh_art51"]
-_surfaces = [{
-"aabb": AABB(-0.2415717, 0.0000000, -0.1955705, 0.4815985, 0.0000000, 0.3906500),
-"format": 34359742471,
-"index_count": 24,
-"index_data": PackedByteArray("AAABAAIAAwAEAAUABgAHAAgACQAKAAsADAANAA4ADwAQABEAEgATABQAFQAWABcA"),
-"primitive": 3,
-"vertex_count": 24,
-"vertex_data": PackedByteArray("AAAAAAAAAAAAAAAAj153vgAAAACWvdG9ePoZvgAAAADRawO+AAAAAAAAAAAAAAAAePoZvgAAAADRawO+f1B3vQAAAAAZog6+AAAAAAAAAAAAAAAAf1B3vQAAAAAZog6+vvSMPAAAAADUPiu+AAAAAAAAAAAAAAAAvvSMPAAAAADUPiu+r+DmPQAAAABp9jC+AAAAAAAAAAAAAAAAr+DmPQAAAABp9jC+04I2PgAAAACiQ0i+AAAAAAAAAAAAAAAA04I2PgAAAACiQ0i+nMl1PgAAAACMNu09AAAAAAAAAAAAAAAAnMl1PgAAAACMNu09+xwpvgAAAADrwkc+AAAAAAAAAAAAAAAA+xwpvgAAAADrwkc+j153vgAAAACWvdG9/3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+//3///////7//f///////v/9///////+/")
-}]
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_art52"]
-size = Vector3(1.06, 1.13, 0.55)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art53"]
-size = Vector3(1.06, 1.13, 0.55)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art54"]
-size = Vector3(0.984, 0.2943, 0.033)
-
-[sub_resource type="BoxMesh" id="BoxMesh_art55"]
+[sub_resource type="BoxMesh" id="BoxMesh_art50"]
 size = Vector3(0.162, 0.031, 0.041)
 
-[sub_resource type="BoxMesh" id="BoxMesh_art56"]
+[sub_resource type="BoxMesh" id="BoxMesh_art51"]
 size = Vector3(0.16, 0.087, 0.006)
 
-[sub_resource type="BoxMesh" id="BoxMesh_art57"]
+[sub_resource type="BoxMesh" id="BoxMesh_art52"]
 size = Vector3(0.099, 0.014, 0.009)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_art58"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_art53"]
 size = Vector3(0.47, 0.72, 0.5)
 
-[sub_resource type="BoxMesh" id="BoxMesh_art59"]
+[sub_resource type="BoxMesh" id="BoxMesh_art54"]
 size = Vector3(0.449, 0.073, 0.455)
 
-[sub_resource type="BoxMesh" id="BoxMesh_art60"]
+[sub_resource type="BoxMesh" id="BoxMesh_art55"]
 size = Vector3(0.442, 0.227, 0.071)
 
-[sub_resource type="BoxMesh" id="BoxMesh_art61"]
+[sub_resource type="BoxMesh" id="BoxMesh_art56"]
 size = Vector3(0.04, 0.421, 0.044)
 
-[sub_resource type="BoxMesh" id="BoxMesh_art62"]
+[sub_resource type="BoxMesh" id="BoxMesh_art57"]
 size = Vector3(0.04, 0.797, 0.044)
 
 [sub_resource type="Resource" id="Shot_Observe"]
@@ -439,7 +424,7 @@ mesh = SubResource("BoxMesh_art2")
 material_override = SubResource("Mat_floor")
 
 [node name="WallNorth0" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(0, 0, -3.45)
+position = Vector3(0, 0, -2.69)
 rotation_degrees = Vector3(0, 0, 0)
 collision_layer = 1
 collision_mask = 0
@@ -477,7 +462,7 @@ material_override = SubResource("Mat_trim")
 cast_shadow = 0
 
 [node name="WallWest0" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(-4.4, 0, 0)
+position = Vector3(-2.27, 0, 0)
 rotation_degrees = Vector3(0, 90, 0)
 collision_layer = 1
 collision_mask = 0
@@ -515,7 +500,7 @@ material_override = SubResource("Mat_trim")
 cast_shadow = 0
 
 [node name="WallSouth0" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(-1.23, 0, 3.45)
+position = Vector3(-1.595, 0, 2.69)
 rotation_degrees = Vector3(0, 180, 0)
 collision_layer = 1
 collision_mask = 0
@@ -542,45 +527,45 @@ material_override = SubResource("Mat_skirt")
 cast_shadow = 0
 
 [node name="WallSouth1" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(4.09, 0, 3.45)
+position = Vector3(1.595, 0, 2.69)
 rotation_degrees = Vector3(0, 180, 0)
 collision_layer = 1
 collision_mask = 0
 
 [node name="Solid" type="CollisionShape3D" parent="WallSouth1"]
 position = Vector3(0, 0.44, 0)
-shape = SubResource("BoxShape3D_art19")
+shape = SubResource("BoxShape3D_art15")
 
 [node name="Lower" type="MeshInstance3D" parent="WallSouth1"]
 position = Vector3(0, 0.409, 0)
-mesh = SubResource("BoxMesh_art20")
+mesh = SubResource("BoxMesh_art16")
 material_override = SubResource("Mat_lower")
 
 [node name="Trim" type="MeshInstance3D" parent="WallSouth1"]
 position = Vector3(0, 0.848, 0)
-mesh = SubResource("BoxMesh_art21")
+mesh = SubResource("BoxMesh_art17")
 material_override = SubResource("Mat_trim")
 cast_shadow = 0
 
 [node name="Base" type="MeshInstance3D" parent="WallSouth1"]
 position = Vector3(0, 0.059, 0.107)
-mesh = SubResource("BoxMesh_art22")
+mesh = SubResource("BoxMesh_art18")
 material_override = SubResource("Mat_skirt")
 cast_shadow = 0
 
 [node name="WallEast0" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(4.4, 0, 0)
+position = Vector3(2.27, 0, 0)
 rotation_degrees = Vector3(0, -90, 0)
 collision_layer = 1
 collision_mask = 0
 
 [node name="Solid" type="CollisionShape3D" parent="WallEast0"]
 position = Vector3(0, 0.44, 0)
-shape = SubResource("BoxShape3D_art23")
+shape = SubResource("BoxShape3D_art19")
 
 [node name="Lower" type="MeshInstance3D" parent="WallEast0"]
 position = Vector3(0, 0.409, 0)
-mesh = SubResource("BoxMesh_art24")
+mesh = SubResource("BoxMesh_art20")
 material_override = SubResource("Mat_lower")
 
 [node name="Trim" type="MeshInstance3D" parent="WallEast0"]
@@ -596,7 +581,7 @@ material_override = SubResource("Mat_skirt")
 cast_shadow = 0
 
 [node name="Door" parent="." instance=ExtResource("door")]
-position = Vector3(2.86, 0, 3.45)
+position = Vector3(0, 0, 2.69)
 rotation_degrees = Vector3(0, 0, 0)
 
 [node name="PaperAssembly" type="Node3D" parent="."]
@@ -604,8 +589,8 @@ rotation_degrees = Vector3(0, 0, 0)
 [node name="FloorComposition" type="Node3D" parent="."]
 
 [node name="SwitchPlate" type="MeshInstance3D" parent="."]
-position = Vector3(1.72, 1.15, 3.321)
-mesh = SubResource("BoxMesh_art25")
+position = Vector3(-1.14, 1.15, 2.561)
+mesh = SubResource("BoxMesh_art21")
 material_override = SubResource("Mat_trim")
 cast_shadow = 0
 
@@ -618,13 +603,13 @@ omni_range = 4.2
 [node name="SpawnPoints" type="Node3D" parent="."]
 
 [node name="FromCorridor" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
-position = Vector3(2.86, 0, 2.18)
+position = Vector3(0, 0, 1.42)
 rotation_degrees = Vector3(0, 12, 0)
 
 [node name="Interactables" type="Node3D" parent="."]
 
 [node name="BackToCorridor" parent="Interactables" instance=ExtResource("exit")]
-position = Vector3(2.86, 0.84, 3.05)
+position = Vector3(0, 0.84, 2.29)
 interact_id = &"projection_room_to_corridor"
 prompt_text = "Return to the corridor"
 prompt_key = "prompt.return_to_corridor"
@@ -636,445 +621,432 @@ destination_spawn = &"FromProjectionRoom"
 destination_id = &"corridor"
 
 [node name="Baffle0" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(-3.65, 1.41, -3.276)
-mesh = SubResource("BoxMesh_art26")
+position = Vector3(-1.92, 1.41, -2.52)
+mesh = SubResource("BoxMesh_art22")
 material_override = SubResource("Mat_velvet")
 rotation_degrees = Vector3(0, 0, -2)
 
 [node name="Baffle1" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(-3.32, 1.41, -3.26)
-mesh = SubResource("BoxMesh_art26")
+position = Vector3(-1.66, 1.41, -2.506)
+mesh = SubResource("BoxMesh_art22")
 material_override = SubResource("Mat_velvet")
 rotation_degrees = Vector3(0, 0, -2)
 
 [node name="Baffle2" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(-2.93, 1.41, -3.244)
-mesh = SubResource("BoxMesh_art26")
-material_override = SubResource("Mat_velvet")
-rotation_degrees = Vector3(0, 0, -2)
-
-[node name="Baffle3" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(3.69, 1.41, -3.228)
-mesh = SubResource("BoxMesh_art26")
+position = Vector3(1.72, 1.41, -2.492)
+mesh = SubResource("BoxMesh_art22")
 material_override = SubResource("Mat_velvet")
 rotation_degrees = Vector3(0, 0, 2)
 
-[node name="Baffle4" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(4.02, 1.41, -3.212)
-mesh = SubResource("BoxMesh_art26")
+[node name="Baffle3" type="MeshInstance3D" parent="PaperAssembly"]
+position = Vector3(1.98, 1.41, -2.478)
+mesh = SubResource("BoxMesh_art22")
 material_override = SubResource("Mat_velvet")
 rotation_degrees = Vector3(0, 0, 2)
 
 [node name="ScreenBacking" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(0.42, 1.44, -3.237)
-mesh = SubResource("BoxMesh_art27")
+position = Vector3(0.05, 1.44, -2.48)
+mesh = SubResource("BoxMesh_art23")
 material_override = SubResource("Mat_ink")
 
 [node name="FilmLoop" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(0.42, 1.44, -3.184)
-mesh = SubResource("QuadMesh_art28")
+position = Vector3(0.05, 1.44, -2.426)
+mesh = SubResource("QuadMesh_art24")
 material_override = SubResource("Mat_exposure")
 cast_shadow = 0
 
 [node name="ScreenRoller" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(0.42, 2.687, -3.184)
-mesh = SubResource("BoxMesh_art29")
+position = Vector3(0.05, 2.58, -2.426)
+mesh = SubResource("BoxMesh_art25")
 material_override = SubResource("Mat_ink")
 
 [node name="LowerRod" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(0.42, 0.245, -3.17)
-mesh = SubResource("BoxMesh_art30")
+position = Vector3(0.05, 0.3, -2.41)
+mesh = SubResource("BoxMesh_art26")
 material_override = SubResource("Mat_ink")
 rotation_degrees = Vector3(0, 0, 1)
 cast_shadow = 0
 
 [node name="DelayedPrint" type="MeshInstance3D" parent="PaperAssembly"]
-position = Vector3(-4.262, 1.64, -1.66)
-mesh = SubResource("QuadMesh_art31")
+position = Vector3(-2.13, 1.64, -0.92)
+mesh = SubResource("QuadMesh_art27")
 material_override = SubResource("Mat_ghost")
 rotation_degrees = Vector3(0, 90, -9)
 cast_shadow = 0
 
 [node name="Spill" type="MeshInstance3D" parent="FloorComposition"]
 position = Vector3(0, 0, 0)
-mesh = SubResource("ArrayMesh_art32")
+mesh = SubResource("ArrayMesh_art28")
 material_override = SubResource("Mat_spill")
 cast_shadow = 0
 
 [node name="SpillShadow" type="MeshInstance3D" parent="FloorComposition"]
 position = Vector3(0, 0, 0)
-mesh = SubResource("ArrayMesh_art33")
+mesh = SubResource("ArrayMesh_art29")
 material_override = SubResource("Mat_ink")
 cast_shadow = 0
 
 [node name="Sprocket0" type="MeshInstance3D" parent="FloorComposition"]
-position = Vector3(-2.6, 0.018, -2.86)
-mesh = SubResource("BoxMesh_art34")
+position = Vector3(-1.34, 0.018, -2.18)
+mesh = SubResource("BoxMesh_art30")
 material_override = SubResource("Mat_sprocket")
 rotation_degrees = Vector3(0, -33, 0)
 cast_shadow = 0
 
 [node name="Sprocket1" type="MeshInstance3D" parent="FloorComposition"]
-position = Vector3(-2.24, 0.018, -2.35)
-mesh = SubResource("BoxMesh_art35")
+position = Vector3(-1.08, 0.018, -1.74)
+mesh = SubResource("BoxMesh_art31")
 material_override = SubResource("Mat_sprocket")
 rotation_degrees = Vector3(0, -33, 0)
 cast_shadow = 0
 
 [node name="Sprocket2" type="MeshInstance3D" parent="FloorComposition"]
-position = Vector3(-1.88, 0.018, -1.84)
-mesh = SubResource("BoxMesh_art36")
+position = Vector3(-0.82, 0.018, -1.3)
+mesh = SubResource("BoxMesh_art32")
 material_override = SubResource("Mat_sprocket")
 rotation_degrees = Vector3(0, -33, 0)
 cast_shadow = 0
 
 [node name="Sprocket3" type="MeshInstance3D" parent="FloorComposition"]
-position = Vector3(-1.52, 0.018, -1.33)
-mesh = SubResource("BoxMesh_art37")
+position = Vector3(-0.56, 0.018, -0.86)
+mesh = SubResource("BoxMesh_art33")
 material_override = SubResource("Mat_sprocket")
 rotation_degrees = Vector3(0, -33, 0)
 cast_shadow = 0
 
 [node name="Sprocket4" type="MeshInstance3D" parent="FloorComposition"]
-position = Vector3(-1.16, 0.018, -0.82)
-mesh = SubResource("BoxMesh_art38")
+position = Vector3(-0.3, 0.018, -0.42)
+mesh = SubResource("BoxMesh_art34")
 material_override = SubResource("Mat_sprocket")
 rotation_degrees = Vector3(0, -33, 0)
 cast_shadow = 0
 
 [node name="Sprocket5" type="MeshInstance3D" parent="FloorComposition"]
-position = Vector3(-0.8, 0.018, -0.31)
-mesh = SubResource("BoxMesh_art39")
-material_override = SubResource("Mat_sprocket")
-rotation_degrees = Vector3(0, -33, 0)
-cast_shadow = 0
-
-[node name="Sprocket6" type="MeshInstance3D" parent="FloorComposition"]
-position = Vector3(-0.44, 0.018, 0.2)
-mesh = SubResource("BoxMesh_art40")
+position = Vector3(-0.04, 0.018, 0.02)
+mesh = SubResource("BoxMesh_art35")
 material_override = SubResource("Mat_sprocket")
 rotation_degrees = Vector3(0, -33, 0)
 cast_shadow = 0
 
 [node name="ProjectionCart" type="StaticBody3D" parent="."]
-position = Vector3(0.94, 0, 0.16)
+position = Vector3(0.52, 0, -0.12)
 rotation_degrees = Vector3(0, 0, 0)
 collision_layer = 1
 collision_mask = 0
 
 [node name="Top" type="MeshInstance3D" parent="ProjectionCart"]
 position = Vector3(0, 0.752, 0)
-mesh = SubResource("BoxMesh_art41")
+mesh = SubResource("BoxMesh_art36")
 material_override = SubResource("Mat_navy")
 
 [node name="Apron" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(0, 0.656, -0.2856)
-mesh = SubResource("BoxMesh_art42")
+position = Vector3(0, 0.656, -0.2516)
+mesh = SubResource("BoxMesh_art37")
 material_override = SubResource("Mat_trim")
 cast_shadow = 0
 
 [node name="Body" type="CollisionShape3D" parent="ProjectionCart"]
 position = Vector3(0, 0.395, 0)
-shape = SubResource("BoxShape3D_art43")
+shape = SubResource("BoxShape3D_art38")
 
 [node name="Foot0" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(-0.73, 0.36, -0.325)
-mesh = SubResource("BoxMesh_art44")
+position = Vector3(-0.55, 0.36, -0.275)
+mesh = SubResource("BoxMesh_art39")
 material_override = SubResource("Mat_trim")
 
 [node name="Foot1" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(-0.73, 0.36, 0.325)
-mesh = SubResource("BoxMesh_art44")
+position = Vector3(-0.55, 0.36, 0.275)
+mesh = SubResource("BoxMesh_art39")
 material_override = SubResource("Mat_trim")
 
 [node name="Foot2" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(0.73, 0.36, -0.325)
-mesh = SubResource("BoxMesh_art44")
+position = Vector3(0.55, 0.36, -0.275)
+mesh = SubResource("BoxMesh_art39")
 material_override = SubResource("Mat_trim")
 
 [node name="Foot3" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(0.73, 0.36, 0.325)
-mesh = SubResource("BoxMesh_art44")
+position = Vector3(0.55, 0.36, 0.275)
+mesh = SubResource("BoxMesh_art39")
 material_override = SubResource("Mat_trim")
 
 [node name="Projector" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(-0.17, 0.946, -0.028)
-mesh = SubResource("BoxMesh_art45")
+position = Vector3(-0.14, 0.946, -0.024)
+mesh = SubResource("BoxMesh_art40")
 material_override = SubResource("Mat_cream")
 rotation_degrees = Vector3(0, 9, 0)
 
 [node name="Housing" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(-0.15, 1, -0.31)
-mesh = SubResource("CylinderMesh_art46")
+position = Vector3(-0.12, 1, -0.28)
+mesh = SubResource("CylinderMesh_art41")
 material_override = SubResource("Mat_ink")
 rotation_degrees = Vector3(90, 0, 0)
 cast_shadow = 0
 
 [node name="Glass" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(-0.15, 1, -0.401)
-mesh = SubResource("CylinderMesh_art47")
+position = Vector3(-0.12, 1, -0.365)
+mesh = SubResource("CylinderMesh_art42")
 material_override = SubResource("Mat_phosphor")
 rotation_degrees = Vector3(90, 0, 0)
 cast_shadow = 0
 
 [node name="Vent0" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(-0.35, 1.107, 0.039)
-mesh = SubResource("BoxMesh_art48")
+position = Vector3(-0.31, 1.098, 0.036)
+mesh = SubResource("BoxMesh_art43")
 material_override = SubResource("Mat_putty")
 rotation_degrees = Vector3(0, 9, 0)
 cast_shadow = 0
 
 [node name="Vent1" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(-0.239, 1.107, 0.039)
-mesh = SubResource("BoxMesh_art48")
+position = Vector3(-0.212, 1.098, 0.036)
+mesh = SubResource("BoxMesh_art43")
 material_override = SubResource("Mat_putty")
 rotation_degrees = Vector3(0, 9, 0)
 cast_shadow = 0
 
 [node name="Vent2" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(-0.128, 1.107, 0.039)
-mesh = SubResource("BoxMesh_art48")
+position = Vector3(-0.114, 1.098, 0.036)
+mesh = SubResource("BoxMesh_art43")
 material_override = SubResource("Mat_putty")
 rotation_degrees = Vector3(0, 9, 0)
 cast_shadow = 0
 
 [node name="Vent3" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(-0.017, 1.107, 0.039)
-mesh = SubResource("BoxMesh_art48")
+position = Vector3(-0.016, 1.098, 0.036)
+mesh = SubResource("BoxMesh_art43")
 material_override = SubResource("Mat_putty")
 rotation_degrees = Vector3(0, 9, 0)
 cast_shadow = 0
 
 [node name="Acetate0" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(0.46, 0.794, 0.15)
-mesh = SubResource("ArrayMesh_art49")
+position = Vector3(0.34, 0.794, 0.12)
+mesh = SubResource("ArrayMesh_art44")
 material_override = SubResource("Mat_ruled")
 cast_shadow = 0
 
 [node name="Acetate1" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(0.46, 0.8, 0.15)
-mesh = SubResource("ArrayMesh_art50")
+position = Vector3(0.34, 0.8, 0.12)
+mesh = SubResource("ArrayMesh_art45")
 material_override = SubResource("Mat_ruled")
 cast_shadow = 0
 
 [node name="Acetate2" type="MeshInstance3D" parent="ProjectionCart"]
-position = Vector3(0.46, 0.806, 0.15)
-mesh = SubResource("ArrayMesh_art51")
+position = Vector3(0.34, 0.806, 0.12)
+mesh = SubResource("ArrayMesh_art46")
 material_override = SubResource("Mat_ruled")
 cast_shadow = 0
 
 [node name="ApertureCabinet" type="StaticBody3D" parent="."]
-position = Vector3(-3.63, 0.565, -2.95)
+position = Vector3(-1.56, 0.54, -2.22)
 rotation_degrees = Vector3(0, 0, 0)
 collision_layer = 1
 collision_mask = 0
 
 [node name="Collision" type="CollisionShape3D" parent="ApertureCabinet"]
 position = Vector3(0, 0, 0)
-shape = SubResource("BoxShape3D_art52")
+shape = SubResource("BoxShape3D_art47")
 
 [node name="Surface" type="MeshInstance3D" parent="ApertureCabinet"]
 position = Vector3(0, 0, 0)
-mesh = SubResource("BoxMesh_art53")
+mesh = SubResource("BoxMesh_art48")
 material_override = SubResource("Mat_navy")
 
 [node name="Front0" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(0, -0.3133, 0.294)
-mesh = SubResource("BoxMesh_art54")
+position = Vector3(0, -0.2967, 0.294)
+mesh = SubResource("BoxMesh_art49")
 material_override = SubResource("Mat_wood_light")
 cast_shadow = 0
 
 [node name="Pull0" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(0, -0.3323, 0.322)
-mesh = SubResource("BoxMesh_art55")
+position = Vector3(0, -0.3157, 0.322)
+mesh = SubResource("BoxMesh_art50")
 material_override = SubResource("Mat_edge")
 cast_shadow = 0
 
 [node name="Card0" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(-0.2756, -0.2793, 0.316)
-mesh = SubResource("BoxMesh_art56")
+position = Vector3(-0.2392, -0.2627, 0.316)
+mesh = SubResource("BoxMesh_art51")
 material_override = SubResource("Mat_paper")
 cast_shadow = 0
 
 [node name="Rule0" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(-0.2862, -0.3003, 0.323)
-mesh = SubResource("BoxMesh_art57")
+position = Vector3(-0.2484, -0.2837, 0.323)
+mesh = SubResource("BoxMesh_art52")
 material_override = SubResource("Mat_rules")
 cast_shadow = 0
 
 [node name="Front1" type="MeshInstance3D" parent="ApertureCabinet"]
 position = Vector3(0, 0.01, 0.294)
-mesh = SubResource("BoxMesh_art54")
+mesh = SubResource("BoxMesh_art49")
 material_override = SubResource("Mat_wood_light")
 cast_shadow = 0
 
 [node name="Pull1" type="MeshInstance3D" parent="ApertureCabinet"]
 position = Vector3(0, -0.009, 0.322)
-mesh = SubResource("BoxMesh_art55")
+mesh = SubResource("BoxMesh_art50")
 material_override = SubResource("Mat_edge")
 cast_shadow = 0
 
 [node name="Card1" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(-0.2756, 0.044, 0.316)
-mesh = SubResource("BoxMesh_art56")
+position = Vector3(-0.2392, 0.044, 0.316)
+mesh = SubResource("BoxMesh_art51")
 material_override = SubResource("Mat_paper")
 cast_shadow = 0
 
 [node name="Rule1" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(-0.2862, 0.023, 0.323)
-mesh = SubResource("BoxMesh_art57")
+position = Vector3(-0.2484, 0.023, 0.323)
+mesh = SubResource("BoxMesh_art52")
 material_override = SubResource("Mat_rules")
 cast_shadow = 0
 
 [node name="Front2" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(0, 0.3333, 0.294)
-mesh = SubResource("BoxMesh_art54")
+position = Vector3(0, 0.3167, 0.294)
+mesh = SubResource("BoxMesh_art49")
 material_override = SubResource("Mat_wood_light")
 cast_shadow = 0
 
 [node name="Pull2" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(0, 0.3143, 0.322)
-mesh = SubResource("BoxMesh_art55")
+position = Vector3(0, 0.2977, 0.322)
+mesh = SubResource("BoxMesh_art50")
 material_override = SubResource("Mat_edge")
 cast_shadow = 0
 
 [node name="Card2" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(-0.2756, 0.3673, 0.316)
-mesh = SubResource("BoxMesh_art56")
+position = Vector3(-0.2392, 0.3507, 0.316)
+mesh = SubResource("BoxMesh_art51")
 material_override = SubResource("Mat_paper")
 cast_shadow = 0
 
 [node name="Rule2" type="MeshInstance3D" parent="ApertureCabinet"]
-position = Vector3(-0.2862, 0.3463, 0.323)
-mesh = SubResource("BoxMesh_art57")
+position = Vector3(-0.2484, 0.3297, 0.323)
+mesh = SubResource("BoxMesh_art52")
 material_override = SubResource("Mat_rules")
 cast_shadow = 0
 
 [node name="ViewingSeat0" type="StaticBody3D" parent="."]
-position = Vector3(-1.74, 0, 1.47)
+position = Vector3(-1.42, 0, 1.02)
 rotation_degrees = Vector3(0, 167, 0)
 collision_layer = 1
 collision_mask = 0
 
 [node name="SeatStop" type="CollisionShape3D" parent="ViewingSeat0"]
 position = Vector3(0, 0.37, 0)
-shape = SubResource("BoxShape3D_art58")
+shape = SubResource("BoxShape3D_art53")
 
 [node name="Seat" type="MeshInstance3D" parent="ViewingSeat0"]
 position = Vector3(0, 0.431, 0)
-mesh = SubResource("BoxMesh_art59")
+mesh = SubResource("BoxMesh_art54")
 material_override = SubResource("Mat_velvet")
 
 [node name="Back" type="MeshInstance3D" parent="ViewingSeat0"]
 position = Vector3(0, 0.763, -0.21)
-mesh = SubResource("BoxMesh_art60")
+mesh = SubResource("BoxMesh_art55")
 material_override = SubResource("Mat_velvet")
 rotation_degrees = Vector3(-7, 0, 0)
 
 [node name="Stile0" type="MeshInstance3D" parent="ViewingSeat0"]
 position = Vector3(-0.179, 0.2105, 0.162)
-mesh = SubResource("BoxMesh_art61")
+mesh = SubResource("BoxMesh_art56")
 material_override = SubResource("Mat_edge")
 
 [node name="Stile1" type="MeshInstance3D" parent="ViewingSeat0"]
 position = Vector3(0.179, 0.2105, 0.162)
-mesh = SubResource("BoxMesh_art61")
+mesh = SubResource("BoxMesh_art56")
 material_override = SubResource("Mat_edge")
 
 [node name="Stile2" type="MeshInstance3D" parent="ViewingSeat0"]
 position = Vector3(-0.18, 0.3985, -0.197)
-mesh = SubResource("BoxMesh_art62")
+mesh = SubResource("BoxMesh_art57")
 material_override = SubResource("Mat_edge")
 
 [node name="Stile3" type="MeshInstance3D" parent="ViewingSeat0"]
 position = Vector3(0.18, 0.3985, -0.197)
-mesh = SubResource("BoxMesh_art62")
+mesh = SubResource("BoxMesh_art57")
 material_override = SubResource("Mat_edge")
 
 [node name="ViewingSeat1" type="StaticBody3D" parent="."]
-position = Vector3(-2.72, 0, 0.98)
+position = Vector3(-1.52, 0, -0.12)
 rotation_degrees = Vector3(0, 151, 0)
 collision_layer = 1
 collision_mask = 0
 
 [node name="SeatStop" type="CollisionShape3D" parent="ViewingSeat1"]
 position = Vector3(0, 0.37, 0)
-shape = SubResource("BoxShape3D_art58")
+shape = SubResource("BoxShape3D_art53")
 
 [node name="Seat" type="MeshInstance3D" parent="ViewingSeat1"]
 position = Vector3(0, 0.431, 0)
-mesh = SubResource("BoxMesh_art59")
+mesh = SubResource("BoxMesh_art54")
 material_override = SubResource("Mat_velvet")
 
 [node name="Back" type="MeshInstance3D" parent="ViewingSeat1"]
 position = Vector3(0, 0.763, -0.21)
-mesh = SubResource("BoxMesh_art60")
+mesh = SubResource("BoxMesh_art55")
 material_override = SubResource("Mat_velvet")
 rotation_degrees = Vector3(-7, 0, 0)
 
 [node name="Stile0" type="MeshInstance3D" parent="ViewingSeat1"]
 position = Vector3(-0.179, 0.2105, 0.162)
-mesh = SubResource("BoxMesh_art61")
+mesh = SubResource("BoxMesh_art56")
 material_override = SubResource("Mat_edge")
 
 [node name="Stile1" type="MeshInstance3D" parent="ViewingSeat1"]
 position = Vector3(0.179, 0.2105, 0.162)
-mesh = SubResource("BoxMesh_art61")
+mesh = SubResource("BoxMesh_art56")
 material_override = SubResource("Mat_edge")
 
 [node name="Stile2" type="MeshInstance3D" parent="ViewingSeat1"]
 position = Vector3(-0.18, 0.3985, -0.197)
-mesh = SubResource("BoxMesh_art62")
+mesh = SubResource("BoxMesh_art57")
 material_override = SubResource("Mat_edge")
 
 [node name="Stile3" type="MeshInstance3D" parent="ViewingSeat1"]
 position = Vector3(0.18, 0.3985, -0.197)
-mesh = SubResource("BoxMesh_art62")
+mesh = SubResource("BoxMesh_art57")
 material_override = SubResource("Mat_edge")
 
 [node name="ViewingSeat2" type="StaticBody3D" parent="."]
-position = Vector3(-2.02, 0, -0.36)
+position = Vector3(-1.22, 0, -1.16)
 rotation_degrees = Vector3(0, 214, 0)
 collision_layer = 1
 collision_mask = 0
 
 [node name="SeatStop" type="CollisionShape3D" parent="ViewingSeat2"]
 position = Vector3(0, 0.37, 0)
-shape = SubResource("BoxShape3D_art58")
+shape = SubResource("BoxShape3D_art53")
 
 [node name="Seat" type="MeshInstance3D" parent="ViewingSeat2"]
 position = Vector3(0, 0.431, 0)
-mesh = SubResource("BoxMesh_art59")
+mesh = SubResource("BoxMesh_art54")
 material_override = SubResource("Mat_velvet")
 
 [node name="Back" type="MeshInstance3D" parent="ViewingSeat2"]
 position = Vector3(0, 0.763, -0.21)
-mesh = SubResource("BoxMesh_art60")
+mesh = SubResource("BoxMesh_art55")
 material_override = SubResource("Mat_velvet")
 rotation_degrees = Vector3(-7, 0, 0)
 
 [node name="Stile0" type="MeshInstance3D" parent="ViewingSeat2"]
 position = Vector3(-0.179, 0.2105, 0.162)
-mesh = SubResource("BoxMesh_art61")
+mesh = SubResource("BoxMesh_art56")
 material_override = SubResource("Mat_edge")
 
 [node name="Stile1" type="MeshInstance3D" parent="ViewingSeat2"]
 position = Vector3(0.179, 0.2105, 0.162)
-mesh = SubResource("BoxMesh_art61")
+mesh = SubResource("BoxMesh_art56")
 material_override = SubResource("Mat_edge")
 
 [node name="Stile2" type="MeshInstance3D" parent="ViewingSeat2"]
 position = Vector3(-0.18, 0.3985, -0.197)
-mesh = SubResource("BoxMesh_art62")
+mesh = SubResource("BoxMesh_art57")
 material_override = SubResource("Mat_edge")
 
 [node name="Stile3" type="MeshInstance3D" parent="ViewingSeat2"]
 position = Vector3(0.18, 0.3985, -0.197)
-mesh = SubResource("BoxMesh_art62")
+mesh = SubResource("BoxMesh_art57")
 material_override = SubResource("Mat_edge")
 
 [node name="Observe" parent="Interactables" instance=ExtResource("tap_target")]
-position = Vector3(0.85, 0.91, 0.48)
+position = Vector3(0.48, 0.91, 0.26)
 interact_id = &"projection_room_detail"
 inspection_id = &"projection_room_detail"
 radius = 1.34

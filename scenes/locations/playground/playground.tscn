@@ -118,16 +118,16 @@ size = Vector3(5.0, 0.012, 3.2)
 size = Vector3(21.8, 0.012, 11.0)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_10"]
-size = Vector3(43, 12, 2.0)
+size = Vector3(33, 12, 2.0)
 
 [sub_resource type="BoxMesh" id="BoxMesh_10"]
-size = Vector3(46, 12, 2.0)
+size = Vector3(33, 12, 2.0)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_11"]
-size = Vector3(46, 1.2, 0.4)
+size = Vector3(33, 1.2, 0.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_11"]
-size = Vector3(46, 1.2, 0.4)
+size = Vector3(33, 1.2, 0.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_12"]
 size = Vector3(2.2, 1.4, 0.14)
@@ -636,7 +636,7 @@ size = Vector2(6, 2.4)
 size = Vector3(19.225, 1.2, 0.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art134"]
-size = Vector3(25.225, 1.2, 0.4)
+size = Vector3(12.225, 1.2, 0.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art146"]
 size = Vector3(1.3, 1, 0.03)
@@ -724,10 +724,11 @@ material_override = ExtResource("art_court_far")
 position = Vector3(0, 6.0, -21)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SchoolBackWall"]
-position = Vector3(-1.5, 0, 0)
+position = Vector3(-6.5, 0, 0)
 shape = SubResource("BoxShape3D_10")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SchoolBackWall"]
+position = Vector3(-6.5, 0, 0)
 mesh = SubResource("BoxMesh_10")
 material_override = ExtResource("art_school_wall")
 
@@ -735,10 +736,12 @@ material_override = ExtResource("art_school_wall")
 position = Vector3(0, 0.6, -19.9)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SchoolPlinth"]
+position = Vector3(-6.5, 0, 0)
 shape = SubResource("BoxShape3D_11")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="SchoolPlinth"]
 visible = false
+position = Vector3(-6.5, 0, 0)
 mesh = SubResource("BoxMesh_11")
 material_override = ExtResource("art_plinth")
 
@@ -783,43 +786,23 @@ mesh = SubResource("BoxMesh_19")
 material_override = ExtResource("art_metal_ink")
 
 [node name="BackWindow_2_0" type="MeshInstance3D" parent="."]
-position = Vector3(9.0, 3.2, -19.85)
+position = Vector3(7.5, 3.2, -19.85)
 mesh = SubResource("BoxMesh_20")
 material_override = ExtResource("art_glass")
 
 [node name="BackBars_2_0" type="MeshInstance3D" parent="."]
-position = Vector3(9.0, 3.2, -19.75)
+position = Vector3(7.5, 3.2, -19.75)
 mesh = SubResource("BoxMesh_21")
 material_override = ExtResource("art_metal_ink")
 
 [node name="BackWindow_2_1" type="MeshInstance3D" parent="."]
-position = Vector3(9.0, 6.2, -19.85)
+position = Vector3(7.5, 6.2, -19.85)
 mesh = SubResource("BoxMesh_22")
 material_override = ExtResource("art_glass")
 
 [node name="BackBars_2_1" type="MeshInstance3D" parent="."]
-position = Vector3(9.0, 6.2, -19.75)
+position = Vector3(7.5, 6.2, -19.75)
 mesh = SubResource("BoxMesh_23")
-material_override = ExtResource("art_metal_ink")
-
-[node name="BackWindow_3_0" type="MeshInstance3D" parent="."]
-position = Vector3(16.0, 3.2, -19.85)
-mesh = SubResource("BoxMesh_24")
-material_override = ExtResource("art_glass")
-
-[node name="BackBars_3_0" type="MeshInstance3D" parent="."]
-position = Vector3(16.0, 3.2, -19.75)
-mesh = SubResource("BoxMesh_25")
-material_override = ExtResource("art_metal_ink")
-
-[node name="BackWindow_3_1" type="MeshInstance3D" parent="."]
-position = Vector3(16.0, 6.2, -19.85)
-mesh = SubResource("BoxMesh_26")
-material_override = ExtResource("art_glass")
-
-[node name="BackBars_3_1" type="MeshInstance3D" parent="."]
-position = Vector3(16.0, 6.2, -19.75)
-mesh = SubResource("BoxMesh_27")
 material_override = ExtResource("art_metal_ink")
 
 [node name="FireDoor" type="MeshInstance3D" parent="."]
@@ -1925,7 +1908,7 @@ mesh = SubResource("BoxMesh_art133")
 material_override = ExtResource("art_plinth")
 
 [node name="PlinthEast" type="MeshInstance3D" parent="SchoolPlinth"]
-position = Vector3(10.3875, 0, 0)
+position = Vector3(3.8875, 0, 0)
 mesh = SubResource("BoxMesh_art134")
 material_override = ExtResource("art_plinth")
 

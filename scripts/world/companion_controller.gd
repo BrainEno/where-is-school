@@ -1,59 +1,11 @@
 class_name CompanionController
 extends CharacterBody3D
 ## Q walks with the player between locations.
-##
-## The companion is deliberately **not** part of any location scene. A location
-## swap frees everything under `LocationRoot`, so anything authored inside a
-## location would disappear the moment the player walks through a door. This node
-## lives on the main scene instead, next to the player, and only ever reports
-## itself to the current location.
-##
-## What Q does, and what Q deliberately does not do:
-##
-## - follows at a natural distance, speeding up only to catch up;
-## - walks the **navigation route** to the player, not the straight line: the route
-##   comes from the same baked mesh the player's click-to-move uses, so Q goes around
-##   a desk, a fence or a wall instead of through it;
-## - is a `CharacterBody3D`, so even a route that is wrong cannot push Q through
-##   solid geometry — the body stops against the wall and the stall watchdog notices;
-## - stands on the floors the player stands on (world geometry and the raised landing tops,
-##   `walk_collision_mask`) and climbs the steps the navigation mesh promises
-##   (`max_step_height` = `agent_max_climb`, through the shared `BodyStepUp`). A landing the
-##   mesh walks onto but the body cannot collide with is a fall through the porch;
-## - stops when the player stops, and looks around rather than staring;
-## - steps aside for people in the way — the player walking back into Q, a walker
-##   crossing the path — and stands rather than pushing when there is no room; the
-##   steering is local and never rewrites the route;
-## - waits instead of teleporting when left far behind, when there is no route at all,
-##   or when the route stops making progress, and can be asked along again through one
-##   ordinary interaction;
-## - never points at anything, never opens a conversation on its own, never
-##   comments on a check result. It is company, not a guide or a quest log.
-##
-## If the current location already has an authored Q (the classroom does), this
-## companion hides itself, so two Qs are never visible at once.
-##
-## The parts are kept apart on purpose:
-##
-## - **appearance** — the `NpcActor` child (`Actor`), which only turns and is drawn;
-## - **collision** — this body's capsule, on its own layer (4) so the player's ground
-##   picking and line-of-sight probes do not mistake Q for a wall or for floor;
-## - **navigation and movement** — map path queries plus `move_and_slide()`, both here,
-##   both written once;
-## - **avoidance** — `CompanionAvoidance`, the local steering around moving people: it
-##   bends the walk direction for as long as someone is in the way and cannot touch the
-##   route, the waiting band or the location seam;
-## - **waiting and resuming** — the `_waiting` band and the `AskAlong` interactable;
-## - **talking** — the `TalkQ` hotspot, enabled only while Q is accompanying the
-##   player outside the classroom, routing `q_talk` to the walk conversations;
-## - **the location seam** — `_on_location_entered()` / `_settle_after_transition()`,
-##   which place Q behind the player and check that the new scene's navigation is
-##   answering before Q tries to walk on it.
-## - **restoring** - `_restore_from_story()`, which reads `joined_flag` once in `_ready()`.
-##   A save is restored, and its room loaded, before this node is ready (the director sits
-##   above it in `main.tscn`), so the `location_entered` that would have shown Q has already
-##   fired by then. The flag is the only thing a save keeps about Q; the node state is
-##   rebuilt from it here and is never serialised.
+## Lives on the main scene next to the player (not under `LocationRoot`), follows the baked
+## navigation mesh as a `CharacterBody3D`, steps aside via `CompanionAvoidance`, waits instead
+## of teleporting when stalled, and hides automatically where a location has an authored Q.
+## Heavy navigation, follow-decision, and locomotion routines are delegated to
+## `CompanionNavigation`, `CompanionFollowLogic`, and `CompanionLocomotion`.
 
 signal joined()
 signal waiting_changed(waiting: bool)
@@ -203,9 +155,11 @@ var _last_place_to: Vector3 = Vector3.ZERO
 ## Local steering around moving people, kept apart from the route decisions above:
 ## a detour around someone bends this frame's direction and cannot rewrite the path.
 var _avoidance := CompanionAvoidance.new()
+var _locomotion: CompanionLocomotion = null
 
 
 func _ready() -> void:
+	_locomotion = CompanionLocomotion.new(self)
 	_player = get_node_or_null(player_path) as Node3D
 	if _player == null:
 		push_error("CompanionController: player_path '%s' did not resolve." % player_path)
@@ -233,69 +187,18 @@ func _ready() -> void:
 	_restore_from_story()
 
 
-## Called by the director when the player has actually left the classroom during
-## the free period. Idempotent: joining twice does not duplicate anything.
+## Called by the director when the player leaves the classroom during the free period.
 func join() -> void:
-	if _joined:
-		return
-	_joined = true
-	_look_timer = 0.0
-	_avoidance.reset()
-	_set_waiting(false)
-	var game_state := get_node_or_null(^"/root/GameState")
-	if game_state != null and not String(joined_flag).is_empty():
-		game_state.set_flag(joined_flag, true)
-	_refresh_visibility(_host.get_current() if _host != null else null)
-	joined.emit()
+	_ensure_locomotion().join()
 
 
-## Detaches the companion so it stops following and disappears from the current scene
-## (e.g. when the protagonist falls from the classroom window alone).
+## Detaches the companion so it stops following and disappears from the current scene.
 func leave() -> void:
-	_joined = false
-	_look_timer = 0.0
-	_avoidance.reset()
-	_set_waiting(false)
-	var game_state := get_node_or_null(^"/root/GameState")
-	if game_state != null and not String(joined_flag).is_empty():
-		game_state.set_flag(joined_flag, false)
-	visible = false
-	collision_layer = 0
-	_catching_up = false
-	_moving = false
-	_stuck = false
-	_clear_route()
-	_stall_elapsed = 0.0
-	_no_route_elapsed = 0.0
-	if _ask != null:
-		_ask.interaction_enabled = false
-	_refresh_talk()
+	_ensure_locomotion().leave()
 
 
-## Picks up a companion the story already has. A session that comes back from a save
-## (or any main scene built after Q joined) has `joined_flag` set while this node starts
-## with `_joined` false, and the arrival that normally calls `join()` only runs when the
-## player walks through a door. Without this, Q stayed missing until the next door.
-##
-## This is not a second `join()`: the flag is already written and nothing has just
-## happened, so `joined` is not emitted. What it shares with a location change is the
-## rest - the same visibility rule (hidden where the room has its own Q), the same
-## placement behind the player, and the same wait for the room's navigation before Q
-## walks on it.
 func _restore_from_story() -> void:
-	if _joined or not _story_says_joined():
-		return
-	_joined = true
-	_look_timer = 0.0
-	var location: LocationRoot = _host.get_current() if _host != null else null
-	if location == null:
-		# No room yet. `_on_location_entered()` shows and places Q when one arrives.
-		return
-	_refresh_visibility(location)
-	if visible:
-		# Deferred for the same reason as after a transition: the room may still be
-		# baking its navigation in this frame.
-		call_deferred("_settle_after_transition")
+	_ensure_locomotion().restore_from_story()
 
 
 func _story_says_joined() -> bool:
@@ -454,108 +357,14 @@ func _update_navigation_readiness() -> void:
 	_navigation_ready = _current_mesh_is_ready()
 
 
-## The one place the chase decides anything: whether to walk, where to walk, and when
-## to stop and wait. Returns the direction to ask for this frame.
-##
-## The decision follows the **route**, not the straight line. A player standing 2 m away
-## across a wall is not "close enough": the route to them is either a detour Q has to
-## walk or it does not exist, and in the second case pressing forward is the bug this
-## whole class was rewritten for.
+func _ensure_locomotion() -> CompanionLocomotion:
+	if _locomotion == null:
+		_locomotion = CompanionLocomotion.new(self)
+	return _locomotion
+
+
 func _follow_direction(delta: float) -> Vector3:
-	var to_player := _player.global_position - global_position
-	to_player.y = 0.0
-	var distance := to_player.length()
-	var height_delta := absf(_player.global_position.y - global_position.y)
-
-	if _waiting:
-		if _should_resume(distance):
-			_release_waiting()
-		else:
-			_face_player()
-			_idle_look(delta)
-			return Vector3.ZERO
-
-	if distance > give_up_distance and not _catching_up:
-		_enter_waiting("the player is %.1f m away, past the give-up distance" % distance, false)
-		_face_player()
-		return Vector3.ZERO
-
-	if distance <= stop_distance and height_delta <= stop_height_tolerance and not _waiting:
-		# Close enough — at the player's level — to stand beside them without walking
-		# into their back. Height is part of "beside": see `stop_height_tolerance`.
-		_moving = false
-		_catching_up = false
-		_no_route_elapsed = 0.0
-		var stepped := _yield_to_approacher(delta)
-		if stepped.length_squared() > 0.0001:
-			return stepped
-		# Standing by choice now: any hold or blend from the walk just ended is
-		# history, and diagnostics must not report it as a live avoidance state.
-		_avoidance.reset()
-		_face_player()
-		_idle_look(delta)
-		return Vector3.ZERO
-
-	if not _navigation_ready:
-		# The new location's mesh is not answering yet. Standing still is the only
-		# honest thing to do on a map that cannot say where a wall is.
-		_avoidance.reset()
-		return Vector3.ZERO
-
-	if _repath_due(delta):
-		if not _rebuild_route():
-			_face_player()
-			_avoidance.reset()
-			_no_route_elapsed += delta
-			if _no_route_elapsed >= stall_timeout:
-				_enter_waiting("no route to the player from %s" % str(global_position))
-			return Vector3.ZERO
-		_no_route_elapsed = 0.0
-
-	if not _route_reaches_the_player():
-		# The map answered with a route that stops somewhere else: the player is on the
-		# far side of something with no way round. Walking the rest is walking into it.
-		_enter_waiting(
-			"the route ends %.1f m short of the player" % _flat_length(_route_target - _route_goal)
-		)
-		_face_player()
-		return Vector3.ZERO
-
-	var remaining := _remaining_route_length()
-	var detour := remaining > distance + detour_slack
-	if not _moving and not detour and distance <= follow_distance and height_delta <= stop_height_tolerance:
-		# Inside the band, on a route that is the straight line, and at the player's
-		# level: stay put. Moving here is what produces the shuffle.
-		_avoidance.reset()
-		_face_player()
-		_idle_look(delta)
-		return Vector3.ZERO
-
-	if remaining <= stop_distance and height_delta <= stop_height_tolerance:
-		_moving = false
-		_catching_up = false
-		_avoidance.reset()
-		_face_player()
-		_idle_look(delta)
-		return Vector3.ZERO
-
-	_moving = true
-	var direction := _route_direction()
-	if direction.length_squared() > 0.0001:
-		var wanted := direction
-		direction = _steer_around_characters(direction, delta)
-		if direction.length_squared() <= 0.0001:
-			# The way ahead is a person and there is no room to step into: stand
-			# facing the route and hold it. Not waiting — the map is fine — and
-			# not a repath, because the map cannot see people anyway. The hold
-			# lifts the frame the way is clear, on the same route.
-			_moving = false
-			_actor.turn_towards(global_position + wanted, delta, walk_turn_speed)
-			return Vector3.ZERO
-		_actor.turn_towards(global_position + direction, delta, walk_turn_speed)
-		_look_timer = 0.0
-		_look_aside = false
-	return direction
+	return _ensure_locomotion().follow_direction(delta)
 
 
 ## The local layer: bends the walk direction around people without ever replacing
@@ -567,29 +376,11 @@ func _steer_around_characters(direction: Vector3, delta: float) -> Vector3:
 	return _avoidance.steer(self, direction, delta)
 
 
-## Two characters meeting head-on: the one who stands still is the one who gets
-## walked into, so Q steps aside while the player is close and still approaching.
-## The step is the same local steering as everywhere else — bounded, rate-limited,
-## and gone the moment the player has passed. Player velocity is read from the
-## body, not assumed: a teleport or a scripted slide is not an approach.
 func _yield_to_approacher(delta: float) -> Vector3:
-	if not avoidance_enabled or _player == null:
-		return Vector3.ZERO
-	var player_body := _player as CharacterBody3D
-	if player_body == null:
-		return Vector3.ZERO
-	var away := global_position - player_body.global_position
-	away.y = 0.0
-	var separation := away.length()
-	if separation <= 0.001 or separation > yield_distance:
-		return Vector3.ZERO
-	var towards := away / separation
-	if (
-		player_body.velocity.dot(towards) < YIELD_CLOSING_SPEED
-		and separation > YIELD_CONTACT_DISTANCE
-	):
-		return Vector3.ZERO
-	var step := _steer_around_characters(towards, delta)
+	var step := CompanionFollowLogic.yield_to_approacher(
+		self, _player, avoidance_enabled, yield_distance,
+		YIELD_CLOSING_SPEED, YIELD_CONTACT_DISTANCE, _steer_around_characters, delta
+	)
 	if step.length_squared() <= 0.0001:
 		return Vector3.ZERO
 	_moving = true
@@ -599,8 +390,6 @@ func _yield_to_approacher(delta: float) -> Vector3:
 	return step
 
 
-## Path queries are throttled on two clocks: the interval, and how far the player has
-## moved since the last one. Standing still must not cost a query per frame.
 func _repath_due(delta: float) -> bool:
 	_repath_timer -= delta
 	if _route.size() < 2:
@@ -610,100 +399,33 @@ func _repath_due(delta: float) -> bool:
 	return _player.global_position.distance_to(_last_repath_player_position) > repath_distance
 
 
-## Nobody gets up from waiting for no reason. Q waits because the chase failed, and
-## tries again when the player has moved somewhere that might make a difference — or
-## when the player walks back into arm's reach, or after being asked along.
 func _should_resume(distance: float) -> bool:
-	if _catching_up:
-		return true
-	if _player == null:
-		return false
-	if not _stuck:
-		# Waiting because the player went too far: coming back into reach is enough.
-		return distance <= follow_distance
-	if distance > give_up_distance:
-		return false
-	# A chase that ended against something: only a player who has actually moved, so that
-	# the retry is a new situation rather than the same wall from the same angle.
-	return _player.global_position.distance_to(_stuck_player_position) > resume_move_distance
+	return CompanionFollowLogic.should_resume(
+		_catching_up, _player, _stuck, distance,
+		follow_distance, give_up_distance, _stuck_player_position, resume_move_distance
+	)
 
 
 func _release_waiting() -> void:
-	_stuck = false
-	_stall_elapsed = 0.0
-	_no_route_elapsed = 0.0
-	_avoidance.reset()
-	_set_waiting(false)
+	_ensure_locomotion().release_waiting()
 
 
-## Ends a chase that cannot work, and records where the player was so the retry has a
-## reason to happen later. `stuck` separates the two kinds of waiting: a player who
-## walked too far away is worth following again the moment they come back, while a chase
-## that ended against a wall only makes sense to retry once something has changed.
 func _enter_waiting(note: String, stuck: bool = true) -> void:
-	if not note.is_empty():
-		_last_chase_note = note
-	_moving = false
-	_catching_up = false
-	_stall_elapsed = 0.0
-	_no_route_elapsed = 0.0
-	_avoidance.reset()
-	_clear_route()
-	_stuck = stuck
-	if _player != null:
-		_stuck_player_position = _player.global_position
-	_set_waiting(true)
+	_ensure_locomotion().enter_waiting(note, stuck)
 
 
 func _apply_movement(direction: Vector3, delta: float) -> void:
-	var target := direction * catch_up_speed
-	velocity.x = move_toward(velocity.x, target.x, acceleration * delta)
-	velocity.z = move_toward(velocity.z, target.z, acceleration * delta)
-	if not is_on_floor():
-		velocity.y -= gravity * delta
-	elif velocity.y < 0.0:
-		velocity.y = 0.0
-	# The same climb the player takes: a kerb on the mesh's route is lifted onto, not pressed
-	# against.
-	var step_motion := Vector3(velocity.x, 0.0, velocity.z) * delta
-	BodyStepUp.try_lift(self, step_motion, max_step_height, _body_radius)
-	move_and_slide()
-	_watch_progress(delta)
+	_ensure_locomotion().apply_movement(direction, delta)
 
 
-## The stall watchdog counts what the *body* did, not what the route wanted: a route
-## through a wall that has since been built ends with the body pressed against it, and
-## that has to end the chase, not continue forever.
 func _watch_progress(delta: float) -> void:
-	var moved := global_position.distance_to(_last_body_position)
-	_last_body_position = global_position
-	if not _moving or _route.is_empty() or _waiting:
-		_stall_elapsed = 0.0
-		return
-	if moved > 0.01:
-		_stall_elapsed = 0.0
-		return
-	_stall_elapsed += delta
-	if _stall_elapsed >= stall_timeout:
-		_enter_waiting("no progress for %.1f s; stopped at %s" % [stall_timeout, str(global_position)])
+	_ensure_locomotion().watch_progress(delta)
 
 
-## How much walking the route still asks for, from where Q stands to its last point.
 func _remaining_route_length() -> float:
-	if _route.size() < 2:
-		return 0.0
-	var previous := Vector3(global_position.x, 0.0, global_position.z)
-	var total := 0.0
-	var from := maxi(_route_index, 0)
-	for index in range(from, _route.size()):
-		var point := Vector3(_route[index].x, 0.0, _route[index].z)
-		total += previous.distance_to(point)
-		previous = point
-	return total
+	return CompanionNavigation.remaining_route_length(global_position, _route, _route_index)
 
 
-## Whether the route the map gave actually ends at the player, as opposed to stopping at
-## the edge of the walkable island the player is not standing on.
 func _route_reaches_the_player() -> bool:
 	if _route.size() < 2:
 		return false
@@ -715,96 +437,49 @@ func _flat_length(offset: Vector3) -> float:
 
 
 func _route_direction() -> Vector3:
-	if _route.size() < 2:
+	var step := CompanionNavigation.step_route_direction(
+		global_position, _route, _route_index, _route_target, waypoint_radius, arrival_radius
+	)
+	_route_index = int(step["index"])
+	if bool(step["short_of_player"]):
+		_enter_waiting("the route ends %.1f m short of the player" % (
+			_player.global_position.distance_to(global_position)
+		))
 		return Vector3.ZERO
-	var here := Vector3(global_position.x, 0.0, global_position.z)
-	while _route_index < _route.size() - 1:
-		var leg := Vector3(_route[_route_index].x, 0.0, _route[_route_index].z)
-		if leg.distance_to(here) <= waypoint_radius:
-			_route_index += 1
-		else:
-			break
-	var next := _route[_route_index]
-	var to_next := next - global_position
-	to_next.y = 0.0
-	if to_next.length() < 0.05:
-		var to_target := _route_target - global_position
-		to_target.y = 0.0
-		if to_target.length() <= arrival_radius:
-			# The route is finished but the player is still far away: this is the
-			# nearest place the map can take Q, and pressing on would be walking into
-			# whatever blocks the rest.
-			_enter_waiting("the route ends %.1f m short of the player" % (
-				_player.global_position.distance_to(global_position)
-			))
-			return Vector3.ZERO
-		return to_target.normalized()
-	return to_next.normalized()
+	return step["direction"] as Vector3
 
 
 # --- Navigation -------------------------------------------------------------
 
 
 func _navigation_map() -> RID:
-	if not is_inside_tree():
-		return RID()
-	return get_world_3d().navigation_map
+	return CompanionNavigation.navigation_map(self)
 
 
-## The navigation node of the location the player is in, if it has one.
 func _current_navigation() -> LocationNavigation:
-	if _host == null:
-		return null
-	var location := _host.get_current()
-	if location == null:
-		return null
-	return location.get_node_or_null("Navigation") as LocationNavigation
+	return CompanionNavigation.current_navigation(_host)
 
 
-## True when the mesh the player is standing on belongs to the location they are in and
-## can answer a route. The world map alone cannot say that: right after a swap it can still
-## be holding the room the player left.
 func _current_mesh_is_ready() -> bool:
-	var navigation := _current_navigation()
-	if navigation == null:
-		return _map_has_geometry(_navigation_map())
-	# Baked is not enough, and `is_routable()` cannot tell: the question is whether the map
-	# is answering from *this* room's mesh. `LocationNavigation.is_synchronized()` is that
-	# question in one place, so Q and the tests cannot drift apart on it.
-	return navigation.is_synchronized()
+	return CompanionNavigation.current_mesh_is_ready(self, _host)
 
 
-## The rule lives in `NavMapUtil`, which the companion and the pointer use too: a walk may
-## only be planned on a map that holds geometry (issue #212).
 func _map_has_geometry(map: RID) -> bool:
 	return NavMapUtil.has_geometry(map)
 
 
-## Asks the map for a route from Q to the player. Returns false when there is no route
-## — the player off the mesh, a wall with no way around, navigation not loaded yet —
-## and leaves the caller to decide what that means.
 func _rebuild_route() -> bool:
 	if _player == null:
 		return false
 	_repath_timer = repath_interval
 	_last_repath_player_position = _player.global_position
-	var map := _navigation_map()
-	if not _map_has_geometry(map):
+	var built := CompanionNavigation.build_route(self, _player)
+	if not bool(built.get("ok", false)):
 		return false
-	var goal := NavigationServer3D.map_get_closest_point(map, _player.global_position)
-	if Vector2(goal.x - _player.global_position.x, goal.z - _player.global_position.z).length() > 1.0:
-		# The player is not standing on walkable ground. There is nothing to path to,
-		# and walking at them would be walking at a wall.
-		return false
-	var path := NavigationServer3D.map_get_path(map, global_position, goal, true)
-	if path.size() < 2:
-		return false
-	_route = path
+	_route = built["path"]
 	_route_index = 1
-	_route_goal = goal
-	# The map may answer with a path that stops at the edge of a different island. Where
-	# it actually ends is what says whether the player can be reached at all.
-	_route_target = path[path.size() - 1]
+	_route_goal = built["goal"]
+	_route_target = built["target"]
 	_repath_count += 1
 	return true
 
@@ -817,19 +492,8 @@ func _clear_route() -> void:
 # --- Waiting, joining, looking ----------------------------------------------
 
 
-## Q does not stare. Every few seconds it looks off to one side and comes back,
-## which is enough to read as a person standing with you rather than a statue.
 func _idle_look(delta: float) -> void:
-	_look_timer += delta
-	if _look_timer < idle_look_interval:
-		return
-	_look_timer = 0.0
-	_look_aside = not _look_aside
-	if _look_aside:
-		var aside := global_position + global_basis.x * 2.0
-		_actor.face_towards(aside)
-	else:
-		_face_player()
+	_ensure_locomotion().idle_look(delta)
 
 
 func _face_player() -> void:
@@ -857,21 +521,10 @@ func _set_waiting(value: bool) -> void:
 # --- The location seam ------------------------------------------------------
 
 
-## Places Q just behind the player without a walk animation: a location change is
-## not something the player can see, so walking Q across the seam would be a lie.
 func _place_behind_player() -> void:
 	if _player == null or _actor == null:
 		return
-	var back := _player.global_basis.z
-	back.y = 0.0
-	if back.length_squared() <= 0.0001:
-		back = Vector3.BACK
-	var spot := _pick_standing_spot(back.normalized())
-	spot.y = _player.global_position.y
-	# No snapping here on purpose. At the moment of the swap the map may still be
-	# answering from the room the player just left, and "the nearest walkable point" then
-	# means a point in the wrong room. The correction below runs once the new scene's own
-	# mesh is the one answering.
+	var spot := CompanionFollowLogic.compute_behind_spot(_host, _player, stop_distance)
 	_place_count += 1
 	_last_place_from = spot
 	_last_place_to = spot
@@ -882,49 +535,16 @@ func _place_behind_player() -> void:
 	_face_player()
 
 
-## Where a person can actually stand: behind the player may be inside a doorway, against
-## a wall, or off the floor entirely. The candidates are asked about the current location's
-## **own** region, not the world map — during a swap the map may still be answering from
-## the room the player just left, and its answer would be a point in the wrong room.
 func _pick_standing_spot(back: Vector3) -> Vector3:
-	var here := _player.global_position
-	var shoulder := _player.global_basis.x
-	var candidates: Array[Vector3] = [
-		here + back * stop_distance,
-		here + back * (stop_distance * 0.7),
-		here + back * (stop_distance * 1.4),
-		here + back * stop_distance + shoulder * 1.0,
-		here + back * stop_distance - shoulder * 1.0,
-	]
-	for candidate: Vector3 in candidates:
-		if _current_region_owns(candidate):
-			return candidate
-	# Nothing answered — an un-baked or missing mesh. The plain spot behind is still the
-	# right place; being off the mesh is corrected once the location's mesh is up.
-	return candidates[0]
+	return CompanionNavigation.pick_standing_spot(_host, _player, back, stop_distance)
 
 
-## True when the current location's own navigation region covers this point. Deliberately
-## not a question for the world map: that map can still hold the previous location.
 func _current_region_owns(point: Vector3) -> bool:
-	var navigation := _current_navigation()
-	if navigation == null or not navigation.is_baked():
-		return false
-	var region := navigation.get_rid()
-	if not region.is_valid():
-		return false
-	return NavigationServer3D.region_owns_point(region, point)
+	return CompanionNavigation.current_region_owns(_host, point)
 
 
-## The new location's own mesh decides where a person can actually stand. A map that
-## cannot answer leaves the spot alone rather than guessing.
 func _snap_to_the_mesh(spot: Vector3) -> Vector3:
-	var snapped := NavigationServer3D.map_get_closest_point(_navigation_map(), spot)
-	if Vector2(snapped.x - spot.x, snapped.z - spot.z).length() > 1.5:
-		return spot
-	if not _current_region_owns(snapped):
-		return spot
-	return Vector3(snapped.x, spot.y, snapped.z)
+	return CompanionNavigation.snap_to_mesh(self, _host, spot)
 
 
 func _on_location_entered(location: LocationRoot, _spawn_id: StringName) -> void:
@@ -934,70 +554,9 @@ func _on_location_entered(location: LocationRoot, _spawn_id: StringName) -> void
 	call_deferred("_settle_after_transition")
 
 
-## A location change is the one moment where Q legitimately stands still on a map that
-## is not there yet. Wait for the new scene's navigation to answer, then snap Q onto it
-## — but only while Q is still standing where it was put. Once Q has walked, moving it
-## again would be a teleport the player can see.
 func _settle_after_transition() -> void:
-	_navigation_ready = false
-	_avoidance.reset()
-	_clear_route()
-	_moving = false
-	_stall_elapsed = 0.0
-	_no_route_elapsed = 0.0
-	if not visible:
-		_navigation_ready = true
-		return
-	var placed_at := global_position
-	# Counted in physics frames, not milliseconds: a test (or a slow frame) can make
-	# wall-clock time mean nothing here.
-	var budget := maxi(1, int(minf(navigation_ready_timeout, 0.5) * 60.0))
-	while is_inside_tree() and budget > 0:
-		if _current_mesh_is_ready():
-			break
-		await get_tree().physics_frame
-		budget -= 1
-	_navigation_ready = true
-	if global_position.distance_to(placed_at) > 0.5:
-		# Q has already walked on the new floor; the mesh is good enough.
-		return
-	# Q was already put behind the player when the location changed. What may still be
-	# wrong is the floor under it: snapping the place Q is standing, and nothing else, is
-	# the only correction that cannot teleport it across a room the player has since
-	# walked through.
-	var snapped := _snap_to_the_mesh(placed_at)
-	if snapped.distance_to(placed_at) <= 0.01:
-		return
-	_place_count += 1
-	_last_place_from = placed_at
-	_last_place_to = snapped
-	global_position = snapped
-	velocity = Vector3.ZERO
-	_last_body_position = snapped
+	await _ensure_locomotion().settle_after_transition()
 
 
-## Q is visible only where it belongs: joined, and not standing in a location that
-## already has its own authored Q.
 func _refresh_visibility(location: LocationRoot) -> void:
-	var game_state := get_node_or_null(^"/root/GameState")
-	var fell_from_curtain := StoryFlags.has_curtain_landing(game_state)
-	var authored := location.find_actor(npc_id) if location != null else null
-	var should_show := _joined and not fell_from_curtain and authored == null
-	visible = should_show
-	# A hidden Q is not a wall either: the body leaves the collision world entirely, so
-	# nothing the player does can bump into an invisible classmate.
-	collision_layer = body_collision_layer if should_show else 0
-	collision_mask = walk_collision_mask
-	_catching_up = false
-	_moving = false
-	_stuck = false
-	_avoidance.reset()
-	_clear_route()
-	_stall_elapsed = 0.0
-	_no_route_elapsed = 0.0
-	_set_waiting(false)
-	if _ask != null:
-		_ask.interaction_enabled = false
-	_refresh_talk()
-	if should_show:
-		_place_behind_player()
+	_ensure_locomotion().refresh_visibility(location)
