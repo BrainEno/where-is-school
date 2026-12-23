@@ -66,19 +66,19 @@ TRANS-001 contract, `docs/ARCHITECTURE.md` §5h).
 Because the camera's orientation is constant, the *world* heading decides how
 that arrival reads on screen:
 
-* **26 of the 51** arrivals face the camera. The player sees the character's
+* **27 of the 51** arrivals face the camera. The player sees the character's
   **face**.
-* **25 of the 51** face away from it. The player sees the character's **back**.
+* **24 of the 51** face away from it. The player sees the character's **back**.
 
 Which one you get is not a property of the door. It is a property of how that
 room happens to be laid out in world axes, and it is decided per room, not per
 connection.
 
-### The 17 screen flips
+### The 15 screen flips
 
 A door "flips" the character when the player walks through it one way and comes
 back the other way, and the facing reverses on screen: the character is seen
-from behind in one room and from the front in the other. Seventeen of the 51
+from behind in one room and from the front in the other. Fifteen of the 51
 connections do this. The walking-in column is the direction the player is
 facing as they step through the door; the arrival column is the direction they
 face once the new room has faded in.
@@ -86,20 +86,18 @@ face once the new room has faded in.
 | From | Exit | To | Spawn | Walking in | Arrival |
 |---|---|---|---|---|---|
 | container_yard | ToPort | port | FromContainerYard | -X INTO-SCREEN/left | +X AT-CAMERA/right |
+| corridor | PlanRoomDoor | plan_room | FromCorridor | +X AT-CAMERA/right | -X-Z INTO-SCREEN/right |
 | corridor | ProjectionRoomDoor | projection_room | FromCorridor | +X AT-CAMERA/right | -X-Z INTO-SCREEN/right |
 | corridor | VacantOfficeDoor | vacant_office | FromCorridor | +X AT-CAMERA/right | -X-Z INTO-SCREEN/right |
-| corridor | Restroom02Door | restroom_02 | FromCorridor | +X AT-CAMERA/right | -X INTO-SCREEN/left |
-| corridor | Restroom03Door | restroom_03 | FromCorridor | +X AT-CAMERA/right | -X INTO-SCREEN/left |
 | front_yard | BlockNorthInside | corridor | FromBlockNorth | -X INTO-SCREEN/left | +Z AT-CAMERA/left |
 | front_yard | ToNorthGrove | north_grove | FromFrontYard | -Z INTO-SCREEN/right | +Z AT-CAMERA/left |
 | north_grove | ToFrontYard | front_yard | FromGrove | -Z INTO-SCREEN/right | +Z AT-CAMERA/left |
 | north_grove | ToPlayground | playground | FromGrove | -X INTO-SCREEN/left | +Z AT-CAMERA/left |
+| plan_room | BackToCorridor | corridor | FromPlanRoom | +X+Z AT-CAMERA/left | -X INTO-SCREEN/left |
 | playground | ToNorthGrove | north_grove | FromPlayground | -Z INTO-SCREEN/right | +X AT-CAMERA/right |
 | port | BackToContainerYard | container_yard | FromPort | -X INTO-SCREEN/left | +X AT-CAMERA/right |
 | projection_room | BackToCorridor | corridor | FromProjectionRoom | +X+Z AT-CAMERA/left | -X INTO-SCREEN/left |
 | residential | BackToStreet | street | FromResidential | -X INTO-SCREEN/left | +Z AT-CAMERA/left |
-| restroom_02 | BackToCorridor | corridor | FromRestroom02 | +X AT-CAMERA/right | -X INTO-SCREEN/left |
-| restroom_03 | BackToCorridor | corridor | FromRestroom03 | +X AT-CAMERA/right | -X INTO-SCREEN/left |
 | street | ToResidential | residential | FromStreet | -Z INTO-SCREEN/right | +X AT-CAMERA/right |
 | vacant_office | BackToCorridor | corridor | FromVacantOffice | +X+Z AT-CAMERA/left | -X INTO-SCREEN/left |
 
@@ -355,8 +353,8 @@ player sees their back). `left` and `right` are the screen's own axes.
 | corridor | PrincipalOfficeDoor | principal_office | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
 | corridor | ProjectionRoomDoor | projection_room | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
 | corridor | RestroomDoor | restroom | FromCorridor | -X | INTO-SCREEN | left | 0.0 |
-| corridor | Restroom02Door | restroom_02 | FromCorridor | -X | INTO-SCREEN | left | 0.0 |
-| corridor | Restroom03Door | restroom_03 | FromCorridor | -X | INTO-SCREEN | left | 0.0 |
+| corridor | Restroom02Door | restroom_02 | FromCorridor | +X | AT-CAMERA | right | 0.0 |
+| corridor | Restroom03Door | restroom_03 | FromCorridor | +X | AT-CAMERA | right | 0.0 |
 | corridor | OfficeDoor | staff_office | FromCorridor | +X-Z | INTO-SCREEN | right | 0.0 |
 | corridor | VacantOfficeDoor | vacant_office | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
 | front_yard | BackInside | corridor | FromTeachingEntrance | -Z | INTO-SCREEN | right | 0.0 |
@@ -368,7 +366,7 @@ player sees their back). `left` and `right` are the screen's own axes.
 | north_grove | ToFrontYard | front_yard | FromGrove | +Z | AT-CAMERA | left | 2.4 |
 | north_grove | ToGym | gym | FromGrove | -Z | INTO-SCREEN | right | 2.8 |
 | north_grove | ToPlayground | playground | FromGrove | +Z | AT-CAMERA | left | 2.6 |
-| plan_room | BackToCorridor | corridor | FromPlanRoom | +Z | AT-CAMERA | left | 0.0 |
+| plan_room | BackToCorridor | corridor | FromPlanRoom | -X | INTO-SCREEN | left | 0.0 |
 | playground | BackToAlley | alley | FromPlayground | +Z | AT-CAMERA | left | 2.0 |
 | playground | ToContainerYard | container_yard | FromPlayground | -Z | INTO-SCREEN | right | 0.0 |
 | playground | BackToCorridor | corridor | FromSchoolyard | -Z | INTO-SCREEN | right | 0.0 |
