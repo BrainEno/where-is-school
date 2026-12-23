@@ -41,6 +41,7 @@ var _launch_index := 0
 var _snake_running := false
 var _ticks := 0.0
 var _update_cascade: UpdateCascade = null
+var _update_btn: Button = null
 
 
 func _ready() -> void:
@@ -53,6 +54,15 @@ func _ready() -> void:
 	_update_cascade.name = "UpdateCascade"
 	_update_cascade.cascade_exited.connect(_on_update_cascade_exited)
 	add_child(_update_cascade)
+	_update_btn = Button.new()
+	_update_btn.name = "SystemUpdate"
+	_update_btn.offset_left = 408.0
+	_update_btn.offset_top = 18.0
+	_update_btn.offset_right = 560.0
+	_update_btn.offset_bottom = 52.0
+	_update_btn.text = L10n.t("crt.update.launcher")
+	_update_btn.pressed.connect(func() -> void: start_update_cascade())
+	_desktop.add_child(_update_btn)
 	$Game/Close.pressed.connect(back)
 	$Game/Restart.pressed.connect(_restart)
 	_mode.pressed.connect(_mode_pressed)
@@ -287,6 +297,8 @@ func _accept() -> void:
 
 func _localize(_locale: String) -> void:
 	$DesktopLauncher/Label.text = L10n.t("terminal.games")
+	if _update_btn != null:
+		_update_btn.text = L10n.t("crt.update.launcher")
 	_launch[0].text = L10n.t("terminal.mines")
 	_launch[1].text = L10n.t("terminal.snake")
 	$Game/Restart.text = L10n.t("terminal.restart")

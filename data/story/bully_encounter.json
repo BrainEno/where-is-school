@@ -2,7 +2,7 @@
   "schema_version": 1,
   "trigger": {
     "location": "corridor",
-    "near_exit": "PlaygroundDoor",
+    "near_exit": "YardDoor",
     "model_path": "res://assets/models/classmates/court_classmate.glb",
     "requires_truancy_flag": "skipped_class"
   },

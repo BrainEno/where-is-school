@@ -116,7 +116,7 @@ func start_cascade(state: Node = null) -> void:
 	_build_chrome()
 	stop_cascade()
 	var cfg := load_config()
-	_state = state
+	_state = state if state != null else get_node_or_null(^"/root/GameState")
 	_refuse_limit = maxi(1, int(cfg.get("refuse_limit", 10)))
 	_max_visible_popups = maxi(1, int(cfg.get("max_visible_popups", 18)))
 	_initial_interval = maxf(0.05, float(cfg.get("initial_spawn_interval_sec", 1.15)))
@@ -220,7 +220,7 @@ func _spawn_popup() -> void:
 	title.offset_bottom = 28.0
 	title.add_theme_font_size_override(&"font_size", 14)
 	title.add_theme_color_override(&"font_color", Color(0.99, 0.92, 0.8, 1.0))
-	title.text = L10n.t(String(cfg.get("popup_title_key", "crt.update.popup_title")))
+	title.text = L10n.t(String(cfg.get("popup_title_key", "crt.update.popup_title")), {"index": _total_spawned})
 	dialog.add_child(title)
 
 	var body := Label.new()
@@ -232,11 +232,11 @@ func _spawn_popup() -> void:
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override(&"font_size", 14)
 	if _user_echo.is_empty():
-		body.text = L10n.t(String(cfg.get("popup_body_key", "crt.update.popup_body")))
+		body.text = L10n.t(String(cfg.get("popup_body_key", "crt.update.popup_body")), {"index": _total_spawned})
 	else:
 		body.text = L10n.t(
 			String(cfg.get("popup_user_body_key", "crt.update.popup_user_body")),
-			{"name": _user_echo}
+			{"index": _total_spawned, "name": _user_echo}
 		)
 	dialog.add_child(body)
 

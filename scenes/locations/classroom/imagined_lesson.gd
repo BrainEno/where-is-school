@@ -245,3 +245,12 @@ func get_branch_cue() -> String:
 
 func get_irony_hook() -> String:
 	return _irony_hook
+
+
+func get_irony_hook_payload() -> Dictionary:
+	return {
+		"active": _active,
+		"branch_cue": _branch_cue,
+		"irony_hook": _irony_hook,
+		"dream": _dream,
+	}

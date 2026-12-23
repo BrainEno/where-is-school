@@ -88,7 +88,7 @@ static func apply_choice(choice_id: String, state: Node, custom_name: String = "
 		}
 
 	if choice_id == "ask_own_name":
-		var q_accompanies := RhizomeState.q_will_assist(state)
+		var q_accompanies := RhizomeState.should_q_accompany_archive(state)
 		if state != null:
 			RhizomeState.set_name_mode(state, mode, "")
 			state.call("set_flag", StoryFlags.NAME_QUEST_ACTIVE, true)
@@ -133,7 +133,7 @@ static func evaluate_archive_entrance(state: Node) -> Dictionary:
 	var hooks: Dictionary = cfg.get("archive_hooks", {})
 	var mode := RhizomeState.get_name_mode(state)
 	var custom := RhizomeState.get_custom_name(state)
-	var q_accompanies := RhizomeState.q_will_assist(state)
+	var q_accompanies := RhizomeState.should_q_accompany_archive(state)
 
 	if mode == "custom_fake" and not custom.is_empty():
 		if state != null:
@@ -144,6 +144,14 @@ static func evaluate_archive_entrance(state: Node) -> Dictionary:
 			"hook_key": key,
 			"text": L10n.t(key),
 			"custom_name": custom,
+			"q_accompanies": q_accompanies,
+		}
+	if mode == "found":
+		return {
+			"hook_type": "found",
+			"hook_key": "",
+			"text": "",
+			"custom_name": "",
 			"q_accompanies": q_accompanies,
 		}
 	if mode == "unknown":

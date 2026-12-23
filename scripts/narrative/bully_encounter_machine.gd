@@ -44,7 +44,7 @@ static func should_trigger(state: Node, location_id: StringName = &"corridor") -
 		return false
 	if bool(state.call("get_flag", StoryFlags.BULLY_ENCOUNTER_DONE, false)):
 		return false
-	return RhizomeState.get_bully_status(state) == "unmet"
+	return RhizomeState.get_bully_status(state) == RhizomeState.BULLY_NONE
 
 
 static func get_model_path() -> String:
@@ -56,7 +56,7 @@ static func get_model_path() -> String:
 static func get_near_exit() -> StringName:
 	var cfg := load_config()
 	var trigger: Dictionary = cfg.get("trigger", {})
-	return StringName(String(trigger.get("near_exit", "PlaygroundDoor")))
+	return StringName(String(trigger.get("near_exit", "YardDoor")))
 
 
 static func get_q_divergence_hook(state: Node) -> Dictionary:
@@ -70,6 +70,7 @@ static func get_q_divergence_hook(state: Node) -> Dictionary:
 	)
 	return {
 		"q_assists": assists,
+		"q_follows": RhizomeState.is_q_following(state),
 		"hook_key": key,
 		"text": L10n.t(key),
 	}
@@ -119,10 +120,12 @@ static func resolve_branch(
 	var chance := 1.0
 	var roll := 0.0
 	var outcome_key := String(entry.get("outcome_key", ""))
-	var bully_status := String(entry.get("bully_status", "hostile"))
+	var bully_status := String(entry.get("bully_status", RhizomeState.BULLY_HOSTILE))
 	var destination_scene := ""
 	var destination_spawn := ""
 	var extra_hook_key := ""
+	var duel_pending := false
+	var team_match_ready := false
 
 	if not check_voice.is_empty():
 		chance = compute_check_chance(voice_level, difficulty, q_assists)
@@ -130,16 +133,18 @@ static func resolve_branch(
 		passed = roll <= chance
 		if passed:
 			outcome_key = String(entry.get("success_key", ""))
-			bully_status = String(entry.get("bully_status_success", "hostile"))
+			bully_status = String(entry.get("bully_status_success", RhizomeState.BULLY_HOSTILE))
 			destination_scene = String(entry.get("destination_scene", ""))
 			destination_spawn = String(entry.get("destination_spawn", ""))
-			if entry.has("loss_penalty_hook_key"):
-				extra_hook_key = String(entry.get("loss_penalty_hook_key", ""))
-			elif entry.has("team_match_hook_key"):
+			if branch_id == "reason_check":
+				# Entering basketball duel does NOT trigger loss penalty yet.
+				duel_pending = true
+			elif branch_id == "adult_counterattack":
+				team_match_ready = true
 				extra_hook_key = String(entry.get("team_match_hook_key", ""))
 		else:
 			outcome_key = String(entry.get("fail_key", ""))
-			bully_status = String(entry.get("bully_status_fail", "hostile"))
+			bully_status = String(entry.get("bully_status_fail", RhizomeState.BULLY_HOSTILE))
 
 	if state != null:
 		RhizomeState.set_bully_status(state, bully_status)
@@ -160,11 +165,15 @@ static func resolve_branch(
 		"bully_status": bully_status,
 		"destination_scene": destination_scene,
 		"destination_spawn": destination_spawn,
+		"duel_pending": duel_pending,
+		"team_match_ready": team_match_ready,
 		"extra_hook_key": extra_hook_key,
 		"dead_end_hook": branch_id == "flee",
 	}
 
 
+## Resolves the basketball duel result AFTER entering the playground duel branch.
+## Winning explicitly clears any prior penalty flag; losing applies the backboard rebound hook.
 static func record_basketball_duel_outcome(state: Node, player_won: bool) -> Dictionary:
 	var cfg := load_config()
 	var reason: Dictionary = cfg.get("branches", {}).get("reason_check", {})
@@ -178,3 +187,15 @@ static func record_basketball_duel_outcome(state: Node, player_won: bool) -> Dic
 		"hook_key": penalty_key if penalty_applied else "",
 		"text": L10n.t(penalty_key) if penalty_applied else "",
 	}
+
+
+## Executable transition helper into playground.tscn via the project's LocationHost.
+static func transition_to_playground(location_host: Node, spawn_name: StringName = &"FromCorridor") -> bool:
+	if location_host == null or not location_host.has_method("enter_location"):
+		return false
+	var cfg := load_config()
+	var reason: Dictionary = cfg.get("branches", {}).get("reason_check", {})
+	var scene_path := String(reason.get("destination_scene", "res://scenes/locations/playground/playground.tscn"))
+	var spawn := spawn_name if not String(spawn_name).is_empty() else StringName(String(reason.get("destination_spawn", "FromCorridor")))
+	location_host.call("enter_location", scene_path, spawn)
+	return true
