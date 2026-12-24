@@ -434,7 +434,7 @@ def front_yard_nodes() -> Builder:
     # with its own cut of the railing mesh.
     rail_len = YARD_WALL_X + 0.15 + 11.0
     lane_west, lane_east = FRONT_LANE_MOUTH
-    for rail, run_len in (("NorthRailWest", lane_west + 8.8), ("NorthRailEast", rail_len - 11.0 - lane_east),
+    for rail, run_len in (("NorthRailWest", lane_west - 5.0), ("NorthRailEast", rail_len - 11.0 - lane_east),
                           ("SouthRail", rail_len)):
         imported(b, "StageRail", rail, f"yard_railing_{int(round(run_len * 100))}", "yard_rail",
                  (-run_len / 2, -0.6, 0))
@@ -448,10 +448,8 @@ def front_yard_nodes() -> Builder:
            (0, SCHOOL_WALL_H / 2 + 0.05, 0), shadow=True)
     b.flat("StageCoping", "SchoolWallNorthStub", box(b, (0.6, 0.1, 0.42)), "wall_coping",
            (0, SCHOOL_WALL_H / 2 + 0.05, 0), shadow=True)
-    b.flat("StageCoping", "SchoolWallNorthEast", box(b, (12.7, 0.1, 0.42)), "wall_coping",
+    b.flat("StageCoping", "SchoolWallNorthEast", box(b, (14.4, 0.1, 0.42)), "wall_coping",
            (0, SCHOOL_WALL_H / 2 + 0.05, 0), shadow=True)
-    b.flat("StageCoping", "SchoolWallNorthDoor", box(b, (1.72, 0.1, 0.44)), "wall_coping",
-           (0, 1.65, 0), shadow=True)
     dead_tree(b, "GroveHintTree", "StageTree", (0, -3.55, 0), "c", 90)
     d_mid = sum(STREET_DOOR_Z) / 2.0
     b.node("Ground", A)
@@ -484,9 +482,10 @@ def front_yard_nodes() -> Builder:
     # band and its shut double doors on the south face, as children of the graybox body so
     # they fade with it. The equipment room's (器材室) graybox leaf stays; the stage pass
     # adds the frame round it.
-    b.flat("StageGymWindows", "Gym", yard.quad(b, 13.0, 2.6), "yard_school_windows", (0, 1.9, 4.506))
+    # SE Gym (north face z=22.0, local z=-4.5): windows and shut double doors facing North.
+    b.flat("StageGymWindows", "Gym", yard.quad(b, 13.0, 2.6), "yard_school_windows", (0, 1.9, -4.506), (0, 180, 0))
     for name, x in (("StageGymDoorWest", -0.36), ("StageGymDoorEast", 0.36)):
-        b.flat(name, "Gym", box(b, (0.72, 2.5, 0.12)), "gate_steel", (x, -1.85, 4.55), shadow=True)
+        b.flat(name, "Gym", box(b, (0.72, 2.5, 0.12)), "gate_steel", (x, -1.85, -4.55), shadow=True)
     for side in (-1, 1):
         b.flat(f"StageDoorJamb{side}", "EquipmentRoom", box(b, (0.08, 2.3, 0.26)), "metal_ink",
                (side * 0.69, 0.45, 1.74), shadow=True)
@@ -556,27 +555,13 @@ def north_grove_nodes() -> Builder:
     h = SCHOOL_WALL_H
     b.flat("StageCoping", "GroveWallEast", box(b, (0.52, 0.1, 20.85)), "wall_coping", (0, h / 2 + 0.05, 0), shadow=True)
     b.flat("StageCoping", "GroveWallSouth", box(b, (0.52, 0.1, 2.4)), "wall_coping", (0, h / 2 + 0.05, 0), shadow=True)
-    # Round 28: the north run carries the gym's door - coping on its two runs and a cap
-    # over the leaf, then the leaf's own frame and dark inset (the exit outlines it).
+    # Closed north wall coping split around the east flowerbed vault railing.
     b.flat("StageCoping", "GroveWallNorthWest", box(b, (22.5, 0.1, 0.52)), "wall_coping", (0, h / 2 + 0.05, 0), shadow=True)
-    b.flat("StageCoping", "GroveWallNorthStub", box(b, (0.6, 0.1, 0.52)), "wall_coping", (0, h / 2 + 0.05, 0), shadow=True)
-    b.flat("StageCoping", "GroveWallNorthEast", box(b, (0.8, 0.1, 0.52)), "wall_coping", (0, h / 2 + 0.05, 0), shadow=True)
-    b.flat("StageCoping", "GroveWallDoor", box(b, (1.72, 0.1, 0.52)), "wall_coping", (0, 1.35, 0), shadow=True)
+    b.flat("StageCoping", "GroveWallNorthEast", box(b, (3.4, 0.1, 0.52)), "wall_coping", (0, h / 2 + 0.05, 0), shadow=True)
     b.flat("StageCoping", "GroveBlockFacade", box(b, (10.4, 0.1, 0.6)), "wall_coping", (0, 6.55, 0), shadow=True)
     # The mouth: a dark inset filling the east wall's opening, so the strip's south end
     # reads as a way through (and gives the exit something to outline).
     b.flat("Mouth", A, yard.quad(b, 1.4, 2.1), "metal_ink", (3.39, 1.05, 0.7), (0, -90, 0))
-    # Round 28: the gym beyond the wall - the shell's south face carries the plinth edge,
-    # the steel double doors and the window band, the yard's dressing again (children of
-    # the far shell and its plinth, so they fade with them); the wall's own door gets its
-    # jambs, head and a dark inset, so the strip's north end reads as a way through too.
-    b.flat("StageGymWindowsFar", "GymShellFar", yard.quad(b, 13.0, 2.6), "yard_school_windows", (0, 1.9, 4.506))
-    for name, x in (("StageGymDoorWestFar", -0.36), ("StageGymDoorEastFar", 0.36)):
-        b.flat(name, "GymShellFar", box(b, (0.72, 2.5, 0.12)), "gate_steel", (x, -1.85, 4.55), shadow=True)
-    b.flat("StageGymPlinthFar", "GymPlinthFar", box(b, (14.44, 0.12, 9.44)), "wall_coping", (0, 0.61, 0), shadow=True)
-    b.flat("StageDoorJamb", "GroveWallDoor", box(b, (0.08, 2.7, 0.2)), "metal_ink", (-0.84, 0.05, 0.1), shadow=True)
-    b.flat("StageDoorJamb", "GroveWallDoor", box(b, (0.08, 2.7, 0.2)), "metal_ink", (0.84, 0.05, 0.1), shadow=True)
-    b.flat("StageDoorHead", "GroveWallDoor", box(b, (1.84, 0.2, 0.2)), "metal_ink", (0, 1.45, 0.1), shadow=True)
     # Dead grass along the railings and the wall foot, and round the trees.
     rng_pts = []
     for i in range(12):
@@ -1029,7 +1014,7 @@ def main() -> None:
     print(f"wrote {len(MATERIALS)} materials to {MAT_DIR.relative_to(ROOT)}")
     meshes = yard_meshes.write_all([STREET_GATE_Z[1] - STREET_GATE_Z[0] - GATE_HEAD],
                                    [YARD_WALL_X + 0.15 + 11.0, GROVE_RAIL_V_LEN, GROVE_RAIL_H_LEN,
-                                    FRONT_LANE_MOUTH[0] + 8.8,
+                                    FRONT_LANE_MOUTH[0] - 5.0,
                                     YARD_WALL_X + 0.15 + 11.0 - 11.0 - FRONT_LANE_MOUTH[1]])
     print(f"wrote {len(meshes)} meshes to {yard_meshes.MESH_DIR.relative_to(ROOT)}")
     for name in names:

@@ -73,11 +73,8 @@ FRONT_PORCH_STEP_Z = (13.0, 18.6)
 # wall's new north run - the grove seen from the yard, out of reach behind the railing.
 FRONT_YARD_TREES = (
     (-6.4, 4.2, "a", 0), (-6.8, -4.0, "b", 90), (6.2, -3.6, "c", 180), (10.2, 3.6, "a", 270),
-    (-6.6, 26.4, "c", 0), (3.4, 22.8, "b", 270), (11.0, 27.6, "a", 90),
-    # the last three stand in the strip behind the north railing, near the grove's
-    # trees 9, 11 and 12 (a tenth of a metre off the strict mapping is invisible);
-    # the middle one stands 1.4 m west of its strict mapping, out of the lane's
-    # walk - the bake's 0.5 m agent radius needs the whole lane width clear
+    (-6.6, 26.4, "c", 0), (-2.8, 22.8, "b", 270), (-1.5, 29.0, "a", 90),
+    # the last three stand in the strip behind the north railing
     (1.95, -17.9, "b", 180), (-2.05, -19.5, "c", 270), (-3.35, -17.9, "a", 0),
 )
 # The box each crown grows in (front_yard_meshes.TREE_BOUNDS), as the fader's collider.
@@ -96,7 +93,7 @@ FRONT_YARD_TREE_BOX = (5.4, 7.3)
 # Round 34: the lane's mouth in the NorthRail (小树林窄通道的口), x range of the gap the
 # north rail splits around - the fenced walk behind the teaching block runs north from
 # here to the wall's lane door at x -0.6.
-FRONT_LANE_MOUTH = (-1.6, 0.4)
+FRONT_LANE_MOUTH = (6.0, 8.0)
 GROVE_WALL_H = 2.6
 GROVE_STRIP_W = 3.4             # railing line to wall face
 GROVE_CORNER_Z = -20.55         # the north wall's inner face
@@ -135,7 +132,7 @@ GROVE_FAR_TREES = (
 GROVE_TREES = (
     (0.85, -3.6, "a", 0), (2.55, -6.2, "b", 90), (0.85, -8.8, "c", 180), (2.55, -11.4, "a", 270),
     (0.85, -14.0, "b", 0), (2.55, -16.4, "c", 90), (2.85, -20.0, "a", 180),
-    (-1.6, -19.5, "b", 270), (-4.3, -17.9, "c", 0), (-7.0, -19.5, "a", 90), (-9.7, -17.9, "b", 180),
+    (-1.6, -19.5, "b", 270), (-4.3, -17.9, "c", 0), (-7.0, -19.5, "a", 90), (-7.2, -17.9, "b", 180),
     (-12.4, -19.5, "c", 270), (-15.1, -17.9, "a", 0), (-17.6, -19.6, "b", 90), (-20.6, -17.8, "c", 180),
 )
 
@@ -874,8 +871,8 @@ def build_front_yard():
     # with the gate in it. Round 27: the north rail starts past the block's north door
     # (北门) - the door's fenced threshold pocket stands against the block's north face,
     # and the rail leaves the pocket's mouth open onto the dirt.
-    s.box("NorthRailWest", ((-8.8 + FRONT_LANE_MOUTH[0]) / 2, 0.6, z0 + 0.15),
-          (FRONT_LANE_MOUTH[0] + 8.8, 1.2, 0.1), "metal", occ)
+    s.box("NorthRailWest", ((5.0 + FRONT_LANE_MOUTH[0]) / 2, 0.6, z0 + 0.15),
+          (FRONT_LANE_MOUTH[0] - 5.0, 1.2, 0.1), "metal", occ)
     s.box("NorthRailEast", ((FRONT_LANE_MOUTH[1] + x1) / 2, 0.6, z0 + 0.15),
           (x1 - FRONT_LANE_MOUTH[1], 1.2, 0.1), "metal", occ)
     s.box("SouthRail", ((x0 + x1) / 2, 0.6, z1 - 0.15), (x1 - x0, 1.2, 0.1), "metal", occ)
@@ -897,20 +894,20 @@ def build_front_yard():
     # east of the door, on to the east run and the gym's door.
     s.box("SchoolWallNorthWest", (-6.3, SCHOOL_WALL_H / 2, -20.7), (9.4, SCHOOL_WALL_H, 0.3), "wall", occ)
     s.box("SchoolWallNorthStub", (0.7, SCHOOL_WALL_H / 2, -20.7), (0.6, SCHOOL_WALL_H, 0.3), "wall", occ)
-    s.box("SchoolWallNorthEast", (8.95, SCHOOL_WALL_H / 2, -20.7), (12.7, SCHOOL_WALL_H, 0.3), "wall", occ)
-    s.box("SchoolWallNorthDoor", (1.8, GROVE_WALL_H / 2, -20.7), (1.6, GROVE_WALL_H, 0.12), "metal", occ)
-    # Exterior overhaul: the narrow path behind the green teaching block connects the east
-    # garden directly to the raised flowerbed / small grove (花坛即小树林). No metal wall door
-    # or overhead steel chute: the path runs between low concrete flowerbed curbs to a low
-    # climbable iron railing (0.85 m) that the player vaults over into the grove.
-    s.box("FlowerbedVaultCurb", (-0.6, 0.16, -20.65), (2.1, 0.32, 0.26), "concrete", occ)
-    s.box("FlowerbedVaultRail", (-0.6, 0.58, -20.65), (2.0, 0.52, 0.10), "metal", occ)
-    s.box("GroveLaneFloor", (-0.55, 0.1, -12.4), (2.3, 0.2, 8.2), "concrete")
-    s.box("GroveLaneFloorNorth", (-0.25, 0.1, -18.59), (2.5, 0.2, 4.18), "concrete")
-    s.box("GroveLaneCurbWest", (-1.58, 0.22, -12.425), (0.18, 0.44, 8.25), "concrete", occ)
-    s.box("GroveLaneCurbEast", (0.48, 0.22, -12.425), (0.18, 0.44, 8.25), "concrete", occ)
-    for lane_x, lane_z in ((-1.55, -8.5), (0.45, -8.5)):
-        s.box(f"GroveLaneRailPost{'W' if lane_x < 0 else 'E'}8",
+    s.box("SchoolWallNorthEast", (8.1, SCHOOL_WALL_H / 2, -20.7), (14.4, SCHOOL_WALL_H, 0.3), "wall", occ)
+    # T-shape north horizontal bar extending east from the main vertical block, with the
+    # block's north door (北门) opening SOUTH onto the front dirt yard plaza.
+    s.box("SchoolBlockNorthArm", (-3.0, 6.5, -11.15), (16.0, 13.0, 5.7), "wall", occ)
+    s.box("SchoolPlinthNorthArm", (-3.0, 0.6, -11.15), (16.2, 1.2, 5.9), "concrete", occ)
+    # Narrow fenced lane east of the T-arm leading north to the raised flowerbed / north_grove.
+    s.box("FlowerbedVaultCurb", (7.0, 0.16, -20.65), (2.1, 0.32, 0.26), "concrete", occ)
+    s.box("FlowerbedVaultRail", (7.0, 0.58, -20.65), (2.0, 0.52, 0.10), "metal", occ)
+    s.box("GroveLaneFloor", (7.0, 0.1, -12.4), (2.3, 0.2, 8.2), "concrete")
+    s.box("GroveLaneFloorNorth", (7.0, 0.1, -18.59), (2.5, 0.2, 4.18), "concrete")
+    s.box("GroveLaneCurbWest", (5.92, 0.22, -12.425), (0.18, 0.44, 8.25), "concrete", occ)
+    s.box("GroveLaneCurbEast", (8.08, 0.22, -12.425), (0.18, 0.44, 8.25), "concrete", occ)
+    for lane_x, lane_z in ((5.95, -8.5), (8.05, -8.5)):
+        s.box(f"GroveLaneRailPost{'W' if lane_x < 7.0 else 'E'}8",
               (lane_x, 0.45, lane_z), (0.14, 0.9, 0.14), "metal", occ)
     # the dead trees: a trunk to walk round, and a fader box round the crown (layer 8 only)
     bw, bh = FRONT_YARD_TREE_BOX
@@ -952,27 +949,14 @@ def build_front_yard():
     s.box("HoopPole0", (9.6, 0.06, -5.55), (3.2, 0.12, 0.12), "metal")
     s.box("HoopPole1", (9.6, 0.18, -5.55), (3.2, 0.12, 0.12), "metal")
     s.box("BallCart", (11.5, 0.28, -3.7), (0.9, 0.55, 0.6), "metal")
-    s.box("Gym", (6.5, 4.3, -28.0), (14.0, 8.6, 9.0), "wall", occ)
-    s.box("GymPlinth", (6.5, 0.6, -28.0), (14.4, 1.2, 9.4), "concrete", occ)
+    s.box("Gym", (7.6, 4.3, 26.5), (14.0, 8.6, 9.0), "wall", occ)
+    s.box("GymPlinth", (7.6, 0.6, 26.5), (14.4, 1.2, 9.4), "concrete", occ)
 
-    # The block's north door (北门, phase 3 part 2): a two-leaf glass door in the block
-    # face's north run, its whole assembly west of the face's north-east corner (the
-    # graybox block ends at x -11), opening north onto the dirt toward the gym. The
-    # wrapper (scenes/environment/props/teaching_block_north_door.tscn, the same assembly
-    # the corridor turns east in its glazing) carries the leaves and their collision; here
-    # is the threshold it opens onto: a concrete pocket over the void north of the yard's
-    # ground, fenced on three sides. Its floor laps 0.4 m into the yard east of the block,
-    # which is the pocket's mouth onto the dirt; the east rail runs back to the yard's
-    # north rail and closes the pocket's east side.
-    s.box("BlockNorthApron", (-12.0, 0.03, -9.3), (6.4, 0.06, 2.8), "concrete")
-    for name, pos, size in (
-        ("BlockNorthRailNorth", (-12.0, 0.51, -10.66), (6.4, 0.9, 0.06)),
-        ("BlockNorthRailWest", (-15.14, 0.51, -9.51), (0.06, 0.9, 2.3)),
-        ("BlockNorthRailEast", (-8.86, 0.51, -9.405), (0.06, 0.9, 2.51)),
-    ):
-        s.box(name, pos, size, "metal", occ)
+    # The block's north door (北门) stands in the south wall of the east T-arm (z=-8.3),
+    # facing SOUTH (+Z) onto the front dirt yard plaza (yaw=180 maps local -Z outside to +Z).
+    s.box("BlockNorthApron", (-3.0, 0.03, -7.2), (6.4, 0.06, 2.2), "concrete")
     s.props.append(("BlockNorthDoor", "res://scenes/environment/props/teaching_block_north_door.tscn",
-                    (-13.05, 0.06, -8.3), 0))
+                    (-3.0, 0.06, -8.2), 180))
 
     s.interactables = [
         # placeholders until the owner writes them (data/inspections/*/front_yard.json)
@@ -1015,15 +999,14 @@ def build_front_yard():
         # Round 34: into the north grove through the lane's door behind the teaching
         # block - the narrow way the owner asked for. The mouth by the gate's north
         # pier stays as dressing (the equipment room keeps its story beat beside it).
-        {"name": "ToNorthGrove", "pos": (-0.1, 0.9, -19.9), "id": "front_yard_to_grove",
+        {"name": "ToNorthGrove", "pos": (7.0, 0.9, -19.9), "id": "front_yard_to_grove",
          "prompt_key": "prompt.to_grove", "radius": 1.1, "vault_railing": True,
          "outline": ("FlowerbedVaultRail/MeshInstance3D", "FlowerbedVaultCurb/MeshInstance3D"),
          "support": ("../../FlowerbedVaultRail", "../../FlowerbedVaultCurb"),
          "scene": "res://scenes/locations/north_grove/north_grove.tscn", "spawn": "FromFrontYard",
          "id_dest": "north_grove"},
-        # Round 27, phase 3: back inside through the block's north door (北门), from its
-        # fenced threshold pocket.
-        {"name": "BlockNorthInside", "pos": (-13.05, 0.96, -9.0), "id": "front_yard_north_inside",
+        # Block's north door (北门) on the south face of the east T-arm.
+        {"name": "BlockNorthInside", "pos": (-3.0, 0.96, -7.5), "id": "front_yard_north_inside",
          "prompt_key": "prompt.back_inside", "radius": 1.25,
          "support": ("../../BlockNorthDoor/Left", "../../BlockNorthDoor/Right",
                      "../../BlockNorthDoor/Header"),
@@ -1031,27 +1014,24 @@ def build_front_yard():
                           for part in ("LeafMeet", "LeafHinge", "LeafTop", "LeafKick")),
          "scene": "res://scenes/locations/corridor/corridor.tscn", "spawn": "FromBlockNorth",
          "id_dest": "corridor"},
+        # Direct entrance into the Gym in the front yard's South-East corner.
+        {"name": "ToGym", "pos": (7.6, 1.3, 21.4), "id": "front_yard_to_gym",
+         "prompt_key": "prompt.to_gym", "radius": 1.4,
+         "support": ("../../Gym",),
+         "outline": ("Gym/StageGymDoorWest", "Gym/StageGymDoorEast"),
+         "scene": "res://scenes/locations/gym/gym.tscn", "spawn": "FromFrontYard",
+         "id_dest": "gym"},
     ]
-    # Round 25: out of the glass doors onto the porch landing, facing east toward the school
-    # gate, and the arrival walks down the three steps onto the dirt (3 m, ending 0.45 m past
-    # the foot of the ramp), so the doors (the way back in) are well behind.
     s.spawns = [("FromCorridor", (-9.8, FRONT_PORCH_TOP, 15.8),
                  {"rotation": (0, -90, 0), "entry_facing": True, "entry_walk": 3.0}),
-                # Round 30: in through the gate's side door, facing west onto the dirt and
-                # walking clear of the wall - the arrival stood still, facing north along it.
                 ("FromStreet", (12.0, 0, d_mid),
                  {"rotation": (0, 90, 0), "entry_facing": True, "entry_walk": 2.4}),
-                # Round 34: back from the grove through the lane door, standing in the
-                # lane's pocket just south of it, facing south onto the walk - the arrival
-                # is an arm's reach from the exit that leads back, not the old gym-door
-                # corner 31 m away (the transition pairing limit is 6 m).
-                ("FromGrove", (-0.6, 0.21, -19.5),
+                ("FromGrove", (7.0, 0.21, -19.5),
                  {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 2.4}),
-                # Round 27: out of the block's north door (北门) into its fenced threshold
-                # pocket, facing south-east onto the dirt; the arrival walks 2.6 m through
-                # the pocket's opening and clear of the rails.
-                ("FromBlockNorth", (-11.3, 0.06, -9.2),
-                 {"rotation": (0, 225, 0), "entry_facing": True, "entry_walk": 2.6})]
+                ("FromBlockNorth", (-3.0, 0.06, -6.6),
+                 {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 1.8}),
+                ("FromGym", (7.6, 0.0, 20.4),
+                 {"rotation": (0, 0, 0), "entry_facing": True, "entry_walk": 2.0})]
     return s
 
 
@@ -1363,17 +1343,12 @@ def build_alley():
 # beside the container; its tyres by its footings; the cactus plot where it used to stand.
 # x leaves 0.6 m clear of the container's closed rear end, where the roof drop lands
 # (`RoofWayDown.HIDE`, (8.4, 0, -15.3) in the yard).
-SHED_CENTRE = (4.8, 1.5, -16.9)
-TYRES = (-2.4, -15.3)
+SHED_CENTRE = (15.5, 1.5, -12.0)
+TYRES = (8.4, -12.6)
 CACTUS_PLOT = (-13.5, 0.0, 14.5)
-# The razor-wire fences on the open edges (round 21): (body centre, body size). The west
-# one runs from the school plinth to the building site's north side (z 7); the east one
-# fills the gap between the flats' south face (z 18) and the south fence. Along the site
-# (z 7 to the south fence) the hoarding is the fence and the edge is a thin invisible body:
-# it keeps clear of the gate and climb anchors at x -22.6, and with nothing drawn on it it
-# hides neither the gate nor the sand pile from the pointer (interaction_controller.gd).
-RAZOR_WIRE_WEST = ((-22.75, 1.4, -6.35), (0.6, 2.8, 26.7))
-SITE_EDGE_WEST = ((-22.95, 1.4, 13.3), (0.2, 2.8, 12.6))
+# BuildingSite sits in the NW corner (shifted Z=-26.6 m from its local SW layout).
+RAZOR_WIRE_WEST = ((-22.75, 1.4, 6.3), (0.6, 2.8, 26.6))
+SITE_EDGE_WEST = ((-22.95, 1.4, -13.3), (0.2, 2.8, 12.6))
 RAZOR_WIRE_EAST = ((22.75, 1.4, 18.76), (0.6, 2.8, 1.52))
 
 
@@ -1386,7 +1361,7 @@ def build_playground(for_courtyard_view: bool = False):
     empty on purpose: that is the room later events and NPCs need.
     """
     s = Scene("Playground", "playground")
-    container_origin = (12, 0, -15.5)
+    container_origin = (15.5, 0, -5.5)
     s.env = {
         'sky': 'Color(0.26, 0.22, 0.2, 1)',
         'ambient': 'Color(0.54, 0.46, 0.38, 1)',
@@ -1411,20 +1386,16 @@ def build_playground(for_courtyard_view: bool = False):
     # the far half was painted later: a slightly darker wash over it
     s.box("CourtFarHalf", (0, 0.008, -9.5), (21.8, 0.012, 11.0), "dusk", None, False)
 
-    # the school behind the yard: a back wall, barred windows, a fire door
-    # Terminates cleanly at the east gable (x = 10.0, width 33.0 over x = [-23, 10]) so the
-    # open passage behind the shipping container to the container yard (x = 13.0) and north
-    # grove (x = 18.6) no longer runs straight into solid brick.
-    s.box("SchoolBackWall", (0, 6.0, -21), (33, 12, 2.0), "wall", ["camera_occluder"],
-          shape_size=(33, 12, 2.0), shape_pos=(-6.5, 0, 0))
-    s.box("SchoolPlinth", (0, 0.6, -19.9), (33, 1.2, 0.4), "concrete",
-          shape_size=(33, 1.2, 0.4), shape_pos=(-6.5, 0, 0))
-    for i, x in enumerate((-16.0, -9.0, 7.5)):
+    # Teaching block back wall on the EAST side (X=21.0) running N-S, terminating at Z=-14.0
+    # so the NE passage to ToContainerYard and ToNorthGrove is unobstructed.
+    s.box("SchoolBackWall", (21.0, 6.0, 3.0), (2.0, 12, 34), "wall", ["camera_occluder"])
+    s.box("SchoolPlinth", (19.9, 0.6, 3.0), (0.4, 1.2, 34), "concrete", ["camera_occluder"])
+    for i, z in enumerate((-12.0, -4.0, 8.0)):
         for j, y in enumerate((3.2, 6.2)):
-            s.box(f"BackWindow_{i}_{j}", (x, y, -19.85), (2.2, 1.4, 0.14), "glass", None, False)
-            s.box(f"BackBars_{i}_{j}", (x, y, -19.75), (2.2, 0.05, 0.04), "metal", None, False)
-    s.box("FireDoor", (-3.0, 1.3, -19.9), (1.4, 2.6, 0.14), "metal", None, False)
-    s.box("FireStep", (-3.0, 0.12, -19.3), (2.0, 0.24, 1.0), "concrete", None, False)
+            s.box(f"BackWindow_{i}_{j}", (19.85, y, z), (0.14, 1.4, 2.2), "glass", None, False)
+            s.box(f"BackBars_{i}_{j}", (19.75, y, z), (0.04, 0.05, 2.2), "metal", None, False)
+    s.box("FireDoor", (19.9, 1.3, 1.5), (0.14, 2.6, 1.4), "metal", None, False)
+    s.box("FireStep", (19.3, 0.12, 1.5), (1.0, 0.24, 2.0), "concrete", None, False)
     # the gap in the fence at the north-west: the slice ends past it
     s.box("FenceRunNorth", (10.0, 1.0, -18.6), (24, 2.0, 0.14), "metal", None, False)
     s.box("FenceRunGap", (-14.0, 1.0, -18.6), (11, 2.0, 0.14), "metal", None, False)
@@ -1450,8 +1421,7 @@ def build_playground(for_courtyard_view: bool = False):
     # is no longer traced by the exit's outline (its alley-side twin never is).
     s.box("SouthGateLight", (0.0, 1.4, 21.2), (3.2, 2.8, 0.06), "dusk", None, False,
           rotation=(0, 45, 0), shadow=False)
-    # east side: the flats (the hedge that hides what is under the shed moved with it, round 20)
-    s.box("EstateBlockEast", (24, 6.0, -2), (8, 12, 40), "brick", ["camera_occluder"])
+    # School block now occupies the East edge (X=21); no separate east flats block.
     # Round 21: the yard's open edges, closed. The owner could walk off the west side (and
     # the gap between the east flats and the south fence): a prison fence of chain-link
     # under concertina razor wire, with a second coil along its foot on the yard side,
@@ -1486,11 +1456,11 @@ def build_playground(for_courtyard_view: bool = False):
         s.box("ShedWindow", (SHED_CENTRE[0] + 1.85, 1.9, face + 0.05), (1.2, 0.8, 0.1), "glass", None, False)
         s.box("ShedSheet", (SHED_CENTRE[0] + 1.85, 1.9, face + 0.1), (0.9, 0.5, 0.08), "paper", None, False)
     # two footings off the shed's west end, and the gap is only on the left one
-    s.box("ShedFootingWest", (-1.3, 0.2, -16.4), (1.4, 0.4, 1.4), "concrete")
-    s.box("ShedFootingEast", (1.05, 0.3, -16.4), (1.4, 0.6, 1.4), "concrete")
-    s.box("ShedHedge", (-0.4, 0.55, -17.9), (2.6, 1.1, 1.4), "hedge", None, False)
-    s.box("PaleUnderHedge", (0.2, 0.45, -17.9), (0.9, 0.05, 0.16), "paper", None, False)
-    s.box("PingPongBall", (-0.15, 0.16, -16.4), (0.06, 0.06, 0.06), "paper", None, False)
+    s.box("ShedFootingWest", (11.5, 0.2, -11.5), (1.4, 0.4, 1.4), "concrete")
+    s.box("ShedFootingEast", (11.5, 0.3, -9.15), (1.4, 0.6, 1.4), "concrete")
+    s.box("ShedHedge", (12.8, 0.55, -13.9), (2.6, 1.1, 1.4), "hedge", None, False)
+    s.box("PaleUnderHedge", (13.4, 0.45, -13.9), (0.9, 0.05, 0.16), "paper", None, False)
+    s.box("PingPongBall", (11.5, 0.16, -10.3), (0.06, 0.06, 0.06), "paper", None, False)
 
     # climbing frame on the east side
     for i, z in enumerate((7.0, 9.0, 11.0)):
@@ -1507,11 +1477,11 @@ def build_playground(for_courtyard_view: bool = False):
     # In the distant teaching-wing view keep the same cheap three-mesh silhouette.
     # The playable yard instances the full shell at the same footprint and roof height.
     if for_courtyard_view:
-        s.box("ContainerBody", (12.0, 1.3, -15.5), (6.0, 2.6, 2.4), "metal", ["camera_occluder"])
-        s.box("ContainerDoorLine", (12.0, 1.3, -14.28), (5.0, 2.2, 0.06), "shutter", None, False)
-        s.box("ContainerBar", (9.4, 1.3, -14.24), (0.1, 2.2, 0.08), "metal", None, False)
-    s.box("ContainerFootingA", (9.4, 0.1, -15.5), (0.8, 0.2, 2.6), "concrete")
-    s.box("ContainerFootingB", (14.6, 0.1, -15.5), (0.8, 0.2, 2.6), "concrete")
+        s.box("ContainerBody", (15.5, 1.3, -5.5), (6.0, 2.6, 2.4), "metal", ["camera_occluder"])
+        s.box("ContainerDoorLine", (15.5, 1.3, -4.28), (5.0, 2.2, 0.06), "shutter", None, False)
+        s.box("ContainerBar", (12.9, 1.3, -4.24), (0.1, 2.2, 0.08), "metal", None, False)
+    s.box("ContainerFootingA", (12.9, 0.1, -5.5), (0.8, 0.2, 2.6), "concrete")
+    s.box("ContainerFootingB", (18.1, 0.1, -5.5), (0.8, 0.2, 2.6), "concrete")
 
     # outdoor fitness equipment along the west wall: two bars and a sit-up bench
     for i, dz in enumerate((-1.2, 1.2)):
@@ -1521,16 +1491,15 @@ def build_playground(for_courtyard_view: bool = False):
     s.box("SitupFrame", (-20.4, 0.42, 9.4), (0.9, 0.1, 1.6), "metal")
     s.box("SitupFootBar", (-20.4, 0.62, 10.2), (0.6, 0.5, 0.1), "metal", None, False)
 
-    # birds: three silhouettes on the fence and one wire, still and unlit
-    # Two of them sit on the front edge of the shed roof, now that the shed has the fence.
-    for i, (x, y, z) in enumerate(((4.6, 3.26, -15.3), (5.5, 3.26, -15.25), (-3.0, 1.75, -18.5))):
+    # birds: silhouettes on the shed roof and north wire
+    for i, (x, y, z) in enumerate(((15.3, 3.26, -10.4), (16.2, 3.26, -10.35), (-3.0, 1.75, -18.5))):
         s.box(f"Bird_{i}", (x, y, z), (0.16, 0.12, 0.22), "metal", None, False)
     s.box("BirdWire", (2.0, 2.9, -18.55), (16.0, 0.02, 0.02), "metal", None, False)
 
     # Keep the standpipe solid. The art pass supplies a round pipe, bibcock and grating.
     s.box("TapPost", (-6.0, 0.9, 14.0), (0.16, 1.8, 0.16), "metal")
-    s.box("TreeTrunk", (20.0, 2.0, 15.0), (0.5, 4.0, 0.5), "soil")
-    s.box("TreeCrown", (20.0, 4.6, 15.0), (3.6, 2.2, 3.6), "hedge", None, False)
+    s.box("TreeTrunk", (17.5, 2.0, 15.5), (0.5, 4.0, 0.5), "soil")
+    s.box("TreeCrown", (17.5, 4.6, 15.5), (3.6, 2.2, 3.6), "hedge", None, False)
 
     # The wooden bench faces the court. The split film rests on the existing
     # 0.51 m slats. It does not need the old backpack's collider inside the bench.
@@ -1541,11 +1510,10 @@ def build_playground(for_courtyard_view: bool = False):
         s.props.extend([
             ("YardNoodleWrapper", "res://scenes/environment/props/playground_art/noodle_wrapper.tscn",
              (10.99, 0.51, 3.74), -14.0),
-            ("ContainerBody", "res://scenes/environment/props/playground_art/container.tscn", container_origin, 0),
-            # Same origin, separate from the shell so occlusion fading never dissolves the resident.
-            ("RoofEncounter", "res://scenes/locations/playground/roof_encounter.tscn", container_origin, 0),
-            # Round 20: where the shed stood, a square of soil let into the concrete, a giant
-            # saguaro in it and a girl skipping beside it (playground_art/source/cactus_plot.py).
+            ("ContainerBody", "res://scenes/environment/props/playground_art/container.tscn", container_origin, 180),
+            # Same origin and yaw, separate from the shell so occlusion fading never dissolves the resident.
+            ("RoofEncounter", "res://scenes/locations/playground/roof_encounter.tscn", container_origin, 180),
+            # Round 20: a square of soil let into the concrete on the west side of the court.
             ("CactusPlot", "res://scenes/environment/props/playground_art/cactus_plot.tscn", CACTUS_PLOT, 0),
         ])
 
@@ -1569,7 +1537,7 @@ def build_playground(for_courtyard_view: bool = False):
          "route": "pg_shed", "prompt": "Try the shed", "radius": 1.5,
          "shot": "res://assets/camera/shots/playground_shed.tres",
          "outline": ("ShedBody/Facade/Door", "ShedBody/Facade/Hasp", "ShedBody/Facade/Padlock")},
-        {"name": "BallLook", "pos": (0.05, 0.8, -15.7), "id": "pg_ball_look",
+        {"name": "BallLook", "pos": (11.5, 0.8, -10.3), "id": "pg_ball_look",
          "route": "pg_ball", "prompt": "The ball under the shed", "radius": 1.4,
          "outline": ("PingPongBall",)},
         {"name": "TapLook", "pos": (-5.58, 1.08, 14.0), "id": "pg_tap",
@@ -1578,23 +1546,19 @@ def build_playground(for_courtyard_view: bool = False):
          "shot": "res://assets/camera/shots/playground_tap.tres",
          "outline": ("PlaygroundArt/TapDetail/Standpipe", "PlaygroundArt/TapDetail/Bib",
                      "PlaygroundArt/TapDetail/Wheel/Rim", "PlaygroundArt/TapDetail/Cap")},
-        {"name": "ContainerLook", "pos": (15.25, 1.05, -15.5), "id": "pg_container_look",
+        {"name": "ContainerLook", "pos": (12.25, 1.05, -5.5), "id": "pg_container_look",
          "inspection": "pg_container", "radius": 1.4,
          "shot": "res://assets/camera/shots/container_cabin.tres",
          "outline": ("ContainerBody/EndHeader", "ContainerBody/DoorNorth/Panel", "ContainerBody/DoorSouth/Panel")},
-        {"name": "CabinPapersLook", "pos": (14.21, 0.32, -14.91), "id": "pg_cabin_papers_look",
+        {"name": "CabinPapersLook", "pos": (13.29, 0.32, -6.09), "id": "pg_cabin_papers_look",
          "inspection": "pg_cabin_papers", "radius": 0.95,
          "shot": "res://assets/camera/shots/container_papers.tres",
          "outline": ("ContainerBody/Cabin/Papers/ClippedPage/Paper",)},
         {"name": "TyreLook", "pos": (TYRES[0] + 0.6, 1.1, TYRES[1] + 0.3), "id": "pg_tyre_look",
          "inspection": "pg_tyres", "radius": 1.4,
-         # The ring tyres the art pass adds; the graybox stack they replace is hidden, and
-         # hidden meshes are skipped, so listing both keeps the outline right either way.
          "outline": tuple(f"PlaygroundArt/Equipment/Tyre_{i}" for i in range(4))
                     + ("PlaygroundArt/Equipment/TyreLoose",)},
-        # The building under construction stands too tall for the default framing; this
-        # shot backs the camera off and lifts its aim until the whole shell is in view.
-        {"name": "SiteLook", "pos": (-22.6, 1.0, 13.2), "id": "pg_site_look",
+        {"name": "SiteLook", "pos": (-22.6, 1.0, -13.4), "id": "pg_site_look",
          "inspection": "pg_site", "radius": 1.4,
          "shot": "res://assets/camera/shots/building_site.tres",
          "outline": ("PlaygroundArt/BuildingSite/Gate/LeafNorth/Frame",
@@ -1603,78 +1567,49 @@ def build_playground(for_courtyard_view: bool = False):
     s.exits = [
         {"name": "BackToAlley", "pos": (0.0, 0.9, 18.2), "id": "pg_back_to_alley",
          "prompt_key": "prompt.alley_gate", "radius": 1.8,
-         # Round 36: the glow card is not outlined (its alley-side twin never is) - the
-         # highlight traced a floating board at the frame edge instead of the gate.
          "outline": ("SouthGatePostWest", "SouthGatePostEast", "SouthGateLintel"),
          "scene": "res://scenes/locations/alley/alley.tscn", "spawn": "FromPlayground",
          "id_dest": "alley"},
-        {"name": "BackToCorridor", "pos": (-3.0, 0.9, -19.2), "id": "pg_to_corridor",
+        {"name": "BackToCorridor", "pos": (19.2, 0.9, 1.5), "id": "pg_to_corridor",
          "prompt_key": "prompt.yard_to_corridor", "radius": 1.6, "outline": ("FireDoor", "FireStep"),
          "scene": "res://scenes/locations/corridor/corridor.tscn", "spawn": "FromSchoolyard",
          "id_dest": "corridor"},
         {"name": "FarGap", "pos": (-14.0, 0.9, -18.2), "id": "pg_gap_in_fence",
          "prompt_key": "prompt.gate_far", "radius": 1.8, "milestone": "end.slice",
          "outline": ("FenceRunGap",)},
-        # The building site (round 11). The gate is padlocked: until the key from inside
-        # the building is held, `site_gate.gd` keeps this exit off and `SiteLook` answers
-        # at the same spot. The south sand pile is the way in without it, over the
-        # hoarding; from inside there is no climbing back, so the porch door wants the key.
-        {"name": "SiteGate", "pos": (-22.6, 0.9, 13.2), "id": "pg_site_gate",
+        {"name": "SiteGate", "pos": (-22.6, 0.9, -13.4), "id": "pg_site_gate",
          "script": "res://scenes/locations/playground/site_gate.gd",
          "prompt_key": "prompt.site_gate", "radius": 1.8,
          "outline": ("PlaygroundArt/BuildingSite/Gate/LeafNorth/Frame",
                      "PlaygroundArt/BuildingSite/Gate/LeafSouth/Frame"),
          "scene": "res://scenes/locations/site_interior/site_interior.tscn", "spawn": "FromPorch",
          "id_dest": "site_interior", "required_flag": "site_gate_key", "blocked_inspection": "pg_site"},
-        {"name": "SiteClimb", "pos": (-22.7, 0.9, 17.05), "id": "pg_site_climb",
+        {"name": "SiteClimb", "pos": (-22.7, 0.9, -9.55), "id": "pg_site_climb",
          "prompt_key": "prompt.site_climb", "radius": 1.6,
          "outline": ("PlaygroundArt/BuildingSite/Sand/PileSouth/Body",),
          "scene": "res://scenes/locations/site_interior/site_interior.tscn", "spawn": "FromPorch",
          "id_dest": "site_interior"},
-        # The container yard (round 13), through the chain-link behind the blue container.
-        # The bent-back sheet it outlines is added by the art pass (build_playground_art.py).
         {"name": "ToContainerYard", "pos": (13.0, 0.9, -18.2), "id": "pg_container_yard",
          "prompt_key": "prompt.container_yard", "radius": 1.6, "outline": ("FenceRunNorth/YardGapFlap",),
          "scene": "res://scenes/locations/container_yard/container_yard.tscn", "spawn": "FromPlayground",
          "id_dest": "container_yard"},
-        # Round 26: into the north grove, at the east end of the strip between the fence and
-        # the school's back wall (the grove's west opening is this strip carried on past the
-        # corner; docs/MAP_PLAN.md §5, phase 2).
         {"name": "ToNorthGrove", "pos": (18.6, 0.9, -17.9), "id": "playground_to_grove",
          "prompt_key": "prompt.court_to_grove", "radius": 1.3, "vault_railing": True,
          "outline": ("GroveStubTree", "GroveStubRail"),
          "scene": "res://scenes/locations/north_grove/north_grove.tscn", "spawn": "FromPlayground",
          "id_dest": "north_grove"},
     ]
-    # Round 26: the grove's mouth at the strip's east end - a dead trunk and a rail stub
-    # against the flats. Mesh only: the bake and the pinned polygon count must not move,
-    # and nothing walks here that the trunk would need to stop.
-    s.box("GroveStubTree", (19.55, 1.0, -19.7), (0.42, 2.0, 0.42), "soil", None, False)
-    s.box("GroveStubRail", (19.9, 0.425, -19.7), (0.5, 0.85, 0.1), "metal", None, False)
+    s.box("GroveStubTree", (18.8, 1.0, -19.7), (0.42, 2.0, 0.42), "soil", None, False)
+    s.box("GroveStubRail", (19.2, 0.425, -19.7), (0.5, 0.85, 0.1), "metal", None, False)
     s.spawns = [
-        # Round 36: entering the court from the alley is a doorway arrival too: the body
-        # faces into the court (-Z, the marker's own heading) and walks 2 m off the gate.
         ("FromAlley", (0.0, 0, 16.0), {"entry_facing": True, "entry_walk": 2.0}),
-        # The walkway's end door: this is the intended way into the yard, so the
-        # player arrives from the school side rather than from the estate gate.
-        # Round 24: arriving from the teaching block, the player walks out from under the fire
-        # door and off its step before control comes back. Standing on the spawn, the way
-        # back in (fire door and step, a 1.6 m sphere) was under every click at their feet.
-        ("FromCorridor", (-3.0, 0, -17.6),
-         {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 1.6}),
-        # Arrival from classroom window curtain fall: lands on top of the blue container.
-        ("FromSchool", (12.0, 2.6, -15.5)),
-        # Out of the building site's gate, on the yard side of it: the gate is west of
-        # the marker, so the body faces east into the yard (TRANS-001).
-        ("FromSite", (-21.6, 0, 13.2),
+        ("FromCorridor", (17.6, 0, 1.5),
+         {"rotation": (0, 90, 0), "entry_facing": True, "entry_walk": 1.6}),
+        ("FromSchool", (15.5, 2.6, -5.5)),
+        ("FromSite", (-21.6, 0, -13.4),
          {"rotation": (0, -90, 0), "entry_facing": True}),
-        # Back from the container yard, behind the blue container: the fence gap is north
-        # of the marker, so the body takes the court's heading (south, yaw 180) like its
-        # neighbour FromGrove.
         ("FromContainerYard", (13.0, 0, -17.6),
          {"rotation": (0, 180, 0), "entry_facing": True}),
-        # Round 26: back from the grove, in the strip east of the container, facing south
-        # onto the court; the arrival walks 2.4 m out from under the exit.
         ("FromGrove", (18.6, 0, -17.9),
          {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 2.6}),
     ]
@@ -1721,41 +1656,25 @@ def build_north_grove():
     # lane door at x -0.6, the narrow way in from behind the teaching block (the owner's
     # lane between the block and the grove). The stub keeps the line east of the door, on
     # to the gym's door and the east run; the posts and beam gate the walk side.
+    # Closed north wall split cleanly around the east flowerbed vault railing (x=-1.6..0.4).
     s.box("GroveWallNorthWest", (-12.85, GROVE_WALL_H / 2, corner - 0.15), (22.5, GROVE_WALL_H, 0.3), "wall", occ)
-    s.box("GroveWallNorthStub", (0.7, GROVE_WALL_H / 2, corner - 0.15), (0.6, GROVE_WALL_H, 0.3), "wall", occ)
-    s.box("GroveWallNorthEast", (3.0, GROVE_WALL_H / 2, corner - 0.15), (0.8, GROVE_WALL_H, 0.3), "wall", occ)
-    # Exterior overhaul: low masonry flowerbed curb + climbable iron railing on the east
-    # garden boundary (matching front_yard's FlowerbedVaultRail) and west basketball-court
-    # boundary, so the small grove reads as a continuous east-to-west raised flowerbed.
+    s.box("GroveWallNorthEast", (2.1, GROVE_WALL_H / 2, corner - 0.15), (3.4, GROVE_WALL_H, 0.3), "wall", occ)
+    # Low masonry flowerbed curb + climbable iron railing on the east garden boundary
     s.box("FlowerbedCurbEast", (-0.6, 0.16, corner - 0.15), (2.1, 0.32, 0.26), "concrete", occ)
-    # Visually a low 0.85 m climbable flowerbed railing; its solid collider extends full
-    # wall height (matching the neighbouring school wall runs) so Recast never bakes over
-    # the railing onto the off-map GymYardBand behind the north wall.
     s.box("FlowerbedVaultRailEast", (-0.6, 0.58, corner - 0.15), (2.0, 0.52, 0.10), "metal", occ,
           shape_size=(2.2, 2.6, 0.30), shape_pos=(0.0, 0.72, 0.0))
     s.box("FlowerbedVaultRailWest", (GROVE_WEST_X - 0.85, 0.425, -18.85), (0.10, 0.85, 2.1), "metal", occ)
-    # Round 28: the gym's door (体育馆的门) in the north wall, where the east leg's walk
-    # ends against it; through it the porch runs to the gym's south face (the stage pass
-    # frames the leaf and draws the porch and the shell beyond, both scenes see them).
-    s.box("GroveWallDoor", (1.8, GROVE_WALL_H / 2, corner - 0.15), (1.6, GROVE_WALL_H, 0.12), "metal", occ)
-    # Beyond the railing at the west end, the teaching block's north face with its plinth:
-    # the corner the strip rounds on its way out to the court (the front yard sees the same
-    # block face ten metres east, so the strip runs just past its north wall).
+    # Teaching block north T-bar facade behind the south railing, carrying the hidden iron door.
     s.box("GroveBlockFacade", (-27.75, 6.5, -16.85), (10.0, 13, 0.4), "wall", occ)
     s.box("GroveBlockPlinth", (-27.75, 0.6, -16.85), (10.2, 1.2, 0.6), "concrete", occ)
-    # Round 28: the gym's shell (体育馆) beyond the school wall's north run - the front
-    # yard's graybox again, seen over the wall from the strip; the terrace between wall
-    # and shell, and the stage pass paints the plinth, the doors and the window band on
-    # the shell's south face (build_stage_art.py).
-    s.box("GymYardBand", (6.4, -0.25, -22.0), (14.6, 0.2, 3.6), "soil")
-    s.box("GymShellFar", (6.5, 4.3, -28.0), (14.0, 8.6, 9.0), "wall", occ)
-    s.box("GymPlinthFar", (6.5, 0.6, -28.0), (14.4, 1.2, 9.4), "concrete", occ)
-    # The iron railings (铁栏杆): the west run from the mouth post to the corner and the
-    # south run from the corner to the west end post, with a post covering each end, the
-    # joint and the mouth. The stage pass hides the runs and hangs the railing meshes on them.
+    s.box("HiddenGroveDoor", (-10.0, 1.1, -16.85), (1.5, 2.2, 0.16), "metal", occ)
+    s.box("HiddenGroveWall", (-10.0, 1.5, -16.55), (2.6, 3.0, 0.4), "wall", occ)
+    # Iron railings: west leg, and south leg split cleanly around HiddenGroveDoor (x=-11..-9).
     s.box("GroveRailRunWest", (0.06, 0.6, (GROVE_RAIL_Z + GROVE_SOUTH_Z) / 2),
           (0.12, 1.2, GROVE_RAIL_V_LEN), "metal", occ)
-    s.box("GroveRailRunSouth", (-11.8, 0.6, GROVE_RAIL_Z), (GROVE_RAIL_H_LEN, 1.2, 0.12), "metal", occ)
+    s.box("GroveRailRunSouth", (-11.8, 0.6, GROVE_RAIL_Z), (GROVE_RAIL_H_LEN, 1.2, 0.12), "metal", occ,
+          shape_size=(12.6, 1.2, 0.12), shape_pos=(-5.5, 0, 0))
+    s.box("GroveRailRunSouthEast", (-4.47, 0.6, GROVE_RAIL_Z), (9.06, 1.2, 0.12), "metal", occ)
     s.box("GroveRailPostMouth", (0.06, 0.65, GROVE_SOUTH_Z), (0.16, 1.3, 0.16), "metal", occ)
     s.box("GroveRailPostCorner", (0.06, 0.65, GROVE_RAIL_Z), (0.2, 1.3, 0.2), "metal", occ)
     s.box("GroveRailPostWest", (GROVE_WEST_X, 0.65, GROVE_RAIL_Z), (0.16, 1.3, 0.16), "metal", occ)
@@ -1795,29 +1714,21 @@ def build_north_grove():
          "support": ("../../FlowerbedVaultRailWest", "../../GroveRailPostWest"),
          "scene": "res://scenes/locations/playground/playground.tscn", "spawn": "FromGrove",
          "id_dest": "playground"},
-        # Round 28: through the gym's door (体育馆的门) into the porch it opens on - the
-        # strip's east leg ends against it, a step south of the wall's foot.
-        {"name": "ToGym", "pos": (1.8, 0.9, -20.05), "id": "north_grove_to_gym",
-         "prompt_key": "prompt.to_gym", "radius": 1.2,
-         "outline": ("GroveWallDoor",),
-         "support": ("../../GroveWallDoor",),
-         "scene": "res://scenes/locations/gym/gym.tscn", "spawn": "FromGrove",
-         "id_dest": "gym"},
+        # Hidden iron door on the north wall of the teaching block's T-bar (south edge of grove).
+        {"name": "ToCorridor", "pos": (-10.0, 0.9, -17.45), "id": "north_grove_to_corridor",
+         "prompt_key": "prompt.back_inside", "radius": 1.15,
+         "outline": ("HiddenGroveDoor/MeshInstance3D",),
+         "support": ("../../HiddenGroveDoor",),
+         "scene": "res://scenes/locations/corridor/corridor.tscn", "spawn": "FromNorthGrove",
+         "id_dest": "corridor"},
     ]
     s.spawns = [
-        # Round 26 arrivals: each walks straight up its leg, away from the exit it came in by,
-        # so the way back is behind the player and not under the cursor (round 24b's pattern).
-        # Round 34: in through the lane door, walking south out of the lane onto the
-        # strip's walk, away from the door it came through (the round-26 pattern).
         ("FromFrontYard", (-0.6, 0, -19.2),
          {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 1.6}),
         ("FromPlayground", (-23.8, 0, -18.85),
          {"rotation": (0, -90, 0), "entry_facing": True, "entry_walk": 2.6}),
-        # Round 28, corrected in round 30: back out of the gym's door, walking SOUTH down
-        # the east leg toward the mouth - the arrival must leave the door it came through
-        # behind it (the round-26 pattern; facing north walked it into the door again).
-        ("FromGym", (1.8, 0, -19.0),
-         {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 2.6}),
+        ("FromCorridor", (-10.0, 0, -18.2),
+         {"rotation": (0, 0, 0), "entry_facing": True, "entry_walk": 1.0}),
     ]
     return s
 
@@ -2043,19 +1954,17 @@ def build_gym():
     # The scoreboard (记分牌) hangs off the east wall, mid court.
     s.box("Scoreboard", (13.05, 4.6, -28.0), (0.24, 1.5, 3.0), "metal", occ)
     s.exits = [
-        # Out through the steel double doors: the strip's terrace and the school wall's
-        # door lie beyond them, and the leaves frame the way out.
-        {"name": "ToGrove", "pos": (6.5, 2.1, -24.2), "id": "gym_to_grove",
-         "prompt_key": "prompt.gym_to_grove", "radius": 1.25,
+        # Out through the steel double doors back to the front dirt yard plaza (SE corner).
+        {"name": "ToFrontYard", "pos": (6.5, 2.1, -24.2), "id": "gym_to_front_yard",
+         "prompt_key": "prompt.gate", "radius": 1.25,
          "outline": ("GymDoorWest", "GymDoorEast"),
          "support": ("../../GymDoorWest", "../../GymDoorEast"),
-         "scene": "res://scenes/locations/north_grove/north_grove.tscn", "spawn": "FromGym",
-         "id_dest": "north_grove"},
+         "scene": "res://scenes/locations/front_yard/front_yard.tscn", "spawn": "FromGym",
+         "id_dest": "front_yard"},
     ]
     s.spawns = [
-        # Round 28: in from the grove, just inside the doors, walking north up the court's
-        # mid line; the way back (the doors) stays behind.
-        ("FromGrove", (6.5, 1.2, -25.2), {"rotation": (0, 0, 0), "entry_facing": True, "entry_walk": 2.8}),
+        # In from the front yard, just inside the doors, walking north up the court's mid line.
+        ("FromFrontYard", (6.5, 1.2, -25.2), {"rotation": (0, 0, 0), "entry_facing": True, "entry_walk": 2.8}),
     ]
     s.interactables = [
         # One look for now; the gym's own texts are the owner's to write

@@ -44,7 +44,9 @@ STABLE_YARD_SHIFT_X = -6.8
 LOWER_WEST_BAYS = (
     (-1.55, 10.0, "101", 5.6, 0.0),
     (-15.25, 9.5, "102", 5.2, -0.22),
-    (-25.65, 8.3, "103", 5.9, 0.14),
+)
+LOWER_WEST_ARM_BAYS = (
+    (-11.0, 9.0, "103", 5.4, 0.18),
 )
 LOWER_NORTH_BAYS = (
     (7.10, 9.0, "104", 5.8, -0.31),
@@ -106,8 +108,10 @@ def build_campus_blueprint() -> CampusBlueprint:
         corridors=(
             CorridorSegment("01_gallery", "01", GROUND_Y, Rect2D(-26.8, 10.55, -9.1, 14.55), "gallery"),
             CorridorSegment("01_recess", "01", GROUND_Y, Rect2D(-26.8, 5.65, -23.2, 10.55), "recess"),
-            CorridorSegment("01_east_wing", "01", GROUND_Y, Rect2D(-11.85, 6.55, -2.50, 10.55), "wing"),
-            CorridorSegment("01_entrance_apron", "01", GROUND_Y, Rect2D(-20.75, 14.55, -14.75, 18.60), "apron"),
+            CorridorSegment("01_east_wing", "01", GROUND_Y, Rect2D(-11.85, 6.55, -2.20, 10.55), "wing"),
+            CorridorSegment("01_main", "01", GROUND_Y, Rect2D(-2.20, -30.0, 2.20, 14.55), "gallery"),
+            CorridorSegment("01_north_west_arm", "01", GROUND_Y, Rect2D(-16.0, -30.0, -2.20, -25.5), "wing"),
+            CorridorSegment("01_north_east_arm", "01", GROUND_Y, Rect2D(2.20, -30.0, 22.0, -25.5), "wing"),
         ),
         rooms=(
             RoomFootprintSpec(
@@ -189,12 +193,12 @@ def build_campus_blueprint() -> CampusBlueprint:
                 kind="playable_room",
                 elevation_y=GROUND_Y,
                 height=STOREY_HEIGHT,
-                footprint=project_room_footprint((-2.50, GROUND_Y, 8.55), -90, *ROOM_INTERIOR_DIMS["plan_room"]),
+                footprint=project_room_footprint((2.20, GROUND_Y, 8.55), -90, *ROOM_INTERIOR_DIMS["plan_room"]),
                 doorway=DoorwaySpec(
-                    "to_plan_room", "01", (-2.50, GROUND_Y, 8.55), -90, "east",
+                    "to_plan_room", "01", (2.20, GROUND_Y, 8.55), -90, "east",
                     "plan_room", "FromCorridor", "FromPlanRoom", gated=True, interior_wall="west",
                 ),
-                notes="Full 8.8x6.9m bay east of 01_EastWing (6.55m east of Archive), 0.00 m^2 overlap.",
+                notes="Full 8.8x6.9m bay east of 01_main (X=2.20), opening East off unified 1F stem; 0.00 m^2 overlap.",
             ),
         ),
     )
@@ -211,6 +215,19 @@ def build_campus_blueprint() -> CampusBlueprint:
                 elevation_y=LOWER_Y,
                 height=STOREY_HEIGHT,
                 footprint=_bay_rect_west(-2.2, cz, w, d),
+            )
+        )
+    for idx, (cx, w, num, d, _bias) in enumerate(LOWER_WEST_ARM_BAYS, 3):
+        floor_02_rooms.append(
+            RoomFootprintSpec(
+                room_id=f"lower_west_{idx}_{num}",
+                label_zh=f"教室 {num}",
+                label_en=f"Classroom {num}",
+                floor="02",
+                kind="classroom_bay",
+                elevation_y=LOWER_Y,
+                height=STOREY_HEIGHT,
+                footprint=_bay_rect_north(-30.0, cx, w, d),
             )
         )
     for idx, (cx, w, num, d, _bias) in enumerate(LOWER_NORTH_BAYS, 1):
@@ -286,6 +303,7 @@ def build_campus_blueprint() -> CampusBlueprint:
         corridors=(
             CorridorSegment("02_main", "02", LOWER_Y, Rect2D(-2.2, -30.0, 2.1, 7.0), "gallery"),
             CorridorSegment("02_turn", "02", LOWER_Y, Rect2D(2.1, -30.0, LOWER_EAST_END, -25.5), "gallery"),
+            CorridorSegment("02_west_turn", "02", LOWER_Y, Rect2D(-20.0, -30.0, -2.2, -25.5), "gallery"),
         ),
         rooms=tuple(floor_02_rooms),
     )
@@ -382,30 +400,60 @@ def build_campus_blueprint() -> CampusBlueprint:
 
     stairs = (
         StairRunSpec("west_flight", "02", "03", LOWER_Y, UPPER_Y, Rect2D(-9.75, -10.25, -2.20, -6.65), "west"),
-        StairRunSpec("north_down_centre", "02", "01", LOWER_Y, GROUND_Y, Rect2D(-1.40, -37.20, 1.40, -30.00), "north"),
-        StairRunSpec("yard_flight", "02", "01", LOWER_Y, GROUND_Y, Rect2D(13.80, -25.50, 17.40, -18.00), "south"),
+        StairRunSpec("north_stair_upper", "02", "01", LOWER_Y, GROUND_Y + 1.7, Rect2D(-2.06, -33.80, -0.18, -30.00), "north"),
+        StairRunSpec("north_stair_lower", "02", "01", GROUND_Y + 1.7, GROUND_Y, Rect2D(0.18, -33.80, 2.06, -30.00), "south"),
         StairRunSpec("rear_stair_down", "02", "01", LOWER_Y, GROUND_Y, Rect2D(-9.10, 10.55, -2.20, 14.55), "west"),
         StairRunSpec("rear_stair_up", "02", "03", LOWER_Y, UPPER_Y, Rect2D(-14.25, -0.65, -9.05, 6.95), "north"),
     )
 
     exterior_connections = (
         ExteriorConnectionSpec(
+            "corridor_to_front_yard_east",
+            "corridor", "EntranceToStreet", "front_yard", "FromCorridor",
+            "east", "west", True,
+            "East glass door on 1F GroundMain opens east onto the front dirt yard.",
+        ),
+        ExteriorConnectionSpec(
+            "corridor_to_playground_west",
+            "corridor", "YardDoor", "playground", "FromCorridor",
+            "west", "east", True,
+            "West red fire door on 1F GroundMain opens west onto the basketball court.",
+        ),
+        ExteriorConnectionSpec(
+            "corridor_to_front_yard_north",
+            "corridor", "BlockNorthToYard", "front_yard", "FromBlockNorth",
+            "south", "north", True,
+            "North door on the south wall of the 1F east T-arm opens south onto the front yard plaza.",
+        ),
+        ExteriorConnectionSpec(
+            "corridor_to_north_grove",
+            "corridor", "HiddenGroveDoor", "north_grove", "FromCorridor",
+            "north", "south", True,
+            "Hidden iron door on the north wall of the 1F east T-arm opens north into the north grove.",
+        ),
+        ExteriorConnectionSpec(
+            "front_yard_to_gym_se",
+            "front_yard", "ToGym", "gym", "FromFrontYard",
+            "south", "north", True,
+            "Gym stands in the front yard SE corner with doors facing north into the plaza.",
+        ),
+        ExteriorConnectionSpec(
             "front_yard_to_north_grove",
             "front_yard", "ToNorthGrove", "north_grove", "FromFrontYard",
             "north", "south", True,
-            "GroveLane passes through the north wall gate; GroveBlockFacade aligns with SchoolBlock.",
+            "GroveLane east of the north T-arm connects cleanly to the mirrored-L north grove.",
         ),
         ExteriorConnectionSpec(
             "playground_to_container_yard",
             "playground", "ToContainerYard", "container_yard", "FromPlayground",
             "north", "north", True,
-            "SchoolBackWall terminates at X=10.0 east gable; chain-link fence gap opens cleanly north.",
+            "Chain-link fence gap opens cleanly north behind the relocated container.",
         ),
         ExteriorConnectionSpec(
             "playground_to_north_grove",
             "playground", "ToNorthGrove", "north_grove", "FromPlayground",
             "north_east", "east", True,
-            "East of X=10.0 transitions cleanly to the perimeter strip without brick wall obstruction.",
+            "NE corner of the court transitions cleanly into the west end of the north grove.",
         ),
     )
 

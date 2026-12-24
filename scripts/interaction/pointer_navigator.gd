@@ -38,6 +38,12 @@ signal approach_abandoned(interactable: Interactable)
 
 ## How far below an object's anchor `_ground_point_under` looks for the floor.
 const GROUND_PROBE_DEPTH := 4.0
+## Maximum physics ray hits walked when skipping see-through/overhead storeys.
+const GROUND_RAY_LIMIT := 12
+## Surfaces more than this far above the player's feet belong to an upper storey;
+## pass through them when looking for walkable ground underneath, keeping them only
+## as a fallback if nothing walkable exists below.
+const UPPER_STOREY_MARGIN := 2.2
 
 @export var player_path: NodePath = ^".."
 @export var interaction_path: NodePath = ^"../InteractionController"
@@ -310,26 +316,46 @@ func _ground_point_at(screen_position: Vector2) -> Variant:
 	var direction := camera.project_ray_normal(screen_position)
 	if direction.length_squared() <= 0.0001:
 		return null
-	var query := PhysicsRayQueryParameters3D.create(from, from + direction * 60.0, ground_mask)
-	query.collide_with_bodies = true
-	query.collide_with_areas = false
-	query.exclude = [_player.get_rid()]
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return null
-	var normal: Vector3 = hit.get("normal", Vector3.UP)
-	if normal.normalized().dot(Vector3.UP) < min_ground_normal_y:
-		return null
-	var point: Vector3 = hit.get("position", Vector3.ZERO)
 	var map := _player.navigation_agent.get_navigation_map()
 	if not _map_has_geometry(map):
 		return null
-	var snapped := NavigationServer3D.map_get_closest_point(map, point)
-	if Vector2(snapped.x - point.x, snapped.z - point.z).length() > max_snap_distance:
-		return null
-	if absf(snapped.y - point.y) > 1.2:
-		return null
-	return snapped
+	var far := from + direction * 60.0
+	var cull_mask := camera.cull_mask
+	var max_local_y := _player.global_position.y + UPPER_STOREY_MARGIN
+	var excluded: Array[RID] = [_player.get_rid()]
+	var upper_fallback: Variant = null
+	for _attempt in GROUND_RAY_LIMIT:
+		var query := PhysicsRayQueryParameters3D.create(from, far, ground_mask)
+		query.collide_with_bodies = true
+		query.collide_with_areas = false
+		query.exclude = excluded
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		var body := hit.get("collider") as CollisionObject3D
+		if body != null:
+			var rid := body.get_rid()
+			if rid.is_valid():
+				excluded.append(rid)
+			if not InteractionVisibility.draws_opaque(body, cull_mask):
+				continue
+		var point: Vector3 = hit.get("position", Vector3.ZERO)
+		var normal: Vector3 = hit.get("normal", Vector3.UP)
+		if normal.normalized().dot(Vector3.UP) < min_ground_normal_y:
+			if point.y > max_local_y:
+				continue
+			break
+		var snapped := NavigationServer3D.map_get_closest_point(map, point)
+		if Vector2(snapped.x - point.x, snapped.z - point.z).length() > max_snap_distance \
+				or absf(snapped.y - point.y) > 1.2:
+			if point.y > max_local_y:
+				continue
+			break
+		if snapped.y <= max_local_y:
+			return snapped
+		if upper_fallback == null:
+			upper_fallback = snapped
+	return upper_fallback
 
 
 ## Replaces whatever was in flight with a walk to `point`.

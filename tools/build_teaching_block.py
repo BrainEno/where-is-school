@@ -42,9 +42,27 @@ YARD_WIDTH = 3.2
 YARD_APPROACH_Z = TURN_Z[1]
 YARD_RUN = 5.6
 YARD_Y = -3.4
-YARD_PORTAL_Z = -18.0
-# Align the two faces of the fire door. The painted court has yard-local coordinates.
-YARD_OFFSET = (YARD_X + 3.0, YARD_Y, YARD_PORTAL_Z + 19.90)
+WEST_TURN_X = (-20.0, -2.2)
+YARD_PORTAL_Z = -12.0
+# West-facing red fire door on 1F GroundMain opening to the basketball court (playground).
+GROUND_MAIN_X = (-2.2, 2.2)
+GROUND_MAIN_Z = (-30.0, 14.55)
+GROUND_NW_X = (-16.0, -2.2)
+GROUND_NE_X = (2.2, 22.0)
+GROUND_ARM_Z = (-30.0, -25.5)
+EAST_ENTRANCE_Z = -4.0
+NORTH_DOOR_WORLD_X = 12.0
+HIDDEN_GROVE_X = 12.0
+HIDDEN_GROVE_HALF = 0.80
+# Switchback stairwell directly north of 2F/1F Main (X=[-2.2, 2.2], Z=[-36.2, -30.0]).
+NORTH_STAIR_FAR_Z = -36.2
+NORTH_STAIR_LANDING_Z = -33.8
+NORTH_STAIR_HEAD_Z = -30.0
+NORTH_STAIR_RUN = 3.8
+NORTH_STAIR_HALF_DROP = 1.7
+NORTH_STAIR_FLIGHT_W = 1.88
+NORTH_STAIR_UPPER_X = -1.12
+NORTH_STAIR_LOWER_X = 1.12
 UPPER_X = (-14.25, -9.75)
 UPPER_Z = (-45.0, -6.5)
 UPPER_TURN = (-45.0, -40.5)
@@ -92,31 +110,6 @@ BEND_STAIR_X = 4.5
 # so NORTH_DOOR_BAY still names a hole in that run; it is glazed again, not left open.
 NORTH_DOOR_BAY = (TURN_Z[1], TURN_Z[1] + (6.95 - TURN_Z[1]) / 8)
 NORTH_DOOR_Z = sum(NORTH_DOOR_BAY) / 2
-
-# The channel runs down the *middle* of the walkway's north end, the mouth the north wall
-# already opens onto the walkway at x -1.4..1.4. The first pass put it at x 2.6..5.4 to
-# avoid stacking two flights in one shaft - the centre was `NorthFlight`, the stair to 03.
-# That left the walkway with no floor reaching the channel (the slab ends at x 2.2, the
-# channel started at 2.6) and an up stair filling the owner's view of the north end, so
-# 01 was unreachable from there. The centre flight is the down flight now and 03 keeps
-# `WestFlight`, its own stair.
-NORTH_STAIR_RUN = 5.6
-NORTH_STAIR_WIDTH = 2.8
-NORTH_STAIR_STEPS = 15
-NORTH_CHANNEL_X = (MAIN_X[0] + 0.8, MAIN_X[1] - 0.8)
-# The walkway's north edge, the foot of the stair, and the far end of the 01 vestibule
-# behind the door. The head sits on the slab's own edge: a landing between the walkway
-# and the flight would be a second floor plane splitting the opening in two, and the
-# 1.1 m set-back the first pass used put the flight's top outside the walkable slab.
-NORTH_STAIR_HEAD_Z = MAIN_Z[0]
-NORTH_STAIR_FOOT_Z = NORTH_STAIR_HEAD_Z - NORTH_STAIR_RUN
-NORTH_VESTIBULE_FAR_Z = NORTH_STAIR_FOOT_Z - 3.0
-# The down flight's own width: the channel minus its two walls.
-NORTH_DOWN_WIDTH = NORTH_STAIR_WIDTH
-# The door stands on the yard-grade floor at the far end, facing north (its local -z is
-# the outside face), which is the way the front yard draws the same assembly.
-NORTH_DOOR_FLOOR_Y = GROUND_Y
-NORTH_DOOR_GROUND_Z = NORTH_VESTIBULE_FAR_Z + 0.13
 # The lowest collision box in the block, and the datum recast floors every walkable
 # polygon from: a polygon's height is `bmin.y + n * cell_height`, with `bmin` taken from
 # the geometry at bake time. Pinned so a stair - which hangs below the floor it lands on -
@@ -144,8 +137,8 @@ BAKE_FLOOR_DATUM = -3.9166
 
 # (centre along the run, width, room plate, depth, floor bias). The repeated plates and
 # the shifted floors/landings are architecture; routes do not secretly teleport.
-LOWER_WEST = [(-1.55, 10, "101", 5.6, 0), (-15.25, 9.5, "102", 5.2, -0.22),
-              (-24.8, 9.0, "104", 6.4, 0.18)]
+LOWER_WEST = [(-1.55, 10, "101", 5.6, 0), (-15.25, 9.5, "102", 5.2, -0.22)]
+LOWER_WEST_ARM = [(-11.0, 9.0, "103", 5.4, 0.18)]
 LOWER_NORTH = [(7.10, 9.0, "104", 5.8, -0.31), (27.95, 9.5, "105", 6.3, 0)]
 UPPER_WEST = [(-12.2, 9, "201", 6.6, 0), (-23.5, 9.5, "202", 5.1, 0.22),
               (-35.1, 10, "202", 6.1, -0.30)]
@@ -160,54 +153,6 @@ SLIT_WIDTH = 1.98
 # LocationNavigation samples box undersides on a 0.25 m grid. Follow the thin
 # colliders in build_outdoor_locations._ramp/_tread; thick slabs disconnect slopes.
 WALK_SURFACE = 0.10
-# How far `flight()`'s slope stands above the level it is placed at, measured at the top
-# edge of its run. `flight()` places the slope's centre `rise/2` up its own local y and
-# rotates it by the run's pitch, so this is that centre plus the half-length's sine, less
-# the half-thickness the slope is inset by. The centre flight goes DOWN a storey, so its
-# rise is negative and the lip is the amount to raise the origin by to land the slope's
-# top edge on the walkway slab (y 0) at NORTH_STAIR_HEAD_Z.
-# The flight runs from the walkway (y 0) to the 01 floor, so its foot has to land on
-# `GROUND_Y` exactly - not a storey minus a lip, which drops it 0.17 m below the floor it
-# is supposed to reach. That matters beyond the treads: `bmin.y` for the whole bake is the
-# lowest collision box in the block, recast floors walkable polygons on `bmin.y + n *
-# cell_height`, and a foot that reaches below the floor moves `bmin` far enough to push
-# every walkable polygon up a voxel - the gallery and the stable lane then bake 0.47 m
-# apart and stop joining. Solve for the rise whose foot lands on the floor rather than
-# writing the number down.
-def _north_rise_to_floor(floor_y):
-    lo, hi = -6.0, -1.0
-    for _ in range(64):
-        mid = (lo + hi) / 2
-        len_ = math.hypot(NORTH_STAIR_RUN, mid)
-        ny = NORTH_STAIR_RUN / len_
-        pitch = math.atan2(mid, NORTH_STAIR_RUN)
-        centre_y = mid / 2 - WALK_SURFACE / 2 * ny
-        top_y = (WALK_SURFACE / 2 * math.cos(pitch)
-                 - (len_ / 2 + 0.06) * math.sin(pitch))
-        lip = -(centre_y + top_y)
-        if lip + mid < floor_y:
-            lo = mid
-        else:
-            hi = mid
-    return (lo + hi) / 2
-
-
-_NORTH_FLIGHT_RISE = _north_rise_to_floor(GROUND_Y)
-_NORTH_FLIGHT_PITCH = math.atan2(_NORTH_FLIGHT_RISE, NORTH_STAIR_RUN)
-_NORTH_FLIGHT_LEN = math.hypot(NORTH_STAIR_RUN, _NORTH_FLIGHT_RISE)
-_NORTH_FLIGHT_NORMAL_Y = NORTH_STAIR_RUN / _NORTH_FLIGHT_LEN
-# Reproduce `flight()`'s own placement for the slope's uphill face corner: its centre
-# sits `rise/2` up local y and is inset by half the walking surface along the slope
-# normal, then the whole box is pitched. Taking the corner's height back out gives the
-# origin that lands that corner on the walkway slab (y 0) at NORTH_STAIR_HEAD_Z.
-_NORTH_FLIGHT_CENTRE_Y = _NORTH_FLIGHT_RISE / 2 - WALK_SURFACE / 2 * _NORTH_FLIGHT_NORMAL_Y
-_NORTH_FLIGHT_TOP_LOCAL_Y = WALK_SURFACE / 2
-_NORTH_FLIGHT_TOP_LOCAL_Z = _NORTH_FLIGHT_LEN / 2 + 0.06
-_NORTH_FLIGHT_TOP_Y = (
-    _NORTH_FLIGHT_TOP_LOCAL_Y * math.cos(_NORTH_FLIGHT_PITCH)
-    - _NORTH_FLIGHT_TOP_LOCAL_Z * math.sin(_NORTH_FLIGHT_PITCH)
-)
-NORTH_CENTRE_TOP_LIP = -(_NORTH_FLIGHT_CENTRE_Y + _NORTH_FLIGHT_TOP_Y)
 
 EXTERNAL = {
     **{name: f"{STAGE}/materials/{name}.tres" for name in (
@@ -469,18 +414,20 @@ def classroom_bay(b, name, parent, pos, yaw, spec, biology=False):
                    support_paths='PackedStringArray("..")', pane_path='NodePath("../HighGlass")')
 
 
-def classroom_run(b, parent, west, axis, y, span, specs, gap=(), biology=False):
+def classroom_run(b, parent, west, axis, y, span, specs, gap=(), biology=False, prefix=None):
     yaw = 90 if west else 0
     def at(s):
         return (axis, y, s) if west else (s, y, axis)
     for i, spec in enumerate(specs):
         wing = "West" if west else "North"
         floor = "Lower" if y == 0 else "Upper"
-        classroom_bay(b, f"{floor}{wing}{i+1}", parent, at(spec[0]), yaw, spec, biology and i == 0)
+        bay_name = f"{prefix}{i+1}" if prefix else f"{floor}{wing}{i+1}"
+        classroom_bay(b, bay_name, parent, at(spec[0]), yaw, spec, biology and i == 0)
     breaks = [(centre - width/2, centre + width/2) for centre, width, *_ in specs]
     breaks += list(gap)
+    pier_prefix = f"{prefix}Pier" if prefix else f"{'West' if west else 'North'}Pier"
     for i, (lo, hi) in enumerate(complement(*span, breaks)):
-        p = b.shell(f"{'West' if west else 'North'}Pier{i}", parent, at((lo+hi)/2), (0, yaw, 0), ("camera_occluder",))
+        p = b.shell(f"{pier_prefix}{i}", parent, at((lo+hi)/2), (0, yaw, 0), ("camera_occluder",))
         b.shape("Collision", p, (0, WALL_HEIGHT/2, 0), (hi-lo, WALL_HEIGHT, 0.20))
         facade_sections(b, p, hi-lo, [])
 
@@ -542,11 +489,13 @@ def glass_run(b, parent, name, west, axis, y, low, high, gap=(), *, insert=None)
             b.box("FootRail", w, (0, .11, .134), (width-.008, .14, .03), base)
 
 
-def slab(b, parent, name, x_span, z_span, y, surface_mat=None, rotate=False, *, through_z=None):
+def slab(b, parent, name, x_span, z_span, y, surface_mat=None, rotate=False, *,
+         through_z=None, fade=False):
     x0, x1 = x_span
     z0, z1 = z_span
     w, d = x1-x0, z1-z0
-    p = b.shell(name, parent, ((x0+x1)/2, y, (z0+z1)/2))
+    p = b.shell(name, parent, ((x0+x1)/2, y, (z0+z1)/2),
+                groups=("camera_occluder",) if fade else ())
     # A continuous floor can carry more than one paint/mesh section without a
     # physics seam between them. Extend only its collider, not this section's tile.
     solid_end = z1 if through_z is None else through_z
@@ -575,7 +524,8 @@ def rail(b, parent, name, x, y, z, w, d, panel="gallery_base", cap="gallery_fram
 
 def flight(b, parent, name, origin, yaw, run, rise, width, steps, accent,
            panel="gallery_base", cap="gallery_frame", tread="upper_concrete", *,
-           guard="panel", treads="steps", nosing=True, wall_height=2.7):
+           guard="panel", treads="steps", nosing=True, wall_height=2.7,
+           sides=("West", "East")):
     """The treads are visual, one continuous physics slope keeps mouse paths smooth.
 
     Start at the low end; the flight's -Z is uphill (rotate the assembly as needed).
@@ -595,7 +545,7 @@ def flight(b, parent, name, origin, yaw, run, rise, width, steps, accent,
     # descending flight is just a rise with a minus sign - `atan2` already carries that
     # into `pitch`, and the normal has to carry it too, or the slab slides off the stair
     # it is meant to floor.
-    normal_z, normal_y = abs(rise)/length, abs(run)/length
+    normal_z, normal_y = rise / length, run / length
     ramp = b.shell("Ramp", p)
     offset = WALK_SURFACE / 2
     b.shape("Slope", ramp, (0, rise/2 - offset*normal_y, -run/2 - offset*normal_z),
@@ -626,6 +576,8 @@ def flight(b, parent, name, origin, yaw, run, rise, width, steps, accent,
         # Structural concrete side stringer beneath the tread line on every flight.
         b.box(side + "Stringer", p, (sign * (width / 2 - 0.04), rise / 2 - 0.18, -run / 2),
               (0.10, 0.32, length + 0.06), "cement_dark", (pitch, 0, 0))
+        if side not in sides:
+            continue
         if guard == "wall":
             guard_body = b.shell(side + "Guard", p, (x, rise/2, -run/2), (pitch, 0, 0), ("camera_occluder",))
             b.shape("Guard", guard_body, (0, wall_height/2 - 0.1, 0), (0.14, wall_height, length))
@@ -641,6 +593,27 @@ def flight(b, parent, name, origin, yaw, run, rise, width, steps, accent,
             continue
         groups = () if guard == "bare" else ("camera_occluder",)
         guard_body = b.shell(side + "Guard", p, (x, rise/2, -run/2), (pitch, 0, 0), groups)
+        if guard == "bars":
+            # Align sloped bars vertically with the flight ends so they never overhang landings.
+            b.shape("Guard", guard_body, (0, 0.54 * normal_y, -0.54 * normal_z),
+                    (0.14, 1.08, length))
+            rail_h = 0.96
+            shoe_h = 0.04
+            rail_bar = b.mesh("CylinderMesh", top_radius=0.03, bottom_radius=0.03, height=length,
+                              radial_segments=8, rings=1)
+            b.flat("Handrail", guard_body, rail_bar, panel,
+                   (0, rail_h * normal_y, -rail_h * normal_z), (90, 0, 0), shadow=True)
+            b.box("Shoe", guard_body, (0, shoe_h * normal_y, -shoe_h * normal_z),
+                  (0.06, 0.06, length), panel)
+            for tag, ey, ez in (("StartPost", 0.0, 0.0), ("EndPost", rise, -run)):
+                b.box(f"{side}{tag}", p, (x, ey + rail_h / 2 + 0.015, ez),
+                      (0.064, rail_h + 0.03, 0.064), panel, shadow=True)
+            count = max(2, int(length / 0.28))
+            for i in range(count):
+                t = (i + 0.5) / count
+                b.box(f"{side}Baluster{i}", p, (x, rise*t + rail_h / 2, -run*t),
+                      (0.024, rail_h - 0.04, 0.024), panel)
+            continue
         b.shape("Guard", guard_body, (0, 0.54, 0), (0.14, 1.13, length))
         if guard == "panel":
             b.box("Panel", guard_body, (0, 0.5, 0), (0.14, 1.0, length), panel)
@@ -648,15 +621,6 @@ def flight(b, parent, name, origin, yaw, run, rise, width, steps, accent,
         elif guard == "bare":
             # Only the poured string shows below the tread ends.
             b.box("String", guard_body, (-sign*0.045, -0.2, 0), (0.05, 0.3, length), cap)
-        elif guard == "bars":
-            rail_bar = b.mesh("CylinderMesh", top_radius=0.03, bottom_radius=0.03, height=length,
-                              radial_segments=8, rings=1)
-            b.flat("Handrail", guard_body, rail_bar, panel, (0, 0.98, 0), (90, 0, 0), shadow=True)
-            b.box("Shoe", guard_body, (0, 0.04, 0), (0.06, 0.06, length), panel)
-            count = max(2, int(length / 0.28))
-            for i in range(count):
-                t = (i + 0.5) / count
-                b.box(f"{side}Baluster{i}", p, (x, rise*t + 0.5, -run*t), (0.024, 0.92, 0.024), panel)
 
 
 def sign(b, parent, name, pos, text, width=0.55, yaw=0, plate="gallery_frame"):
@@ -875,64 +839,109 @@ def landing_support(b, parent, name, x, z, landing_y, width):
 
 
 def north_stair_chamber(b, lower, stairs):
-    """Round 41: the way down to the north door, and the room it lands in.
+    """Enclosed 2F <-> 1F switchback stairwell directly north of Main.
 
-    The 02 walkway used to carry the north door itself, in its outside glazing; the front
-    yard draws that same assembly standing on the dirt, so the door read as a ground-floor
-    door from outside and put the player a storey up.
-
-    Round 41 second pass, on the owner's call: the walkway's north end is the way DOWN,
-    taken through the centre of the wall. The first pass put the down flight in a channel
-    beside the north end (x 2.6..5.4) and left `NorthFlight` climbing to 03 in the middle,
-    which is what the owner saw in the game: an up stair filling the right of the frame
-    and no floor joining the walkway to the down channel 0.4 m east of the slab edge, so
-    01 was unreachable from the north end at all. The down flight now runs down the
-    centre (x -1.4..1.4, the mouth the wall already opens onto the walkway), and the
-    vestibule it lands in is centred on it. 03 keeps `WestFlight` as its own stair.
-
-    The flight is a stairwell (`guard="wall"`), like the block's other two, so its sides
-    take the camera the way the rest of the masonry does.
+    - Upper flight (west half): descends South -> North from 2F (y=0.0, z=-30.0)
+      to the mid-landing (y=-1.7, z=-33.8).
+    - Mid-landing: full-width slab (x=-2.2..2.2, z=-36.2..-33.8, y=-1.7).
+    - Lower flight (east half): descends North -> South from the mid-landing
+      (y=-1.7, z=-33.8) directly onto the 1F corridor floor (y=-3.4, z=-30.0).
+    All flights use positive rise from low end to high end for clean ramp physics.
     """
-    x0, x1 = NORTH_CHANNEL_X
-    head, foot, far = NORTH_STAIR_HEAD_Z, NORTH_STAIR_FOOT_Z, NORTH_VESTIBULE_FAR_Z
-    width = x1 - x0
-    centre = (x0 + x1) / 2
-    # The head of the flight is the walkway's own north edge: no landing slab, because a
-    # landing would be a second floor plane cutting the opening in two. The slope starts
-    # flush with the slab and runs north from it.
-    # The vestibule: yard-grade floor, side walls and a north wall with the door's clear
-    # span cut out of it. It is centred on the channel, so the walker leaving the stair's
-    # foot is already inside it.
-    chamber_x = (x0 - 0.6, x1 + 0.6)
-    # The floor runs a little past the flight's foot so the two meet under it rather than
-    # leaving a sliver of void at the bottom step.
-    slab(b, stairs, "NorthDoorVestibule", chamber_x, (far, foot + 0.4), NORTH_DOOR_FLOOR_Y,
-         "upper_concrete")
-    door_half = 1.5
-    returns = ((chamber_x[0], centre - door_half), (centre + door_half, chamber_x[1]))
-    for side, (lo, hi) in enumerate(returns):
-        if hi - lo < 0.02:
-            continue
-        wall = b.shell(f"NorthWallReturn{side}", stairs, ((lo + hi) / 2, NORTH_DOOR_FLOOR_Y, far),
-                       groups=("camera_occluder",))
-        b.shape("Solid", wall, (0, WALL_HEIGHT / 2, 0), (hi - lo, WALL_HEIGHT, 0.22))
-        b.box("Dado", wall, (0, 0.53, 0), (hi - lo, 1.06, 0.22), "office_sage")
-        b.box("Plaster", wall, (0, (1.06 + WALL_HEIGHT - 0.19) / 2, 0),
-              (hi - lo, WALL_HEIGHT - 0.19 - 1.06, 0.22), "walk_plaster", shadow=True)
-        b.box("Frieze", wall, (0, WALL_HEIGHT - 0.095, 0), (hi - lo, 0.19, 0.24), "arch_chalk")
-    for side, x in enumerate(chamber_x):
-        wall = b.shell(f"SideWall{side}", stairs, (x, NORTH_DOOR_FLOOR_Y, (far + foot) / 2),
-                       rot=(0, 90, 0), groups=("camera_occluder",))
-        b.shape("Solid", wall, (0, WALL_HEIGHT / 2, 0), (foot - far, WALL_HEIGHT, 0.22))
-        b.box("Dado", wall, (0, 0.53, 0), (foot - far, 1.06, 0.22), "office_sage")
-        b.box("Plaster", wall, (0, (1.06 + WALL_HEIGHT - 0.19) / 2, 0),
-              (foot - far, WALL_HEIGHT - 0.19 - 1.06, 0.22), "walk_plaster", shadow=True)
-        b.box("Frieze", wall, (0, WALL_HEIGHT - 0.095, 0), (foot - far, 0.19, 0.24), "arch_chalk")
-    # The door in the vestibule's north wall. Its local -z is the outside face; yaw 0 keeps
-    # the outside facing north, the way the front yard draws the same assembly.
-    b.instance("BlockNorthDoor", stairs, "north_door",
-               (centre, NORTH_DOOR_FLOOR_Y, far + 0.13), rot=(0, 0, 0))
-    lamp(b, "NorthStairLamp", stairs, (centre, NORTH_DOOR_FLOOR_Y + 2.86, far + 2.4), 0.42)
+    x0, x1 = GROUND_MAIN_X
+    head = NORTH_STAIR_HEAD_Z
+    land_z = NORTH_STAIR_LANDING_Z
+    far = NORTH_STAIR_FAR_Z
+    mid_y = GROUND_Y + NORTH_STAIR_HALF_DROP
+    total_h = (WALL_HEIGHT - GROUND_Y)
+    mid_h = (WALL_HEIGHT + GROUND_Y) / 2
+    shaft_len = head - far
+    shaft_mid_z = (head + far) / 2
+
+    # Enclosure walls (camera_occluder so SE camera fades them smoothly)
+    west_w = b.shell("NorthStairWallWest", stairs, (x0, mid_h, shaft_mid_z), rot=(0, 90, 0),
+                     groups=("camera_occluder",))
+    b.shape("Solid", west_w, (0, 0, 0), (shaft_len, total_h, 0.22))
+    b.box("Plaster", west_w, (0, 0, 0), (shaft_len, total_h, 0.22), "walk_plaster", shadow=True)
+    b.box("Dado", west_w, (0, -total_h / 2 + 0.53, 0.115), (shaft_len, 1.06, 0.02), "office_sage")
+
+    east_w = b.shell("NorthStairWallEast", stairs, (x1, GROUND_Y, shaft_mid_z), rot=(0, -90, 0),
+                     groups=("camera_occluder",))
+    b.shape("Solid", east_w, (0, total_h / 2, 0), (shaft_len, total_h, 0.22))
+    b.box("Plaster", east_w, (0, total_h / 2, 0), (shaft_len, total_h, 0.22), "walk_plaster", shadow=True)
+    b.box("Dado", east_w, (0, 0.53, 0.115), (shaft_len, 1.06, 0.02), "office_sage")
+
+    north_w = b.shell("NorthStairWallNorth", stairs, ((x0 + x1) / 2, mid_h, far),
+                      groups=("camera_occluder",))
+    b.shape("Solid", north_w, (0, 0, 0), (x1 - x0 + 0.22, total_h, 0.22))
+    b.box("Plaster", north_w, (0, 0, 0), (x1 - x0 + 0.22, total_h, 0.22), "walk_plaster", shadow=True)
+    b.box("Dado", north_w, (0, -total_h / 2 + 0.53, 0.115), (x1 - x0, 1.06, 0.02), "office_sage")
+
+    # Mid-landing at y = -1.7 (full width for 180-degree turnaround)
+    slab(b, stairs, "NorthStairMidLanding", (x0, x1), (far, land_z), mid_y, "folded_tile")
+
+    # Upper flight (west side, descends S -> N; built low-to-high with yaw=180;
+    # inner rail is local West at world x=-0.115)
+    flight(b, stairs, "NorthStairUpperFlight", (NORTH_STAIR_UPPER_X, mid_y, land_z),
+           180, NORTH_STAIR_RUN, NORTH_STAIR_HALF_DROP, NORTH_STAIR_FLIGHT_W, 10,
+           "landing_stone", panel="iron_green", cap="gallery_frame", tread="cement",
+           guard="bars", nosing=True, sides=("West",))
+
+    # Lower flight (east side, descends N -> S; built low-to-high with yaw=0;
+    # inner rail is local West at world x=+0.115)
+    flight(b, stairs, "NorthStairLowerFlight", (NORTH_STAIR_LOWER_X, GROUND_Y, head),
+           0, NORTH_STAIR_RUN, NORTH_STAIR_HALF_DROP, NORTH_STAIR_FLIGHT_W, 10,
+           "landing_stone", panel="iron_green", cap="gallery_frame", tread="cement",
+           guard="bars", nosing=True, sides=("West",))
+
+    # U-turn connector bar joining the upper & lower inner posts cleanly at the mid-landing
+    inner_west_x = NORTH_STAIR_UPPER_X + NORTH_STAIR_FLIGHT_W / 2 + 0.065
+    inner_east_x = NORTH_STAIR_LOWER_X - NORTH_STAIR_FLIGHT_W / 2 - 0.065
+    gap = inner_east_x - inner_west_x
+    turn_rail = b.shell("NorthStairMidTurnRail", stairs, ((inner_west_x + inner_east_x) / 2, mid_y, land_z),
+                        groups=("camera_occluder",))
+    b.shape("Guard", turn_rail, (0, 0.50, 0), (gap + 0.08, 1.00, 0.12))
+    turn_bar = b.mesh("CylinderMesh", top_radius=0.03, bottom_radius=0.03, height=gap,
+                      radial_segments=8, rings=1)
+    b.flat("Handrail", turn_rail, turn_bar, "iron_green", (0, 0.96, 0), (0, 0, 90), shadow=True)
+    b.box("Shoe", turn_rail, (0, 0.04, 0), (gap, 0.06, 0.06), "iron_green")
+    b.box("Baluster0", turn_rail, (0, 0.48, 0), (0.024, 0.92, 0.024), "iron_green")
+
+    # 2F overlook iron-bar guard meeting NorthStairUpperFlight/WestEndPost flush at x=-0.115
+    gx0 = inner_west_x
+    gx1 = x1 - 0.11
+    gw = gx1 - gx0
+    gcx = (gx0 + gx1) / 2
+    g2f = b.shell("NorthStair2FGuard", lower, (gcx, 0.0, head), groups=("camera_occluder",))
+    b.shape("Guard", g2f, (0, 0.55, 0), (gw + 0.08, 1.10, 0.14))
+    g2f_bar = b.mesh("CylinderMesh", top_radius=0.03, bottom_radius=0.03, height=gw,
+                     radial_segments=8, rings=1)
+    b.flat("Handrail", g2f, g2f_bar, "iron_green", (0, 0.96, 0), (0, 0, 90), shadow=True)
+    b.box("Shoe", g2f, (0, 0.04, 0), (gw, 0.06, 0.06), "iron_green")
+    b.box("EastPost", g2f, (gw / 2, 0.495, 0), (0.064, 0.99, 0.064), "iron_green", shadow=True)
+    for i in range(8):
+        bx = -gw / 2 + gw * (i + 1) / 9
+        b.box(f"Baluster{i}", g2f, (bx, 0.48, 0), (0.024, 0.92, 0.024), "iron_green")
+    # 1F under-stair bulkhead closing the west half at z=-30.0 under the descending upper flight
+    under = b.shell("NorthStairUnderWall", stairs, (-1.1, GROUND_Y + 1.3, head - 0.12), groups=("camera_occluder",))
+    b.shape("Solid", under, (0, 0, 0), (2.2, 2.6, 0.20))
+    b.box("Wall", under, (0, 0, 0), (2.2, 2.6, 0.20), "cement_dark")
+    sign(b, lower, "NorthStairDownSign", (0.95, 0.72, head + 0.06), "01 ↓", 0.62, plate="night_blue")
+    sign(b, stairs, "NorthStairLandingSign", (0.0, mid_y + 1.65, far + 0.16), "01 ↓ / 02 ↑", 0.92, plate="night_blue")
+    lamp(b, "NorthStairLamp", stairs, (0.0, mid_y + 3.45, far + 0.35), 0.56)
+
+
+def hidden_grove_door(b, parent, pos):
+    """Dark iron door on the 1F north-east arm's north wall leading to north_grove."""
+    b.node("HiddenGroveDoor", parent, position=vec3(pos))
+    p = child_path(parent, "HiddenGroveDoor")
+    b.box("Leaf", p, (0, 1.08, 0.03), (1.36, 2.16, 0.07), "night_blue", shadow=True)
+    for side in (-1, 1):
+        b.box(f"Jamb{side}", p, (side * 0.74, 1.12, 0.04), (0.12, 2.24, 0.16), "cement_dark")
+    b.box("Head", p, (0, 2.22, 0.04), (1.60, 0.12, 0.16), "cement_dark")
+    b.box("Handle", p, (0.48, 1.04, 0.09), (0.16, 0.04, 0.05), "brass_rule")
+    b.box("Peephole", p, (0, 1.56, 0.07), (0.05, 0.05, 0.02), "exit_steel")
+    sign(b, p, "Plate", (0, 1.92, 0.08), "01", 0.42, plate="directory_black")
 
 
 def rear_stair_and_ground_wing(b):
@@ -1012,32 +1021,78 @@ def rear_stair_and_ground_wing(b):
     # 01: municipal terrazzo and an over-scaled entrance, across from the
     # folded room directory. The lobby itself is a passage, not a teleport plane.
     alcove_x, alcove_z = (ground_x[0], PROJECTION.pos[0]), (5.65, ground_z[0])
-    entrance_x = (ENTRANCE_X-ENTRANCE_WIDTH/2, ENTRANCE_X+ENTRANCE_WIDTH/2)
-    apron_z = (ground_z[1], ENTRANCE_APRON_END)
     slab(b, g, "Gallery", ground_x, ground_z, GROUND_Y, "gallery_tile", rotate=True)
     slab(b, g, "Recess", alcove_x, alcove_z, GROUND_Y, "recess_tile")
-    # Round 25: seen, not walked - the doors are the exit. No collider, so no baked island.
-    b.node("EntranceApron", g, position=vec3(((entrance_x[0]+entrance_x[1])/2, GROUND_Y, sum(apron_z)/2)))
-    slab_dressing(b, child_path(g, "EntranceApron"), ENTRANCE_WIDTH, apron_z[1]-apron_z[0], "apron_tile")
     # Only the east end of the gallery needs a guard; full height walls take the other sides.
     guard_edges(b, g, "GalleryRail", ground_x, ground_z, GROUND_Y,
                 {"North": [ground_x], "South": [ground_x], "East": [ground_z], "West": [ground_z]},
                 "night_blue", "arch_chalk")
     stairwell_door(b, g, (11.55, 13.65))
     directory_wall(b, g)
-    # The 01 east wing runs east to X=-2.50: Archive opens off its north wall
-    # (full 8.8x6.9 volume with zero overlap) and PlanRoom opens off its east
-    # end wall (full 8.8x6.9 volume). The intervening classroom 103 is a locked leaf.
-    east_x, east_z = (-11.85, -2.50), (6.55, ground_z[0] + .02)
+    # The 01 east wing connects directly east to GroundMain (X=-2.2) so the entire
+    # ground floor forms one continuous walkable network.
+    east_x, east_z = (-11.85, GROUND_MAIN_X[0]), (6.55, ground_z[0] + .02)
     slab(b, g, "EastWingFloor", east_x, east_z, GROUND_Y, "gallery_tile")
     for i, (lo, hi) in enumerate(complement(*east_x, [threshold_gap(ARCHIVE)])):
         solid_wall(b, g, f"EastWingNorth{i}", ((lo+hi)/2, GROUND_Y, east_z[0]), hi-lo,
                    base="entry_glaze", field="municipal_rose")
     solid_wall(b, g, "EastWingWest", (east_x[0], GROUND_Y, (east_z[0]+east_z[1])/2), east_z[1]-east_z[0],
                yaw=90, base="entry_glaze", field="municipal_rose")
-    for i, (lo, hi) in enumerate(complement(east_z[0], east_z[1], [threshold_gap(PLAN_ROOM, True)])):
-        solid_wall(b, g, f"EastWingEnd{i}", (east_x[1], GROUND_Y, (lo+hi)/2), hi-lo,
+
+    # Unified 1F T-shaped corridor connecting NorthStairwell, west gallery, and all 5 exits.
+    slab(b, g, "GroundMain", GROUND_MAIN_X, GROUND_MAIN_Z, GROUND_Y, "gallery_tile")
+    slab(b, g, "GroundNorthWest", GROUND_NW_X, GROUND_ARM_Z, GROUND_Y, "gallery_tile", rotate=True)
+    slab(b, g, "GroundNorthEast", GROUND_NE_X, GROUND_ARM_Z, GROUND_Y, "gallery_tile", rotate=True)
+    # GroundMain east wall (open for East Glass Entrance and PlanRoom)
+    glass_gap = (EAST_ENTRANCE_Z - ENTRANCE_WIDTH / 2, EAST_ENTRANCE_Z + ENTRANCE_WIDTH / 2)
+    for i, (lo, hi) in enumerate(complement(GROUND_ARM_Z[1], GROUND_MAIN_Z[1],
+                                            [glass_gap, threshold_gap(PLAN_ROOM, True)])):
+        solid_wall(b, g, f"GroundMainEast{i}", (GROUND_MAIN_X[1], GROUND_Y, (lo + hi) / 2), hi - lo,
                    yaw=-90, base="entry_glaze", field="municipal_rose")
+    # GroundMain west wall (open for YardPortal fire door and EastWingFloor link)
+    yard_door_gap = (YARD_PORTAL_Z - YARD_WIDTH / 2, YARD_PORTAL_Z + YARD_WIDTH / 2)
+    for i, (lo, hi) in enumerate(complement(GROUND_ARM_Z[1], GROUND_MAIN_Z[1],
+                                            [yard_door_gap, (east_z[0], east_z[1])])):
+        solid_wall(b, g, f"GroundMainWest{i}", (GROUND_MAIN_X[0], GROUND_Y, (lo + hi) / 2), hi - lo,
+                   yaw=90, base="entry_glaze", field="municipal_rose")
+    # GroundMain south end wall
+    solid_wall(b, g, "GroundMainSouth", (0.0, GROUND_Y, GROUND_MAIN_Z[1]),
+               GROUND_MAIN_X[1] - GROUND_MAIN_X[0], base="entry_glaze", field="municipal_rose")
+    # GroundNorthWest enclosure (north, west, south)
+    solid_wall(b, g, "GroundNWNorth", (sum(GROUND_NW_X) / 2, GROUND_Y, GROUND_ARM_Z[0]),
+               GROUND_NW_X[1] - GROUND_NW_X[0], base="entry_glaze", field="municipal_rose")
+    solid_wall(b, g, "GroundNWWest", (GROUND_NW_X[0], GROUND_Y, sum(GROUND_ARM_Z) / 2),
+               GROUND_ARM_Z[1] - GROUND_ARM_Z[0], yaw=90, base="entry_glaze", field="municipal_rose")
+    solid_wall(b, g, "GroundNWSouth", (sum(GROUND_NW_X) / 2, GROUND_Y, GROUND_ARM_Z[1]),
+               GROUND_NW_X[1] - GROUND_NW_X[0], base="entry_glaze", field="municipal_rose")
+    # GroundNorthEast enclosure: North wall has HiddenGroveDoor; South wall has BlockNorthDoor
+    hidden_gap = (HIDDEN_GROVE_X - HIDDEN_GROVE_HALF, HIDDEN_GROVE_X + HIDDEN_GROVE_HALF)
+    for i, (lo, hi) in enumerate(complement(*GROUND_NE_X, [hidden_gap])):
+        solid_wall(b, g, f"GroundNENorth{i}", ((lo + hi) / 2, GROUND_Y, GROUND_ARM_Z[0]), hi - lo,
+                   base="entry_glaze", field="municipal_rose")
+    hidden_grove_door(b, g, (HIDDEN_GROVE_X, GROUND_Y, GROUND_ARM_Z[0]))
+    solid_wall(b, g, "GroundNEEast", (GROUND_NE_X[1], GROUND_Y, sum(GROUND_ARM_Z) / 2),
+               GROUND_ARM_Z[1] - GROUND_ARM_Z[0], yaw=-90, base="entry_glaze", field="municipal_rose")
+    north_door_gap = (NORTH_DOOR_WORLD_X - 2.028, NORTH_DOOR_WORLD_X + 2.028)
+    for i, (lo, hi) in enumerate(complement(*GROUND_NE_X, [north_door_gap])):
+        solid_wall(b, g, f"GroundNESouth{i}", ((lo + hi) / 2, GROUND_Y, GROUND_ARM_Z[1]), hi - lo,
+                   base="entry_glaze", field="municipal_rose")
+    b.instance("BlockNorthDoor", g, "north_door", (NORTH_DOOR_WORLD_X, GROUND_Y, GROUND_ARM_Z[1]),
+               rot=(0, 180, 0))
+    # East glass door on GroundMain east wall (outside faces +X East onto Front Dirt Yard)
+    b.instance("GlassEntrance", g, "teaching_entrance", (GROUND_MAIN_X[1], GROUND_Y, EAST_ENTRANCE_Z),
+               rot=(0, 90, 0))
+    # Visual-only step outside the east glass doors (no collider)
+    b.box("EastPorchSlab", g, (GROUND_MAIN_X[1] + 0.9, GROUND_Y - 0.14, EAST_ENTRANCE_Z),
+          (1.8, 0.27, ENTRANCE_WIDTH), "walk_step")
+    lamp(b, "GroundMainLamp0", g, (0.0, GROUND_Y + 2.86, -18.0), 0.56)
+    lamp(b, "GroundMainLamp1", g, (0.0, GROUND_Y + 2.86, -4.0), 0.62)
+    lamp(b, "GroundMainLamp2", g, (0.0, GROUND_Y + 2.86, 8.5), 0.56)
+    lamp(b, "GroundNELamp", g, (12.0, GROUND_Y + 2.86, -27.75), 0.56)
+    lamp(b, "GroundNWLamp", g, (-9.0, GROUND_Y + 2.86, -27.75), 0.50)
+    sign(b, g, "EastDoorPlate", (GROUND_MAIN_X[1] - 0.15, GROUND_Y + 2.35, EAST_ENTRANCE_Z + 2.0), "01 →", 0.62, yaw=-90, plate="clay_red")
+    sign(b, g, "NorthDoorPlate", (NORTH_DOOR_WORLD_X, GROUND_Y + 2.55, GROUND_ARM_Z[1] - 0.15), "↑ 01", 0.62, yaw=180, plate="clay_red")
+    sign(b, g, "YardDoorPlate", (GROUND_MAIN_X[0] + 0.15, GROUND_Y + 2.55, YARD_PORTAL_Z), "← 球场", 0.72, yaw=90, plate="iron_red")
     b.node("ClosedClassroom", g, position=vec3((-6.20, GROUND_Y, east_z[0]+.13)))
     closed = child_path(g, "ClosedClassroom")
     b.box("Leaf", closed, (0, 1.03, 0), (1.16, 2.06, .035), "iron_green")
@@ -1054,8 +1109,7 @@ def rear_stair_and_ground_wing(b):
     b.box("Handle", closed, (.42, 1.0, .05), (.13, .035, .03), "exit_steel")
     sign(b, closed, "Number", (0, 2.36, .04), "103", .55, plate="night_blue")
     for name, ends in (("EntranceWallWest", (ground_x[0]+0.11, LANE_DOOR_X[0])),
-                       ("LaneDoorPier", (LANE_DOOR_X[1], entrance_x[0])),
-                       ("EntranceWallEast", (entrance_x[1], ground_x[1]))):
+                       ("LaneDoorPier", (LANE_DOOR_X[1], ground_x[1]))):
         field = "rose_plaster" if name == "EntranceWallWest" else "municipal_rose"
         solid_wall(b, g, name, (sum(ends)/2, GROUND_Y, ground_z[1]), ends[1]-ends[0],
                    base="entry_glaze", field=field, height=2.83)
@@ -1067,7 +1121,6 @@ def rear_stair_and_ground_wing(b):
     # Exterior face on the stable-lane side: paint sits 4 mm above the 0.11 m plaster face.
     # Parent it to the wall so the usual occluder fade treats both as one surface.
     b.instance("WallGraffiti", child_path(g, "EntranceWallWest"), "wall_graffiti", (0, 1.2, 0.138))
-    b.instance("GlassEntrance", g, "teaching_entrance", (ENTRANCE_X, GROUND_Y, ground_z[1]))
     # A small permanently closed service gate on the exterior face. It is
     # attached to the existing solid wall, not another exit or an interaction.
     b.node("LockedServiceGate", g, position=vec3((-12.55, GROUND_Y, ground_z[1]+.14)))
@@ -1080,11 +1133,6 @@ def rear_stair_and_ground_wing(b):
         b.box(f"Bar{i}", gate, (-.42 + i*.168, 1.12, .05), (.035, 1.60, .035), "exit_steel")
     b.box("Crossbar", gate, (0, 1.02, .07), (.95, .05, .04), "exit_steel")
     b.box("Lock", gate, (.34, .97, .10), (.09, .13, .05), "brass_rule")
-    # Round 25: the west rail closes the stable lane's east end (the lane has its own door);
-    # the south edge is the head of the two steps.
-    guard_edges(b, g, "ApronRail", entrance_x, apron_z, GROUND_Y,
-                {"North": [entrance_x], "South": [entrance_x]}, "entry_glaze", "brass_rule")
-    porch(b, g)
     ground_floor_style(b, g)
     sign(b, g, "FirstFloorPlate", (-9.78, GROUND_Y+2.41, ground_z[0]+0.15), "01", 0.72, plate="clay_red")
 
@@ -1433,7 +1481,7 @@ def service_controls(b):
     # walker passes on the way to the door - so it is reachable from the floor the stair
     # lands on. It still lights `ClosedSection/Screen` up top; that shaft is now a glimpse
     # over the stair mouth rather than a stop on the way to 03.
-    service_button(b, "Stairs/SideWall1", (0, 1.32, -0.135), "ScreenControl",
+    service_button(b, "Stairs/NorthStairWallEast", (0, 2.65, 0.135), "ScreenControl",
                    "corridor_stair_screen", "stair_service", "../../ClosedSection/Screen", 0)
 
     # 01: the opaque lab return hides the end wall from the main gallery. The
@@ -1851,35 +1899,40 @@ def teaching_block():
     for name in (l, u, s):
         b.node(name, ".")
     west_gap = (WEST_STAIR_Z - WEST_STAIR_WIDTH/2, WEST_STAIR_Z + WEST_STAIR_WIDTH/2)
-    north_gap = NORTH_CHANNEL_X  # the one opening the north wall has onto the down flight
     upper_gap = (BEND_STAIR_X - BEND_STAIR_WIDTH/2, BEND_STAIR_X + BEND_STAIR_WIDTH/2)
-    slab(b, l, "Main", MAIN_X, MAIN_Z, 0, "lower")
-    yard_gap = (YARD_X-YARD_WIDTH/2, YARD_X+YARD_WIDTH/2)
-    slab(b, l, "Turn", (MAIN_X[1], EAST_END), TURN_Z, 0, "lower_turn", rotate=True)
-    slab(b, u, "Main", UPPER_X, UPPER_Z, RISE, "upper", through_z=UPPER_JOIN_Z)
-    slab(b, u, "Turn", (-9.75, UPPER_END), UPPER_TURN, RISE, "upper_turn", rotate=True)
-    classroom_run(b, l, True, -2.2, 0, MAIN_Z, LOWER_WEST, (west_gap, REAR_JUNCTION_Z), biology=True)
-    # Round 41: the north run's one gap is the mouth of the down flight, in the middle of
-    # the wall where the walkway already opens onto it (x -1.4..1.4).
+    slab(b, l, "Main", MAIN_X, MAIN_Z, 0, "lower", fade=True)
+    slab(b, l, "Turn", (MAIN_X[1], EAST_END), TURN_Z, 0, "lower_turn", rotate=True, fade=True)
+    # Symmetrical T-shape west arm on 2F (Y=0.0)
+    slab(b, l, "WestTurn", WEST_TURN_X, TURN_Z, 0, "lower_turn", rotate=True, fade=True)
+    slab(b, u, "Main", UPPER_X, UPPER_Z, RISE, "upper", through_z=UPPER_JOIN_Z, fade=True)
+    slab(b, u, "Turn", (-9.75, UPPER_END), UPPER_TURN, RISE, "upper_turn", rotate=True, fade=True)
+    classroom_run(b, l, True, -2.2, 0, MAIN_Z, LOWER_WEST, (west_gap, REAR_JUNCTION_Z, TURN_Z), biology=True)
     classroom_run(b, l, False, -30, 0, (-2.2, EAST_END), LOWER_NORTH,
-                  (north_gap, threshold_gap(COMPUTER)))
+                  (MAIN_X, threshold_gap(COMPUTER)))
+    # Room 103 moved onto the north wall of the 2F west T-arm (zero overlap with Main/West2/NorthStairwell)
+    classroom_run(b, l, False, -30, 0, WEST_TURN_X, LOWER_WEST_ARM, prefix="LowerWestArm")
     classroom_run(b, u, True, -14.25, RISE, UPPER_Z, UPPER_WEST)
     classroom_run(b, u, False, -45, RISE, (-14.25, UPPER_END), UPPER_NORTH,
                   ((OFFICE_X-ROOM_PORTAL_WIDTH/2, OFFICE_X+ROOM_PORTAL_WIDTH/2), threshold_gap(PRINCIPAL)))
-    # Round 41: the carved first bay is glazed again. The door that used to sit in it
-    # stood on the 02 walkway while the front yard drew it on the dirt; the door is now at
-    # the foot of the north stair channel on the 01 floor (see the constants above), so
-    # this run is a plain glazing run with no hole in it, and the walkway's outside wall
-    # is whole. `threshold_gap(VACANT, True)` still boards the vacant-office bay.
     glass_run(b, l, "EastGlazing", True, 2.1, 0, -25.5, 6.95,
               insert=threshold_gap(VACANT, True))
     vacant_office_exterior(b, l)
-    glass_run(b, l, "SouthGlazing", False, TURN_Z[1], 0, MAIN_X[1], EAST_END-.11, (yard_gap,))
-    # Round 41: the north stair channel and the 01 vestibule behind the north door.
-    # The walkway's north end opens at the slab's own edge (z -30) into a flight that
-    # runs north and drops a full storey; the door stands on the yard-grade floor at the
-    # foot of it, in a chamber walled on three sides and lit by one lamp. Nothing walks
-    # through the door - it is the exit, like every other one in this room.
+    # Continuous glazing along both T-arms' south faces (YardFlight removed; fire door is now 1F west wall)
+    glass_run(b, l, "SouthGlazing", False, TURN_Z[1], 0, MAIN_X[1], EAST_END-.11)
+    glass_run(b, l, "WestSouthGlazing", False, TURN_Z[1], 0, WEST_TURN_X[0], MAIN_X[0])
+    solid_wall(b, l, "WestTurnEnd", (WEST_TURN_X[0], 0.0, sum(TURN_Z) / 2), TURN_Z[1] - TURN_Z[0],
+               yaw=90, base="office_sage", field="walk_plaster")
+    # Reuse the small painted field; pigment, repeat and rule direction change on 01.
+    for name, colour, repeat in (
+        ("folded_tile", (0.78, 0.77, 0.75), 1.4),
+        ("gallery_tile", (0.76, 0.75, 0.73), 4.6),
+        ("apron_tile", (0.73, 0.73, 0.71), 1.4),
+        ("recess_tile", (0.70, 0.71, 0.72), 1.4),
+    ):
+        b.mat(name, albedo_color=srgb(tuple(round(c*255) for c in colour)),
+              albedo_texture=yard_ground, texture_filter=3, roughness="0.96",
+              uv1_scale=vec3((1.2, repeat, 1)))
+    # Enclosed 2F <-> 1F switchback stairwell directly north of Main.
     north_stair_chamber(b, l, s)
     # The bake's floor lines are `bmin.y + n * cell_height`, where `bmin` is the lowest
     # collision box in the block - recast takes it from the geometry every time. So the
@@ -1905,65 +1958,24 @@ def teaching_block():
     flight(b, s, "WestFlight", (-2.2, 0, WEST_STAIR_Z), 90, 7.55, RISE, WEST_STAIR_WIDTH, 20, "warm_tile",
            panel="iron_green", cap="gallery_frame", tread="cement", guard="bars", nosing=True)
     dressing_materials(b)
-    # Round 41 (owner's call): the walkway's north end is the way DOWN to the 01 lobby,
-    # not up to 03. The old central NorthFlight climbed to a half landing and then
-    # OffsetFlight finished the climb, which is what the owner saw standing on the 02
-    # walkway: an up stair at the right of the frame and no way to reach 01 from it.
-    # The two upper flights are gone; 03 is reached by WestFlight alone. The central
-    # channel now drops a full storey and lands in the same 01 vestibule the north door
-    # stands in, so the walkway -> stair -> lobby -> glass door route reads as one floor
-    # change instead of a door floating beside the stair.
-    flight(b, s, "NorthDownCentreFlight", (0, -NORTH_CENTRE_TOP_LIP, NORTH_STAIR_HEAD_Z),
-           0, NORTH_STAIR_RUN, -RISE, NORTH_DOWN_WIDTH, NORTH_STAIR_STEPS, "landing_stone",
-           panel="iron_green", guard="wall", wall_height=WALL_HEIGHT)
-    # Round 41: the dogleg's half landing and its pull-up bar went with the up flight.
-    # The north stair is the way down now, so there is no half landing to hang it from.
     gallery_details(b, l, u)
-    foot = YARD_APPROACH_Z+YARD_RUN
-    flight(b, s, "YardFlight", (YARD_X, YARD_Y, foot), 0, YARD_RUN, -YARD_Y,
-           YARD_WIDTH, 15, "iron_rust", panel="walk_plaster", cap="cool_trim", tread="cement_dark",
-           guard="wall", wall_height=3.0)
-    # Round 23: the yard stair goes down into a sunken stairwell that has flooded. Big spiky
-    # plants grow in the water; a straight ladder climbs the landing wall to nowhere.
-    flood_top = YARD_Y+0.45
-    flood_z = (foot-YARD_RUN*0.45/-YARD_Y, YARD_PORTAL_Z-0.12)
-    b.box("Flood", s, (YARD_X, flood_top-0.225, sum(flood_z)/2),
-          (YARD_WIDTH-0.04, 0.45, flood_z[1]-flood_z[0]), "flood_water")
-    agave(b, s, "FloodAgave0", (YARD_X-1.15, YARD_Y, -18.55), 0.85)
-    agave(b, s, "FloodAgave1", (YARD_X+1.1, YARD_Y+0.61, foot-1.0), 1.0, 15, pot=None)
-    agave(b, s, "FloodAgave2", (YARD_X+1.2, YARD_Y, -18.5), 0.6, 11, pot="bucket_blue")
-    ladder(b, s, "LandingLadder", (YARD_X-YARD_WIDTH/2+0.16, YARD_Y, -19.0), 90, WALL_HEIGHT-0.1)
-    slab(b, s, "YardLanding", yard_gap, (foot, YARD_PORTAL_Z), YARD_Y)
-    # Short, full-height returns at the landing only. From the stair the door sits
-    # in a recess, not on a free-standing screen looking out over the court.
-    for side, x in enumerate(yard_gap):
-        length = YARD_PORTAL_Z - foot
-        jamb = b.shell(f"YardLandingSide{side}", s, (x, YARD_Y, (foot+YARD_PORTAL_Z)/2),
-                       groups=("camera_occluder",))
-        b.shape("Solid", jamb, (0, WALL_HEIGHT/2, 0), (0.18, WALL_HEIGHT, length))
-        b.box("Base", jamb, (0, 0.5, 0), (0.18, 1.0, length), "cool_trim")
-        b.box("Plaster", jamb, (0, (WALL_HEIGHT+1.0)/2, 0),
-              (0.18, WALL_HEIGHT-1.0, length), "walk_plaster")
     sign(b, l, "ClassroomFloorPlate", (-2.084, 2.58, -6.43), "02", 0.36, yaw=90)
     b.box("WestLandingApron", s, (-2.18, -0.16, WEST_STAIR_Z), (0.32, 0.105, WEST_STAIR_WIDTH), "warm_tile")
     sign(b, u, "ThirdFloorPlate", (-14.135, RISE+2.67, WEST_STAIR_Z), "03", 0.36, yaw=90)
     sign(b, u, "NorthLandingPlate", (BEND_STAIR_X, RISE+2.50, -44.875), "03")
-    sign(b, l, "YardStairPlate", (YARD_X + 0.38, 2.52, -29.875), "↓", width=0.42)
     b.box("LowerLampCleat", l, (2.1, 2.91, -29.85), (0.25, 0.13, 0.22), "gallery_frame")
     b.box("UpperLampCleat", u, (4.5, RISE+2.91, -44.86), (0.25, 0.13, 0.22), "gallery_frame")
     for name, parent, pos, energy in (
         ("LampBySchoolDoor", l, (-1.84, 2.91, 1.95), 0.57),
         ("LampByShortStair", l, (-1.81, 2.91, -6.37), 0.44),
         ("LampAtTurn", l, (2.1, 2.91, -29.61), 0.52),
-        ("LampByYardStair", l, (YARD_X, 2.91, -29.74), 0.65),
         ("LampOnTop", u, (4.5, RISE + 2.91, -44.72), 0.51),
         ("LampAtReturn", u, (-13.92, RISE + 2.91, -15.8), 0.42),
     ):
         lamp(b, name, parent, pos, energy)
 
-    # Corridor side of the play yard's red fire door: same fittings as the outside;
-    # not a facade suspended in the tail of the corridor.
-    p = b.shell("YardPortal", ".", (YARD_X, YARD_Y, YARD_PORTAL_Z), (0, 180, 0), ("camera_occluder",))
+    # 1F west-wall red fire door opening directly West (-X) onto the basketball court (playground).
+    p = b.shell("YardPortal", ".", (GROUND_MAIN_X[0], GROUND_Y, YARD_PORTAL_Z), (0, 90, 0), ("camera_occluder",))
     b.shape("Stop", p, (0, 1.6, 0), (YARD_WIDTH, 3.2, 0.20))
     facade_sections(b, p, YARD_WIDTH, [(-0.7, 0.7, 0, 2.6)])
     b.box("YardDoorLeaf", p, (0, 1.3, 0.03), (1.4, 2.6, 0.14), "yard/fire_door")
@@ -1973,16 +1985,6 @@ def teaching_block():
     b.node("Fittings", p, position=vec3((0, 1.3, 0.03)))
     school_exit_fittings(b, fittings, 1.4, 2.6, 0.07, inside=True)
     lamp(b, "ExitLamp", p, (0, 2.87, 0.2), 0.88)
-    # Reuse the small painted field; pigment, repeat and rule direction change on 01.
-    for name, colour, repeat in (
-        ("folded_tile", (0.78, 0.77, 0.75), 1.4),
-        ("gallery_tile", (0.76, 0.75, 0.73), 4.6),
-        ("apron_tile", (0.73, 0.73, 0.71), 1.4),
-        ("recess_tile", (0.70, 0.71, 0.72), 1.4),
-    ):
-        b.mat(name, albedo_color=srgb(tuple(round(c*255) for c in colour)),
-              albedo_texture=yard_ground, texture_filter=3, roughness="0.96",
-              uv1_scale=vec3((1.2, repeat, 1)))
     rear_stair_and_ground_wing(b)
     # PackedScene must see GroundFloor before the two portals that it owns.
     annex_portals(b)
@@ -1991,80 +1993,67 @@ def teaching_block():
 
 
 def foundations(b):
-    """Below the walkable section; these support the set-back wings in the cutaway.
-
-    The extension of the yard's concrete stops just under the actual yard surface,
-    rather than showing a hole between the stairs and the edge of the real court.
-    """
+    """Support volumes strictly outside every walkable 1F corridor and stairwell."""
     p = "Foundations"
     b.node(p, ".")
     ground = material_for("YardGround/MeshInstance3D")
-    b.box("NorthApron", p, (8, YARD_Y-0.12, -37.9), (70, 0.20, 39.8), f"yard/{ground}")
-    b.box("WestApron", p, (-15.7, YARD_Y-0.12, -3.0), (22.6, 0.20, 29.8), f"yard/{ground}")
-    # It stops at the apron's line; south of it the porch's soil (porch()) is lower.
-    b.box("GroundWingApron", p, (-16.0, GROUND_Y-0.22, (5.8+ENTRANCE_APRON_END)/2),
-          (28.3, 0.18, ENTRANCE_APRON_END-5.8), f"yard/{ground}")
+    # Apron slabs sit strictly BELOW GROUND_Y (-3.4) so they never bury 1F floors or stairs.
+    b.box("NorthApron", p, (8, YARD_Y - 0.18, -37.9), (70, 0.20, 39.8), f"yard/{ground}")
+    b.box("WestApron", p, (-15.7, YARD_Y - 0.18, -3.0), (22.6, 0.20, 29.8), f"yard/{ground}")
+    b.box("GroundWingApron", p, (-16.0, GROUND_Y - 0.22, (5.8 + ENTRANCE_APRON_END) / 2),
+          (28.3, 0.18, ENTRANCE_APRON_END - 5.8), f"yard/{ground}")
+    # Do NOT place LowerNorth or LowerWest plinths across NorthStairwell (X=[-2.2, 2.2],
+    # Z=[-36.2, -30.0]) or 1F corridors (GroundMain, GroundNorthEast, GroundNorthWest).
     for name, x, z, w, d, top in (
-        ("LowerWest", -5.35, -11.55, 6.2, 36.5, -0.34),
-        ("LowerNorth", (EAST_END-2.2)/2, -33.0, EAST_END+2.2, 6.0, -0.34),
-        ("UpperWest", -17.2, -25.7, 5.9, 38.5, RISE-0.60),
-        ("UpperNorth", (UPPER_END-14.25)/2, -48.2, UPPER_END+14.25, 6.4, RISE-0.65),
+        ("UpperWest", -17.2, -25.7, 5.9, 38.5, RISE - 0.60),
+        ("UpperNorth", (UPPER_END - 14.25) / 2, -48.2, UPPER_END + 14.25, 6.4, RISE - 0.65),
     ):
-        b.box(name, p, (x, (top+YARD_Y)/2, z), (w, top-YARD_Y, d), "yard/plinth")
+        b.box(name, p, (x, (top + YARD_Y) / 2, z), (w, top - YARD_Y, d), "yard/plinth")
+    # Only perimeter columns strictly outside walkable 1F slabs
     for tag, top, positions in (
-        ("Lower", -0.24, [(2.0, z) for z in (-22, -13, -4, 5)] +
-         [(x, -25.75) for x in (5, 11, 21, 28.2, EAST_END-0.8)]),
-        ("Upper", RISE-0.24, [(-9.96, z) for z in (-37.4, -28, -16)] +
-         [(x, -40.66) for x in (-7.4, 9.6, 17.6, 26.0, UPPER_END-0.55)]),
+        ("Lower", -0.24, [(2.0, z) for z in (-22, -13, 5)] +
+         [(x, -25.75) for x in (28.2, EAST_END - 0.8)]),
+        ("Upper", RISE - 0.24, [(-9.96, z) for z in (-37.4, -16)] +
+         [(x, -40.66) for x in (-7.4, 9.6, 17.6, 26.0, UPPER_END - 0.55)]),
     ):
         for i, (x, z) in enumerate(positions):
-            b.box(f"{tag}Column{i}", p, (x, (top+YARD_Y)/2, z), (0.47, top-YARD_Y, 0.47), "yard/plinth")
+            b.box(f"{tag}Column{i}", p, (x, (top + YARD_Y) / 2, z), (0.47, top - YARD_Y, 0.47), "yard/plinth")
 
 
 def courtyard_view():
-    # The actual schoolyard layout and court paint, from the same source as the
-    # playable scene. Only visible landmarks, never its physics, actors, scripts or exits.
+    """Exterior views aligned to the true campus compass (visual-only, zero physics).
+
+    - East (+X): Yellow-dirt Front Yard, east school wall/gate, and SE Gym silhouette.
+      NO basketball court, hoops, shed, container, or cactus plot on the east side!
+    - West (-X): Quiet distant basketball court beyond the west classrooms.
+    """
     b = Build("CourtyardView")
     b.node("Distance", ".")
     b.flat("SkyFloor", "Distance", plane(b, 179, 180), "school_haze_floor", (16, -9, -9))
-    b.node("Yard", ".", position=vec3(YARD_OFFSET))
-    prefixes = ("Hoop", "Shed", "Container", "Frame", "FencePostGap", "Bird", "Tree", "SouthGate")
-    named = {"YardGround", "CourtSurface", "CourtFarHalf", "SouthFenceWest", "SouthFenceEast"}
-    for name, pos, size, _, _, body, _, rotation, _shadow, _parent, _shape_size, _shape_pos in build_playground(
-            for_courtyard_view=True).boxes:
-        if not (name in named or name.startswith(prefixes)) or HIDE.fullmatch(name) or name == "ShedHedge":
-            continue
-        # The full-height estate blocks and the yard back wall are absent from this
-        # cutaway. They would slice the hall camera's view or cover the fire stair.
-        path = f"{name}/MeshInstance3D" if body else name
-        mat = material_for(path)
-        if mat is None:
-            raise ValueError(f"No yard material for {path}")
-        if name == "CourtFarHalf":
-            pos = (pos[0], 0.012, pos[2])
-        if name.startswith("ShedFooting"):
-            # Round 21: as in the yard, the footing's base shows under junk covered with a
-            # blanket (west) or a tarpaulin (east): playground_art/source/yard_junk.py.
-            side = name.removeprefix("ShedFooting").lower()
-            b.box(f"{name}Base", "Yard", (pos[0], 0.045, pos[2]), (1.46, 0.09, 1.46), "yard/concrete")
-            mesh = b.bind(f"junk_{side}", f"{YARD}/meshes/yard_junk/covered_junk_{side}.tres", "Mesh")
-            b.nodes.append(f'[node name="{name}Junk" type="MeshInstance3D" parent="Yard"]\n'
-                           f'transform = Transform3D({"0, 0, -1, 0, 1, 0, 1, 0, 0" if side == "east" else "1, 0, 0, 0, 1, 0, 0, 0, 1"}, '
-                           f'{pos[0]:g}, 0, {pos[2]:g})\n'
-                           f'mesh = {mesh}\nmaterial_override = {b.surface("yard/yard_junk")}\n')
-            continue
-        b.box(name, "Yard", pos, size, f"yard/{mat}", rotation)
-    b.bind("earth_yard", f"{YARD}/earth_yard.tscn", "PackedScene")
-    b.nodes.append('[node name="EarthYard" parent="Yard" instance=ExtResource("earth_yard")]\n')
-    # Round 20: the saguaro and the skipping girl in their square of soil, without the
-    # yard's solid (the hall's view carries no physics).
-    b.bind("cactus_plot", f"{YARD}/cactus_plot_view.tscn", "PackedScene")
-    b.nodes.append('[node name="CactusPlot" parent="Yard" instance=ExtResource("cactus_plot")]\n'
-                   f'position = {vec3(CACTUS_PLOT)}\n')
-    court_landmarks(b, "Yard", material_prefix="yard/")
-    yard_details.hedge(b, "Yard", material_prefix="yard/")
-    b.node("SchoolPlinth", "Yard", position=vec3((0, 0.6, -19.9)))
-    school_plinth_returns(b, "Yard/SchoolPlinth", material_prefix="yard/")
+
+    fy = "FrontYardView"
+    b.node(fy, ".")
+    dirt = b.bind("yard_dirt_tex", f"{STAGE}/textures/yard_dirt.png", "Texture2D")
+    b.mat("fy_dirt", albedo_color="Color(0.95, 0.90, 0.82, 1)", albedo_texture=dirt,
+          texture_filter=3, roughness="0.98", uv1_scale=vec3((10.0, 12.0, 1.0)))
+    b.flat("FrontYardDirt", fy, plane(b, 38.0, 50.0), "fy_dirt", (21.2, GROUND_Y - 0.02, -0.5))
+    b.flat("FrontYardPath", fy, plane(b, 26.0, 2.4), "yard_path", (15.2, GROUND_Y + 0.004, EAST_ENTRANCE_Z))
+    # East school wall silhouette
+    b.box("EastSchoolWall", fy, (32.0, GROUND_Y + 1.3, -1.0), (0.4, 2.6, 46.0), "arch_chalk")
+    b.box("EastGateLeaf", fy, (31.8, GROUND_Y + 0.95, EAST_ENTRANCE_Z), (0.2, 1.9, 6.0), "shutter_steel")
+    # South-East Gym silhouette visible from the east side of the teaching block
+    b.box("GymPlinthView", fy, (23.0, GROUND_Y + 0.6, 11.5), (12.4, 1.2, 10.4), "yard/plinth")
+    b.box("GymBodyView", fy, (23.0, GROUND_Y + 4.3, 11.5), (12.0, 8.6, 10.0), "office_sage")
+    # Dead tree silhouettes in the dirt yard
+    for i, (tx, tz) in enumerate(((10.0, -14.0), (14.5, -18.5), (22.0, -11.0), (11.5, 4.5), (9.0, 14.0))):
+        b.box(f"TreeTrunkView{i}", fy, (tx, GROUND_Y + 1.8, tz), (0.38, 3.6, 0.38), "room_ink")
+
+    # Quiet distant basketball court reference far to the West (-X) outside the classrooms
+    wc = "WestCourtView"
+    b.node(wc, ".")
+    b.flat("WestCourtApron", wc, plane(b, 32.0, 44.0), "upper_concrete", (-34.0, GROUND_Y - 0.02, -6.0))
+    b.flat("WestCourtSurface", wc, plane(b, 20.0, 26.0), "yard/asphalt", (-34.0, GROUND_Y + 0.005, -6.0))
+
     foundations(b)
     return b
 

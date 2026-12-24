@@ -54,7 +54,6 @@ EXPECTED_TARGETS: dict[str, frozenset[str]] = {
     "prompt.gate": frozenset({"front_yard"}),
     "prompt.grove_to_court": frozenset({"playground"}),
     "prompt.grove_to_yard": frozenset({"front_yard"}),
-    "prompt.gym_to_grove": frozenset({"north_grove"}),
     "prompt.out_gate": frozenset({"street"}),
     "prompt.port": frozenset({"port"}),
     "prompt.port_out": frozenset({"container_yard"}),

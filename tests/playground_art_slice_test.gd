@@ -48,61 +48,54 @@ const TEXTURE_MAX_SIDE := 2048
 ## [position, collision box size].
 const SOLIDS := {
 	"YardGround": [Vector3(0, -0.1, 0), Vector3(46, 0.2, 40)],
-	"SchoolBackWall": [Vector3(0, 6.0, -21), Vector3(33, 12, 2.0)],
-	"SchoolPlinth": [Vector3(0, 0.6, -19.9), Vector3(33, 1.2, 0.4)],
+	"SchoolBackWall": [Vector3(21.0, 6.0, 3.0), Vector3(2.0, 12, 34)],
+	"SchoolPlinth": [Vector3(19.9, 0.6, 3.0), Vector3(0.4, 1.2, 34)],
 	"FencePostGapWest": [Vector3(-8.4, 1.1, -18.6), Vector3(0.16, 2.2, 0.2)],
 	"FencePostGapEast": [Vector3(-19.4, 1.1, -18.6), Vector3(0.16, 2.2, 0.2)],
 	"SouthFenceWest": [Vector3(-12.5, 1.1, 19.6), Vector3(21, 2.2, 0.16)],
 	"SouthFenceEast": [Vector3(12.5, 1.1, 19.6), Vector3(21, 2.2, 0.16)],
 	"EstateBlockSouth": [Vector3(0, 5.0, 26), Vector3(46, 10, 8)],
-	"EstateBlockEast": [Vector3(24, 6.0, -2), Vector3(8, 12, 40)],
 	"HoopNearPole": [Vector3(-8.0, 1.6, 7.5), Vector3(0.18, 3.2, 0.18)],
 	"HoopNearRim": [Vector3(-8.0, 2.6, 7.2), Vector3(0.05, 0.05, 0.45)],
 	"HoopNearFooting": [Vector3(-8.0, 0.1, 7.5), Vector3(1.2, 0.2, 1.2)],
 	"HoopFarPole": [Vector3(8.0, 1.6, -11.5), Vector3(0.18, 3.2, 0.18)],
 	"HoopFarRim": [Vector3(8.0, 2.6, -11.8), Vector3(0.05, 0.05, 0.45)],
 	"HoopFarFooting": [Vector3(8.0, 0.1, -11.5), Vector3(1.2, 0.2, 1.2)],
-	# Round 20: the shed moved to the north-east, against the fence beside the container.
-	"ShedBody": [Vector3(4.8, 1.5, -16.9), Vector3(6.0, 3.0, 3.1)],
-	"ShedFootingWest": [Vector3(-1.3, 0.2, -16.4), Vector3(1.4, 0.4, 1.4)],
-	"ShedFootingEast": [Vector3(1.05, 0.3, -16.4), Vector3(1.4, 0.6, 1.4)],
-	# The saguaro in the cactus plot where the shed stood (position inside CactusPlot).
+	"ShedBody": [Vector3(15.5, 1.5, -12.0), Vector3(6.0, 3.0, 3.1)],
+	"ShedFootingWest": [Vector3(11.5, 0.2, -11.5), Vector3(1.4, 0.4, 1.4)],
+	"ShedFootingEast": [Vector3(11.5, 0.3, -9.15), Vector3(1.4, 0.6, 1.4)],
 	"CactusPlot/Saguaro": [Vector3(-0.3, 2.2, -0.25), Vector3(0.7, 4.4, 0.7)],
-	# Round 21: the skipping girl is solid (a box round her and her rope's sweep).
 	"CactusPlot/GirlBody": [Vector3(1.25, 0.7, 2.2), Vector3(0.8, 1.3, 1.0)],
-	# Round 21: razor-wire fences close the open west edge (to the building site, whose
-	# hoarding takes over behind an invisible edge) and the gap east of the south fence;
-	# a threshold in the estate gate stops a body walking off the ground there.
-	"RazorWireWest": [Vector3(-22.75, 1.4, -6.35), Vector3(0.6, 2.8, 26.7)],
-	"SiteEdgeWest": [Vector3(-22.95, 1.4, 13.3), Vector3(0.2, 2.8, 12.6)],
+	"RazorWireWest": [Vector3(-22.75, 1.4, 6.3), Vector3(0.6, 2.8, 26.6)],
+	"SiteEdgeWest": [Vector3(-22.95, 1.4, -13.3), Vector3(0.2, 2.8, 12.6)],
 	"RazorWireEast": [Vector3(22.75, 1.4, 18.76), Vector3(0.6, 2.8, 1.52)],
 	"AlleyThreshold": [Vector3(0.0, 1.1, 19.6), Vector3(3.8, 2.2, 0.16)],
 	"FramePost_0": [Vector3(18.0, 1.4, 7.0), Vector3(0.14, 2.8, 0.14)],
 	"FramePost_1": [Vector3(18.0, 1.4, 9.0), Vector3(0.14, 2.8, 0.14)],
 	"FramePost_2": [Vector3(18.0, 1.4, 11.0), Vector3(0.14, 2.8, 0.14)],
-	"ContainerFootingA": [Vector3(9.4, 0.1, -15.5), Vector3(0.8, 0.2, 2.6)],
-	"ContainerFootingB": [Vector3(14.6, 0.1, -15.5), Vector3(0.8, 0.2, 2.6)],
+	"ContainerFootingA": [Vector3(12.9, 0.1, -5.5), Vector3(0.8, 0.2, 2.6)],
+	"ContainerFootingB": [Vector3(18.1, 0.1, -5.5), Vector3(0.8, 0.2, 2.6)],
 	"FitnessPost_0": [Vector3(-20.6, 1.0, 4.8), Vector3(0.14, 2.0, 0.14)],
 	"FitnessPost_1": [Vector3(-20.6, 1.0, 7.2), Vector3(0.14, 2.0, 0.14)],
 	"SitupFrame": [Vector3(-20.4, 0.42, 9.4), Vector3(0.9, 0.1, 1.6)],
 	"TapPost": [Vector3(-6.0, 0.9, 14.0), Vector3(0.16, 1.8, 0.16)],
-	"TreeTrunk": [Vector3(20.0, 2.0, 15.0), Vector3(0.5, 4.0, 0.5)],
+	"TreeTrunk": [Vector3(17.5, 2.0, 15.5), Vector3(0.5, 4.0, 0.5)],
 	"YardBench": [Vector3(11.0, 0.0, 3.2), Vector3(2.043, 1.04, 0.527)],
 }
 ## The bodies the camera fades; the slice must leave their group membership alone.
 const OCCLUDERS: Array[String] = [
-	"SchoolBackWall", "SouthFenceWest", "SouthFenceEast", "EstateBlockSouth",
-	"EstateBlockEast", "ShedBody", "ContainerBody", "CactusPlot/Saguaro",
+	"SchoolBackWall", "SchoolPlinth", "SouthFenceWest", "SouthFenceEast", "EstateBlockSouth",
+	"ShedBody", "ContainerBody", "CactusPlot/Saguaro",
 ]
 const INTERACTABLES := {
 	"pg_hoop_near": Vector3(-8.0, 1.4, 8.8), "pg_court_middle": Vector3(0.0, 0.9, 2.0),
 	"pg_bench_look": Vector3(10.2, 1.0, 3.2), "pg_frame_look": Vector3(17.0, 1.4, 9.0),
-	"pg_shed_door": Vector3(4.8, 1.1, -14.55), "pg_ball_look": Vector3(0.05, 0.8, -15.7),
-	"pg_container_look": Vector3(15.25, 1.05, -15.5),
-	"pg_cabin_papers_look": Vector3(14.21, 0.32, -14.91),
-	"pg_tyre_look": Vector3(-1.8, 1.1, -15.0),
+	"pg_shed_door": Vector3(15.5, 1.1, -9.65), "pg_ball_look": Vector3(11.5, 0.8, -10.3),
+	"pg_container_look": Vector3(12.25, 1.05, -5.5),
+	"pg_cabin_papers_look": Vector3(13.29, 0.32, -6.09),
+	"pg_tyre_look": Vector3(9.0, 1.1, -12.3),
 	"pg_tap": Vector3(-5.58, 1.08, 14.0),
-	"pg_site_look": Vector3(-22.6, 1.0, 13.2),
+	"pg_site_look": Vector3(-22.6, 1.0, -13.4),
 }
 ## [position, destination scene, destination spawn, milestone end].
 const EXITS := {
@@ -110,32 +103,30 @@ const EXITS := {
 		Vector3(0.0, 0.9, 18.2), "res://scenes/locations/alley/alley.tscn", &"FromPlayground", false,
 	],
 	"pg_to_corridor": [
-		Vector3(-3.0, 0.9, -19.2), "res://scenes/locations/corridor/corridor.tscn",
+		Vector3(19.2, 0.9, 1.5), "res://scenes/locations/corridor/corridor.tscn",
 		&"FromSchoolyard", false,
 	],
 	"pg_gap_in_fence": [Vector3(-14.0, 0.9, -18.2), "", &"default", true],
 	"pg_site_gate": [
-		Vector3(-22.6, 0.9, 13.2), "res://scenes/locations/site_interior/site_interior.tscn",
+		Vector3(-22.6, 0.9, -13.4), "res://scenes/locations/site_interior/site_interior.tscn",
 		&"FromPorch", false,
 	],
 	"pg_site_climb": [
-		Vector3(-22.7, 0.9, 17.05), "res://scenes/locations/site_interior/site_interior.tscn",
+		Vector3(-22.7, 0.9, -9.55), "res://scenes/locations/site_interior/site_interior.tscn",
 		&"FromPorch", false,
 	],
 	"pg_container_yard": [
 		Vector3(13.0, 0.9, -18.2), "res://scenes/locations/container_yard/container_yard.tscn",
 		&"FromPlayground", false,
 	],
-	# Round 26: into the north grove, at the east end of the strip between the fence and
-	# the school's back wall.
 	"playground_to_grove": [
 		Vector3(18.6, 0.9, -17.9), "res://scenes/locations/north_grove/north_grove.tscn",
 		&"FromPlayground", false,
 	],
 }
 const SPAWNS := {
-	"FromAlley": Vector3(0.0, 0.0, 16.0), "FromCorridor": Vector3(-3.0, 0.0, -17.6),
-	"FromSchool": Vector3(12.0, 2.6, -15.5), "FromSite": Vector3(-21.6, 0.0, 13.2),
+	"FromAlley": Vector3(0.0, 0.0, 16.0), "FromCorridor": Vector3(17.6, 0.0, 1.5),
+	"FromSchool": Vector3(15.5, 2.6, -5.5), "FromSite": Vector3(-21.6, 0.0, -13.4),
 	"FromContainerYard": Vector3(13.0, 0.0, -17.6),
 	"FromGrove": Vector3(18.6, 0.0, -17.9),
 }
