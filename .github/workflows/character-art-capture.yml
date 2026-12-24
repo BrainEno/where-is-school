@@ -22,9 +22,6 @@ on:
   pull_request:
     paths:
       - "tests/capture_character_art.gd"
-      - "tests/head_v2_test.py"
-      - "docs/CHARACTER_VISUAL_REVIEW_PROTOCOL.zh-CN.md"
-      - "art/protagonist_reconstruction_review/O_hair_restore_five_view_comparison.png"
       - ".github/workflows/character-art-capture.yml"
       - "assets/characters/**"
       - "assets/shaders/characters/**"
