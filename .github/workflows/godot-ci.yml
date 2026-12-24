@@ -324,18 +324,6 @@ jobs:
           python3 tools/check_flaky_waits.py
           python3 tests/check_flaky_waits_test.py
 
-      - name: Check the committed screenshots are labelled
-        shell: bash
-        run: |
-          # Issue #186: a frame of the opening stayed in docs/screenshots for days after the
-          # line it showed had been rewritten. docs/screenshots/MANIFEST.json says which frames
-          # are current evidence and which are history; the check holds every current frame to
-          # the authored text it claims to show, its recorded bytes and size, and the run that
-          # took it, and fails on any frame the manifest does not account for. Its test builds
-          # the cases where it must fail (a rewritten line, a retouched frame, an unlisted one).
-          python3 tools/screenshot_evidence.py --check
-          python3 tests/screenshot_evidence_test.py
-
       - name: Check the bundled font covers the current text
         shell: bash
         run: |

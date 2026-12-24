@@ -1,0 +1,44 @@
+name: Legacy Blender sculpt check
+
+on:
+  pull_request:
+    paths:
+      - "tools/character_sculpt.py"
+      - "tests/character_sculpt_test.py"
+      - ".github/workflows/legacy-blender-sculpt.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-blender-sculpt-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sculpt-baseline:
+    name: Legacy Blender head sculpt baseline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Install Python tool requirements
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r tools/requirements.txt
+
+      - name: Verify Blender head geometry against the pinned basis
+        shell: bash
+        run: |
+          set -euo pipefail
+          bases="$(PYTHONPATH=tools .venv/bin/python -c 'import character_sculpt as s; print(s.BASE, s.REVIEW_BASE, s.Q_CLOSEUP_BASE, s.BQ_POLISH_BASE, s.CLASSROOM_POLISH_BASE)')"
+          for sculpt_base in $bases; do
+            if ! git cat-file -e "${sculpt_base}^{commit}" 2>/dev/null; then
+              git fetch --no-tags --no-recurse-submodules --depth=1 origin "$sculpt_base"
+            fi
+          done
+          .venv/bin/python tests/character_sculpt_test.py

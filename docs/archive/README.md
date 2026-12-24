@@ -25,6 +25,7 @@
 - [IMPLEMENTATION_NOTES_OPENING.md](../IMPLEMENTATION_NOTES_OPENING.md)：生物课序章；现行验收见 [PROTOTYPE_BRIEF.md](../PROTOTYPE_BRIEF.md)。
 - [IMPLEMENTATION_NOTES_PLAYGROUND.md](../IMPLEMENTATION_NOTES_PLAYGROUND.md)：操场与内心声音；现行约束见 [NARRATIVE_BIBLE.md](../NARRATIVE_BIBLE.md)。
 - [IMPLEMENTATION_NOTES_PROPS.md](../IMPLEMENTATION_NOTES_PROPS.md)：长椅与书包道具；现行台账见 [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md)。
+- [PROLOGUE_ART_MIGRATION.md](../PROLOGUE_ART_MIGRATION.md)：序章美术迁移；现行证据说明见 [screenshots/README.md](../screenshots/README.md)。
 - [Q_MODEL_MIGRATION.md](../Q_MODEL_MIGRATION.md)：Q 模型迁移；现行台账见 [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md)。
 
 历史截图与证据目录（例如 [screenshots/PLAYTHROUGH.md](../screenshots/PLAYTHROUGH.md)）不移动：其相对链接和 `MANIFEST.json` 依赖原路径，边界由 [screenshots/README.md](../screenshots/README.md) 说明。
