@@ -95,7 +95,13 @@
             "difficulty": 9,
             "kind": "visible",
             "success": "ps_boundary_ok",
-            "failure": "ps_boundary_bad"
+            "failure": "ps_boundary_bad",
+            "modifiers": [
+              {
+                "flag": "playground_shadow_measured",
+                "value": 1
+              }
+            ]
           }
         },
         {
@@ -379,7 +385,13 @@
             "difficulty": 7,
             "kind": "visible",
             "success": "pb_ledger_ok",
-            "failure": "pb_ledger_bad"
+            "failure": "pb_ledger_bad",
+            "modifiers": [
+              {
+                "flag": "playground_rota_read",
+                "value": 1
+              }
+            ]
           }
         },
         {
@@ -553,10 +565,16 @@
           "text": "TODO · Inference: down behind the container, which hides you from him.",
           "check": {
             "ability": "inference",
-            "difficulty": 10,
+            "difficulty": 11,
             "kind": "visible",
             "success": "prj_hidden",
-            "failure": "prj_heard"
+            "failure": "prj_heard",
+            "modifiers": [
+              {
+                "flag": "playground_checked",
+                "value": 1
+              }
+            ]
           }
         },
         {
@@ -569,7 +587,14 @@
           "id": "prj_heard",
           "speaker": "protagonist",
           "text": "A shoe scrapes on the concrete. The man in the doorway turns his head.",
-          "next": null
+          "next": null,
+          "effects": [
+            {
+              "type": "set_flag",
+              "flag": "playground_roof_heard",
+              "value": true
+            }
+          ]
         }
       ]
     },

@@ -1,5 +1,6 @@
 @tool
 extends Control
+const DockUI := preload("res://addons/narrative_editor/ui/narrative_editor_dock_ui.gd")
 ## Editor-only: the narrative editor dock.
 ##
 ## Bilingual editing of what the game says, inside the editor, without the five-step ritual
@@ -45,6 +46,7 @@ var _pending_action: Callable = Callable()
 var _pending_focus: String = ""
 var _updating: bool = false
 
+var _widgets: DockUI.Widgets = null
 var _kind_picker: OptionButton = null
 var _chapter_label: Label = null
 var _chapter_picker: OptionButton = null
@@ -89,185 +91,42 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
-	var root := VBoxContainer.new()
-	root.name = "Root"
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(root)
-	root.add_child(_build_toolbar())
-	root.add_child(_build_status_strip())
-	root.add_child(_build_guard_banner())
-	var columns := HSplitContainer.new()
-	columns.name = "Columns"
-	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(columns)
-	columns.add_child(_build_list_column())
-	columns.add_child(_build_editor_column())
-	columns.add_child(_build_structure_column())
-	root.add_child(_build_message_area())
-
-
-func _build_toolbar() -> Control:
-	var bar := HBoxContainer.new()
-	bar.name = "Toolbar"
-	var kind_label := Label.new()
-	kind_label.text = "内容"
-	bar.add_child(kind_label)
-	_kind_picker = OptionButton.new()
-	for entry: Dictionary in KIND_ENTRIES:
-		_kind_picker.add_item(String(entry["label"]))
-	_kind_picker.item_selected.connect(_on_kind_picked)
-	bar.add_child(_kind_picker)
-
-	_chapter_label = Label.new()
-	_chapter_label.text = "章节"
-	bar.add_child(_chapter_label)
-	_chapter_picker = OptionButton.new()
-	_chapter_picker.custom_minimum_size = Vector2(140, 0)
-	_chapter_picker.item_selected.connect(_on_chapter_picked)
-	bar.add_child(_chapter_picker)
-
-	_reload_button = Button.new()
-	_reload_button.text = "重新载入"
-	_reload_button.tooltip_text = "重新读取磁盘上的文件；有未保存的修改时会先问一次"
-	_reload_button.pressed.connect(_on_reload_pressed)
-	bar.add_child(_reload_button)
-
-	_search_box = LineEdit.new()
-	_search_box.placeholder_text = "搜索节点 ID、说话者或中英文文本"
-	_search_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_search_box.custom_minimum_size = Vector2(220, 0)
-	_search_box.text_changed.connect(_on_search_changed)
-	bar.add_child(_search_box)
-
-	_validate_button = Button.new()
-	_validate_button.text = "校验"
-	_validate_button.tooltip_text = "按保存的规则检查一遍，不写入任何文件"
-	_validate_button.pressed.connect(_on_validate_pressed)
-	bar.add_child(_validate_button)
-
-	_save_button = Button.new()
-	_save_button.text = "保存"
-	_save_button.tooltip_text = "写入英文和简体中文两个文件"
-	_save_button.disabled = true
-	_save_button.pressed.connect(_on_save_pressed)
-	bar.add_child(_save_button)
-
-	_discard_button = Button.new()
-	_discard_button.text = "放弃修改"
-	_discard_button.disabled = true
-	_discard_button.pressed.connect(_on_discard_pressed)
-	bar.add_child(_discard_button)
-	return bar
-
-
-func _build_status_strip() -> Control:
-	var strip := HBoxContainer.new()
-	strip.name = "StatusStrip"
-	_dirty_label = Label.new()
-	_dirty_label.text = "没有未保存的修改"
-	strip.add_child(_dirty_label)
-	_file_label = Label.new()
-	_file_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_file_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_file_label.add_theme_font_size_override("font_size", 14)
-	strip.add_child(_file_label)
-	return strip
-
-
-func _build_guard_banner() -> Control:
-	_guard_panel = PanelContainer.new()
-	_guard_panel.name = "UnsavedChanges"
-	_guard_panel.visible = false
-	var row := HBoxContainer.new()
-	_guard_label = Label.new()
-	_guard_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_guard_label)
-	var save_first := Button.new()
-	save_first.text = "保存并继续"
-	save_first.pressed.connect(_on_guard_save)
-	row.add_child(save_first)
-	var discard_first := Button.new()
-	discard_first.text = "放弃修改并继续"
-	discard_first.pressed.connect(_on_guard_discard)
-	row.add_child(discard_first)
-	var cancel := Button.new()
-	cancel.text = "取消"
-	cancel.pressed.connect(_on_guard_cancel)
-	row.add_child(cancel)
-	_guard_panel.add_child(row)
-	return _guard_panel
-
-
-func _build_list_column() -> Control:
-	var column := VBoxContainer.new()
-	column.name = "Lists"
-	column.custom_minimum_size = Vector2(300, 0)
-	_list_title = Label.new()
-	_list_title.text = "对话"
-	column.add_child(_list_title)
-	_id_list = ItemList.new()
-	_id_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_id_list.custom_minimum_size = Vector2(0, 180)
-	_id_list.item_selected.connect(_on_id_picked)
-	column.add_child(_id_list)
-	_node_title = Label.new()
-	_node_title.text = "节点"
-	column.add_child(_node_title)
-	_node_list = ItemList.new()
-	_node_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_node_list.custom_minimum_size = Vector2(0, 180)
-	_node_list.item_selected.connect(_on_node_picked)
-	column.add_child(_node_list)
-	return column
-
-
-func _build_editor_column() -> Control:
-	var column := VBoxContainer.new()
-	column.name = "Editor"
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_editor_scroll = ScrollContainer.new()
-	_editor_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_editor_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_editor_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(_editor_scroll)
-	_editor_box = VBoxContainer.new()
-	_editor_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_editor_scroll.add_child(_editor_box)
-	return column
-
-
-func _build_structure_column() -> Control:
-	var column := VBoxContainer.new()
-	column.name = "Structure"
-	column.custom_minimum_size = Vector2(320, 0)
-	var title := Label.new()
-	title.text = "结构（只读）"
-	column.add_child(title)
-	_structure_box = TextEdit.new()
-	_structure_box.editable = false
-	_structure_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_structure_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_structure_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	column.add_child(_structure_box)
-	return column
-
-
-func _build_message_area() -> Control:
-	var column := VBoxContainer.new()
-	column.name = "Messages"
-	_status_label = Label.new()
-	_status_label.text = ""
-	column.add_child(_status_label)
-	_status_text = TextEdit.new()
-	_status_text.editable = false
-	_status_text.custom_minimum_size = Vector2(0, 92)
-	_status_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	column.add_child(_status_text)
-	return column
+	var callbacks := {
+		"on_kind_picked": _on_kind_picked,
+		"on_chapter_picked": _on_chapter_picked,
+		"on_reload_pressed": _on_reload_pressed,
+		"on_search_changed": _on_search_changed,
+		"on_validate_pressed": _on_validate_pressed,
+		"on_save_pressed": _on_save_pressed,
+		"on_discard_pressed": _on_discard_pressed,
+		"on_guard_save": _on_guard_save,
+		"on_guard_discard": _on_guard_discard,
+		"on_guard_cancel": _on_guard_cancel,
+		"on_id_picked": _on_id_picked,
+		"on_node_picked": _on_node_picked,
+	}
+	_widgets = DockUI.build_ui(self, KIND_ENTRIES, callbacks)
+	_kind_picker = _widgets.kind_picker
+	_chapter_label = _widgets.chapter_label
+	_chapter_picker = _widgets.chapter_picker
+	_search_box = _widgets.search_box
+	_reload_button = _widgets.reload_button
+	_save_button = _widgets.save_button
+	_discard_button = _widgets.discard_button
+	_validate_button = _widgets.validate_button
+	_dirty_label = _widgets.dirty_label
+	_file_label = _widgets.file_label
+	_list_title = _widgets.list_title
+	_id_list = _widgets.id_list
+	_node_title = _widgets.node_title
+	_node_list = _widgets.node_list
+	_editor_scroll = _widgets.editor_scroll
+	_editor_box = _widgets.editor_box
+	_structure_box = _widgets.structure_box
+	_guard_panel = _widgets.guard_panel
+	_guard_label = _widgets.guard_label
+	_status_label = _widgets.status_label
+	_status_text = _widgets.status_text
 
 
 # --- switching units --------------------------------------------------------
@@ -480,77 +339,31 @@ func _jump_to_hit(index: int) -> void:
 
 func _clear_editor() -> void:
 	_model_state = {}
-	for child in _editor_box.get_children():
-		_editor_box.remove_child(child)
-		child.queue_free()
+	DockUI.clear_editor(_widgets)
 
 
 func _show_model(model: Dictionary) -> void:
-	_clear_editor()
 	_model_state = model
-	_structure_box.text = String(model.get("structure_text", ""))
-	var heading := Label.new()
-	heading.text = String(model.get("title", ""))
-	heading.add_theme_font_size_override("font_size", 20)
-	_editor_box.add_child(heading)
-	for row: Dictionary in model.get("header", []):
-		_editor_box.add_child(_build_readonly_row(String(row["label"]), String(row["value"])))
-	var fields: Array = model.get("fields", [])
-	if fields.is_empty():
-		var none := Label.new()
-		none.text = "这一条没有可以编辑的文本。"
-		_editor_box.add_child(none)
-		_pending_focus = ""
-		return
-	for field: Dictionary in fields:
-		_editor_box.add_child(_build_field_block(field))
+	DockUI.show_model(
+		_widgets,
+		model,
+		store.locales,
+		store.reference_locale,
+		FIELD_HEIGHT,
+		_pending_focus,
+		_on_field_changed
+	)
 	_pending_focus = ""
 
 
 func _build_readonly_row(label_text: String, value: String) -> Control:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = label_text
-	label.custom_minimum_size = Vector2(104, 0)
-	row.add_child(label)
-	var value_label := Label.new()
-	value_label.text = value
-	value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	value_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	row.add_child(value_label)
-	return row
+	return DockUI.build_readonly_row(label_text, value)
 
 
 func _build_field_block(field: Dictionary) -> Control:
-	var block := VBoxContainer.new()
-	var caption := Label.new()
-	caption.text = String(field.get("label", ""))
-	block.add_child(caption)
-	var row := HBoxContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var values: Dictionary = field.get("values", {})
-	var focus_taken := false
-	for locale: String in store.locales:
-		var column := VBoxContainer.new()
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		column.custom_minimum_size = Vector2(220, 0)
-		var language := Label.new()
-		language.text = "English" if locale == store.reference_locale else "简体中文"
-		language.add_theme_font_size_override("font_size", 14)
-		column.add_child(language)
-		var edit := TextEdit.new()
-		edit.text = String(values.get(locale, ""))
-		edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-		edit.custom_minimum_size = Vector2(0, FIELD_HEIGHT)
-		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		edit.text_changed.connect(_on_field_changed.bind(field, locale, edit))
-		column.add_child(edit)
-		if not focus_taken and String(field.get("field_id", "")) == _pending_focus:
-			edit.grab_focus()
-			focus_taken = true
-		row.add_child(column)
-	block.add_child(row)
-	return block
+	return DockUI.build_field_block(
+		field, store.locales, store.reference_locale, FIELD_HEIGHT, _pending_focus, _on_field_changed
+	)
 
 
 func _on_field_changed(field: Dictionary, locale: String, edit: TextEdit) -> void:
@@ -750,20 +563,7 @@ func _on_search_changed(query: String) -> void:
 
 
 func _hit_label(hit: Dictionary) -> String:
-	match _kind:
-		"dialogue":
-			return "%s / %s / %s" % [
-				String(hit.get("conversation", "")),
-				String(hit.get("node_id", "")),
-				String(hit.get("field_id", "")),
-			]
-		"inspections":
-			return "%s / %s" % [
-				String(hit.get("inspection_id", "")),
-				String(hit.get("field_id", "")),
-			]
-		_:
-			return "%s / %s" % [String(hit.get("ability_id", "")), String(hit.get("field_id", ""))]
+	return DockUI.hit_label(_kind, hit)
 
 
 # --- programmatic interface -------------------------------------------------

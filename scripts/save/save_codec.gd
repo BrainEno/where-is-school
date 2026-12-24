@@ -188,7 +188,10 @@ static func decode_value(raw: Variant, path: String) -> Dictionary:
 			var float_value: Variant = tagged.get("v", null)
 			if not (float_value is int or float_value is float):
 				return _bad_value(path, "'f' does not hold a number")
-			return {"ok": true, "value": float(float_value), "detail": ""}
+			var number := float(float_value)
+			if not is_finite(number):
+				return _bad_value(path, "'f' must hold a finite number")
+			return {"ok": true, "value": number, "detail": ""}
 		TAG_STRING:
 			if not (tagged.get("v", null) is String):
 				return _bad_value(path, "'s' does not hold a string")
@@ -233,7 +236,7 @@ static func decode_value(raw: Variant, path: String) -> Dictionary:
 
 ## JSON numbers arrive as floats, but callers can also supply native integers.
 ## Never narrow an int through float: the native signed 64-bit edges are valid.
-static func _is_signed_integer(value: Variant) -> bool:
+static func is_signed_integer(value: Variant) -> bool:
 	if value is int:
 		return true
 	if not (value is float):
@@ -244,6 +247,10 @@ static func _is_signed_integer(value: Variant) -> bool:
 		and number >= -INT64_FLOAT_LIMIT and number < INT64_FLOAT_LIMIT
 		and number == floorf(number)
 	)
+
+
+static func _is_signed_integer(value: Variant) -> bool:
+	return is_signed_integer(value)
 
 
 static func _refuse(reason: String, detail: String) -> Dictionary:

@@ -2217,7 +2217,13 @@
             "difficulty": 10,
             "kind": "visible",
             "success": null,
-            "failure": null
+            "failure": null,
+            "modifiers": [
+              {
+                "flag": "bell_rung",
+                "value": 1
+              }
+            ]
           }
         }
       ]

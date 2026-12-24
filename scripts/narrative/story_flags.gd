@@ -84,6 +84,8 @@ const PLAYGROUND_TAG_FOUND: StringName = &"playground_tag_found"
 const PLAYGROUND_BALL_STUCK: StringName = &"playground_ball_stuck"
 ## bool: the shadow by the shed was measured against the gap (`pg_ball`).
 const PLAYGROUND_SHADOW_MEASURED: StringName = &"playground_shadow_measured"
+## bool: failing the playground roof-jump check leaves the player listening from below (`pg_roof_jump`).
+const PLAYGROUND_ROOF_HEARD: StringName = &"playground_roof_heard"
 ## bool: the player stayed at their desk after N announced the free period.
 const FREE_PERIOD_STAYED: StringName = &"free_period_stayed"
 ## bool: the player chose to get up and leave after N announced the free period.
@@ -252,6 +254,7 @@ const ALL_FLAGS: Array[StringName] = [
 	PLAYGROUND_TAG_FOUND,
 	PLAYGROUND_BALL_STUCK,
 	PLAYGROUND_SHADOW_MEASURED,
+	PLAYGROUND_ROOF_HEARD,
 	FREE_PERIOD_STAYED,
 	FREE_PERIOD_LEAVING,
 	Q_COMPANION,

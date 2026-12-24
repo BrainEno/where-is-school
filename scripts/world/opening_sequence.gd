@@ -121,20 +121,12 @@ func _ready() -> void:
 	ScoreDirector.install(self, _locations, _player, _game_state(), get_node_or_null(^"/root/Music"))
 	_saves.bind(self, get_parent())
 
-	# A save, if the host has one, is applied *before* anything is asked about the
-	# story: `next_step()` reads flags, so restoring after it would resume from the
-	# wrong step. A file that cannot be trusted is refused loudly and the run starts
-	# from the beginning - the file itself is kept (ADR 0005 §6).
+	# Restore save before `next_step()` reads flags (ADR 0005 §6).
 	var restored := _saves.restore()
-	if _saves.restored:
-		# A save with no `world` block still restored the flags; `_start_from_save` puts
-		# the player at the start marker because there is no place to put them back in.
-		_start_from_save(restored)
+	if _saves.restored and _start_from_save(restored):
 		return
 
-	# The wake is only a *pending* step, not a fact. A game that resumes with the
-	# prologue already behind it must not start black, slumped and rolled, which is
-	# exactly what happened when the director always ran the wake first.
+	# Wake is only a pending step: a resumed run skips the slumped wake pose.
 	if next_step() == &"wake":
 		_ui.fade.set_opaque()
 		_player.set_wake_pose(1.0)
@@ -222,16 +214,22 @@ func autosave(why: String = "") -> Dictionary:
 	return _saves.autosave(why, autosave_enabled)
 
 
-## Puts a restored session on screen: the room the save names, the player where they
-## stood, then a fade in and the first pending step.
-func _start_from_save(world: Dictionary) -> void:
+## Puts a restored session on screen. Returns false when a non-empty world block fails
+## to load and rolls back, so `_ready()` falls through to a fresh start.
+func _start_from_save(world: Dictionary) -> bool:
 	_ui.fade.set_opaque()
+	var loaded := _saves.load_world_or_rollback(
+		world, _catalog, _locations, _player, _game_state(), get_node_or_null(^"/root/NarrativeState")
+	)
+	if not _saves.restored:
+		return false
 	_restore_resume_look()
-	if not _saves.load_world(world, _catalog, _locations, _player, _game_state()):
+	if not loaded:
 		_load_start_location()
 	sync_player_locks()
 	if autostart:
 		_fade_in_and_start()
+	return true
 
 
 func _fade_in_and_start() -> void:

@@ -87,7 +87,8 @@ func roll(
 	ability_value: int,
 	difficulty: int,
 	modifier: int = 0,
-	key: String = ""
+	key: String = "",
+	modifier_sources: Array = []
 ) -> Dictionary:
 	var safe_difficulty := clampi(difficulty, MIN_DIFFICULTY, MAX_DIFFICULTY)
 	var faces := faces_for(key)
@@ -103,6 +104,7 @@ func roll(
 		"die_faces": DIE_FACES,
 		"dice_count": DICE_COUNT,
 		"modifier": modifier,
+		"modifier_sources": modifier_sources.duplicate(true),
 		"total": total,
 		"difficulty": safe_difficulty,
 		"margin": total - safe_difficulty,
@@ -123,18 +125,48 @@ static func reuse(recorded: Dictionary) -> Dictionary:
 ## Sums the situational modifier a check declares (a list of flag/value pairs).
 ## Missing flags contribute nothing, so content can gate a bonus on something the
 ## player may never have done.
-static func modifier_for(modifier_table: Array, flag_lookup: Callable) -> int:
-	var total := 0
+static func modifier_breakdown(modifier_table: Array, flag_lookup: Callable) -> Array[Dictionary]:
+	var active: Array[Dictionary] = []
+	var seen: Dictionary = {}
 	for entry: Variant in modifier_table:
 		if not (entry is Dictionary):
 			continue
 		var data: Dictionary = entry
-		var flag := StringName(String(data.get("flag", "")))
-		if String(flag).is_empty():
+		var raw_flag: Variant = data.get("flag", "")
+		if not (raw_flag is String or raw_flag is StringName):
 			continue
-		if flag_lookup.call(flag, false) == true:
-			total += int(data.get("value", 0))
+		var flag_text := String(raw_flag)
+		if flag_text.is_empty() or seen.has(flag_text):
+			continue
+		var raw_value: Variant = data.get("value", 0)
+		var value := 0
+		if raw_value is int:
+			value = int(raw_value)
+		elif raw_value is float:
+			var number := float(raw_value)
+			if not is_finite(number) or number != floorf(number):
+				continue
+			value = int(number)
+		else:
+			continue
+		if value == 0:
+			continue
+		if flag_lookup.call(StringName(flag_text), false) == true:
+			seen[flag_text] = true
+			active.append({"flag": flag_text, "value": value})
+	return active
+
+
+static func modifier_sum(breakdown: Array) -> int:
+	var total := 0
+	for entry: Variant in breakdown:
+		if entry is Dictionary:
+			total += int((entry as Dictionary).get("value", 0))
 	return total
+
+
+static func modifier_for(modifier_table: Array, flag_lookup: Callable) -> int:
+	return modifier_sum(modifier_breakdown(modifier_table, flag_lookup))
 
 
 static func is_valid_difficulty(value: int) -> bool:

@@ -58,12 +58,8 @@ WRITE_ONLY: dict[str, str] = {
     "free_period_stayed": "the free-period stay/leave choice; its echo is planned (#277)",
     "free_period_leaving": "the free-period stay/leave choice; its echo is planned (#277)",
     "student_talked": "classroom conversation record; nothing branches on it yet (#277)",
-    "playground_checked": "playground check outcome; a use for the yard's results is planned (#283)",
-    "playground_shed_open": "playground check outcome; a use for the yard's results is planned (#283)",
     "playground_shed_looked": "playground check outcome; a use for the yard's results is planned (#283)",
-    "playground_rota_read": "playground check outcome; a use for the yard's results is planned (#283)",
     "playground_rota_smudged": "playground check outcome; a use for the yard's results is planned (#283)",
-    "playground_tag_found": "playground check outcome; a use for the yard's results is planned (#283)",
     "playground_ball_stuck": "playground check outcome; a use for the yard's results is planned (#283)",
 }
 
