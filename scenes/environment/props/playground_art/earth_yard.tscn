@@ -20,362 +20,152 @@ mesh = SubResource("EarthMesh")
 material_override = ExtResource("EarthMaterial")
 cast_shadow = 0
 
-[node name="EastRail0" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -17)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail1" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -16)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail2" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -15)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail3" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -14)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail4" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -13)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail5" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -12)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail6" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -11)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail7" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -10)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail8" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -9)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail9" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -8)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail10" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -7)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail11" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -6)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail12" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -5)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail13" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -4)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail14" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -3)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail15" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -2)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail16" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, -1)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail17" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 0)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail18" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 1)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail19" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 2)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail20" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 3)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail21" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 4)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail22" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 5)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail23" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 6)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail24" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 7)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail25" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 8)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail26" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 9)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail27" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 10)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail28" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 11)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail29" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 12)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail30" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 13)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail31" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 14)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail32" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 15)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail33" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 16)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail34" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 17)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="EastRail35" type="MeshInstance3D" parent="."]
-position = Vector3(22.6, 1.275, 18)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
 [node name="WestRail0" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -17)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail1" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -16)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail2" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -15)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail3" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -14)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail4" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -13)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail5" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -12)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail6" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -11)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail7" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -10)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail8" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -9)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail9" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -8)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail10" type="MeshInstance3D" parent="."]
-position = Vector3(-22.6, 1.275, -7)
-mesh = SubResource("Bar")
-material_override = ExtResource("Iron")
-cast_shadow = 0
-
-[node name="WestRail11" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, -6)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail12" type="MeshInstance3D" parent="."]
+[node name="WestRail1" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, -5)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail13" type="MeshInstance3D" parent="."]
+[node name="WestRail2" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, -4)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail14" type="MeshInstance3D" parent="."]
+[node name="WestRail3" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, -3)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail15" type="MeshInstance3D" parent="."]
+[node name="WestRail4" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, -2)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail16" type="MeshInstance3D" parent="."]
+[node name="WestRail5" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, -1)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail17" type="MeshInstance3D" parent="."]
+[node name="WestRail6" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, 0)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail18" type="MeshInstance3D" parent="."]
+[node name="WestRail7" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, 1)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail19" type="MeshInstance3D" parent="."]
+[node name="WestRail8" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, 2)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail20" type="MeshInstance3D" parent="."]
+[node name="WestRail9" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, 3)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail21" type="MeshInstance3D" parent="."]
+[node name="WestRail10" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, 4)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail22" type="MeshInstance3D" parent="."]
+[node name="WestRail11" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, 5)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0
 
-[node name="WestRail23" type="MeshInstance3D" parent="."]
+[node name="WestRail12" type="MeshInstance3D" parent="."]
 position = Vector3(-22.6, 1.275, 6)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail13" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 7)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail14" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 8)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail15" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 9)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail16" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 10)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail17" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 11)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail18" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 12)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail19" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 13)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail20" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 14)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail21" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 15)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail22" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 16)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail23" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 17)
+mesh = SubResource("Bar")
+material_override = ExtResource("Iron")
+cast_shadow = 0
+
+[node name="WestRail24" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, 18)
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0

@@ -27,6 +27,13 @@ static func is_drawn_at_screen_ray(
 		return true
 	var camera := owner.get_viewport().get_camera_3d() if owner.is_inside_tree() else null
 	var cull_mask := camera.cull_mask if camera != null else 0xFFFFF
+	var any_in_cull_mask := false
+	for mesh: GeometryInstance3D in meshes:
+		if (mesh.layers & cull_mask) != 0:
+			any_in_cull_mask = true
+			break
+	if not any_in_cull_mask:
+		return false
 	var own := screen_pick_bodies(player, candidate, meshes)
 	var none: Array[RID] = []
 	var see_through := func(body: CollisionObject3D) -> bool:

@@ -72,9 +72,20 @@ var _frame_generation := 0
 ## their resolved anchor, optional bone binding and last eye offset, so a removed subject
 ## fades from the last pose instead of snapping to the interaction sphere.
 var _focus_layers: Array[Dictionary] = []
+var _active_zone: CameraZone = null
+var _zone_from_offset: Vector3 = Vector3.ZERO
+var _zone_to_offset: Vector3 = Vector3.ZERO
+var _zone_weight: float = 1.0
+var _zone_velocity: float = 0.0
+var _zone_seconds: float = 0.65
+var _zone_initialized: bool = false
 
 
 func _ready() -> void:
+	_zone_from_offset = offset
+	_zone_to_offset = offset
+	_zone_weight = 1.0
+	_zone_initialized = true
 	_target = get_node_or_null(target_path) as Node3D
 	if _target == null:
 		push_error("CameraRig: target_path '%s' did not resolve." % target_path)
@@ -97,7 +108,8 @@ func snap() -> void:
 	if _target == null or camera == null:
 		return
 	var anchor := _target.global_position
-	var camera_offset := offset
+	var base_offset := _effective_offset()
+	var camera_offset := base_offset
 	var lens := fov
 	var aim := target_height
 	var total := 0.0
@@ -129,12 +141,15 @@ func snap() -> void:
 	camera.look_at(anchor + Vector3(0.0, aim, 0.0), Vector3.UP)
 	if not is_zero_approx(_roll_degrees):
 		camera.rotate_object_local(Vector3(0.0, 0.0, 1.0), deg_to_rad(_roll_degrees))
+	if is_inside_tree():
+		get_tree().call_group(&"floor_cutaway", &"sync_cutaway")
 
 
 func _physics_process(delta: float) -> void:
 	# The body moves in its own `_physics_process`, which runs first because the rig
 	# is a later sibling. Following here therefore reads this frame's position, not
 	# the previous one, and the rendered frame is the one the player is standing in.
+	_step_zone(delta)
 	_step_focus(delta)
 	snap()
 
@@ -203,6 +218,7 @@ func is_frame_gliding() -> bool:
 ## record first; this only touches the rig's half.
 func clear_framing(duration: float = 0.0) -> void:
 	_focus_layers.clear()
+	_reset_zone()
 	_roll_generation += 1
 	_roll_degrees = 0.0
 	await _glide_frame(0.0, duration)
@@ -265,7 +281,8 @@ func planar_forward() -> Vector3:
 ## The camera's orientation with no focus and no framed point: looking from `offset` at
 ## the eye, with the current roll.
 func _default_basis() -> Basis:
-	var look := Vector3(0.0, target_height, 0.0) - offset
+	var active_offset := _effective_offset()
+	var look := Vector3(0.0, target_height, 0.0) - active_offset
 	var view := Basis.looking_at(look, Vector3.UP)
 	if not is_zero_approx(_roll_degrees):
 		view = view * Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(_roll_degrees))
@@ -335,7 +352,85 @@ func release_focus() -> void:
 ## Back to the default framing at once (a location change: nothing to glide from).
 func clear_focus() -> void:
 	_focus_layers.clear()
+	_reset_zone()
 	snap()
+
+
+## The camera zone currently containing the target, or null when using default framing.
+func get_active_zone() -> CameraZone:
+	return _active_zone
+
+
+## The active camera offset after blending with any `CameraZone` (before focus shots).
+func get_effective_offset() -> Vector3:
+	return _effective_offset()
+
+
+func _effective_offset() -> Vector3:
+	if not _zone_initialized:
+		return offset
+	if _active_zone == null and _zone_weight >= 1.0:
+		return offset
+	return _blend_offset(_zone_from_offset, _zone_to_offset, _zone_weight)
+
+
+static func _blend_offset(from_offset: Vector3, to_offset: Vector3, weight: float) -> Vector3:
+	var r0 := Vector2(from_offset.x, from_offset.z).length()
+	var r1 := Vector2(to_offset.x, to_offset.z).length()
+	var a0 := atan2(from_offset.x, from_offset.z)
+	var a1 := atan2(to_offset.x, to_offset.z)
+	var radius := lerpf(r0, r1, weight)
+	var angle := lerp_angle(a0, a1, weight)
+	return Vector3(
+		sin(angle) * radius,
+		lerpf(from_offset.y, to_offset.y, weight),
+		cos(angle) * radius
+	)
+
+
+func _reset_zone() -> void:
+	_active_zone = null
+	_zone_from_offset = offset
+	_zone_to_offset = offset
+	_zone_weight = 1.0
+	_zone_velocity = 0.0
+
+
+func _step_zone(delta: float) -> void:
+	if _target == null or not is_inside_tree():
+		return
+	if not _zone_initialized:
+		_reset_zone()
+		_zone_initialized = true
+	var best: CameraZone = null
+	var pos := _target.global_position
+	for node: Node in get_tree().get_nodes_in_group(&"camera_zone"):
+		var zone := node as CameraZone
+		if zone == null or not zone.is_visible_in_tree():
+			continue
+		if not zone.contains_point(pos):
+			continue
+		if best == null or zone.priority > best.priority:
+			best = zone
+	if best != _active_zone:
+		var previous := _active_zone
+		_zone_from_offset = _effective_offset()
+		_zone_to_offset = best.camera_offset if best != null else offset
+		if best != null:
+			_zone_seconds = best.transition_seconds
+		elif previous != null:
+			_zone_seconds = previous.transition_seconds
+		else:
+			_zone_seconds = 0.65
+		_active_zone = best
+		_zone_weight = 0.0
+		_zone_velocity = 0.0
+	elif _active_zone == null:
+		_zone_to_offset = offset
+	if _zone_weight < 1.0 and delta > 0.0:
+		var stepped := _smooth_damp(_zone_weight, 1.0, _zone_velocity, _zone_seconds, delta)
+		_zone_weight = stepped.x
+		_zone_velocity = stepped.y
 
 
 ## How far the view is in a focus: 0 = the default framing, 1 = fully in a shot.

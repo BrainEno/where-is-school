@@ -234,7 +234,7 @@ func _run() -> void:
 			await _settle(30.0, "the walkway to settle")
 			# Stand just inside the glass doors and face them, so the prompt has to be
 			# the doors' and not whatever else is inside the interaction radius.
-			_player.teleport(Transform3D(Basis(Vector3.UP, deg_to_rad(180.0)), Vector3(-17.65, -3.4, 13.3)))
+			_player.teleport(Transform3D(Basis(Vector3.UP, deg_to_rad(-90.0)), Vector3(0.8, -3.4, -4.0)))
 			await physics_frame
 			await physics_frame
 			await _check_prompt(&"teaching_entrance_to_street", "glass door prompt")

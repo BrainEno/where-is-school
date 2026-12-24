@@ -38,6 +38,12 @@ signal approach_abandoned(interactable: Interactable)
 
 ## How far below an object's anchor `_ground_point_under` looks for the floor.
 const GROUND_PROBE_DEPTH := 4.0
+## Maximum physics ray hits walked when skipping see-through/overhead storeys.
+const GROUND_RAY_LIMIT := 12
+## Surfaces more than this far above the player's feet belong to an upper storey;
+## pass through them when looking for walkable ground underneath, keeping them only
+## as a fallback if nothing walkable exists below.
+const UPPER_STOREY_MARGIN := 2.2
 
 @export var player_path: NodePath = ^".."
 @export var interaction_path: NodePath = ^"../InteractionController"
@@ -298,38 +304,10 @@ func _world_tap(touch: InputEventScreenTouch) -> void:
 ## fence rail or a roof is a click on nothing walkable.
 func _ground_point_at(screen_position: Vector2) -> Variant:
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera == null:
-		return null
-	var world := _player.get_world_3d()
-	if world == null:
-		return null
-	var space := world.direct_space_state
-	if space == null:
-		return null
-	var from := camera.project_ray_origin(screen_position)
-	var direction := camera.project_ray_normal(screen_position)
-	if direction.length_squared() <= 0.0001:
-		return null
-	var query := PhysicsRayQueryParameters3D.create(from, from + direction * 60.0, ground_mask)
-	query.collide_with_bodies = true
-	query.collide_with_areas = false
-	query.exclude = [_player.get_rid()]
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return null
-	var normal: Vector3 = hit.get("normal", Vector3.UP)
-	if normal.normalized().dot(Vector3.UP) < min_ground_normal_y:
-		return null
-	var point: Vector3 = hit.get("position", Vector3.ZERO)
-	var map := _player.navigation_agent.get_navigation_map()
-	if not _map_has_geometry(map):
-		return null
-	var snapped := NavigationServer3D.map_get_closest_point(map, point)
-	if Vector2(snapped.x - point.x, snapped.z - point.z).length() > max_snap_distance:
-		return null
-	if absf(snapped.y - point.y) > 1.2:
-		return null
-	return snapped
+	return PointerNavApproach.ground_point_at(
+		_player, camera, screen_position, ground_mask, max_snap_distance,
+		min_ground_normal_y, GROUND_RAY_LIMIT, UPPER_STOREY_MARGIN
+	)
 
 
 ## Replaces whatever was in flight with a walk to `point`.
