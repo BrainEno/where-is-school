@@ -92,6 +92,7 @@ Profile 只描述「画面应该是什么样」，控制器只写自己负责的
 | `GameHud` | [`scripts/ui/hud.gd`](../scripts/ui/hud.gd) | Localized objective, interaction hint and notebook notices; thin presentation of director-owned state. |
 | `GameSessionHelpers` | [`scripts/ui/game_session_helpers.gd`](../scripts/ui/game_session_helpers.gd) | Stateless save-reset, scene-swap, and failure-report helpers extracted from `Session` (`game_session.gd`). |
 | `GameUI` | [`scripts/ui/game_ui.gd`](../scripts/ui/game_ui.gd) | Typed access to the persistent HUD, dialogue, backlog, fades and overlays. |
+| `MinimapCoordinateHud` | [`scripts/ui/minimap_coordinate_hud.gd`](../scripts/ui/minimap_coordinate_hud.gd) | Toggleable N/S/E/W minimap and live coordinate clipboard copy HUD. |
 | `ImaginationOverlay` | [`scripts/ui/imagination_overlay.gd`](../scripts/ui/imagination_overlay.gd) | Mark subjective beats visibly as imagined, not observed world events. |
 | `InputHint` | [`scripts/ui/input_hint.gd`](../scripts/ui/input_hint.gd) | Localized action labels from the active device and live bindings; do not hard-code key names in another UI. |
 | `JournalEntryRenderer` | [`scripts/ui/journal_entry_renderer.gd`](../scripts/ui/journal_entry_renderer.gd) | Format notebook entries, route badges, and pair comparisons for `JournalPanel`; no knowledge-store ownership. |
@@ -243,6 +244,7 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 | `LocationCatalog` | [`scripts/world/location_catalog.gd`](../scripts/world/location_catalog.gd) | Load location/start/arrival metadata from data/story/locations.json, not a new hard-coded location switch. |
 | `LocationFlow` | [`scripts/world/location_flow.gd`](../scripts/world/location_flow.gd) | Coordinate exit, fade, transactional load, arrival and checkpoint through the host's existing beat lock. |
 | `LocationHost` | [`scripts/world/location_host.gd`](../scripts/world/location_host.gd) | Load/swap location scenes transactionally: validate scene/id/spawn/placement before replacing the old room. |
+| `MinimapSnapshot` | [`scripts/world/minimap_snapshot.gd`](../scripts/world/minimap_snapshot.gd) | Shared read-only world sampler for `DebugMinimap` and `MinimapCoordinateHud`: reads `LocationHost.get_current()`, typed exits/interactables, and oriented structural footprints. |
 | `LocationNavigation` | [`scripts/world/location_navigation.gd`](../scripts/world/location_navigation.gd) | Bake/query a location's own static-collider mesh and expose synchronization; never borrow a neighboring map. |
 | `LocationRoot` | [`scripts/world/location_root.gd`](../scripts/world/location_root.gd) | Location-owned spawn, waypoint, actor and interactable lookup contract. |
 | `NavMapUtil` | [`scripts/world/nav_map_util.gd`](../scripts/world/nav_map_util.gd) | The one answer to "does this map hold geometry?"; the player, the pointer and the companion call it instead of repeating the check. Region *counts* keep their own owners. |

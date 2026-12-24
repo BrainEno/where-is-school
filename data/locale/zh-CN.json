@@ -407,6 +407,16 @@
     "crt.update.refuse_counter": "已拒绝：{count} / {limit}",
     "crt.update.exit_refused": "【占位：累计拒绝 10 次退出弹窗】",
     "crt.update.exit_power": "【占位：按下硬件电源强行断电】",
-    "rhizome.name.modal.empty_error": "请输入一个名字。"
+    "rhizome.name.modal.empty_error": "请输入一个名字。",
+    "hud.minimap.title": "校园小地图",
+    "hud.minimap.show": "地图 [M]",
+    "hud.minimap.hide": "隐藏地图 [M]",
+    "hud.minimap.copy": "复制坐标",
+    "hud.minimap.copied": "已复制!",
+    "hud.minimap.north": "北",
+    "hud.minimap.south": "南",
+    "hud.minimap.east": "东",
+    "hud.minimap.west": "西",
+    "hud.minimap.no_location": "未加载地点"
   }
 }
