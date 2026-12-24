@@ -31,7 +31,7 @@
     },
     "gym": {
       "scene": "res://scenes/locations/gym/gym.tscn",
-      "spawn": "FromGrove",
+      "spawn": "FromFrontYard",
       "arrival_flags": [
         "gym_visited"
       ]

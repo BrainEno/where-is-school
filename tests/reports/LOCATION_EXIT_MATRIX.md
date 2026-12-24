@@ -4,7 +4,7 @@
 |---|---|
 | 关联 Issue | #470 |
 | 生成命令 | `python3 tools/location_exit_matrix.py`（`--check` 校验本文件未过期） |
-| 出口总数 | 52（含 1 个里程碑终点，不发生位移） |
+| 出口总数 | 54（含 1 个里程碑终点，不发生位移） |
 | 静态检查失败 | 0 |
 | 带 required_flag 的出口 | 9 |
 | 数据来源 | `data/story/locations.json` + 各地点 `.tscn` 文本（`tools/scene_connections.py` 同款解析） |
@@ -31,7 +31,7 @@
 
 ## 汇总
 
-按地点：alley 2、archive 1、classroom 1、computer_room 1、container_yard 2、corridor 15、front_yard 4、gym 1、laboratory 1、north_grove 3、plan_room 1、playground 7、port 1、principal_office 1、projection_room 1、residential 2、restroom 1、restroom_02 1、restroom_03 1、site_interior 1、staff_office 1、street 2、vacant_office 1
+按地点：alley 2、archive 1、classroom 1、computer_room 1、container_yard 2、corridor 16、front_yard 5、gym 1、laboratory 1、north_grove 3、plan_room 1、playground 7、port 1、principal_office 1、projection_room 1、residential 2、restroom 1、restroom_02 1、restroom_03 1、site_interior 1、staff_office 1、street 2、vacant_office 1
 
 ## 全部出口
 
@@ -47,6 +47,7 @@
 | corridor | `Interactables/BackToClassroom` | back_to_classroom | classroom / FromCorridor | rotation only (0.0, 90.0, 0.0) | Area3D r=1.0 | 2 path(s): 0 static, 2 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | corridor | `Interactables/EntranceToStreet` | teaching_entrance_to_street | front_yard / FromCorridor | entry_facing | Area3D r=1.2 | 8 path(s): 0 static, 8 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | corridor | `Interactables/BlockNorthToYard` | block_north_to_yard | front_yard / FromBlockNorth | entry_facing | Area3D r=1.2 | 8 path(s): 0 static, 8 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
+| corridor | `Interactables/HiddenGroveDoor` | corridor_to_grove | north_grove / FromCorridor | entry_facing | Area3D r=1.2 | 2 path(s): 0 static, 2 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | corridor | `Interactables/YardDoor` | to_schoolyard | playground / FromCorridor | entry_facing | Area3D r=1.4 | 2 path(s): 0 static, 2 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | corridor | `Interactables/LaboratoryDoor` | to_laboratory | laboratory / FromCorridor | entry_facing | Area3D r=1.35 | 3 path(s): 0 static, 3 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | corridor | `Interactables/OfficeDoor` | to_staff_office | staff_office / FromCorridor | rotation only (0.0, -12.0, 0.0) | Area3D r=1.42 | 3 path(s): 0 static, 3 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
@@ -63,11 +64,12 @@
 | front_yard | `Interactables/ToStreet` | front_yard_to_street | street / FromCorridor | entry_facing | Area3D r=1.25 | 2 path(s): 2 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | front_yard | `Interactables/ToNorthGrove` | front_yard_to_grove | north_grove / FromFrontYard | entry_facing | Area3D r=1.1 | 2 path(s): 2 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | front_yard | `Interactables/BlockNorthInside` | front_yard_north_inside | corridor / FromBlockNorth | entry_facing | Area3D r=1.25 | 8 path(s): 0 static, 8 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
-| gym | `Interactables/ToGrove` | gym_to_grove | north_grove / FromGym | entry_facing | Area3D r=1.25 | 2 path(s): 2 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
+| front_yard | `Interactables/ToGym` | front_yard_to_gym | gym / FromFrontYard | entry_facing | Area3D r=1.4 | 2 path(s): 2 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
+| gym | `Interactables/ToFrontYard` | gym_to_front_yard | front_yard / FromGym | entry_facing | Area3D r=1.25 | 2 path(s): 2 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | laboratory | `Interactables/BackToCorridor` | laboratory_to_corridor | corridor / FromLaboratory | rotation only (0.0, 180.0, 0.0) | Area3D r=1.35 | 3 path(s): 0 static, 3 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | north_grove | `Interactables/ToFrontYard` | north_grove_to_front_yard | front_yard / FromGrove | entry_facing | Area3D r=1.0 | 2 path(s): 2 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | north_grove | `Interactables/ToPlayground` | north_grove_to_playground | playground / FromGrove | entry_facing | Area3D r=1.3 | 2 path(s): 2 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
-| north_grove | `Interactables/ToGym` | north_grove_to_gym | gym / FromGrove | entry_facing | Area3D r=1.2 | 1 path(s): 1 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
+| north_grove | `Interactables/ToCorridor` | north_grove_to_corridor | corridor / FromNorthGrove | entry_facing | Area3D r=1.15 | 1 path(s): 1 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | plan_room | `Interactables/BackToCorridor` | plan_room_to_corridor | corridor / FromPlanRoom | rotation only (0.0, 90.0, 0.0) | Area3D r=1.42 | 2 path(s): 0 static, 2 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | playground | `Interactables/BackToAlley` | pg_back_to_alley | alley / FromPlayground | entry_facing | Area3D r=1.8 | 3 path(s): 3 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |
 | playground | `Interactables/BackToCorridor` | pg_to_corridor | corridor / FromSchoolyard | entry_facing | Area3D r=1.6 | 2 path(s): 2 static, 0 runtime, 0 dangling | yes | location_exit_matrix（运行时）+ connection_symmetry + location_transition | ✅ |

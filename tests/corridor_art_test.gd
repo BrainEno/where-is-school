@@ -20,7 +20,7 @@ const SECOND_BEND := Vector3(-12, 3.6, -42.75)
 const UPPER_EAST := Vector3(11.2, 3.6, -42.75)
 const HALL_BY_WEST_STAIR := Vector3(0, 0, -8.45)
 const BLUE_STAIR_FOOT := Vector3(-9.94, -3.4, 12.54)
-const INSIDE_GLASS_DOORS := Vector3(-17.65, -3.4, 13.4)
+const INSIDE_GLASS_DOORS := Vector3(0.6, -3.4, -4.0)
 const PORCH_LANDING := Vector3(-9.2, 0.6, 15.8)
 const ROOM_WINDOW_Y := 2.15
 const FLOOR_RISE := 3.6
@@ -42,7 +42,7 @@ func _initialize() -> void:
 	# vestibule and the block's north door - and its stage runs before the building walk.
 	# The budget is wall time for the same routes, not slack for a route that stops
 	# arriving; a hung path still trips it.
-	Harness.arm_watchdog(self, 200.0, "corridor_art_test.gd")
+	Harness.arm_watchdog(self, 260.0, "corridor_art_test.gd")
 	call_deferred("_run")
 
 
@@ -209,7 +209,6 @@ func _check_structure(corridor: LocationRoot, nav: LocationNavigation) -> void:
 		"The gate to fire door no longer follows a long connected route (%.1f m)." % length)
 	var school := corridor.get_node(SCHOOL) as Node3D
 	_check_separate_box_faces(school, ^"YardPortal/YardDoorStep", ^"YardPortal/YardDoorLeaf")
-	_check_separate_box_faces(school, ^"YardPortal/CeilingReturn", ^"Stairs/YardLandingSide0/Plaster")
 	_check_separate_box_faces(school, ^"UpperFloor/SouthGlazing/Bay0_0/SillWall", ^"UpperFloor/EastGlazing/Bay0_0/SillWall")
 
 
@@ -219,18 +218,17 @@ func _check_structure(corridor: LocationRoot, nav: LocationNavigation) -> void:
 ## the way the doorway needs: into the block when entering, away from the door when leaving.
 func _check_entry_headings() -> void:
 	var cases := [
-		[CORRIDOR, &"FromTeachingEntrance", Vector3.FORWARD],
-		[CORRIDOR, &"FromSchoolyard", Vector3.FORWARD],
+		[CORRIDOR, &"FromTeachingEntrance", Vector3.LEFT],
+		[CORRIDOR, &"FromSchoolyard", Vector3.RIGHT],
+		[CORRIDOR, &"FromBlockNorth", Vector3.FORWARD],
+		[CORRIDOR, &"FromNorthGrove", Vector3.BACK],
 		[FRONT_YARD, &"FromCorridor", Vector3.RIGHT],
-		[PLAYGROUND, &"FromCorridor", Vector3.BACK],
-		# Round 26 had the yard's arrival walk straight up the grove's legs; round 34 moved
-		# the way in to the lane door in the north wall, so the arrival now walks south out
-		# of that door onto the strip's walk, away from the door it came through.
+		[FRONT_YARD, &"FromBlockNorth", Vector3.BACK],
+		[FRONT_YARD, &"FromGym", Vector3.FORWARD],
+		[PLAYGROUND, &"FromCorridor", Vector3.LEFT],
 		[NORTH_GROVE, &"FromFrontYard", Vector3.BACK],
 		[NORTH_GROVE, &"FromPlayground", Vector3.RIGHT],
-		# The court-to-alley gate declares both arrivals (round 36): the alley's FromPlayground
-		# faces down the lane, the court's FromAlley faces into the court, so no carried heading
-		# from the moment of pressing E can strand the player facing a wall.
+		[NORTH_GROVE, &"FromCorridor", Vector3.FORWARD],
 		[ALLEY, &"FromPlayground", Vector3.BACK],
 		[PLAYGROUND, &"FromAlley", Vector3.FORWARD],
 	]
@@ -425,24 +423,25 @@ func _check_glass_entrance() -> void:
 	var ground := doorway.get_parent()
 	_check.expect(ground.find_children("BlindBay*", "Node3D", false, false).is_empty(),
 		"A blind arch section survived on 01.")
-	var directory_wall := ground.get_node_or_null(^"DirectoryWall") as Node3D
-	_check.expect(directory_wall != null and doorway.global_position.z - directory_wall.global_position.z > 3.9,
-		"The new door is not across the hall from the former arch wall.")
+	var west_wall := ground.get_node_or_null(^"GroundMainWest0") as Node3D
+	_check.expect(west_wall != null and doorway.global_position.x - west_wall.global_position.x > 3.9,
+		"The new east entrance is not across the 1F hall from the opposite wall.")
 	var half_panel := doorway.get_node(^"Right/Pane") as MeshInstance3D
 	var glass := half_panel.material_override as BaseMaterial3D
 	_check.expect(glass != null and glass.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
 		and glass.albedo_color.a < 0.5, "The entrance sidelights are opaque.")
+	var inward := (doorway.global_basis * Vector3.FORWARD).normalized() * 2.7
 	var pose := _player.global_transform
 	pose.origin = doorway.to_global(Vector3(2.18, 0.53, 1.35))
 	var contact := KinematicCollision3D.new()
-	_check.expect(_player.test_move(pose, Vector3.FORWARD * 2.7, contact)
+	_check.expect(_player.test_move(pose, inward, contact)
 		and contact.get_collider() == doorway.get_node(^"Right/GlassSafety"),
 		"The side glazing was left open to the capsule.")
 	# The pair of leaves is shut: walking at the middle of the doorway meets a leaf. Swept
 	# from outside, because Q arrives behind the player, between them and the doors.
 	pose.origin = doorway.to_global(Vector3(0, 0.045, 1.35))
 	var leaf := KinematicCollision3D.new()
-	var shut := _player.test_move(pose, Vector3.FORWARD * 2.7, leaf)
+	var shut := _player.test_move(pose, inward, leaf)
 	var stop := leaf.get_collider() as Node if shut else null
 	_check.expect(stop != null and doorway.is_ancestor_of(stop),
 		"The middle of the glass doors is open to the capsule (stopped by %s); the leaves should stand shut." % stop)
@@ -502,6 +501,8 @@ func _check_directory(corridor: LocationRoot) -> void:
 		var record := library.get_inspection(DIRECTORY)
 		_check.expect(record != null and not record.prompt.is_empty() and not record.text.is_empty(),
 			"The directory's reading is absent in %s." % locale)
+	if not await _walk(Vector3(-17.645, -3.4, 12.2), "directory wall on 1F west gallery"):
+		return
 	_player.face_toward(directory.global_position - _player.global_position)
 	if not await Harness.wait_until(func() -> bool: return _interaction.get_current_target() == directory, 3.0):
 		_check.fail("No prompt at the directory's own wall.")
@@ -631,22 +632,18 @@ func _check_yard_view(corridor: LocationRoot) -> void:
 		"The gallery no longer uses see-through glass.")
 	_check.expect(bay.is_in_group(&"camera_occluder") and bay.get_node_or_null(^"GlassSafety/Pane") is CollisionShape3D,
 		"Glazing lost its safety collision or its cutaway fade.")
-	var view := corridor.get_node(^"StageArt/Yard")
-	var yard := (load("res://scenes/locations/playground/playground.tscn") as PackedScene).instantiate()
-	for path in [^"CourtSurface", ^"HoopNearBoard", ^"ShedRoof", ^"PlaygroundArt/Court/LineCentre", ^"PlaygroundArt/Equipment/HoopFarRing"]:
-		var outside := yard.get_node(path) as MeshInstance3D
-		var inside_path := NodePath(String(path).trim_prefix("PlaygroundArt/"))
-		var seen := view.get_node_or_null(inside_path) as MeshInstance3D
-		_check.expect(seen != null and seen.position.is_equal_approx(outside.position)
-			and seen.get_aabb().is_equal_approx(outside.get_aabb()) and seen.material_override == outside.material_override,
-			"%s from the hall does not match the real yard." % path)
-	var fire_door := yard.get_node(^"FireDoor") as MeshInstance3D
-	var portal := corridor.get_node(^"TeachingBlock/YardPortal") as Node3D
-	_check.expect((view as Node3D).to_global(fire_door.position).distance_to(portal.global_position + Vector3.UP * 1.3) < 0.02,
-		"The fire stairs are not aligned with the fire door from the yard.")
-	yard.free()
+	# East of the corridor is the Front Dirt Yard and SE Gym (NO basketball court / cactus plot).
+	var front_view := corridor.get_node_or_null(^"StageArt/FrontYardView") as Node3D
+	_check.expect(front_view != null and front_view.has_node(^"FrontYardDirt") and front_view.has_node(^"GymBodyView"),
+		"East exterior view is missing FrontYardView dirt yard or SE Gym silhouette.")
+	_check.expect(corridor.get_node_or_null(^"StageArt/Yard/CactusPlot") == null
+		and corridor.get_node_or_null(^"StageArt/Yard/CourtSurface") == null,
+		"Basketball court / cactus plot must not appear east of the corridor.")
+	var west_view := corridor.get_node_or_null(^"StageArt/WestCourtView") as Node3D
+	_check.expect(west_view != null and west_view.has_node(^"WestCourtSurface"),
+		"West exterior view is missing the distant basketball court reference.")
 	_check.expect(corridor.get_node(^"StageArt").find_children("*", "CollisionObject3D", true, false).is_empty(),
-		"The yard view contains live yard physics or hotspots.")
+		"The exterior view contains live physics or hotspots.")
 
 
 func _check_glass_collision(corridor: LocationRoot) -> void:
@@ -710,84 +707,47 @@ func _click_floor(destination: Vector3, label: String) -> bool:
 	return await _arrive(destination, label)
 
 
-## Round 41: the north door used to stand in the 02 walkway's outside glazing while the
-## front yard drew the same assembly on the dirt - a ground-floor door from outside that put
-## the player a storey up. It now stands on the yard-grade floor at the foot of a flight
-## down from the walkway's north end. What only the engine can prove is that the two halves
-## really are one route: the walkway reaches the head of the flight, the flight reaches the
-## vestibule, and the vestibule's floor is the yard floor, not the walkway's.
-##
-## Round 41 second pass: the flight runs down the centre of the north end, through the
-## mouth the wall already opened onto the walkway, and its head is that walkway edge
-## itself - there is no `NorthStairHead` landing any more. The first pass put the flight
-## in a channel 0.4 m east of the slab with a set-back landing, so the walkway never
-## reached it. The assertions below therefore take the flight's own top as the head.
+## Enclosed 2F <-> 1F switchback stairwell directly north of Main:
+## Upper flight (west half) descends S->N to NorthStairMidLanding (y=-1.7), turns 180 deg,
+## then Lower flight (east half) descends N->S onto 1F GroundMain (y=-3.4), connecting to
+## all 5 1F exterior doors including BlockNorthToYard and HiddenGroveDoor.
 func _check_north_door_stair(corridor: LocationRoot) -> void:
 	var school := corridor.get_node(SCHOOL) as Node3D
-	var flight := school.get_node_or_null(^"Stairs/NorthDownCentreFlight") as Node3D
-	var door := school.get_node_or_null(^"Stairs/BlockNorthDoor") as Node3D
-	var vestibule := school.get_node_or_null(^"Stairs/NorthDoorVestibule") as Node3D
-	if not _check.expect(flight != null and door != null and vestibule != null,
-		"The north door lost its stair down to the yard floor."):
+	var upper := school.get_node_or_null(^"Stairs/NorthStairUpperFlight") as Node3D
+	var landing := school.get_node_or_null(^"Stairs/NorthStairMidLanding") as Node3D
+	var lower := school.get_node_or_null(^"Stairs/NorthStairLowerFlight") as Node3D
+	var north_door := school.get_node_or_null(^"GroundFloor/BlockNorthDoor") as Node3D
+	var hidden_door := school.get_node_or_null(^"GroundFloor/HiddenGroveDoor") as Node3D
+	if not _check.expect(upper != null and landing != null and lower != null and north_door != null and hidden_door != null,
+		"The north switchback stairwell or 1F north-arm exterior doors are missing."):
 		return
-	var head := flight
-	# The door has to stand on yard grade - that is the whole point of the change. YARD_Y is
-	# the yard the fire door opens onto, and 01 is built at that level.
 	var yard_y := -3.4
-	_check.expect(absf(door.global_position.y - yard_y) < 0.05,
-		"The north door is %.2f m off the yard floor, not on it (%.2f)."
-		% [door.global_position.y - yard_y, door.global_position.y])
-	# The vestibule it opens through is the same floor, and it sits under the walkway's own
-	# north end rather than out in the plan.
-	_check.expect(absf(vestibule.global_position.y - yard_y) < 0.05,
-		"The north door's vestibule is not on the yard floor (%.2f)." % vestibule.global_position.y)
-	_check.expect(vestibule.global_position.z < head.global_position.z,
-		"The vestibule is not north of the walkway's north end.")
-	# The flight joins the two: its head is on the walkway floor (0) and its foot is yard
-	# grade. A flight that spans anything else is a storey of nothing.
-	# The flight's origin is raised by the slope's own half-thickness and pitch
-	# (`NORTH_CENTRE_TOP_LIP`), so the head is the walkway floor to within that offset
-	# rather than exactly 0.
-	var head_y := head.global_position.y
-	_check.expect(absf(head_y) < 0.10, "The north stair's head is not on the 02 floor (%.2f)." % head_y)
-	# The flight's own origin is its foot, and its last tread is `RISE` above it; measure the
-	# span from the scene rather than trusting a constant in two places.
-	var treads := flight.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Tread"))
-	_check.expect(treads.size() == 15, "The north flight has %d treads, not 15." % treads.size())
-	if not treads.is_empty():
-		# By height, not by index: a flight's treads are numbered from its origin, and this
-		# one's origin is its head, so index 0 is the top tread. Reading them in index order
-		# compares the walkway floor against the yard floor and calls the span 3.6 m short.
-		var heights := treads.map(func(n: Node) -> float: return (n as Node3D).global_position.y)
-		heights.sort()
-		var low: float = heights[0]
-		var high: float = heights[heights.size() - 1]
-		_check.expect(absf(low - yard_y) < 0.35 and absf(high - head_y) < 0.35,
-			"The north flight spans %.2f..%.2f between the yard floor (%.2f) and the walkway (%.2f)."
-			% [low, high, yard_y, head_y])
-	# Walk it: the walkway must reach the head, and the head must reach the door. The
-	# teleport is onto the walkway's own floor, so it is the route - not the placement -
-	# that is under test; a couple of physics frames settle the body before the path runs.
-	# The walkway slab is x -2.2..2.2: the first pass teleported to (4, 0, -28.5), which
-	# was over the east channel's own landing and is off the slab now that the flight runs
-	# down the middle. Stand on the walkway itself, a stride south of the flight's head.
-	# One walk, not two: the route down the flight and into the vestibule is
-	# `school_facilities_test`'s stage, and it runs there against the panel that sits on
-	# the vestibule floor. Here the point is that the geometry joins the two floors, so
-	# walk the whole span in one path request and read where the body ends up.
-	_player.teleport(Transform3D(Basis(), Vector3(0, 0, -28.5)))
+	var mid_y := -1.7
+	_check.expect(absf(landing.global_position.y - mid_y) < 0.05,
+		"NorthStairMidLanding is at %.2f m, expected %.2f m." % [landing.global_position.y, mid_y])
+	_check.expect(absf(north_door.global_position.y - yard_y) < 0.05
+		and absf(hidden_door.global_position.y - yard_y) < 0.05,
+		"The 1F north-arm doors are not flush with yard grade (%.2f)." % yard_y)
+	_check.expect(corridor.find_interactable(&"block_north_to_yard") is LocationExit
+		and corridor.find_interactable(&"corridor_to_grove") is LocationExit,
+		"Missing BlockNorthToYard or HiddenGroveDoor exit on 1F.")
+	_player.teleport(Transform3D(Basis(), Vector3(-1.12, 0.0, -28.5)))
 	await physics_frame
 	await physics_frame
-	if not _check.expect(_player.is_on_floor(), "The north stair test could not stand on the walkway."):
+	if not _check.expect(_player.is_on_floor(), "The north stair test could not stand on 2F."):
 		return
-	if not await _walk(vestibule.global_position, "north door vestibule"):
+	if not await _walk(Vector3(0.0, mid_y, -35.0), "north stairwell mid-landing"):
 		return
-	_check.expect(absf(_player.global_position.y - yard_y) < 0.2,
-		"The player reached the vestibule at %.2f, not on the yard floor (%.2f)."
-		% [_player.global_position.y, yard_y])
-	_check.expect(absf(head.global_position.y) < 0.10,
-		"The stair head moved off the walkway floor the walk started from (%.2f)."
-		% head.global_position.y)
+	_check.expect(absf(_player.global_position.y - mid_y) < 0.25,
+		"Player sank or floated on mid-landing: %.2f (expected %.2f)." % [_player.global_position.y, mid_y])
+	if not await _walk(Vector3(1.12, yard_y, -28.5), "foot of north switchback stairwell on 1F"):
+		return
+	_check.expect(absf(_player.global_position.y - yard_y) < 0.25,
+		"Player did not land cleanly on 1F GroundMain: %.2f (expected %.2f)." % [_player.global_position.y, yard_y])
+	if not await _walk(Vector3(12.0, yard_y, -27.75), "1F east arm between BlockNorthDoor and HiddenGroveDoor"):
+		return
+	_check.expect(absf(_player.global_position.y - yard_y) < 0.25,
+		"Player did not remain on 1F walking to east-arm doors: %.2f." % _player.global_position.y)
 
 
 func _walk(destination: Vector3, label: String) -> bool:

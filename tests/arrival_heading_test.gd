@@ -30,7 +30,7 @@ const CATALOG := "res://data/story/locations.json"
 
 ## How many travelled connections the catalog has. A change means the report needs
 ## re-deriving, not that this test should quietly accept a new number.
-const REPORTED_CONNECTIONS := 51
+const REPORTED_CONNECTIONS := 53
 
 var _failures: Array[String] = []
 var _rooms: Dictionary = {}

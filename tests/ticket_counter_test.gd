@@ -88,9 +88,17 @@ func _enter_hall() -> bool:
 	_hall = host.get_current()
 	_player.set_wake_pose(0.0)
 	var nav := _hall.get_node(^"Navigation") as LocationNavigation
-	return _check.expect(await Harness.wait_until(func() -> bool:
+	if not _check.expect(await Harness.wait_until(func() -> bool:
 		return nav.is_routable() and _player.is_on_floor() and _player.is_control_enabled(), 8.0),
-		"The player and navigation never became ready outside 01.")
+		"The player and navigation never became ready outside 01."):
+		return false
+	# Approach the 01 west gallery threshold from its west side so the distant-click test
+	# starts outside the 2.4 m reach of ticket_clerk_0 (FromTeachingEntrance now opens east).
+	_player.teleport(Transform3D(Basis(Vector3.UP, deg_to_rad(-90.0)), Vector3(-18.2, -3.4, 13.5)))
+	_rig.snap()
+	await physics_frame
+	await physics_frame
+	return true
 
 
 func _ticket_visit() -> void:

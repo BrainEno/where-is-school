@@ -6,7 +6,7 @@ extends SceneTree
 const Harness = preload("res://tests/test_harness.gd")
 const STREET := "res://scenes/locations/street/street.tscn"
 const SHED := &"pg_shed"
-const SHED_STANCE := Vector3(4.8, 0, -13.45)  # Round 20: the shed in the north-east corner.
+const SHED_STANCE := Vector3(15.5, 0, -8.5)  # Round 20: the shed in the north-east corner.
 
 var _check := Harness.Checker.new()
 var _state: Node
@@ -159,7 +159,7 @@ func _check_choices_and_notes() -> void:
 	if not await _exit(&"pg_back_to_alley", Vector3(0.12, 0, 17.12), &"alley", &"FromPlayground", Vector3.BACK):
 		return
 	if await _exit(&"alley_to_playground", Vector3(0.24, 0, -20.63), &"playground", &"FromAlley", Vector3.FORWARD):
-		await _exit(&"pg_to_corridor", Vector3(-3.0, 0, -18.07), &"corridor", &"FromSchoolyard")
+		await _exit(&"pg_to_corridor", Vector3(18.0, 0, 1.5), &"corridor", &"FromSchoolyard")
 
 
 func _walk(destination: Vector3) -> bool:

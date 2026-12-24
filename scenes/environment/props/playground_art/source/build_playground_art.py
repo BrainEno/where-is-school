@@ -55,7 +55,7 @@ ART_INSTANCE = '[node name="PlaygroundArt" parent="." instance=ExtResource("yard
 # scenery-only materials are embedded in it as sub-resources, as the bake did.
 SCENERY_FILE = "scenery.tscn"
 # The tyre stack by the shed's footings (x, z): `TYRES` in tools/build_outdoor_locations.py.
-TYRES = (-2.4, -15.3)
+TYRES = (8.4, -12.6)
 # Sculpted text meshes written by source/yard_junk.py (round 21), under `meshes/`.
 TRES_MESHES = {
     "truck_tyre": "yard_junk/truck_tyre.tres",
@@ -65,10 +65,9 @@ TRES_MESHES = {
     "razor_coil_short": "yard_junk/razor_coil_short.tres",
     "wire_post": "yard_junk/wire_post.tres",
 }
-# The razor-wire fences' bodies (tools/build_outdoor_locations.py): name -> centre, size,
-# and which way is out of the yard (-1 west, +1 east).
+# BuildingSite sits in the NW corner (shifted Z=-26.6 m).
 RAZOR_FENCES = {
-    "RazorWireWest": ((-22.75, 1.4, -6.35), (0.6, 2.8, 26.7), -1),
+    "RazorWireWest": ((-22.75, 1.4, 6.3), (0.6, 2.8, 26.6), -1),
     "RazorWireEast": ((22.75, 1.4, 18.76), (0.6, 2.8, 1.52), 1),
 }
 # Four tyres stack against the shed wall (a flat-laid truck tyre is 0.26 m high).
@@ -467,10 +466,10 @@ def school_exit_fittings(b: Builder, parent: str, width: float, height: float, f
 
 
 def school_plinth_returns(b: Builder, parent: str, *, material_prefix: str = "") -> None:
-    """Leave the opening around the fire door clear on both views of the yard."""
-    for name, low, high in (("PlinthWest", -23, -3.775), ("PlinthEast", -2.225, 23)):
-        mesh = b.mesh("BoxMesh", size=vec3((high - low, 1.2, 0.4)))
-        b.flat(name, parent, mesh, material_prefix + "plinth", ((low + high) / 2, 0, 0), shadow=True)
+    """Leave the opening around the east-side fire door (z=1.5) clear."""
+    for name, low, high in (("PlinthNorth", -14.0, 0.725), ("PlinthSouth", 2.275, 20.0)):
+        mesh = b.mesh("BoxMesh", size=vec3((0.4, 1.2, high - low)))
+        b.flat(name, parent, mesh, material_prefix + "plinth", (0, 0, (low + high) / 2), shadow=True)
 
 
 def court_landmarks(b: Builder, parent: str, *, material_prefix: str = "") -> None:
@@ -643,14 +642,14 @@ def build_nodes() -> Builder:
 
     razor_fences(b)
 
-    # Decals on the occluder bodies: children of the body, so they fade with it.
-    b.flat("WallPatches", "SchoolBackWall", quad(b, 6.0, 2.4), "wall_patches", (4.0, -3.0, 1.006))
+    # Decals on the east teaching-block wall's west face: children of the body, so they fade with it.
+    b.flat("WallPatches", "SchoolBackWall", quad(b, 6.0, 2.4), "wall_patches", (-1.006, -3.0, -4.0), (0, -90, 0))
 
     # The plinth returns into the jambs instead of passing through the bottom half
     # of the door. Only the mesh is replaced; the plinth keeps its full-width collider.
     school_plinth_returns(b, "SchoolPlinth")
     # Separate art sibling: FireDoor and FireStep retain their original pick boxes.
-    b.node("DoorFittings", A, position=vec3((-3, 1.3, -19.9)))
+    b.node("DoorFittings", A, position=vec3((19.9, 1.3, 1.5)), rotation_degrees=vec3((0, -90, 0)))
     school_exit_fittings(b, f"{A}/DoorFittings", 1.4, 2.6, 0.07, inside=False)
     # Behind the container the chain-link is cut and one sheet bent back into the yard: the
     # way through to the container yard (`ToContainerYard`, whose outline is this sheet). A
@@ -984,9 +983,8 @@ def finish(text: str, used: set[str], b: Builder) -> str:
     text = text[: first_sub + 1] + new_ext + text[first_sub + 1 :]
     first_node = text.index('\n[node name="Playground"')
     text = text[: first_node + 1] + "\n".join(b.subs) + "\n" + text[first_node + 1 :]
-    # The building under construction is its own text scene (source/construction_site.py),
-    # instanced into the art layer rather than baked into it.
-    site = '[node name="BuildingSite" parent="PlaygroundArt" instance=ExtResource("building_site")]\n'
+    # The building under construction is shifted into the NW corner of the yard (Z=-26.6).
+    site = '[node name="BuildingSite" parent="PlaygroundArt" instance=ExtResource("building_site")]\nposition = Vector3(0, 0, -26.6)\n'
     soil = '[node name="EarthYard" parent="." instance=ExtResource("earth_yard")]\n'
     nodes = [b.nodes[0], site, soil, *b.nodes[1:]]
     anchor = text.index('\n[node name="Interactables"')

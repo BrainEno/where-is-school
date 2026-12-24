@@ -165,7 +165,7 @@ def shed_surroundings(b, art):
     hedge(b, art)
 
 
-HEDGE_SHIFT = (16.8, -17.9)
+HEDGE_SHIFT = (30.0, -13.9)
 
 
 def hedge(b, art, material_prefix=""):

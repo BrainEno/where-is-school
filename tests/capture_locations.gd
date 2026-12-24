@@ -177,16 +177,16 @@ const ROOM_THRESHOLD_VIEWS := [
 	["01_light_trap", Vector3(-26.23, -1.63, 9.03), Vector3(-23.2, -2.15, 8.03)],
 	["02_painted_leaf", Vector3(-1.59, 1.85, -16.76), Vector3(2.1, 1.29, -18.68)],
 ]
-const SITE_STANCES := [["corner_stance", Vector3(-20.6, 0.0, 15.2)]]
+const SITE_STANCES := [["corner_stance", Vector3(-20.6, 0.0, -11.4)]]
 const SITE_VIEWS := [
-	["sand_piles", Vector3(-20.9, 2.1, 13.9), Vector3(-25.2, 0.9, 14.2)],
-	["excavator", Vector3(-22.6, 3.4, 21.6), Vector3(-28.6, 2.0, 16.6)],
-	["ellipsoid_exterior", Vector3(-19.5, 7.5, 3.0), Vector3(-31.4, 5.6, 11.8)],
-	["site_overview", Vector3(-23.6, 15.0, 29.0), Vector3(-29.5, 3.5, 13.0)],
-	["sand_basins", Vector3(-22.5, 4.3, 16.9), Vector3(-25.2, 1.22, 14.4)],
-	["excavator_tracks", Vector3(-26.2, 5.6, 22.3), Vector3(-28.93, 1.6, 16.98)],
-	["gate_lock", Vector3(-23.3, 1.45, 13.75), Vector3(-26.5, 0.95, 13.2)],
-	["site_entrance", Vector3(-24.2, 2.9, 8.6), Vector3(-28.4, 1.4, 11.6)],
+	["sand_piles", Vector3(-20.9, 2.1, -12.7), Vector3(-25.2, 0.9, -12.4)],
+	["excavator", Vector3(-22.6, 3.4, -5.0), Vector3(-28.6, 2.0, -10.0)],
+	["ellipsoid_exterior", Vector3(-19.5, 7.5, -23.6), Vector3(-31.4, 5.6, -14.8)],
+	["site_overview", Vector3(-23.6, 15.0, 2.4), Vector3(-29.5, 3.5, -13.6)],
+	["sand_basins", Vector3(-22.5, 4.3, -9.7), Vector3(-25.2, 1.22, -12.2)],
+	["excavator_tracks", Vector3(-26.2, 5.6, -4.3), Vector3(-28.93, 1.6, -9.62)],
+	["gate_lock", Vector3(-23.3, 1.45, -12.85), Vector3(-26.5, 0.95, -13.4)],
+	["site_entrance", Vector3(-24.2, 2.9, -18.0), Vector3(-28.4, 1.4, -15.0)],
 ]
 ## Inside the building under construction (`site_interior`): by the porch door, at the key
 ## and under the light column, where the trip filter peaks; then fixed views of the room.
@@ -204,7 +204,7 @@ const SITE_INSIDE_VIEWS := [
 ]
 ## With the key held, the yard's gate stands open: its padlock and chain are gone.
 const SITE_GATE_OPEN_VIEWS := [
-	["gate_open", Vector3(-22.9, 1.9, 15.6), Vector3(-26.6, 0.9, 12.6)],
+	["gate_open", Vector3(-22.9, 1.9, -11.0), Vector3(-26.6, 0.9, -14.0)],
 ]
 ## The container yard (`container_yard`): fixed views first (the maze from overhead, the
 ## yard from a corner, the tyre stairs, the long plank from the gap under it, the roofs and
@@ -350,7 +350,7 @@ const STABLE_VIEWS := [
 ## gameplay camera; then the glass entrance looking out and the 01 gallery looking at the
 ## stairwell. Round 25: the shut glass doors (the way out) and the stable lane's side door.
 const TEACHING_STAIR_STANCES := [
-	["glass_doors", Vector3(-17.65, -3.4, 13.0)],
+	["glass_doors", Vector3(0.6, -3.4, -4.0)],
 	["lane_door", Vector3(-21.8, -3.4, 13.3)],
 	["lane_door_outside", Vector3(-21.8, -3.4, 15.6)],
 	["stairwell_door", Vector3(-11.0, -3.4, 12.6)],
@@ -358,7 +358,7 @@ const TEACHING_STAIR_STANCES := [
 	# Round 32: the bike chained to the lane-door pier, from the glass doors' side.
 	["porch_bike", Vector3(-19.7, -3.4, 13.0)],
 	["railless_landing", Vector3(-11.5, 1.8, 5.2)],
-	["dogleg_landing", Vector3(2.2, 1.8, -35.7)],
+	["dogleg_landing", Vector3(-0.3, -1.7, -34.7)],
 	["flooded_stair", Vector3(15.6, -1.5, -22.5)],
 	["lane_barrier", Vector3(-23.6, -3.4, 16.2)],
 	["iron_doors", Vector3(-9.6, -3.4, 8.8)],
@@ -368,7 +368,7 @@ const TEACHING_STAIR_VIEWS := [
 	["gallery_to_stairwell", Vector3(-15.0, -1.7, 12.9), Vector3(-7.5, -2.5, 12.6)],
 ]
 ## The gameplay shot that backs the camera off the yard edge to show the whole building.
-const SITE_SHOT_STANCE := Vector3(-21.9, 0.0, 13.4)
+const SITE_SHOT_STANCE := Vector3(-21.9, 0.0, -13.2)
 const RETURN_SPOTS := {
 	"street": [
 		["detail_return_plate", Vector3(-9.15, 0, -10.8)],
@@ -385,9 +385,9 @@ const RETURN_SPOTS := {
 	],
 	"playground": [
 		# Round 20: the shed stands in the north-east corner, door to the south.
-		["detail_shed", Vector3(4.8, 0, -13.45)],
+		["detail_shed", Vector3(15.5, 0, -8.5)],
 		# The saguaro and the skipping girl in their square of soil, where the shed stood.
-		["detail_cactus_plot", Vector3(-13.4, 0, -1.4)],
+		["detail_cactus_plot", Vector3(-13.4, 0, 13.1)],
 		["detail_concrete_court", Vector3(0.8, 0, 2.0)],
 		["detail_yard_tap", Vector3(-4.67, 0, 14.42)],
 		# Round 32: the climbing frame's rings and braces by the east fence.
@@ -570,7 +570,7 @@ func _run() -> void:
 	elif _gym:
 		await _capture_views(out_dir, "gym", ^"GymWallNorth", GYM_STANCES, GYM_VIEWS, "gym")
 	elif _teaching_stairs:
-		await _capture_views(out_dir, "corridor", ^"TeachingBlock/GroundFloor/Porch", TEACHING_STAIR_STANCES,
+		await _capture_views(out_dir, "corridor", ^"TeachingBlock/GroundFloor/EastPorchSlab", TEACHING_STAIR_STANCES,
 			TEACHING_STAIR_VIEWS, "teaching_stairs")
 	elif _stable_yard:
 		await _capture_views(out_dir, "corridor", ^"DreamAnnex/StableYard/DreamHouse", STABLE_STANCES, STABLE_VIEWS,

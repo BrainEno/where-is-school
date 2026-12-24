@@ -37,7 +37,7 @@ func follow_direction(delta: float) -> Vector3:
 		if stepped.length_squared() > 0.0001:
 			return stepped
 		_c._avoidance.reset()
-		_c._face_player()
+		_face_player_when_settled()
 		_c._idle_look(delta)
 		return Vector3.ZERO
 
@@ -66,7 +66,7 @@ func follow_direction(delta: float) -> Vector3:
 	var detour := remaining > distance + _c.detour_slack
 	if not _c._moving and not detour and distance <= _c.follow_distance and height_delta <= _c.stop_height_tolerance:
 		_c._avoidance.reset()
-		_c._face_player()
+		_face_player_when_settled()
 		_c._idle_look(delta)
 		return Vector3.ZERO
 
@@ -74,7 +74,7 @@ func follow_direction(delta: float) -> Vector3:
 		_c._moving = false
 		_c._catching_up = false
 		_c._avoidance.reset()
-		_c._face_player()
+		_face_player_when_settled()
 		_c._idle_look(delta)
 		return Vector3.ZERO
 
@@ -243,6 +243,12 @@ func release_waiting() -> void:
 	_c._no_route_elapsed = 0.0
 	_c._avoidance.reset()
 	_c._set_waiting(false)
+
+
+func _face_player_when_settled() -> void:
+	if Vector2(_c.velocity.x, _c.velocity.z).length() > 0.5:
+		return
+	_c._face_player()
 
 
 func idle_look(delta: float) -> void:

@@ -59,13 +59,12 @@ mesh = SubResource("EarthMesh")
 material_override = ExtResource("EarthMaterial")
 cast_shadow = 0
 ''']
-    # Vertical rails reinforce the enclosure; leave existing gates and the west
-    # construction-site approach clear. No collider is added to an existing route.
-    for side, x in (('East', 22.6), ('West', -22.6)):
-        zs = range(-17, 19) if side == 'East' else range(-17, 7)
-        for i, z in enumerate(zs):
-            parts.append(f'''[node name="{side}Rail{i}" type="MeshInstance3D" parent="."]
-position = Vector3({x}, 1.275, {z})
+    # Vertical rails reinforce the west enclosure south of the NW construction site.
+    # East edge is now the solid teaching-block back wall. No collider is added.
+    zs = range(-6, 19)
+    for i, z in enumerate(zs):
+        parts.append(f'''[node name="WestRail{i}" type="MeshInstance3D" parent="."]
+position = Vector3(-22.6, 1.275, {z})
 mesh = SubResource("Bar")
 material_override = ExtResource("Iron")
 cast_shadow = 0

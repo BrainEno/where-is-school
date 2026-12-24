@@ -10,7 +10,7 @@ const SCREEN := &"corridor_stair_screen"
 const BELL := &"corridor_bell_register"
 const SCHOOL_SCREEN := ^"TeachingBlock/Stairs/ClosedSection/Screen"
 const REGISTER := ^"TeachingBlock/GroundFloor/EndWall/BellRegister"
-const SCREEN_FEET := Vector3(1.30, -3.4, -37.10)
+const SCREEN_FEET := Vector3(1.12, -2.19, -33.10)
 const BELL_FEET := Vector3(-25.55, -3.4, 8.04)
 const BEND := Vector3(0, 0, -28.02)
 const OBJECTIVE := "objective.schoolyard"
@@ -131,7 +131,7 @@ func _screen_control() -> bool:
 	var button := hall.find_interactable(SCREEN)
 	# The opening the screen rises into used to be a landing rail; that landing went with
 	# the up flight, so hold the vestibule's east wall - the panel's own wall - instead.
-	var guard := hall.get_node(^"TeachingBlock/Stairs/SideWall1/Solid") as CollisionShape3D
+	var guard := hall.get_node(^"TeachingBlock/Stairs/NorthStairWallEast/Solid") as CollisionShape3D
 	var original_guard := guard.global_transform
 	var flag := StoryFlags.CORRIDOR_SCREEN_RAISED
 	if not _check.expect(wall.position.y == 0.0 and not _state.get_flag(flag, false), "The stair wall started raised."):
