@@ -40,6 +40,14 @@ func _test_signed_integer_boundaries(c: Harness.Checker) -> void:
 	c.expect(not SaveCodec.is_signed_integer(NAN), "NAN is rejected")
 	c.expect(not SaveCodec.is_signed_integer(INF), "INF is rejected")
 	c.expect(not SaveCodec.is_signed_integer("42"), "string is rejected")
+	c.expect(
+		SaveCodec.decode_value({"t": "f", "v": NAN}, "flags.x")["ok"] == false,
+		"TAG_FLOAT rejects NAN"
+	)
+	c.expect(
+		SaveCodec.decode_value({"t": "f", "v": INF}, "flags.x")["ok"] == false,
+		"TAG_FLOAT rejects INF"
+	)
 
 
 func _test_payload_and_world_validation(c: Harness.Checker) -> void:
@@ -102,6 +110,16 @@ func _test_saved_transform_and_rollback(c: Harness.Checker) -> void:
 	var opening_save := OpeningSave.new()
 	opening_save.restored = true
 	var catalog := LocationCatalog.load_all()
+	# Legacy save without `world` block must NOT roll back valid restored progress.
+	var legacy_ok := opening_save.load_world_or_rollback(
+		{}, catalog, null, null, game_state, narrative_state
+	)
+	c.expect(not legacy_ok, "empty world returns false for start-location placement")
+	c.expect(opening_save.restored, "legacy save without world keeps restored=true")
+	c.expect(bool(game_state.get_flag(&"met_q", false)), "legacy save without world preserves GameState flags")
+	c.expect(narrative_state.get_entries().size() == 1, "legacy save without world preserves NarrativeState entries")
+
+	# Non-empty corrupt/unloadable `world` block must roll back both GameState and NarrativeState.
 	var ok := opening_save.load_world_or_rollback(
 		{"location_id": "nonexistent_room_xyz", "spawn": "Start"},
 		catalog,
@@ -117,8 +135,15 @@ func _test_saved_transform_and_rollback(c: Harness.Checker) -> void:
 
 
 func _test_nonce_ordering(c: Harness.Checker) -> void:
-	var store := SaveFileStore.new()
-	var a := store.new_nonce()
-	var b := store.new_nonce()
-	c.expect(a.split("-").size() == 4, "new_nonce has 4 hyphen-separated components (unix-ticks-serial-rand)")
-	c.expect(a < b, "sequential nonces sort chronologically")
+	var store_a := SaveFileStore.new()
+	var store_b := SaveFileStore.new()
+	var seen: Dictionary = {}
+	var prev := ""
+	for i in 12:
+		var nonce := store_a.new_nonce() if (i % 2 == 0) else store_b.new_nonce()
+		c.expect(nonce.split("-").size() == 5, "new_nonce has 5 hyphen-separated components (unix-ticks-pid-serial-rand)")
+		c.expect(not seen.has(nonce), "cross-instance nonces are unique")
+		seen[nonce] = true
+		if not prev.is_empty():
+			c.expect(prev < nonce, "cross-instance nonces sort chronologically (%s < %s)" % [prev, nonce])
+		prev = nonce

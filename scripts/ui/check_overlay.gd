@@ -76,7 +76,7 @@ func is_showing() -> bool:
 func present(ability_id: StringName, ability_name: String, result: Dictionary) -> void:
 	_ability_id = ability_id
 	_ability_name = ability_name
-	_result = result
+	_result = result.duplicate(true)
 	_render()
 	show()
 

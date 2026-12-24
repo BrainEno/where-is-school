@@ -46,6 +46,7 @@ var _pending_action: Callable = Callable()
 var _pending_focus: String = ""
 var _updating: bool = false
 
+var _widgets: DockUI.Widgets = null
 var _kind_picker: OptionButton = null
 var _chapter_label: Label = null
 var _chapter_picker: OptionButton = null
@@ -90,35 +91,42 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
-	DockUI._build_ui(self)
-
-
-func _build_toolbar() -> Control:
-	return DockUI._build_toolbar(self)
-
-
-func _build_status_strip() -> Control:
-	return DockUI._build_status_strip(self)
-
-
-func _build_guard_banner() -> Control:
-	return DockUI._build_guard_banner(self)
-
-
-func _build_list_column() -> Control:
-	return DockUI._build_list_column(self)
-
-
-func _build_editor_column() -> Control:
-	return DockUI._build_editor_column(self)
-
-
-func _build_structure_column() -> Control:
-	return DockUI._build_structure_column(self)
-
-
-func _build_message_area() -> Control:
-	return DockUI._build_message_area(self)
+	var callbacks := {
+		"on_kind_picked": _on_kind_picked,
+		"on_chapter_picked": _on_chapter_picked,
+		"on_reload_pressed": _on_reload_pressed,
+		"on_search_changed": _on_search_changed,
+		"on_validate_pressed": _on_validate_pressed,
+		"on_save_pressed": _on_save_pressed,
+		"on_discard_pressed": _on_discard_pressed,
+		"on_guard_save": _on_guard_save,
+		"on_guard_discard": _on_guard_discard,
+		"on_guard_cancel": _on_guard_cancel,
+		"on_id_picked": _on_id_picked,
+		"on_node_picked": _on_node_picked,
+	}
+	_widgets = DockUI.build_ui(self, KIND_ENTRIES, callbacks)
+	_kind_picker = _widgets.kind_picker
+	_chapter_label = _widgets.chapter_label
+	_chapter_picker = _widgets.chapter_picker
+	_search_box = _widgets.search_box
+	_reload_button = _widgets.reload_button
+	_save_button = _widgets.save_button
+	_discard_button = _widgets.discard_button
+	_validate_button = _widgets.validate_button
+	_dirty_label = _widgets.dirty_label
+	_file_label = _widgets.file_label
+	_list_title = _widgets.list_title
+	_id_list = _widgets.id_list
+	_node_title = _widgets.node_title
+	_node_list = _widgets.node_list
+	_editor_scroll = _widgets.editor_scroll
+	_editor_box = _widgets.editor_box
+	_structure_box = _widgets.structure_box
+	_guard_panel = _widgets.guard_panel
+	_guard_label = _widgets.guard_label
+	_status_label = _widgets.status_label
+	_status_text = _widgets.status_text
 
 
 # --- switching units --------------------------------------------------------
@@ -330,19 +338,32 @@ func _jump_to_hit(index: int) -> void:
 
 
 func _clear_editor() -> void:
-	DockUI._clear_editor(self)
+	_model_state = {}
+	DockUI.clear_editor(_widgets)
 
 
 func _show_model(model: Dictionary) -> void:
-	DockUI._show_model(self, model)
+	_model_state = model
+	DockUI.show_model(
+		_widgets,
+		model,
+		store.locales,
+		store.reference_locale,
+		FIELD_HEIGHT,
+		_pending_focus,
+		_on_field_changed
+	)
+	_pending_focus = ""
 
 
 func _build_readonly_row(label_text: String, value: String) -> Control:
-	return DockUI._build_readonly_row(self, label_text, value)
+	return DockUI.build_readonly_row(label_text, value)
 
 
 func _build_field_block(field: Dictionary) -> Control:
-	return DockUI._build_field_block(self, field)
+	return DockUI.build_field_block(
+		field, store.locales, store.reference_locale, FIELD_HEIGHT, _pending_focus, _on_field_changed
+	)
 
 
 func _on_field_changed(field: Dictionary, locale: String, edit: TextEdit) -> void:
@@ -523,11 +544,26 @@ func _run_pending() -> void:
 
 
 func _on_search_changed(query: String) -> void:
-	DockUI._on_search_changed(self, query)
+	if _updating:
+		return
+	if query.strip_edges().is_empty():
+		_hits.clear()
+		_fill_id_list()
+		_set_status("", false)
+		_status_text.text = ""
+		return
+	_with_guard(
+		func() -> void:
+			_hits = store.search(query)
+			for hit: Dictionary in _hits:
+				hit["label"] = _hit_label(hit)
+			_fill_id_list()
+			_set_status("找到 %d 处。" % _hits.size(), false)
+	)
 
 
 func _hit_label(hit: Dictionary) -> String:
-	return DockUI._hit_label(self, hit)
+	return DockUI.hit_label(_kind, hit)
 
 
 # --- programmatic interface -------------------------------------------------

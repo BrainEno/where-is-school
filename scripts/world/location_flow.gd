@@ -474,8 +474,8 @@ func _finish_slice(exit: LocationExit) -> void:
 func _compose_run_recap() -> Dictionary:
 	var entries: Array[NarrativeEntry] = []
 	var narrative := _host.get_node_or_null(^"/root/NarrativeState") if _host != null else null
-	if narrative != null and narrative.has_method("get_all_entries"):
-		entries = narrative.get_all_entries()
+	if narrative != null and narrative.has_method("get_entries"):
+		entries = narrative.get_entries()
 	var journal_catalog: JournalCatalog = null
 	if _dialogue != null:
 		journal_catalog = JournalCatalog.build(
