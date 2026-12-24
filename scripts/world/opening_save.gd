@@ -126,7 +126,9 @@ static func saved_transform(world: Dictionary) -> Transform3D:
 ## preventing restored flags/entries from sitting on top of the start room.
 func rollback_world_failure(game_state: Node, narrative_state: Node) -> void:
 	if game_state != null:
-		if game_state.has_method("reset"):
+		if game_state.has_method("clear"):
+			game_state.clear()
+		elif game_state.has_method("reset"):
 			game_state.reset()
 		elif game_state.has_method("replace_snapshot"):
 			game_state.replace_snapshot({})

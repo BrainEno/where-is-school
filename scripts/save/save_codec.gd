@@ -188,7 +188,10 @@ static func decode_value(raw: Variant, path: String) -> Dictionary:
 			var float_value: Variant = tagged.get("v", null)
 			if not (float_value is int or float_value is float):
 				return _bad_value(path, "'f' does not hold a number")
-			return {"ok": true, "value": float(float_value), "detail": ""}
+			var number := float(float_value)
+			if not is_finite(number):
+				return _bad_value(path, "'f' must hold a finite number")
+			return {"ok": true, "value": number, "detail": ""}
 		TAG_STRING:
 			if not (tagged.get("v", null) is String):
 				return _bad_value(path, "'s' does not hold a string")
