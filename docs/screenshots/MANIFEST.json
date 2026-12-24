@@ -4,7 +4,7 @@
   "collections": [
     {
       "path": "character_brow",
-      "owner": "tests/capture_brow_review.gd"
+      "owner": "docs/screenshots/character_brow/README.md"
     },
     {
       "path": "character_integration",

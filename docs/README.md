@@ -22,7 +22,6 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 运行时模块边界与交互规则 | 现行 | 工程 Agent | 2026-12-01 | 全局类型见 [MODULE_INDEX.md](MODULE_INDEX.md)，离线诊断见 §7c |
 | [ARRIVAL_DIRECTION.md](ARRIVAL_DIRECTION.md) | 穿门到达朝向与固定相机的实测审计：51 条连接的到达朝向、16 处屏幕反向门、根因与所有者选项 | 提案/待所有者 | 工程 Agent | 2026-12-01 | 相机投影仍是 [ADR 0004](adr/0004-art-direction.md) 的开放问题；数字可用 [arrival_direction_audit.gd](../tools/arrival_direction_audit.gd) 复核 |
 | [CAMERA_TRANSITION_AUDIT.md](CAMERA_TRANSITION_AUDIT.md) | 换房间时的相机、朝向与构图审计：五个候选原因的逐项判定、#475 描边错误的最小复现与修复、三份新的回归测试 | 提案/待所有者 | 工程 Agent | 2026-12-03 | 相机投影与 16 处屏幕反向仍是 [ADR 0004](adr/0004-art-direction.md) 的开放问题；Roll 与 Tween 生命周期由已合并的 #481 负责，此处只复核结果；数字由 `arrival_heading_test`、`camera_transition_sequence_test`、`outline_swap_test` 守住 |
-| [audits/SCENE_RELIABILITY_AUDIT.md](audits/SCENE_RELIABILITY_AUDIT.md) | 场景可靠性与玩法回归专项审计：逐 Issue 状态表、52 个出口矩阵的运行时证据、PR #497 的 CI 调试轨迹与人工验收清单 | 证据/记录 | 工程 Agent | 2026-11-29 | 本轮汇总审计；不取代 [ARRIVAL_DIRECTION.md](ARRIVAL_DIRECTION.md) 与 [CAMERA_TRANSITION_AUDIT.md](CAMERA_TRANSITION_AUDIT.md) 的专项结论；运行时数字由 `location_exit_matrix` 检查守住 |
 | [audits/SPATIAL_ARCHITECTURE_OVERHAUL.md](audits/SPATIAL_ARCHITECTURE_OVERHAUL.md) | 全校空间建筑逻辑审计与模块化重构报告：西侧铁栅栏/跨层房间/操场后墙重叠修复、统一空间蓝图引擎与 11 个超长 GDScript 单体拆解 | 证据/记录 | 工程 Agent | 2026-12-23 | 架构数字由 `campus_spatial_blueprint.py --check`、`check_spatial_overlap.py --strict` 与 `school_spatial_architecture_test.gd` 守住 |
 | [ART_BIBLE.md](ART_BIBLE.md) | 英文美术方向源文档 | 现行 | 仓库所有者 | 2026-11-23 | 中文阅读副本为 [ART_BIBLE.zh-CN.md](ART_BIBLE.zh-CN.md) |
 | [ART_BIBLE.zh-CN.md](ART_BIBLE.zh-CN.md) | 美术方向中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-23 | 与 [ART_BIBLE.md](ART_BIBLE.md) 同步 |
@@ -36,7 +35,6 @@
 | [CHARACTER_MODEL_STANDARD.md](CHARACTER_MODEL_STANDARD.md) | 人物 3D 模型的行业标准与执行方案：业余感的五个来源、可测量的头部比例、N 的改造记录 | 现行 | 仓库所有者 | 2026-11-23 | 评审工具在 `tools/character_review/` |
 | [Q_IMPORTED_CHARACTER.md](Q_IMPORTED_CHARACTER.md) | 导入管线新 Q 的隔离测试说明（骨骼映射 q29-v1、运行方法、与表现主义渲染框架的兼容性边界） | 实验 | 角色资产 | 2026-12-09 | [CHARACTER_MODEL_STANDARD.md](CHARACTER_MODEL_STANDARD.md)、[CHARACTER_ANIMATION.md](CHARACTER_ANIMATION.md) |
 | [IMPLEMENTATION_NOTES_PROTAGONIST_REBUILD.zh-CN.md](IMPLEMENTATION_NOTES_PROTAGONIST_REBUILD.zh-CN.md) | 主角 V4 整体重建实施记录：面部/头发/服装/材质的完成与验证分账、验收渲染索引、未解决问题清单 | 证据/记录 | 实现 PR 作者 | 2026-11-28 | 头部合同见 [CHARACTER_ART.md](CHARACTER_ART.md) §9；渲染证据在 `art/protagonist_reconstruction_review/` |
-
 | [CHARACTER_INTEGRATION.md](CHARACTER_INTEGRATION.md) | 角色外观集成工程记录 | 现行 | 工程/美术 Agent | 2026-11-18 | 中文阅读副本为 [CHARACTER_INTEGRATION.zh-CN.md](CHARACTER_INTEGRATION.zh-CN.md)；§§9–12 说明 N／学生几何、全员头部精修与主角步态，对照待所有者验收 |
 | [CHARACTER_INTEGRATION.zh-CN.md](CHARACTER_INTEGRATION.zh-CN.md) | 角色集成中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-18 | 与 [CHARACTER_INTEGRATION.md](CHARACTER_INTEGRATION.md) §§9–12 几何修订同步，不独立声称获批 |
 | [CHARACTER_VISUAL_REVIEW_PROTOCOL.zh-CN.md](CHARACTER_VISUAL_REVIEW_PROTOCOL.zh-CN.md) | 主角与正式角色模型变更的身份基线、A/B 审看、机位与证据验收协议 | 现行 | 仓库所有者 | 2026-12-08 | 技术测试不等于艺术批准；风格重设计需明确批准 |
@@ -92,6 +90,7 @@
 | [screenshots/PLAYTHROUGH.md](screenshots/PLAYTHROUGH.md) | 历史通关截图索引 | 证据/记录 | 证据 Agent | 2026-11-17 | 历史画面；以 [screenshots/README.md](screenshots/README.md) 与 MANIFEST.json 为准 |
 | [screenshots/README.md](screenshots/README.md) | 截图证据与历史边界说明 | 目录/索引 | 证据 Agent | 2026-11-17 | 中文阅读副本为 [screenshots/README.zh-CN.md](screenshots/README.zh-CN.md) |
 | [screenshots/README.zh-CN.md](screenshots/README.zh-CN.md) | 截图证据说明中文阅读副本 | 阅读副本 | 证据 Agent | 2026-11-17 | 与 [screenshots/README.md](screenshots/README.md) 同步 |
+| [screenshots/character_brow/README.md](screenshots/character_brow/README.md) | 角色眉眼对齐历史视觉审看证据说明（42 帧） | 证据/记录 | 证据 Agent | 2026-12-24 | 历史视觉证据；一次性捕获脚本已退役，清单见 [screenshots/README.md](screenshots/README.md) |
 | [screenshots/classroom_art_review/README.md](screenshots/classroom_art_review/README.md) | 教室美术真实运行对照证据 | 证据/记录 | 证据 Agent | 2026-11-17 | 旧布局证据；现行验收以 CI artifact 与 [screenshots/README.md](screenshots/README.md) 为准 |
 | [screenshots/classroom_art_review/logs/engine-noise-comparison.md](screenshots/classroom_art_review/logs/engine-noise-comparison.md) | 完整教室套件引擎噪声对照日志 | 证据/记录 | 证据 Agent | 2026-11-17 | 对照记录；边界见 [screenshots/README.md](screenshots/README.md) |
 | [screenshots/exploration/README.md](screenshots/exploration/README.md) | 序章可探索四帧 CI 取证 | 证据/记录 | 证据 Agent | 2026-11-29 | 由 Exploration evidence capture 工作流生成并提交；含义与 SHA-256 见该 README |

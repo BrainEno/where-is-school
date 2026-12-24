@@ -1,0 +1,48 @@
+name: Screenshot evidence
+
+on:
+  pull_request:
+    paths:
+      - "docs/screenshots/**"
+      - "tools/screenshot_evidence.py"
+      - "tools/dialogue_evidence_relay.py"
+      - "tests/screenshot_evidence_test.py"
+      - "tests/evidence_contract.gd"
+      - "tests/opening_line_evidence_test.gd"
+      - "tests/capture_playthrough.gd"
+      - "tests/capture_classroom_clock.gd"
+      - "data/dialogue/en/prologue.json"
+      - "data/dialogue/zh-CN/prologue.json"
+      - "scenes/locations/classroom/classroom.tscn"
+      - "docs/**/*.md"
+      - "README.md"
+      - "AGENTS.md"
+      - "COPYRIGHT.md"
+      - ".github/workflows/screenshot-evidence.yml"
+      - ".github/workflows/playthrough-capture.yml"
+      - ".github/workflows/classroom-art-evidence.yml"
+      - ".github/workflows/exploration-capture.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshot-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshot-evidence:
+    name: Screenshot evidence integrity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Verify committed screenshot manifest and evidence tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/screenshot_evidence.py --check
+          python3 tests/screenshot_evidence_test.py
