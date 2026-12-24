@@ -416,6 +416,7 @@
     "hud.minimap.north": "N",
     "hud.minimap.south": "S",
     "hud.minimap.east": "E",
-    "hud.minimap.west": "W"
+    "hud.minimap.west": "W",
+    "hud.minimap.no_location": "No location"
   }
 }

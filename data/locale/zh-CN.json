@@ -416,6 +416,7 @@
     "hud.minimap.north": "北",
     "hud.minimap.south": "南",
     "hud.minimap.east": "东",
-    "hud.minimap.west": "西"
+    "hud.minimap.west": "西",
+    "hud.minimap.no_location": "未加载地点"
   }
 }

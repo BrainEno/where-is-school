@@ -2,9 +2,9 @@ class_name MinimapCoordinateHud
 extends Control
 ## Toggleable top-down N/S/E/W minimap and live coordinate readout with clipboard copy.
 ##
-## Enabled by default in debug builds (`OS.is_debug_build()`) so architectural,
-## clipping, or rendering flicker issues can be reported with exact world coordinates,
-## cardinal heading, and camera position. Toggleable at any time via M / F3 or HUD button.
+## Samples real runtime nodes through `MinimapSnapshot` (shared with `DebugMinimap`),
+## using `LocationHost.get_current()` and `LocationHost.location_entered` so location
+## changes clear stale trails, markers, and structural footprints immediately.
 
 const MAP_SIZE := 168.0
 const ZOOM_RADII: Array[float] = [12.0, 24.0, 48.0]
@@ -12,26 +12,24 @@ const PANEL_WIDTH := 238.0
 const MARGIN_TOP := 14.0
 const MARGIN_RIGHT := 14.0
 const COPY_FEEDBACK_SECONDS := 1.6
+const SAMPLE_INTERVAL := 0.10
 const TRAIL_MAX_POINTS := 64
 const TRAIL_MIN_STEP := 0.45
-
-const COLOR_BG := Color(0.11, 0.11, 0.12, 0.88)
-const COLOR_CANVAS := Color(0.14, 0.145, 0.155, 0.96)
-const COLOR_BORDER := Color(0.76, 0.72, 0.64, 0.72)
-const COLOR_TEXT := Color(0.92, 0.89, 0.82, 1.0)
-const COLOR_GRID := Color(0.85, 0.82, 0.75, 0.12)
-const COLOR_FOOTPRINT := Color(0.72, 0.70, 0.65, 0.22)
-const COLOR_NORTH := Color(0.90, 0.36, 0.34, 1.0)
-const COLOR_PLAYER := Color(0.95, 0.42, 0.32, 1.0)
-const COLOR_EXIT := Color(0.32, 0.80, 0.72, 0.95)
-const COLOR_POI := Color(0.92, 0.72, 0.32, 0.92)
+const POS_EPSILON_SQ := 0.000025
+const YAW_EPSILON_DEG := 0.5
 
 var _map_open: bool = false
 var _dialogue_open: bool = false
 var _copy_feedback_left: float = 0.0
+var _sample_accum: float = 0.0
 var _zoom_index: int = 0
+var _redraw_count: int = 0
 
-var _location_id: String = "unknown"
+var _connected_host: Node = null
+var _cached_location_instance_id: int = 0
+var _has_location: bool = false
+var _location_id: String = ""
+var _has_player: bool = false
 var _player_pos: Vector3 = Vector3.ZERO
 var _camera_pos: Vector3 = Vector3.ZERO
 var _has_camera: bool = false
@@ -39,8 +37,8 @@ var _player_yaw_deg: float = 0.0
 var _player_forward_xz: Vector2 = Vector2(0.0, -1.0)
 var _trail: Array[Vector2] = []
 var _markers: Array[Dictionary] = []
-var _footprints: Array[Rect2] = []
-var _cached_location_instance_id: int = 0
+var _footprints: Array[PackedVector2Array] = []
+var _compass_labels: PackedStringArray = PackedStringArray()
 
 var _toggle_button: Button = null
 var _panel: PanelContainer = null
@@ -59,6 +57,12 @@ func _ready() -> void:
 	_connect_signals()
 	_refresh_texts()
 	_apply_visibility()
+	if _map_open and not _dialogue_open:
+		_sample_world_state(true)
+
+
+func _exit_tree() -> void:
+	_disconnect_host()
 
 
 func _process(delta: float) -> void:
@@ -68,10 +72,11 @@ func _process(delta: float) -> void:
 			_refresh_copy_button_text()
 	if not _map_open or _dialogue_open:
 		return
-	_sample_world_state()
-	_update_coord_label()
-	if _map_canvas != null:
-		_map_canvas.queue_redraw()
+	_sample_accum += delta
+	if _sample_accum < SAMPLE_INTERVAL:
+		return
+	_sample_accum = 0.0
+	_sample_world_state(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -99,6 +104,9 @@ func set_map_open(open: bool) -> void:
 	_map_open = open
 	_apply_visibility()
 	_refresh_texts()
+	if _map_open and not _dialogue_open:
+		_sample_accum = 0.0
+		_sample_world_state(true)
 
 
 ## Flip the minimap panel open or closed.
@@ -123,13 +131,43 @@ func get_world_radius() -> float:
 func set_dialogue_open(open: bool) -> void:
 	_dialogue_open = open
 	_apply_visibility()
+	if _map_open and not _dialogue_open:
+		_sample_accum = 0.0
+		_sample_world_state(true)
+
+
+## Immediately samples the live scene without waiting for the throttle interval.
+func refresh_now() -> void:
+	_sample_accum = 0.0
+	_sample_world_state(true)
+
+
+func has_location() -> bool: return _has_location
+func get_location_id() -> String: return _location_id
+func get_footprint_count() -> int: return _footprints.size()
+func get_marker_count() -> int: return _markers.size()
+func get_trail_point_count() -> int: return _trail.size()
+func get_redraw_count() -> int: return _redraw_count
+func get_panel_rect() -> Rect2: return _panel.get_global_rect() if _panel != null else Rect2()
+func get_toggle_rect() -> Rect2: return _toggle_button.get_global_rect() if _toggle_button != null else Rect2()
+func get_coord_text() -> String: return _coord_label.text if _coord_label != null else ""
+func get_compass_labels() -> PackedStringArray: return _compass_labels
+
+
+func get_exit_marker_count() -> int:
+	var count := 0
+	for marker: Dictionary in _markers:
+		if marker.get("kind") == &"exit":
+			count += 1
+	return count
 
 
 ## Formats location, player XYZ, cardinal heading, and optional camera XYZ for bug reports.
 func format_coordinate_report() -> String:
-	var cardinal := _cardinal_code(_player_yaw_deg)
+	var loc_token := _location_id if _has_location else "none"
+	var cardinal := MinimapSnapshot.cardinal_code(_player_yaw_deg)
 	var base := "[WhereIsSchool] loc=%s pos=(%.2f, %.2f, %.2f) facing=%s(%.0fdeg)" % [
-		_location_id,
+		loc_token,
 		_player_pos.x,
 		_player_pos.y,
 		_player_pos.z,
@@ -143,30 +181,12 @@ func format_coordinate_report() -> String:
 
 ## Copies the formatted coordinate string to the system clipboard and returns it.
 func copy_coordinates() -> String:
+	_sample_world_state(false)
 	var payload := format_coordinate_report()
 	DisplayServer.clipboard_set(payload)
 	_copy_feedback_left = COPY_FEEDBACK_SECONDS
 	_refresh_copy_button_text()
 	return payload
-
-
-## Overrides sampled coordinates directly (used by headless verification tests).
-func set_debug_sample(
-	loc_id: String, pos: Vector3, yaw_deg: float, cam_pos: Variant = null
-) -> void:
-	_location_id = loc_id
-	_player_pos = pos
-	_player_yaw_deg = fposmod(yaw_deg, 360.0)
-	var rad := deg_to_rad(_player_yaw_deg)
-	_player_forward_xz = Vector2(sin(rad), -cos(rad)).normalized()
-	if cam_pos is Vector3:
-		_camera_pos = cam_pos as Vector3
-		_has_camera = true
-	else:
-		_has_camera = false
-	_update_coord_label()
-	if _map_canvas != null:
-		_map_canvas.queue_redraw()
 
 
 func _build_ui() -> void:
@@ -201,8 +221,8 @@ func _build_ui() -> void:
 	_panel.name = "MinimapPanel"
 	_panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
 	var style := StyleBoxFlat.new()
-	style.bg_color = COLOR_BG
-	style.border_color = COLOR_BORDER
+	style.bg_color = Color(Palette.INK_WASH, 0.90)
+	style.border_color = Color(Palette.MUTED, 0.72)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(4)
 	style.set_content_margin_all(10)
@@ -220,7 +240,7 @@ func _build_ui() -> void:
 	_title_label = Label.new()
 	_title_label.name = "MinimapTitle"
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_label.add_theme_color_override(&"font_color", COLOR_TEXT)
+	_title_label.add_theme_color_override(&"font_color", Palette.TEXT)
 	_title_label.add_theme_font_size_override(&"font_size", 13)
 	header.add_child(_title_label)
 
@@ -242,7 +262,7 @@ func _build_ui() -> void:
 
 	_coord_label = Label.new()
 	_coord_label.name = "CoordinateReadout"
-	_coord_label.add_theme_color_override(&"font_color", COLOR_TEXT)
+	_coord_label.add_theme_color_override(&"font_color", Palette.TEXT)
 	_coord_label.add_theme_font_size_override(&"font_size", 12)
 	_coord_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_coord_label)
@@ -259,6 +279,33 @@ func _connect_signals() -> void:
 	var loc := get_node_or_null(^"/root/Loc")
 	if loc != null and loc.has_signal("locale_changed"):
 		loc.connect("locale_changed", _on_locale_changed)
+
+
+func _ensure_host_connected(host: Node) -> void:
+	if host == _connected_host and is_instance_valid(_connected_host):
+		return
+	_disconnect_host()
+	if host == null or not is_instance_valid(host):
+		return
+	if host.has_signal("location_entered"):
+		var cb := Callable(self, "_on_location_entered")
+		if not host.is_connected("location_entered", cb):
+			host.connect("location_entered", cb)
+		_connected_host = host
+
+
+func _disconnect_host() -> void:
+	if _connected_host != null and is_instance_valid(_connected_host):
+		var cb := Callable(self, "_on_location_entered")
+		if _connected_host.is_connected("location_entered", cb):
+			_connected_host.disconnect("location_entered", cb)
+	_connected_host = null
+
+
+func _on_location_entered(location: LocationRoot, _spawn_id: StringName) -> void:
+	var changed := _sync_location(location)
+	if changed or (_map_open and not _dialogue_open):
+		_sample_world_state(true)
 
 
 func _on_locale_changed(_locale: String) -> void:
@@ -296,75 +343,94 @@ func _apply_visibility() -> void:
 		_panel.visible = _map_open and not _dialogue_open
 
 
-func _sample_world_state() -> void:
-	var main := get_tree().current_scene
-	if main == null:
-		return
-	var player := main.get_node_or_null(^"Player") as Node3D
-	if player != null:
-		_player_pos = player.global_position
-		var fwd := -player.global_basis.z
-		var flat := Vector2(fwd.x, fwd.z)
-		if flat.length_squared() > 0.0001:
-			_player_forward_xz = flat.normalized()
-			_player_yaw_deg = fposmod(rad_to_deg(atan2(flat.x, -flat.y)), 360.0)
+func _sample_world_state(force_redraw: bool) -> void:
+	var tree := get_tree()
+	var scene: Node = tree.current_scene if tree != null else null
+	var dirty := force_redraw
+
+	var host := MinimapSnapshot.resolve_location_host(scene)
+	_ensure_host_connected(host)
+	var current := MinimapSnapshot.get_current_location(host)
+	if _sync_location(current):
+		dirty = true
+
+	if _sample_player_state(scene):
+		dirty = true
+
+	var cam_info := MinimapSnapshot.sample_camera(get_viewport())
+	var next_has_cam := bool(cam_info.get("valid", false))
+	var next_cam_pos: Vector3 = cam_info.get("position", Vector3.ZERO)
+	if next_has_cam != _has_camera or (
+		next_has_cam and next_cam_pos.distance_squared_to(_camera_pos) > POS_EPSILON_SQ
+	):
+		_has_camera = next_has_cam
+		_camera_pos = next_cam_pos
+		dirty = true
+
+	if dirty:
+		_update_coord_label()
+		if _map_canvas != null and _map_open and not _dialogue_open:
+			_map_canvas.queue_redraw()
+
+
+func _sample_player_state(scene: Node) -> bool:
+	var info := MinimapSnapshot.sample_player(scene)
+	var next_valid := bool(info.get("valid", false))
+	var next_pos: Vector3 = info.get("position", Vector3.ZERO)
+	var next_fwd: Vector2 = info.get("forward_xz", Vector2(0.0, -1.0))
+	var next_yaw := float(info.get("yaw_deg", 0.0))
+	var changed := next_valid != _has_player
+	if next_valid:
+		if next_pos.distance_squared_to(_player_pos) > POS_EPSILON_SQ:
+			changed = true
+		var yaw_diff := absf(fposmod(next_yaw - _player_yaw_deg + 180.0, 360.0) - 180.0)
+		if yaw_diff >= YAW_EPSILON_DEG:
+			changed = true
+	_has_player = next_valid
+	_player_pos = next_pos
+	_player_forward_xz = next_fwd
+	_player_yaw_deg = next_yaw
+	if next_valid and _has_location:
 		var pos_xz := Vector2(_player_pos.x, _player_pos.z)
 		if _trail.is_empty() or _trail[-1].distance_to(pos_xz) >= TRAIL_MIN_STEP:
 			_trail.append(pos_xz)
 			if _trail.size() > TRAIL_MAX_POINTS:
 				_trail.pop_front()
-
-	var cam := get_viewport().get_camera_3d()
-	if cam != null:
-		_camera_pos = cam.global_position
-		_has_camera = true
-	else:
-		_has_camera = false
-
-	var host := main.get_node_or_null(^"LocationHost")
-	if host != null and host.has_method("get_current_location"):
-		var current := host.call("get_current_location") as Node
-		if current != null:
-			var next_id := str(current.get("location_id"))
-			if next_id.is_empty():
-				next_id = current.name
-			var inst_id := current.get_instance_id()
-			if inst_id != _cached_location_instance_id or next_id != _location_id:
-				_cached_location_instance_id = inst_id
-				_location_id = next_id
-				_trail.clear()
-				_cache_location_geometry(current)
+			changed = true
+	return changed
 
 
-func _cache_location_geometry(location: Node) -> void:
-	_markers.clear()
-	_footprints.clear()
-	for child in location.find_children("*", "Node3D", true, false):
-		var node := child as Node3D
-		if node == null or not node.visible:
-			continue
-		if node is MeshInstance3D:
-			var mi := node as MeshInstance3D
-			if mi.mesh != null:
-				var aabb := mi.global_transform * mi.mesh.get_aabb()
-				if aabb.size.x >= 0.8 and aabb.size.z >= 0.8 and aabb.size.x <= 80.0 and aabb.size.z <= 80.0:
-					_footprints.append(Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z))
-			continue
-		var script_obj: Variant = node.get_script()
-		var script_path := str(script_obj.resource_path) if script_obj is Script else ""
-		var lower_name := node.name.to_lower()
-		if script_path.find("exit") >= 0 or lower_name.find("door") >= 0 or lower_name.find("stair") >= 0:
-			_markers.append({"pos": Vector2(node.global_position.x, node.global_position.z), "kind": &"exit"})
-		elif script_path.find("interactable") >= 0:
-			_markers.append({"pos": Vector2(node.global_position.x, node.global_position.z), "kind": &"poi"})
+func _sync_location(location: LocationRoot) -> bool:
+	if location == null or not is_instance_valid(location):
+		if not _has_location and _cached_location_instance_id == 0 and _trail.is_empty():
+			return false
+		_cached_location_instance_id = 0
+		_has_location = false
+		_location_id = ""
+		_trail.clear()
+		_markers.clear()
+		_footprints.clear()
+		return true
+	var inst_id := location.get_instance_id()
+	var next_id := MinimapSnapshot.get_location_id(location)
+	if inst_id == _cached_location_instance_id and next_id == _location_id and _has_location:
+		return false
+	_cached_location_instance_id = inst_id
+	_location_id = next_id
+	_has_location = not next_id.is_empty()
+	_trail.clear()
+	_markers = MinimapSnapshot.collect_markers(location)
+	_footprints = MinimapSnapshot.collect_structural_footprints(location)
+	return true
 
 
 func _update_coord_label() -> void:
 	if _coord_label == null:
 		return
+	var loc_display := _location_id if _has_location else L10n.t("hud.minimap.no_location")
 	var dir_label := _cardinal_localized(_player_yaw_deg)
 	_coord_label.text = "%s\nX: %.2f  Y: %.2f  Z: %.2f\n%s (%.0f%s)" % [
-		_location_id,
+		loc_display,
 		_player_pos.x,
 		_player_pos.y,
 		_player_pos.z,
@@ -377,6 +443,7 @@ func _update_coord_label() -> void:
 func _on_canvas_draw() -> void:
 	if _map_canvas == null:
 		return
+	_redraw_count += 1
 	var s := _map_canvas.size
 	var center := s * 0.5
 	var world_radius := get_world_radius()
@@ -385,59 +452,74 @@ func _on_canvas_draw() -> void:
 	var px := _player_pos.x
 	var pz := _player_pos.z
 
-	_map_canvas.draw_rect(Rect2(Vector2.ZERO, s), COLOR_CANVAS)
+	_map_canvas.draw_rect(Rect2(Vector2.ZERO, s), Palette.INK)
 	_draw_grid(s, center, px, pz, world_radius, scale_px)
 	_draw_footprints(s, center, px, pz, scale_px)
 	_draw_trail_and_markers(center, px, pz, radius, scale_px)
 	_draw_player_arrow(center)
 	_draw_compass_labels(s, center)
-	_map_canvas.draw_rect(Rect2(Vector2.ZERO, s), COLOR_BORDER, false, 1.5)
+	_map_canvas.draw_rect(Rect2(Vector2.ZERO, s), Color(Palette.MUTED, 0.72), false, 1.5)
 
 
 func _draw_grid(
 	s: Vector2, center: Vector2, px: float, pz: float, world_radius: float, scale_px: float
 ) -> void:
+	var grid_col := Color(Palette.MUTED, 0.16)
 	var step := 4.0 if world_radius <= 24.0 else 8.0
 	var wx := floorf((px - world_radius) / step) * step
 	while wx <= px + world_radius:
 		var sx := center.x + (wx - px) * scale_px
 		if sx > 2.0 and sx < s.x - 2.0:
-			_map_canvas.draw_line(Vector2(sx, 2.0), Vector2(sx, s.y - 2.0), COLOR_GRID, 1.0)
+			_map_canvas.draw_line(Vector2(sx, 2.0), Vector2(sx, s.y - 2.0), grid_col, 1.0)
 		wx += step
 	var wz := floorf((pz - world_radius) / step) * step
 	while wz <= pz + world_radius:
 		var sy := center.y + (wz - pz) * scale_px
 		if sy > 2.0 and sy < s.y - 2.0:
-			_map_canvas.draw_line(Vector2(2.0, sy), Vector2(s.x - 2.0, sy), COLOR_GRID, 1.0)
+			_map_canvas.draw_line(Vector2(2.0, sy), Vector2(s.x - 2.0, sy), grid_col, 1.0)
 		wz += step
 
 
 func _draw_footprints(
 	s: Vector2, center: Vector2, px: float, pz: float, scale_px: float
 ) -> void:
-	var clip_rect := Rect2(2.0, 2.0, s.x - 4.0, s.y - 4.0)
-	for fp in _footprints:
-		var top_left := center + (fp.position - Vector2(px, pz)) * scale_px
-		var rect := Rect2(top_left, fp.size * scale_px)
-		var clipped := rect.intersection(clip_rect)
-		if clipped.size.x > 0.5 and clipped.size.y > 0.5:
-			_map_canvas.draw_rect(clipped, COLOR_FOOTPRINT)
+	var clip_poly := PackedVector2Array([
+		Vector2(2.0, 2.0),
+		Vector2(s.x - 2.0, 2.0),
+		Vector2(s.x - 2.0, s.y - 2.0),
+		Vector2(2.0, s.y - 2.0),
+	])
+	var fill_col := Color(Palette.MUTED, 0.24)
+	var edge_col := Color(Palette.PAPER, 0.36)
+	var origin := Vector2(px, pz)
+	for fp: PackedVector2Array in _footprints:
+		var screen_pts := PackedVector2Array()
+		for world_pt: Vector2 in fp:
+			screen_pts.append(center + (world_pt - origin) * scale_px)
+		for clipped: PackedVector2Array in Geometry2D.intersect_polygons(screen_pts, clip_poly):
+			if clipped.size() < 3:
+				continue
+			_map_canvas.draw_colored_polygon(clipped, fill_col)
+			var ring := clipped.duplicate()
+			ring.append(clipped[0])
+			_map_canvas.draw_polyline(ring, edge_col, 1.0)
 
 
 func _draw_trail_and_markers(
 	center: Vector2, px: float, pz: float, radius: float, scale_px: float
 ) -> void:
+	var origin := Vector2(px, pz)
 	if _trail.size() >= 2:
 		var pts := PackedVector2Array()
-		for pt_world in _trail:
-			pts.append(center + (pt_world - Vector2(px, pz)) * scale_px)
-		_map_canvas.draw_polyline(pts, Color(0.92, 0.89, 0.82, 0.35), 1.5)
-	for marker in _markers:
+		for pt_world: Vector2 in _trail:
+			pts.append(center + (pt_world - origin) * scale_px)
+		_map_canvas.draw_polyline(pts, Color(Palette.PAPER, 0.40), 1.5)
+	for marker: Dictionary in _markers:
 		var mpos := marker.get("pos", Vector2.ZERO) as Vector2
-		var rel := (mpos - Vector2(px, pz)) * scale_px
+		var rel := (mpos - origin) * scale_px
 		if absf(rel.x) > radius - 4.0 or absf(rel.y) > radius - 4.0:
 			continue
-		var col := COLOR_EXIT if marker.get("kind") == &"exit" else COLOR_POI
+		var col := Palette.LOOK_GREEN if marker.get("kind") == &"exit" else Palette.DEBUG_TITLE
 		_map_canvas.draw_circle(center + rel, 3.2, col)
 
 
@@ -448,8 +530,8 @@ func _draw_player_arrow(center: Vector2) -> void:
 	var left_pt := center - fwd * 5.0 - right * 5.5
 	var right_pt := center - fwd * 5.0 + right * 5.5
 	var arrow := PackedVector2Array([tip, left_pt, right_pt])
-	_map_canvas.draw_colored_polygon(arrow, COLOR_PLAYER)
-	_map_canvas.draw_polyline(PackedVector2Array([tip, left_pt, right_pt, tip]), COLOR_TEXT, 1.3)
+	_map_canvas.draw_colored_polygon(arrow, Palette.ACCENT)
+	_map_canvas.draw_polyline(PackedVector2Array([tip, left_pt, right_pt, tip]), Palette.TEXT, 1.3)
 
 
 func _draw_compass_labels(s: Vector2, center: Vector2) -> void:
@@ -459,20 +541,27 @@ func _draw_compass_labels(s: Vector2, center: Vector2) -> void:
 	var s_txt := L10n.t("hud.minimap.south")
 	var e_txt := L10n.t("hud.minimap.east")
 	var w_txt := L10n.t("hud.minimap.west")
-	_map_canvas.draw_string(font, Vector2(center.x - 5.0, 14.0), n_txt, HORIZONTAL_ALIGNMENT_CENTER, -1, fsize, COLOR_NORTH)
-	_map_canvas.draw_string(font, Vector2(center.x - 5.0, s.y - 4.0), s_txt, HORIZONTAL_ALIGNMENT_CENTER, -1, fsize, COLOR_TEXT)
-	_map_canvas.draw_string(font, Vector2(s.x - 16.0, center.y + 4.0), e_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, COLOR_TEXT)
-	_map_canvas.draw_string(font, Vector2(4.0, center.y + 4.0), w_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, COLOR_TEXT)
-
-
-func _cardinal_code(yaw_deg: float) -> String:
-	var dirs := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-	var idx := int(floor((fposmod(yaw_deg + 22.5, 360.0)) / 45.0)) % 8
-	return dirs[idx]
+	_compass_labels = PackedStringArray([n_txt, s_txt, e_txt, w_txt])
+	_map_canvas.draw_string(
+		font, Vector2(center.x - 5.0, 14.0), n_txt,
+		HORIZONTAL_ALIGNMENT_CENTER, -1, fsize, Palette.EMBER
+	)
+	_map_canvas.draw_string(
+		font, Vector2(center.x - 5.0, s.y - 4.0), s_txt,
+		HORIZONTAL_ALIGNMENT_CENTER, -1, fsize, Palette.TEXT
+	)
+	_map_canvas.draw_string(
+		font, Vector2(s.x - 16.0, center.y + 4.0), e_txt,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Palette.TEXT
+	)
+	_map_canvas.draw_string(
+		font, Vector2(4.0, center.y + 4.0), w_txt,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Palette.TEXT
+	)
 
 
 func _cardinal_localized(yaw_deg: float) -> String:
-	var code := _cardinal_code(yaw_deg)
+	var code := MinimapSnapshot.cardinal_code(yaw_deg)
 	var keys := {
 		"N": "hud.minimap.north",
 		"S": "hud.minimap.south",
