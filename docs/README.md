@@ -90,6 +90,7 @@
 | [screenshots/PLAYTHROUGH.md](screenshots/PLAYTHROUGH.md) | 历史通关截图索引 | 证据/记录 | 证据 Agent | 2026-11-17 | 历史画面；以 [screenshots/README.md](screenshots/README.md) 与 MANIFEST.json 为准 |
 | [screenshots/README.md](screenshots/README.md) | 截图证据与历史边界说明 | 目录/索引 | 证据 Agent | 2026-11-17 | 中文阅读副本为 [screenshots/README.zh-CN.md](screenshots/README.zh-CN.md) |
 | [screenshots/README.zh-CN.md](screenshots/README.zh-CN.md) | 截图证据说明中文阅读副本 | 阅读副本 | 证据 Agent | 2026-11-17 | 与 [screenshots/README.md](screenshots/README.md) 同步 |
+| [screenshots/character_brow/README.md](screenshots/character_brow/README.md) | 角色眉眼对齐历史视觉审看证据说明（42 帧） | 证据/记录 | 证据 Agent | 2026-12-24 | 历史视觉证据；一次性捕获脚本已退役，清单见 [screenshots/README.md](screenshots/README.md) |
 | [screenshots/classroom_art_review/README.md](screenshots/classroom_art_review/README.md) | 教室美术真实运行对照证据 | 证据/记录 | 证据 Agent | 2026-11-17 | 旧布局证据；现行验收以 CI artifact 与 [screenshots/README.md](screenshots/README.md) 为准 |
 | [screenshots/classroom_art_review/logs/engine-noise-comparison.md](screenshots/classroom_art_review/logs/engine-noise-comparison.md) | 完整教室套件引擎噪声对照日志 | 证据/记录 | 证据 Agent | 2026-11-17 | 对照记录；边界见 [screenshots/README.md](screenshots/README.md) |
 | [screenshots/exploration/README.md](screenshots/exploration/README.md) | 序章可探索四帧 CI 取证 | 证据/记录 | 证据 Agent | 2026-11-29 | 由 Exploration evidence capture 工作流生成并提交；含义与 SHA-256 见该 README |
