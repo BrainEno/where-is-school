@@ -1,4 +1,4 @@
-[gd_scene load_steps=41 format=3]
+[gd_scene load_steps=42 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/location_root.gd" id="1_location_root"]
 [ext_resource type="Script" path="res://scripts/world/location_navigation.gd" id="90_navigation"]
@@ -25,6 +25,7 @@
 [ext_resource type="Resource" path="res://assets/camera/shots/annex_alignment.tres" id="29_annex_shot"]
 [ext_resource type="Script" path="res://scenes/locations/corridor/stench_haze.gd" id="30_stench_haze"]
 [ext_resource type="Shader" path="res://assets/shaders/school/stench_haze.gdshader" id="31_stench_haze_shader"]
+[ext_resource type="Script" path="res://scenes/locations/corridor/corridor_noticeboard_state.gd" id="32_noticeboard_state"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_stench_haze"]
 resource_local_to_scene = true
@@ -186,6 +187,9 @@ conversation_id = &"corridor_speaker"
 [node name="CorridorNoticeboard" parent="." instance=ExtResource("19_noticeboard")]
 position = Vector3(-1.99, 0, -2)
 rotation = Vector3(0, 1.570796, 0)
+
+[node name="ReturnConsequence" type="Node3D" parent="CorridorNoticeboard"]
+script = ExtResource("32_noticeboard_state")
 
 [node name="CorridorExtinguisher" parent="." instance=ExtResource("20_extinguisher")]
 position = Vector3(-1.98, 0.3, 0.1)
