@@ -12,6 +12,7 @@ const OUTCOME_FLAGS: Array[StringName] = [
 	&"playground_rota_read",
 	&"playground_shed_open",
 	&"playground_tag_found",
+	&"playground_roof_heard",
 ]
 const RETURN_PROMPT_KEY := "prompt.noticeboard_return"
 

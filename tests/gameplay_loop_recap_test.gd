@@ -103,7 +103,7 @@ func _test_roof_check_tuning(c: Harness.Checker) -> void:
 
 func _test_run_recap_and_end_card(c: Harness.Checker) -> void:
 	var game_state := root.get_node(^"/root/GameState")
-	game_state.reset()
+	game_state.clear()
 	game_state.set_flag(StoryFlags.CURRENT_LOCATION, &"corridor")
 	game_state.set_flag(StoryFlags.check_record_flag(&"pg_ball", &"pb_boundary_check"), {"success": true})
 	game_state.set_flag(StoryFlags.check_record_flag(&"pg_roof_jump", &"prj_check"), {"success": false})
@@ -147,7 +147,7 @@ func _test_run_recap_and_end_card(c: Harness.Checker) -> void:
 
 func _test_corridor_noticeboard_consequence(c: Harness.Checker) -> void:
 	var game_state := root.get_node(^"/root/GameState")
-	game_state.reset()
+	game_state.clear()
 	var corridor := CORRIDOR_SCENE.instantiate()
 	root.add_child(corridor)
 	await process_frame
@@ -161,7 +161,7 @@ func _test_corridor_noticeboard_consequence(c: Harness.Checker) -> void:
 		game_state.set_flag(&"playground_rota_read", true)
 		c.expect(consequence.is_slip_visible(), "duty slip becomes visible once playground outcome flag is set")
 		c.expect(
-			inspect.prompt_key == CorridorNoticeboardState.RETURN_PROMPT_KEY,
+			inspect.get_prompt_override() == CorridorNoticeboardState.RETURN_PROMPT_KEY,
 			"NoticeboardInspect updates prompt key on playground outcome"
 		)
 		consequence.refresh()
