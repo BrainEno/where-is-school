@@ -227,7 +227,7 @@ func autosave(why: String = "") -> Dictionary:
 func _start_from_save(world: Dictionary) -> void:
 	_ui.fade.set_opaque()
 	_restore_resume_look()
-	if not _saves.load_world(world, _catalog, _locations, _player, _game_state()):
+	if not _saves.load_world_or_rollback(world, _catalog, _locations, _player, _game_state(), get_node_or_null(^"/root/NarrativeState")):
 		_load_start_location()
 	sync_player_locks()
 	if autostart:

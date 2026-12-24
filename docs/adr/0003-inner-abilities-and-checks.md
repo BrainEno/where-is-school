@@ -261,3 +261,9 @@ Every value in this document is a starting point for playtesting:
 
 The only thing here that is not provisional is the shape: one voice, two kinds of
 roll, one resolver, data-authored checks, no dead ends.
+
+## Implementation Note (Issue #281)
+
+- `CheckResolver.modifier_breakdown()` and `CheckResolver.roll(..., modifier_sources)` carry active flag modifiers (`[{"flag", "value"}]`) through `DialogueRuntime` into `CheckOverlay`, which renders localized modifier labels (`check.mod.<flag>`) beneath the roll breakdown and updates live on locale switch.
+- Contextual observation modifiers cover 9 of 10 visible checks across `prologue.json` and `playground.json`.
+- `pg_roof_jump/prj_check` uses difficulty `11` (41.7% base chance at Inference 3, rising with `playground_checked`) and records `playground_roof_heard` on failure.
