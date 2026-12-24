@@ -117,9 +117,40 @@ static func saved_transform(world: Dictionary) -> Transform3D:
 	var position := vec3(world.get("position", null))
 	var basis := Basis.IDENTITY
 	var facing := vec3(world.get("facing", null))
-	if facing.length_squared() > 0.0001:
+	if facing.length_squared() > 0.0001 and absf(facing.normalized().dot(Vector3.UP)) < 0.999:
 		basis = Basis.looking_at(facing, Vector3.UP)
 	return Transform3D(basis, position)
+
+
+## Rolls back restored session state when a saved `world` block cannot be entered,
+## preventing restored flags/entries from sitting on top of the start room.
+func rollback_world_failure(game_state: Node, narrative_state: Node) -> void:
+	if game_state != null:
+		if game_state.has_method("clear"):
+			game_state.clear()
+		elif game_state.has_method("reset"):
+			game_state.reset()
+		elif game_state.has_method("replace_snapshot"):
+			game_state.replace_snapshot({})
+	if narrative_state != null:
+		if narrative_state.has_method("clear"):
+			narrative_state.clear()
+		elif narrative_state.has_method("restore_snapshot"):
+			narrative_state.restore_snapshot({"entries": []})
+	restored = false
+	problem = {"ok": false, "reason": "world", "detail": "the saved location could not be loaded"}
+
+
+func load_world_or_rollback(
+	world: Dictionary, catalog: LocationCatalog, locations: LocationHost,
+	player: PlayerController, game_state: Node, narrative_state: Node
+) -> bool:
+	if world.is_empty():
+		return false
+	if load_world(world, catalog, locations, player, game_state):
+		return true
+	rollback_world_failure(game_state, narrative_state)
+	return false
 
 
 ## A three-number array as a vector; zero for anything else.

@@ -86,8 +86,8 @@ class FileIO:
 ## because a test swaps `Save.io` between operations, and the store must follow.
 var _fs_source: Callable
 var _default_io := FileIO.new()
-## Keeps two temporary files written in the same microsecond apart.
-var _serial := 0
+## Keeps two temporary files written in the same microsecond apart across all store instances.
+static var _global_serial := 0
 
 
 func _init(fs_source: Callable = Callable()) -> void:
@@ -103,11 +103,17 @@ func fs() -> Variant:
 	return _default_io
 
 
-## A name nothing else in this run will pick: the clock, a counter and a counter of
-## swaps, zero-padded so two of them sort in the order they were made.
+## A name nothing else will pick: unix clock, process uptime ticks, OS pid, a monotonic
+## process-wide counter, and a random tie-breaker, zero-padded so nonces sort chronologically.
 func new_nonce() -> String:
-	_serial += 1
-	return "%012d-%03d-%04d" % [Time.get_ticks_usec(), _serial, randi() % 10000]
+	_global_serial += 1
+	return "%012d-%012d-%05d-%04d-%04d" % [
+		int(Time.get_unix_time_from_system()),
+		Time.get_ticks_usec(),
+		OS.get_process_id() % 100000,
+		_global_serial,
+		randi() % 10000,
+	]
 
 
 func has_save() -> bool:
