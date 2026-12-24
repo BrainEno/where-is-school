@@ -141,18 +141,20 @@ each of the fourteen has, against the capsule the game actually uses
 | Location | Marker | Walk (m) | Clearance (m) | Nearest body |
 |---|---|---|---|---|
 | alley | FromPlayground | 2.0 | 2.657 | GatePostWest |
-| corridor | FromBlockNorth | 1.3 | - | nothing in the way |
+| corridor | FromBlockNorth | 0.6 | - | nothing in the way |
+| corridor | FromNorthGrove | 0.6 | - | nothing in the way |
 | front_yard | FromCorridor | 3.0 | 2.800 | PorchRailNorthGap |
 | front_yard | FromStreet | 2.4 | 2.903 | GatePierSouth |
-| front_yard | FromGrove | 2.4 | 1.240 | DeadTree8Trunk |
-| **front_yard** | **FromBlockNorth** | **2.6** | **0.354** | **SchoolPlinth** |
-| gym | FromGrove | 2.8 | 1.280 | GymDoorWest |
+| front_yard | FromGrove | 2.4 | 1.487 | FlowerbedVaultRail |
+| front_yard | FromBlockNorth | 1.8 | 3.638 | DeadTree1Trunk |
+| front_yard | FromGym | 2.0 | 7.181 | Gym |
+| gym | FromFrontYard | 2.8 | 1.280 | GymDoorWest |
 | north_grove | FromFrontYard | 1.6 | 0.660 | GroveRailPostCorner |
 | north_grove | FromPlayground | 2.6 | 0.926 | GroveTree14Trunk |
-| north_grove | FromGym | 2.6 | 0.540 | GroveTree5Trunk |
+| north_grove | FromCorridor | 1.0 | 1.407 | GroveRailRunSouthEast |
 | playground | FromAlley | 2.0 | 4.000 | AlleyThreshold |
-| playground | FromCorridor | 1.6 | 1.000 | ShedFootingWest |
-| playground | FromGrove | 2.6 | 4.332 | EstateBlockEast |
+| playground | FromCorridor | 1.6 | 5.440 | FramePost_0 |
+| playground | FromGrove | 2.6 | 1.703 | SchoolPlinth |
 | street | FromResidential | 5.8 | 0.781 | ShopBlock |
 
 Thirteen of the fourteen have more than half a metre of room; round 41's

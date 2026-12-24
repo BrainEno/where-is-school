@@ -15,9 +15,10 @@ The contract these tests pin (do not weaken):
   ``RESULT: PASS [strict]`` (it still exits 1 the moment a suspect appears -
   the gate itself is unchanged, only the scene state moved to clean)
 - stdout is valid UTF-8 in both environments and still carries the original
-  ``m³`` text, ``TOTAL buried: 0``, ``suspect: 0`` and ``convention: 43``
-  (42 before round 41's north stair, +2 guard-tolerance conventions, -1 after
-  trimming ``VacantOfficeExterior`` clear of ``Bay0_2`` - see ``CONVENTION_COUNT``)
+  ``m³`` text, ``TOTAL buried: 0``, ``suspect: 0`` and ``convention: 41``
+  (43 before removing the two wall-buried outer stairwell railings
+  ``NorthStairUpperFlight/EastGuard`` and ``NorthStairLowerFlight/EastGuard``
+  in the enclosed switchback stairwell - see ``CONVENTION_COUNT``)
 - classification itself is pinned by unit tests: every pair that used to be
   reported as a suspect still classifies as ``suspect`` (the rules were not
   relaxed to obtain a clean report), and the exact oriented-box test still
@@ -47,9 +48,10 @@ STRICT_PASS_LINE = "RESULT: PASS [strict] (0 buried points; 0 suspect pair(s) li
 
 # The expected number of convention pairs in the shipped scenes. It is a count, not a
 # threshold: ``suspect`` must stay 0 above, and every pair here is listed in the tool's
-# own convention rules. Trimming ``VacantOfficeExterior`` clear of ``Bay0_2`` removed one
-# plinth/slab seam overlap (44 -> 43).
-CONVENTION_COUNT = 43
+# own convention rules. Removing the two wall-buried outer stairwell railings
+# (``NorthStairUpperFlight/EastGuard`` and ``NorthStairLowerFlight/EastGuard``) reduced
+# convention pairs from 43 -> 41.
+CONVENTION_COUNT = 41
 
 
 def run_tool(overrides: dict[str, str], *args: str) -> subprocess.CompletedProcess[bytes]:
