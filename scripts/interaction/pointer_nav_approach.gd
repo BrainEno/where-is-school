@@ -107,3 +107,89 @@ static func ground_normal_at(player: PlayerController, point: Vector3, ground_ma
 	if normal.length_squared() <= 0.0001:
 		return Vector3.UP
 	return normal
+
+
+static func ground_point_at(
+	player: PlayerController,
+	camera: Camera3D,
+	screen_position: Vector2,
+	ground_mask: int,
+	max_snap_distance: float,
+	min_ground_normal_y: float,
+	ground_ray_limit: int,
+	upper_storey_margin: float,
+) -> Variant:
+	if player == null or camera == null:
+		return null
+	var world := player.get_world_3d()
+	if world == null:
+		return null
+	var space := world.direct_space_state
+	if space == null:
+		return null
+	var from := camera.project_ray_origin(screen_position)
+	var direction := camera.project_ray_normal(screen_position)
+	if direction.length_squared() <= 0.0001:
+		return null
+	var map := player.navigation_agent.get_navigation_map()
+	if not NavMapUtil.has_geometry(map):
+		return null
+	var far := from + direction * 60.0
+	var cull_mask := camera.cull_mask
+	var max_local_y := player.global_position.y + upper_storey_margin
+	var excluded: Array[RID] = [player.get_rid()]
+	var upper_fallback: Variant = null
+	for _attempt in ground_ray_limit:
+		var query := PhysicsRayQueryParameters3D.create(from, far, ground_mask)
+		query.collide_with_bodies = true
+		query.collide_with_areas = false
+		query.exclude = excluded
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		var body := hit.get("collider") as CollisionObject3D
+		if body != null:
+			var rid := body.get_rid()
+			if rid.is_valid():
+				excluded.append(rid)
+			# Skip only camera occluders that are faded/hidden in this camera (or geometry
+			# moved off the camera's cull_mask by FloorCutaway). Never skip art-pass ground
+			# colliders like street's Road whose placeholder mesh is visible=false while
+			# StageArt draws the surface separately.
+			if body.is_in_group(&"camera_occluder") and not InteractionVisibility.draws_opaque(body, cull_mask):
+				continue
+			if _body_culled_by_camera(body, cull_mask):
+				continue
+		var point: Vector3 = hit.get("position", Vector3.ZERO)
+		var normal: Vector3 = hit.get("normal", Vector3.UP)
+		if normal.normalized().dot(Vector3.UP) < min_ground_normal_y:
+			if point.y > max_local_y:
+				continue
+			break
+		var snapped := NavigationServer3D.map_get_closest_point(map, point)
+		if Vector2(snapped.x - point.x, snapped.z - point.z).length() > max_snap_distance \
+				or absf(snapped.y - point.y) > 1.2:
+			if point.y > max_local_y:
+				continue
+			break
+		if snapped.y <= max_local_y:
+			return snapped
+		if upper_fallback == null:
+			upper_fallback = snapped
+	return upper_fallback
+
+
+static func _body_culled_by_camera(node: Node, cull_mask: int) -> bool:
+	var has_geo := false
+	var any_visible_layer := false
+	var stack: Array[Node] = [node]
+	while not stack.is_empty():
+		var current := stack.pop_back() as Node
+		var geo := current as GeometryInstance3D
+		if geo != null and geo.is_visible_in_tree():
+			has_geo = true
+			if (geo.layers & cull_mask) != 0:
+				any_visible_layer = true
+				break
+		stack.append_array(current.get_children())
+	return has_geo and not any_visible_layer

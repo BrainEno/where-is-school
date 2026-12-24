@@ -59,26 +59,26 @@ declares a camera shot or a camera offset of its own.
 An arrival's heading is a **world** heading: the marker's own `-Z`, read by
 `teleport()` from a non-identity basis or applied afterwards by
 `LocationHost._place_player()` when the marker declares `entry_facing`. Every
-one of the 51 shipped connections lands on a spawn that declares one; none of
+one of the 53 shipped connections lands on a spawn that declares one; none of
 them is left to inherit the heading the player had in the previous room (the
 TRANS-001 contract, `docs/ARCHITECTURE.md` §5h).
 
 Because the camera's orientation is constant, the *world* heading decides how
 that arrival reads on screen:
 
-* **27 of the 51** arrivals face the camera. The player sees the character's
+* **26 of the 53** arrivals face the camera. The player sees the character's
   **face**.
-* **24 of the 51** face away from it. The player sees the character's **back**.
+* **27 of the 53** face away from it. The player sees the character's **back**.
 
 Which one you get is not a property of the door. It is a property of how that
 room happens to be laid out in world axes, and it is decided per room, not per
 connection.
 
-### The 15 screen flips
+### The 16 screen flips
 
 A door "flips" the character when the player walks through it one way and comes
 back the other way, and the facing reverses on screen: the character is seen
-from behind in one room and from the front in the other. Fifteen of the 51
+from behind in one room and from the front in the other. Sixteen of the 53
 connections do this. The walking-in column is the direction the player is
 facing as they step through the door; the arrival column is the direction they
 face once the new room has faded in.
@@ -89,8 +89,9 @@ face once the new room has faded in.
 | corridor | PlanRoomDoor | plan_room | FromCorridor | +X AT-CAMERA/right | -X-Z INTO-SCREEN/right |
 | corridor | ProjectionRoomDoor | projection_room | FromCorridor | +X AT-CAMERA/right | -X-Z INTO-SCREEN/right |
 | corridor | VacantOfficeDoor | vacant_office | FromCorridor | +X AT-CAMERA/right | -X-Z INTO-SCREEN/right |
-| front_yard | BlockNorthInside | corridor | FromBlockNorth | -X INTO-SCREEN/left | +Z AT-CAMERA/left |
+| front_yard | ToGym | gym | FromFrontYard | +Z AT-CAMERA/left | -Z INTO-SCREEN/right |
 | front_yard | ToNorthGrove | north_grove | FromFrontYard | -Z INTO-SCREEN/right | +Z AT-CAMERA/left |
+| gym | ToFrontYard | front_yard | FromGym | +Z AT-CAMERA/left | -Z INTO-SCREEN/right |
 | north_grove | ToFrontYard | front_yard | FromGrove | -Z INTO-SCREEN/right | +Z AT-CAMERA/left |
 | north_grove | ToPlayground | playground | FromGrove | -X INTO-SCREEN/left | +Z AT-CAMERA/left |
 | plan_room | BackToCorridor | corridor | FromPlanRoom | +X+Z AT-CAMERA/left | -X INTO-SCREEN/left |
@@ -105,16 +106,15 @@ A flip is not a mistake in either room: in both, the heading points *into* the
 room and away from the door. It is the two rooms' world frames that disagree
 about which way "through the door" points.
 
-Three further doors keep the facing but move the character to the other side of
+Two further doors keep the facing but move the character to the other side of
 the screen - the rooms are rotated relative to each other rather than mirrored:
-`corridor/EntranceToStreet -> front_yard/FromCorridor`,
 `corridor/BlockNorthToYard -> front_yard/FromBlockNorth` and
-`front_yard/BackInside -> corridor/FromTeachingEntrance`. `tools/arrival_direction_audit.gd`
+`front_yard/BlockNorthInside -> corridor/FromBlockNorth`. `tools/arrival_direction_audit.gd`
 counts these separately from the flips, so the two numbers can be told apart.
 
 ## 3. The entry walk, and why the view drifts after the fade-in
 
-Fourteen of the 51 arrivals carry `metadata/entry_walk`: a distance the player
+Sixteen of the 53 arrivals carry `metadata/entry_walk`: a distance the player
 walks straight ahead along the arrival heading after the fade-in and before the
 transition beat lets go (`LocationFlow._walk_off_entry()`). The camera follows
 the player frame by frame, so this is the one moment after a doorway where the
@@ -122,7 +122,7 @@ picture visibly slides.
 
 It is doing what it was written for (`docs/ARCHITECTURE.md` §5h): the way back
 sits at the player's feet until they have walked past it. Checked for all
-fourteen, the return exit is behind the player once the walk ends - the
+sixteen, the return exit is behind the player once the walk ends - the
 shortest case is `front_yard/FromCorridor`, whose 3.0 m walk goes down the three
 porch steps and 0.8 m past the last one, leaving the way back (the
 `BackInside` door) 2.8 m behind.
@@ -135,7 +135,7 @@ go back the way the player came.
 `StagedActorMotion.walk_down_to()` refuses the whole walk if the player's
 capsule would touch anything on it - a line that grazes a wall is not a short
 walk, it is no walk at all. `tools/entry_walk_clearance.py` measures the room
-each of the fourteen has, against the capsule the game actually uses
+each of the sixteen has, against the capsule the game actually uses
 (radius 0.35 m, `PhysicsBody3D.safe_margin` 0.08 m):
 
 | Location | Marker | Walk (m) | Clearance (m) | Nearest body |
@@ -151,13 +151,13 @@ each of the fourteen has, against the capsule the game actually uses
 | gym | FromFrontYard | 2.8 | 1.280 | GymDoorWest |
 | north_grove | FromFrontYard | 1.6 | 0.660 | GroveRailPostCorner |
 | north_grove | FromPlayground | 2.6 | 0.926 | GroveTree14Trunk |
-| north_grove | FromCorridor | 1.0 | 1.407 | GroveRailRunSouthEast |
+| north_grove | FromCorridor | 1.0 | 0.696 | GroveTree10Trunk |
 | playground | FromAlley | 2.0 | 4.000 | AlleyThreshold |
 | playground | FromCorridor | 1.6 | 5.440 | FramePost_0 |
 | playground | FromGrove | 2.6 | 1.703 | SchoolPlinth |
 | street | FromResidential | 5.8 | 0.781 | ShopBlock |
 
-Thirteen of the fourteen have more than half a metre of room; round 41's
+All sixteen have more than half a metre of room; round 41's
 `corridor/FromBlockNorth` - the north door's new ground-floor vestibule - has the
 flight's foot 1.28 m past the walk's end and nothing else on the line at all. The
 remaining one,
@@ -224,7 +224,7 @@ one place that enforced it: `_stand_player_up()`, which called
 `_stand_player_up()` only runs when the transition posed a `departure`, and in
 the shipped game **only one transition does**: the classroom's curtain fall
 (`scenes/locations/classroom/classroom_anomalies.gd`). Every ordinary doorway -
-all 51 connections - left the rig's framing alone.
+all 53 connections - left the rig's framing alone.
 
 So on a doorway, a shot still gliding out (`CameraShot.release_seconds`, 0.8 s
 by default) kept pulling the **new** room's camera towards a point in the
@@ -274,7 +274,7 @@ ADR 0004 leaves the camera open. The flips are the part of it that is now
 measured, and these are the ways to answer them.
 
 **A. Accept the flips as dreamlike geography.** No change. The cost: at 16 of
-the 51 doors the character visibly turns around on screen, and a fifth of all
+the 53 doors the character visibly turns around on screen, and a fifth of all
 arrivals show the player's face while the rest show their back, for reasons
 that are invisible to the player.
 
@@ -348,10 +348,11 @@ player sees their back). `left` and `right` are the screen's own axes.
 | corridor | BackToClassroom | classroom | FromCorridor | -X | INTO-SCREEN | left | 0.0 |
 | corridor | ComputerRoomDoor | computer_room | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
 | corridor | EntranceToStreet | front_yard | FromCorridor | +X | AT-CAMERA | right | 3.0 |
-| corridor | BlockNorthToYard | front_yard | FromBlockNorth | +X+Z | AT-CAMERA | centre | 2.6 |
+| corridor | BlockNorthToYard | front_yard | FromBlockNorth | +Z | AT-CAMERA | left | 1.8 |
+| corridor | HiddenGroveDoor | north_grove | FromCorridor | -Z | INTO-SCREEN | right | 1.0 |
 | corridor | LaboratoryDoor | laboratory | FromCorridor | -Z | INTO-SCREEN | right | 0.0 |
 | corridor | PlanRoomDoor | plan_room | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
-| corridor | YardDoor | playground | FromCorridor | +Z | AT-CAMERA | left | 1.6 |
+| corridor | YardDoor | playground | FromCorridor | -X | INTO-SCREEN | left | 1.6 |
 | corridor | PrincipalOfficeDoor | principal_office | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
 | corridor | ProjectionRoomDoor | projection_room | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
 | corridor | RestroomDoor | restroom | FromCorridor | -X | INTO-SCREEN | left | 0.0 |
@@ -359,19 +360,20 @@ player sees their back). `left` and `right` are the screen's own axes.
 | corridor | Restroom03Door | restroom_03 | FromCorridor | +X | AT-CAMERA | right | 0.0 |
 | corridor | OfficeDoor | staff_office | FromCorridor | +X-Z | INTO-SCREEN | right | 0.0 |
 | corridor | VacantOfficeDoor | vacant_office | FromCorridor | -X-Z | INTO-SCREEN | right | 0.0 |
-| front_yard | BackInside | corridor | FromTeachingEntrance | -Z | INTO-SCREEN | right | 0.0 |
-| front_yard | BlockNorthInside | corridor | FromBlockNorth | +Z | AT-CAMERA | left | 1.3 |
+| front_yard | BackInside | corridor | FromTeachingEntrance | -X | INTO-SCREEN | left | 0.0 |
+| front_yard | BlockNorthInside | corridor | FromBlockNorth | -Z | INTO-SCREEN | right | 0.6 |
+| front_yard | ToGym | gym | FromFrontYard | -Z | INTO-SCREEN | right | 2.8 |
 | front_yard | ToNorthGrove | north_grove | FromFrontYard | +Z | AT-CAMERA | left | 1.6 |
 | front_yard | ToStreet | street | FromCorridor | +X | AT-CAMERA | right | 0.0 |
-| gym | ToGrove | north_grove | FromGym | +Z | AT-CAMERA | left | 2.6 |
+| gym | ToFrontYard | front_yard | FromGym | -Z | INTO-SCREEN | right | 2.0 |
 | laboratory | BackToCorridor | corridor | FromLaboratory | +Z | AT-CAMERA | left | 0.0 |
+| north_grove | ToCorridor | corridor | FromNorthGrove | +Z | AT-CAMERA | left | 0.6 |
 | north_grove | ToFrontYard | front_yard | FromGrove | +Z | AT-CAMERA | left | 2.4 |
-| north_grove | ToGym | gym | FromGrove | -Z | INTO-SCREEN | right | 2.8 |
 | north_grove | ToPlayground | playground | FromGrove | +Z | AT-CAMERA | left | 2.6 |
 | plan_room | BackToCorridor | corridor | FromPlanRoom | -X | INTO-SCREEN | left | 0.0 |
 | playground | BackToAlley | alley | FromPlayground | +Z | AT-CAMERA | left | 2.0 |
 | playground | ToContainerYard | container_yard | FromPlayground | -Z | INTO-SCREEN | right | 0.0 |
-| playground | BackToCorridor | corridor | FromSchoolyard | -Z | INTO-SCREEN | right | 0.0 |
+| playground | BackToCorridor | corridor | FromSchoolyard | +X | AT-CAMERA | right | 0.0 |
 | playground | ToNorthGrove | north_grove | FromPlayground | +X | AT-CAMERA | right | 2.6 |
 | playground | SiteGate | site_interior | FromPorch | -X | INTO-SCREEN | left | 0.0 |
 | playground | SiteClimb | site_interior | FromPorch | -X | INTO-SCREEN | left | 0.0 |

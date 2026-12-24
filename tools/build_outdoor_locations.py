@@ -132,7 +132,7 @@ GROVE_FAR_TREES = (
 GROVE_TREES = (
     (0.85, -3.6, "a", 0), (2.55, -6.2, "b", 90), (0.85, -8.8, "c", 180), (2.55, -11.4, "a", 270),
     (0.85, -14.0, "b", 0), (2.55, -16.4, "c", 90), (2.85, -20.0, "a", 180),
-    (-1.6, -19.5, "b", 270), (-4.3, -17.9, "c", 0), (-7.0, -19.5, "a", 90), (-7.2, -17.9, "b", 180),
+    (-1.6, -19.5, "b", 270), (-4.3, -17.9, "c", 0), (-7.0, -19.5, "a", 90), (-9.7, -20.1, "b", 180),
     (-12.4, -19.5, "c", 270), (-15.1, -17.9, "a", 0), (-17.6, -19.6, "b", 90), (-20.6, -17.8, "c", 180),
 )
 
@@ -1361,7 +1361,7 @@ def build_playground(for_courtyard_view: bool = False):
     empty on purpose: that is the room later events and NPCs need.
     """
     s = Scene("Playground", "playground")
-    container_origin = (15.5, 0, -5.5)
+    container_origin = (12.5, 0, -5.5)
     s.env = {
         'sky': 'Color(0.26, 0.22, 0.2, 1)',
         'ambient': 'Color(0.54, 0.46, 0.38, 1)',
@@ -1477,11 +1477,11 @@ def build_playground(for_courtyard_view: bool = False):
     # In the distant teaching-wing view keep the same cheap three-mesh silhouette.
     # The playable yard instances the full shell at the same footprint and roof height.
     if for_courtyard_view:
-        s.box("ContainerBody", (15.5, 1.3, -5.5), (6.0, 2.6, 2.4), "metal", ["camera_occluder"])
-        s.box("ContainerDoorLine", (15.5, 1.3, -4.28), (5.0, 2.2, 0.06), "shutter", None, False)
-        s.box("ContainerBar", (12.9, 1.3, -4.24), (0.1, 2.2, 0.08), "metal", None, False)
-    s.box("ContainerFootingA", (12.9, 0.1, -5.5), (0.8, 0.2, 2.6), "concrete")
-    s.box("ContainerFootingB", (18.1, 0.1, -5.5), (0.8, 0.2, 2.6), "concrete")
+        s.box("ContainerBody", (12.5, 1.3, -5.5), (6.0, 2.6, 2.4), "metal", ["camera_occluder"])
+        s.box("ContainerDoorLine", (12.5, 1.3, -4.28), (5.0, 2.2, 0.06), "shutter", None, False)
+        s.box("ContainerBar", (9.9, 1.3, -4.24), (0.1, 2.2, 0.08), "metal", None, False)
+    s.box("ContainerFootingA", (9.9, 0.1, -5.5), (0.8, 0.2, 2.6), "concrete")
+    s.box("ContainerFootingB", (15.1, 0.1, -5.5), (0.8, 0.2, 2.6), "concrete")
 
     # outdoor fitness equipment along the west wall: two bars and a sit-up bench
     for i, dz in enumerate((-1.2, 1.2)):
@@ -1510,9 +1510,9 @@ def build_playground(for_courtyard_view: bool = False):
         s.props.extend([
             ("YardNoodleWrapper", "res://scenes/environment/props/playground_art/noodle_wrapper.tscn",
              (10.99, 0.51, 3.74), -14.0),
-            ("ContainerBody", "res://scenes/environment/props/playground_art/container.tscn", container_origin, 180),
+            ("ContainerBody", "res://scenes/environment/props/playground_art/container.tscn", container_origin, 0),
             # Same origin and yaw, separate from the shell so occlusion fading never dissolves the resident.
-            ("RoofEncounter", "res://scenes/locations/playground/roof_encounter.tscn", container_origin, 180),
+            ("RoofEncounter", "res://scenes/locations/playground/roof_encounter.tscn", container_origin, 0),
             # Round 20: a square of soil let into the concrete on the west side of the court.
             ("CactusPlot", "res://scenes/environment/props/playground_art/cactus_plot.tscn", CACTUS_PLOT, 0),
         ])
@@ -1546,11 +1546,11 @@ def build_playground(for_courtyard_view: bool = False):
          "shot": "res://assets/camera/shots/playground_tap.tres",
          "outline": ("PlaygroundArt/TapDetail/Standpipe", "PlaygroundArt/TapDetail/Bib",
                      "PlaygroundArt/TapDetail/Wheel/Rim", "PlaygroundArt/TapDetail/Cap")},
-        {"name": "ContainerLook", "pos": (12.25, 1.05, -5.5), "id": "pg_container_look",
+        {"name": "ContainerLook", "pos": (15.75, 1.05, -5.5), "id": "pg_container_look",
          "inspection": "pg_container", "radius": 1.4,
          "shot": "res://assets/camera/shots/container_cabin.tres",
          "outline": ("ContainerBody/EndHeader", "ContainerBody/DoorNorth/Panel", "ContainerBody/DoorSouth/Panel")},
-        {"name": "CabinPapersLook", "pos": (13.29, 0.32, -6.09), "id": "pg_cabin_papers_look",
+        {"name": "CabinPapersLook", "pos": (14.71, 0.32, -4.91), "id": "pg_cabin_papers_look",
          "inspection": "pg_cabin_papers", "radius": 0.95,
          "shot": "res://assets/camera/shots/container_papers.tres",
          "outline": ("ContainerBody/Cabin/Papers/ClippedPage/Paper",)},
@@ -1605,7 +1605,7 @@ def build_playground(for_courtyard_view: bool = False):
         ("FromAlley", (0.0, 0, 16.0), {"entry_facing": True, "entry_walk": 2.0}),
         ("FromCorridor", (17.6, 0, 1.5),
          {"rotation": (0, 90, 0), "entry_facing": True, "entry_walk": 1.6}),
-        ("FromSchool", (15.5, 2.6, -5.5)),
+        ("FromSchool", (12.5, 2.6, -5.5)),
         ("FromSite", (-21.6, 0, -13.4),
          {"rotation": (0, -90, 0), "entry_facing": True}),
         ("FromContainerYard", (13.0, 0, -17.6),

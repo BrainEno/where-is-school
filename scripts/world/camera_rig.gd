@@ -141,6 +141,8 @@ func snap() -> void:
 	camera.look_at(anchor + Vector3(0.0, aim, 0.0), Vector3.UP)
 	if not is_zero_approx(_roll_degrees):
 		camera.rotate_object_local(Vector3(0.0, 0.0, 1.0), deg_to_rad(_roll_degrees))
+	if is_inside_tree():
+		get_tree().call_group(&"floor_cutaway", &"sync_cutaway")
 
 
 func _physics_process(delta: float) -> void:

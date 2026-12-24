@@ -64,7 +64,6 @@ const LOCATIONS := {
 		"scene": "res://scenes/locations/corridor/corridor.tscn",
 		"stage": true,
 		# The teaching block is not the old graybox; corridor_art tests its solids and route.
-		"interactables": 36, # Original 29, two controls, three clerk looks, two iron doors, less the 02 gate (r25),
 		# Plus the block's north door (r27) and hidden iron door to north_grove.
 		"interactables": 37,
 		"spawns": ["FromClassroom", "FromStreet", "FromTeachingEntrance", "FromBlockNorth", "FromNorthGrove", "FromSchoolyard", "FromLaboratory",
@@ -119,7 +118,7 @@ const LOCATIONS := {
 		# four posts and the beam gate (9); the exit keeps its sphere, and now outlines
 		# the lane door's one mesh.
 		# Updated for east T-arm and SE Gym entrance; recount runtime shapes in Godot 4.7.2 CI.
-		"shapes": 142,
+		"shapes": 143,
 		"interactables": 10,
 		"spawns": ["FromCorridor", "FromStreet", "FromGrove", "FromBlockNorth", "FromGym"],
 		"exits": {
@@ -148,7 +147,7 @@ const LOCATIONS := {
 		# splits again (run, stub, door leaf, header: 4) and the walk side gains the two
 		# gate posts and the beam (3); the exit's outline picks the door's one mesh.
 		# Updated for removed NE gym and added HiddenGroveDoor to corridor; recount runtime shapes in Godot 4.7.2 CI.
-		"shapes": 78,
+		"shapes": 73,
 		"interactables": 4,
 		"spawns": ["FromFrontYard", "FromPlayground", "FromCorridor"],
 		"exits": {
@@ -242,7 +241,7 @@ const LOCATIONS := {
 		# a pick box to the tyre look.
 		# Round 26: the way to the north grove (a mesh-only trunk and rail stub outlined)
 		# adds a sphere and two pick boxes.
-		"shapes": 108,
+		"shapes": 107,
 		"interactables": 19, # The new paper read is separate from the view through the doorway.
 		"spawns": ["FromAlley", "FromCorridor", "FromSchool", "FromSite", "FromContainerYard", "FromGrove"],
 		"exits": {
@@ -529,17 +528,16 @@ func _check_pieces(id: String, pieces: Array[MeshInstance3D]) -> void:
 	var soil_count := 0
 	for mesh in pieces:
 		_checks += 1
-		# The shared earth yard is a procedural ShaderMaterial, not a BaseMaterial3D.
-		# Permit only its exact texture-free shader on the expected soil node; don't
-		# silently admit arbitrary shaders or bypass checks for the rest of the yard.
-		if id == "corridor" and mesh.name == &"Soil" and mesh.get_parent().name == &"EarthYard":
+		# The courtyard view now looks east over FrontYardDirt (stage_art/materials/yard_dirt.tres)
+		# instead of the old east-side playground EarthYard/Soil.
+		if id == "corridor" and mesh.name == &"FrontYardDirt" and mesh.get_parent().name == &"FrontYardView":
 			soil_count += 1
-			var earth := mesh.material_override as ShaderMaterial
-			if earth == null or earth.resource_path != YARD_MATERIALS + "yard_earth.tres" \
-					or earth.shader == null \
-					or earth.shader.resource_path != "res://scenes/environment/props/playground_art/shaders/yard_earth.gdshader" \
-					or "sampler" in earth.shader.code:
-				_failures.append("corridor: shared soil must use its texture-free yard-earth shader.")
+			var dirt := mesh.material_override as BaseMaterial3D
+			if dirt == null or dirt.resource_path != STAGE_MATERIALS + "yard_dirt.tres":
+				_failures.append("corridor: FrontYardDirt must use stage_art/materials/yard_dirt.tres.")
+			else:
+				if dirt.albedo_texture != null:
+					textures[dirt.albedo_texture.resource_path] = true
 			continue
 		# Round 20: the saguaro and the skipping girl in the yard's cactus plot glow with their
 		# own texture-free shader (playground_art/shaders/cactus_glow.gdshader); nothing else.
@@ -563,7 +561,7 @@ func _check_pieces(id: String, pieces: Array[MeshInstance3D]) -> void:
 	if id == "corridor":
 		_checks += 1
 		if soil_count != 1:
-			_failures.append("corridor: expected exactly one shared yard soil mesh, found %d." % soil_count)
+			_failures.append("corridor: expected exactly one FrontYardDirt mesh, found %d." % soil_count)
 	for path: String in textures:
 		_check_texture(id, path)
 

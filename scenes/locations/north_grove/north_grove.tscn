@@ -1086,7 +1086,7 @@ material_override = ExtResource("art_yard_dirt")
 visible = false
 
 [node name="GroveTree10" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(-7.2, 3.55, -17.9)
+position = Vector3(-9.7, 3.55, -20.1)
 collision_layer = 1024
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="GroveTree10"]
@@ -1098,7 +1098,7 @@ material_override = ExtResource("art_yard_dirt")
 visible = false
 
 [node name="GroveTree10Trunk" type="StaticBody3D" parent="."]
-position = Vector3(-7.2, 1.0, -17.9)
+position = Vector3(-9.7, 1.0, -20.1)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="GroveTree10Trunk"]
 shape = SubResource("BoxShape3D_40")

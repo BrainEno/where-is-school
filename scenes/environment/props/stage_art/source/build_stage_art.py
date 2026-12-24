@@ -399,7 +399,7 @@ def front_yard_nodes() -> Builder:
     z0, z1 = FRONT_YARD_Z
     b.flat("NorthGround", beyond, yard.plane(b, 70.0, 34.0), "yard_dirt", (2.0, -0.005, z0 - 17.0))
     b.flat("SouthGround", beyond, yard.plane(b, 70.0, 30.0), "yard_dirt", (2.0, -0.005, z1 + 15.0))
-    far = [(-2.5, -14.5, "b", 0), (8.5, -19.0, "a", 90), (-8.0, -25.0, "c", 180), (15.0, -12.5, "c", 270),
+    far = [(-2.5, -14.5, "b", 0), (10.5, -22.5, "a", 90), (-8.0, -25.0, "c", 180), (15.0, -12.5, "c", 270),
            (2.5, -31.0, "a", 0), (-4.0, 39.5, "a", 180), (8.0, 44.0, "b", 0), (17.0, 40.0, "c", 90)]
     for i, (x, z, variant, yaw_) in enumerate(far):
         dead_tree(b, beyond, f"Tree{i}", (x, 0.0, z), variant, yaw_)

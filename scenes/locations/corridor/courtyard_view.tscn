@@ -1,63 +1,15 @@
-[gd_scene load_steps=31 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="Material" path="res://scenes/environment/props/stage_art/materials/school_haze_floor.tres" id="art_school_haze_floor"]
-[ext_resource type="Texture2D" path="res://scenes/environment/props/stage_art/textures/yard_dirt.png" id="yard_dirt_tex"]
+[ext_resource type="Material" path="res://scenes/environment/props/stage_art/materials/yard_dirt.tres" id="art_yard_dirt"]
 [ext_resource type="Material" path="res://scenes/environment/props/stage_art/materials/yard_path.tres" id="art_yard_path"]
-[ext_resource type="Texture2D" path="res://scenes/environment/props/playground_art/textures/plaster_tile.png" id="stage_plaster_tile"]
+[ext_resource type="Material" path="res://scenes/environment/props/stage_art/materials/school_wall.tres" id="art_school_wall"]
+[ext_resource type="Material" path="res://scenes/environment/props/stage_art/materials/gate_steel.tres" id="art_gate_steel"]
 [ext_resource type="Material" path="res://scenes/environment/props/playground_art/materials/plinth.tres" id="yard_plinth"]
-[ext_resource type="Material" path="res://scenes/environment/props/playground_art/materials/asphalt.tres" id="yard_asphalt"]
+[ext_resource type="Material" path="res://scenes/environment/props/stage_art/materials/housing_sage.tres" id="art_housing_sage"]
+[ext_resource type="Material" path="res://scenes/environment/props/stage_art/materials/tree_trunk.tres" id="art_tree_trunk"]
 [ext_resource type="Material" path="res://scenes/environment/props/playground_art/materials/ground.tres" id="yard_ground"]
-
-[sub_resource type="StandardMaterial3D" id="Mat_fy_dirt"]
-diffuse_mode = 3
-specular_mode = 2
-roughness = 0.98
-albedo_color = Color(0.95, 0.90, 0.82, 1)
-albedo_texture = ExtResource("yard_dirt_tex")
-texture_filter = 3
-uv1_scale = Vector3(10, 12, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_arch_chalk"]
-diffuse_mode = 3
-specular_mode = 2
-roughness = 1.0
-albedo_color = Color(0.737, 0.725, 0.698, 1)
-albedo_texture = ExtResource("stage_plaster_tile")
-texture_filter = 3
-uv1_triplanar = true
-uv1_scale = Vector3(0.35, 0.35, 0.35)
-
-[sub_resource type="StandardMaterial3D" id="Mat_shutter_steel"]
-diffuse_mode = 3
-specular_mode = 2
-roughness = 1.0
-albedo_color = Color(0.463, 0.486, 0.518, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_office_sage"]
-diffuse_mode = 3
-specular_mode = 2
-roughness = 1.0
-albedo_color = Color(0.416, 0.478, 0.455, 1)
-albedo_texture = ExtResource("stage_plaster_tile")
-texture_filter = 3
-uv1_triplanar = true
-uv1_scale = Vector3(0.35, 0.35, 0.35)
-
-[sub_resource type="StandardMaterial3D" id="Mat_room_ink"]
-diffuse_mode = 3
-specular_mode = 2
-roughness = 1.0
-albedo_color = Color(0.18, 0.204, 0.227, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_upper_concrete"]
-diffuse_mode = 3
-specular_mode = 2
-roughness = 1.0
-albedo_color = Color(0.518, 0.518, 0.51, 1)
-albedo_texture = ExtResource("stage_plaster_tile")
-texture_filter = 3
-uv1_triplanar = true
-uv1_scale = Vector3(0.35, 0.35, 0.35)
+[ext_resource type="Material" path="res://scenes/environment/props/playground_art/materials/court.tres" id="yard_court"]
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_art1"]
 size = Vector2(179, 180)
@@ -99,15 +51,18 @@ size = Vector3(22.6, 0.2, 29.8)
 size = Vector3(28.3, 0.18, 12.65)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art14"]
-size = Vector3(5.9, 6.4, 38.5)
+size = Vector3(5.9, 6.4, 14.9)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art15"]
-size = Vector3(48.25, 6.35, 6.4)
+size = Vector3(5.9, 6.4, 18.05)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art16"]
-size = Vector3(0.47, 3.16, 0.47)
+size = Vector3(48.25, 6.35, 6.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_art17"]
+size = Vector3(0.47, 3.16, 0.47)
+
+[sub_resource type="BoxMesh" id="BoxMesh_art18"]
 size = Vector3(0.47, 6.76, 0.47)
 
 [node name="CourtyardView" type="Node3D"]
@@ -125,7 +80,7 @@ cast_shadow = 0
 [node name="FrontYardDirt" type="MeshInstance3D" parent="FrontYardView"]
 position = Vector3(21.2, -3.42, -0.5)
 mesh = SubResource("PlaneMesh_art2")
-material_override = SubResource("Mat_fy_dirt")
+material_override = ExtResource("art_yard_dirt")
 cast_shadow = 0
 
 [node name="FrontYardPath" type="MeshInstance3D" parent="FrontYardView"]
@@ -137,13 +92,13 @@ cast_shadow = 0
 [node name="EastSchoolWall" type="MeshInstance3D" parent="FrontYardView"]
 position = Vector3(32, -2.1, -1)
 mesh = SubResource("BoxMesh_art4")
-material_override = SubResource("Mat_arch_chalk")
+material_override = ExtResource("art_school_wall")
 cast_shadow = 0
 
 [node name="EastGateLeaf" type="MeshInstance3D" parent="FrontYardView"]
 position = Vector3(31.8, -2.45, -4)
 mesh = SubResource("BoxMesh_art5")
-material_override = SubResource("Mat_shutter_steel")
+material_override = ExtResource("art_gate_steel")
 cast_shadow = 0
 
 [node name="GymPlinthView" type="MeshInstance3D" parent="FrontYardView"]
@@ -155,37 +110,37 @@ cast_shadow = 0
 [node name="GymBodyView" type="MeshInstance3D" parent="FrontYardView"]
 position = Vector3(23, 0.9, 11.5)
 mesh = SubResource("BoxMesh_art7")
-material_override = SubResource("Mat_office_sage")
+material_override = ExtResource("art_housing_sage")
 cast_shadow = 0
 
 [node name="TreeTrunkView0" type="MeshInstance3D" parent="FrontYardView"]
 position = Vector3(10, -1.6, -14)
 mesh = SubResource("BoxMesh_art8")
-material_override = SubResource("Mat_room_ink")
+material_override = ExtResource("art_tree_trunk")
 cast_shadow = 0
 
 [node name="TreeTrunkView1" type="MeshInstance3D" parent="FrontYardView"]
 position = Vector3(14.5, -1.6, -18.5)
 mesh = SubResource("BoxMesh_art8")
-material_override = SubResource("Mat_room_ink")
+material_override = ExtResource("art_tree_trunk")
 cast_shadow = 0
 
 [node name="TreeTrunkView2" type="MeshInstance3D" parent="FrontYardView"]
 position = Vector3(22, -1.6, -11)
 mesh = SubResource("BoxMesh_art8")
-material_override = SubResource("Mat_room_ink")
+material_override = ExtResource("art_tree_trunk")
 cast_shadow = 0
 
 [node name="TreeTrunkView3" type="MeshInstance3D" parent="FrontYardView"]
 position = Vector3(11.5, -1.6, 4.5)
 mesh = SubResource("BoxMesh_art8")
-material_override = SubResource("Mat_room_ink")
+material_override = ExtResource("art_tree_trunk")
 cast_shadow = 0
 
 [node name="TreeTrunkView4" type="MeshInstance3D" parent="FrontYardView"]
 position = Vector3(9, -1.6, 14)
 mesh = SubResource("BoxMesh_art8")
-material_override = SubResource("Mat_room_ink")
+material_override = ExtResource("art_tree_trunk")
 cast_shadow = 0
 
 [node name="WestCourtView" type="Node3D" parent="."]
@@ -193,13 +148,13 @@ cast_shadow = 0
 [node name="WestCourtApron" type="MeshInstance3D" parent="WestCourtView"]
 position = Vector3(-34, -3.42, -6)
 mesh = SubResource("PlaneMesh_art9")
-material_override = SubResource("Mat_upper_concrete")
+material_override = ExtResource("yard_ground")
 cast_shadow = 0
 
 [node name="WestCourtSurface" type="MeshInstance3D" parent="WestCourtView"]
 position = Vector3(-34, -3.395, -6)
 mesh = SubResource("PlaneMesh_art10")
-material_override = ExtResource("yard_asphalt")
+material_override = ExtResource("yard_court")
 cast_shadow = 0
 
 [node name="Foundations" type="Node3D" parent="."]
@@ -222,86 +177,92 @@ mesh = SubResource("BoxMesh_art13")
 material_override = ExtResource("yard_ground")
 cast_shadow = 0
 
-[node name="UpperWest" type="MeshInstance3D" parent="Foundations"]
-position = Vector3(-17.2, -0.2, -25.7)
+[node name="UpperWestNorth" type="MeshInstance3D" parent="Foundations"]
+position = Vector3(-17.2, -0.2, -37.5)
 mesh = SubResource("BoxMesh_art14")
+material_override = ExtResource("yard_plinth")
+cast_shadow = 0
+
+[node name="UpperWestSouth" type="MeshInstance3D" parent="Foundations"]
+position = Vector3(-17.2, -0.2, -15.475)
+mesh = SubResource("BoxMesh_art15")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="UpperNorth" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(9.875, -0.225, -48.2)
-mesh = SubResource("BoxMesh_art15")
+mesh = SubResource("BoxMesh_art16")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="LowerColumn0" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(2, -1.82, -22)
-mesh = SubResource("BoxMesh_art16")
+mesh = SubResource("BoxMesh_art17")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="LowerColumn1" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(2, -1.82, -13)
-mesh = SubResource("BoxMesh_art16")
+mesh = SubResource("BoxMesh_art17")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="LowerColumn2" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(2, -1.82, 5)
-mesh = SubResource("BoxMesh_art16")
+mesh = SubResource("BoxMesh_art17")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="LowerColumn3" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(28.2, -1.82, -25.75)
-mesh = SubResource("BoxMesh_art16")
+mesh = SubResource("BoxMesh_art17")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="LowerColumn4" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(33.2, -1.82, -25.75)
-mesh = SubResource("BoxMesh_art16")
+mesh = SubResource("BoxMesh_art17")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="UpperColumn0" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(-9.96, -0.02, -37.4)
-mesh = SubResource("BoxMesh_art17")
+mesh = SubResource("BoxMesh_art18")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="UpperColumn1" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(-9.96, -0.02, -16)
-mesh = SubResource("BoxMesh_art17")
+mesh = SubResource("BoxMesh_art18")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="UpperColumn2" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(-7.4, -0.02, -40.66)
-mesh = SubResource("BoxMesh_art17")
+mesh = SubResource("BoxMesh_art18")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="UpperColumn3" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(9.6, -0.02, -40.66)
-mesh = SubResource("BoxMesh_art17")
+mesh = SubResource("BoxMesh_art18")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="UpperColumn4" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(17.6, -0.02, -40.66)
-mesh = SubResource("BoxMesh_art17")
+mesh = SubResource("BoxMesh_art18")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="UpperColumn5" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(26, -0.02, -40.66)
-mesh = SubResource("BoxMesh_art17")
+mesh = SubResource("BoxMesh_art18")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0
 
 [node name="UpperColumn6" type="MeshInstance3D" parent="Foundations"]
 position = Vector3(33.45, -0.02, -40.66)
-mesh = SubResource("BoxMesh_art17")
+mesh = SubResource("BoxMesh_art18")
 material_override = ExtResource("yard_plinth")
 cast_shadow = 0

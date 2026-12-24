@@ -1122,7 +1122,7 @@ mesh = SubResource("BoxMesh_67")
 material_override = ExtResource("art_tyre")
 
 [node name="ContainerFootingA" type="StaticBody3D" parent="."]
-position = Vector3(12.9, 0.1, -5.5)
+position = Vector3(9.9, 0.1, -5.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ContainerFootingA"]
 shape = SubResource("BoxShape3D_68")
@@ -1132,7 +1132,7 @@ mesh = SubResource("BoxMesh_68")
 material_override = ExtResource("art_concrete")
 
 [node name="ContainerFootingB" type="StaticBody3D" parent="."]
-position = Vector3(18.1, 0.1, -5.5)
+position = Vector3(15.1, 0.1, -5.5)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ContainerFootingB"]
 shape = SubResource("BoxShape3D_69")
@@ -1251,12 +1251,10 @@ position = Vector3(10.99, 0.51, 3.74)
 rotation = Vector3(0, -0.244346, 0)
 
 [node name="ContainerBody" parent="." instance=ExtResource("20_prop")]
-position = Vector3(15.5, 0, -5.5)
-rotation = Vector3(0, 3.141593, 0)
+position = Vector3(12.5, 0, -5.5)
 
 [node name="RoofEncounter" parent="." instance=ExtResource("21_prop")]
-position = Vector3(15.5, 0, -5.5)
-rotation = Vector3(0, 3.141593, 0)
+position = Vector3(12.5, 0, -5.5)
 
 [node name="CactusPlot" parent="." instance=ExtResource("22_prop")]
 position = Vector3(-13.5, 0.0, 14.5)
@@ -1949,7 +1947,7 @@ camera_shot = ExtResource("shot_2")
 outline_paths = PackedStringArray("../../PlaygroundArt/TapDetail/Standpipe", "../../PlaygroundArt/TapDetail/Bib", "../../PlaygroundArt/TapDetail/Wheel/Rim", "../../PlaygroundArt/TapDetail/Cap")
 
 [node name="ContainerLook" parent="Interactables" instance=ExtResource("12_interactable")]
-position = Vector3(12.25, 1.05, -5.5)
+position = Vector3(15.75, 1.05, -5.5)
 interact_id = &"pg_container_look"
 inspection_id = &"pg_container"
 radius = 1.4
@@ -1957,7 +1955,7 @@ camera_shot = ExtResource("shot_3")
 outline_paths = PackedStringArray("../../ContainerBody/EndHeader", "../../ContainerBody/DoorNorth/Panel", "../../ContainerBody/DoorSouth/Panel")
 
 [node name="CabinPapersLook" parent="Interactables" instance=ExtResource("12_interactable")]
-position = Vector3(13.29, 0.32, -6.09)
+position = Vector3(14.71, 0.32, -4.91)
 interact_id = &"pg_cabin_papers_look"
 inspection_id = &"pg_cabin_papers"
 radius = 0.95
@@ -2066,7 +2064,7 @@ metadata/entry_facing = true
 metadata/entry_walk = 1.6
 
 [node name="FromSchool" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
-position = Vector3(15.5, 2.6, -5.5)
+position = Vector3(12.5, 2.6, -5.5)
 
 [node name="FromSite" type="Marker3D" parent="SpawnPoints" groups=["spawn_point"]]
 position = Vector3(-21.6, 0, -13.4)
