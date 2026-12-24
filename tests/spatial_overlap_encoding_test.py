@@ -147,11 +147,9 @@ class ClassificationContractTest(unittest.TestCase):
         conventions = [
             ("SchoolBlock", "SchoolPlinth", (10.0, 1.2, 21.0)),  # building in plinth
             ("Stairs/WestFlight/Ramp", "Stairs/WestFlight/WestGuard", (7.61, 3.65, 0.03)),  # guard
-            # Round 41's flight down to the north door's vestibule. Its pen is the same
-            # 3 cm the sibling flights carry, so the tool must keep calling it a
-            # convention - if a future scene edit fattens it, this test says so.
-            ("Stairs/NorthDownCentreFlight/Ramp", "Stairs/NorthDownCentreFlight/WestGuard", (0.03, 3.72, 5.70)),
-            ("Stairs/NorthDownCentreFlight/Ramp", "Stairs/NorthDownCentreFlight/EastGuard", (0.03, 3.72, 5.70)),
+            # Enclosed 2F <-> 1F switchback stairwell flights at the north end of Main.
+            ("Stairs/NorthStairUpperFlight/Ramp", "Stairs/NorthStairUpperFlight/WestGuard", (0.03, 1.85, 3.90)),
+            ("Stairs/NorthStairLowerFlight/Ramp", "Stairs/NorthStairLowerFlight/EastGuard", (0.03, 1.85, 3.90)),
             ("WallWest", "BayNorthWall", (0.45, 4.0, 0.5)),  # wall corner
             ("PavementEast", "FlatBlockA", (5.0, 0.15, 16.0)),  # ground seam
         ]

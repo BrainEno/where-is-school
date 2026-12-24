@@ -32,7 +32,7 @@ class Threshold:
 
 ARCHIVE = Threshold("archive", "Archive", "01", "档案室", "ARCHIVE", (-10.50, -3.4, 6.55), 0,
                     (74, 56, 62), (127, 91, 71))
-PLAN_ROOM = Threshold("plan_room", "PlanRoom", "01", "图纸室", "PLAN ROOM", (-2.50, -3.4, 8.55), -90,
+PLAN_ROOM = Threshold("plan_room", "PlanRoom", "01", "图纸室", "PLAN ROOM", (2.20, -3.4, 8.55), -90,
                       (42, 66, 73), (84, 113, 112))
 # The screen on 01 hides the aperture until the player rounds the laboratory return.
 PROJECTION = Threshold("projection_room", "ProjectionRoom", "01", "投影准备室", "PROJECTION", (-23.20, -3.4, 8.05), -90,

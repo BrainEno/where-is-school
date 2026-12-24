@@ -22,13 +22,13 @@ README 里的路线（教室 → 走廊 → 街道 → 居民区 → 小巷 → 
 | 地点 id | 场景 | 现状 | 状态 |
 |---|---|---|---|
 | `classroom` | `scenes/locations/classroom/classroom.tscn` | 起点（`PlayerStart`）。手绘风格教室；醒来与自习。 | 已实现 |
-| `corridor` | `scenes/locations/corridor/corridor.tscn` | 三层相连：01 有双开大玻璃门（点击出去，到前操场的台阶上，第 25 轮）、折叠目录和通往马厩小巷的小门；02 保留生物教室；03 的上层长廊接成环。尽头的可选房间见下表。原消防梯仍通往操场。见 [CORRIDOR_ART.md](CORRIDOR_ART.md)。 | 已实现 |
-| `front_yard` | `scenes/locations/front_yard/front_yard.tscn` | 第 16 轮新增。从 01 玻璃门出来是三级台阶（第 25 轮），下面是前操场：裸露的黄土地，踩出来的小路，边上是枯草，没有马路。七棵枯树；南北两头是矮栏杆，栏杆外还是土操场，所以教学楼两边都是操场。东边是围墙和校门：一扇停车场式的伸缩门，关着；旁边只容一人通过的小门，门里的门垛上装着刷卡机。刷卡机只能看，不刷卡也能过小门。三处检视，正文待作者撰写。第 34 轮：教学楼以北加了带栏杆的窄通道（小树林的窄通道），从北栏杆的开口一直走到墙上那扇关着的小门——这就是绕到教学楼背后进小树林的路。 | 已实现 |
-| `north_grove` | `scenes/locations/north_grove/north_grove.tscn` | 第 26 轮。北面枯树小道：枯树夹在铁栏杆与校墙之间的镜像 L 形窄道，贴着校园东北角——从前操场校门旁往北，再沿北墙往西，到球场开口处（墙上留的那一个缺口）。两个操场各有一个点击出口进小道；见 [CORRIDOR_ART.md](CORRIDOR_ART.md) 第 26 轮。第 34 轮：通往前操场的一侧改到窄通道的墙门——教学楼背后那条窄路的尽头，门洞两侧有门柱和横梁；校门旁的口子保留为布景。 | 已实现 |
+| `corridor` | `scenes/locations/corridor/corridor.tscn` | 三层相连，一/二层呈对称「T」字形：南北纵翼西侧为教室（窗朝西对篮球场、门朝东进走廊），东侧玻璃窗朝东望向前操场黄土地；北端横翼同时向西、向东延伸。纵翼北端设封闭式双跑折返楼梯间（`NorthStairwell`：上跑由南向北下至 `-1.7 m` 中间平台，180° 转向后下跑由北向南直接落到一楼走廊 `-3.4 m`）。一楼完全打通并设 5 处对外出入口：东门双开大玻璃门（`EntranceToStreet` → `front_yard`）、北横翼南墙北门（`BlockNorthToYard` → `front_yard`）、北横翼北墙隐蔽铁门（`HiddenGroveDoor` → `north_grove`）、纵翼西墙红消防门（`YardDoor` → `playground`）及南侧马棚小门（`LaneDoor` → `DreamAnnex/StableYard`）。见 [CORRIDOR_ART.md](CORRIDOR_ART.md)。 | 已实现 |
+| `front_yard` | `scenes/locations/front_yard/front_yard.tscn` | 第 16 轮新增，已按全校方位对齐。T 形教学楼（西及西北，北门朝南开向广场）、东侧围墙与校门（伸缩门、刷卡小门去 `street`）和东南角体育馆（`ToGym` → `gym`，门朝北）之间的黄土前操场。北横翼东侧的窄通道通往北面枯树小道。 | 已实现 |
+| `north_grove` | `scenes/locations/north_grove/north_grove.tscn` | 第 26 轮，已按全校方位对齐。贴北围墙自西向东、再沿东围墙自北向南转折的镜像 L 形（`┐`）枯树小道。西通 `playground`，东通道通 `front_yard`，南侧经教学楼北横翼北墙隐蔽铁门（`HiddenGroveDoor`）直通一楼走廊 `corridor`。 | 已实现 |
 | `street` | `scenes/locations/street/street.tscn` | 第 16 轮起只能从校门旁的小门出来。西侧是围墙，南端是校门，墙脚一道象牙色墙裙；墙那边是前操场的土地、枯树和带铁栅窗的教学楼，远远立着，走不过去。路面中线断断续续、斑马线少一道，东侧是玫瑰色住宅楼和赭黄色商店，楼梯通往住宅楼的过道。学校一侧路缘下是一条明沟：沟壁有衬砌，水面映着一条发白的天空，靠马路一侧是干裂的裸土，从斑马线到校门一段盖着预制盖板，井盖比流向它的水还高。道路北端直接伸进铺平的天空，那里立着一块空白路牌，水沟的延长线上立着一块淡黄色的肋板。第 34 轮：北端补齐——住宅楼在前脸背后补出两个山墙和背墙，围合成一栋楼；校园后墙从街边那截继续往北接到楼西墙；商店以北的人行道上停着锈集装箱（两扇门关着）和摞起的三个大卡车轮胎，西侧校墙外焊了健身单杠（检视文案占位，issue #431）；空白路牌挪到住宅楼以东、楼的另一侧。 | 已实现 |
 | `residential` | `scenes/locations/residential/residential.tscn` | 三栋颜色都有点“不对”的楼（黄、玫瑰、灰绿）围成的院子；滑梯、花坛、晾衣绳、长椅、椅子、绿色动物；粉笔跳房子，其中一格被画了两次；楼顶有水箱和一根歪的天线；北楼有一扇不在窗格网格上的长条亮窗。 | 已实现 |
 | `alley` | `scenes/locations/alley/alley.tscn` | 两堵冷蓝色、带雨痕的墙夹着 7 米宽的巷子；西墙越过压顶继续往上，并向巷内倾斜；有一个带检修门的凹口；装着椅子的垃圾箱；通往操场的门，门后是光；近处尺度不对的剪影屋顶。 | 已实现 |
-| `playground` | `scenes/locations/playground/playground.tscn` | 操场（重点地点）：红色球场、学校后墙、小屋、集装箱、树、有缺口的围栏、住宅区。本轮新增：一段越过开放西缘继续延伸、逐渐沉入天空的围栏；一根立在天空里的 20 米灯杆；一把面向操场的椅子。第 20 轮：球场改为粗粝水泥，其余地面全部是浅灰大方块水泥板；器材棚移到东北角集装箱西侧；西边空地的水泥地里突然出现一块方形土地，种着一棵巨大的仙人掌，旁边一个跳绳的小女孩。 | 已实现 |
+| `playground` | `scenes/locations/playground/playground.tscn` | 操场（重点地点），已按全校方位统一到教学楼西侧：南北向水泥篮球场，东侧为教学楼西外墙及朝西红消防门（回一楼 `corridor`），东北角器材棚，南邻蓝色集装箱（朝西），西/西南为仙人掌土坑与跳绳小女孩、户外健身器材，西北角为建造中的大楼（`BuildingSite` 平移至西北），南侧小铁门去小巷，北侧去集装箱堆场，东北通枯树小道。 | 已实现 |
 | `laboratory` | `scenes/locations/laboratory/laboratory.tscn` | 01 折墙后。冷色工作间，有两个嵌入台面的盆、有承托的玻璃器皿和运转中的混料机。九处检视，原路回到凹口。 | 已实现 |
 | `restroom` | `scenes/locations/restroom/restroom.tscn` | 01 西端。两只洗手池、一开一闭的隔间、地漏旁补过的砖。三项可选观察，回同一层门口。 | 已实现 |
 | `staff_office` | `scenes/locations/staff_office/staff_office.tscn` | 03 东端。无人值守的办公桌、收发格与钥匙板。三项可选观察，回同一层门口。 | 已实现 |
@@ -37,7 +37,7 @@ README 里的路线（教室 → 走廊 → 街道 → 居民区 → 小巷 → 
 | `container_yard` | `scenes/locations/container_yard/container_yard.tscn` | 学校北栅栏后的堆场，从操场蓝色集装箱后面剪开的铁丝网进去（第 13 轮）：堆成通道网格的集装箱、卡车、轮胎坡道、堆场办公室和灯架，远景是货堆与吊车。出口回操场，另一头去港口。 | 已实现 |
 | `port` | `scenes/locations/port/port.tscn` | 第 14 轮。堆场里那辆卡车再往里：世界的边缘，水面就是铺平的天空。一个出口回堆场。 | 已实现 |
 | `site_interior` | `scenes/locations/site_interior/site_interior.tscn` | 操场西缘之外的未完工建筑核心，由 `SiteGate` 或 `SiteClimb` 进入：浇筑好的底板、Vortex 网格、成排带浇筑混凝土的电梯井核心筒。`site_key`、`site_ladder` 两处检视；门厅门（`site_porch_locked`，解锁前锁着）回操场。 | 已实现 |
-| `gym` | `scenes/locations/gym/gym.tscn` | 第 27–29 轮。馆内：架在基座上的地板、球场划线、四层看台、舞台、垫子、球笼、记分牌，以及北墙线路上、小树林东段尽头的那扇门。从小树林进入，一个出口原路返回。 | 已实现 |
+| `gym` | `scenes/locations/gym/gym.tscn` | 第 27–29 轮，已迁至 `front_yard` 东南角。馆内：架在基座上的地板、球场划线、四层看台、舞台、垫子、球笼、记分牌。从前操场东南角直接进出（`front_yard_to_gym` ↔ `gym_to_front_yard`）。 | 已实现 |
 
 室外改造的前后截图：`docs/screenshots/map_art/before/` 与 `after/`（由 `.github/workflows/location-art-capture.yml` 在 CI 中拍摄）。
 
@@ -68,6 +68,10 @@ flowchart LR
   front_yard -- "front_yard_back_inside → FromTeachingEntrance" --> corridor
   front_yard -- "front_yard_to_street → FromCorridor" --> street
   street -- "street_back_to_school → FromStreet" --> front_yard
+  corridor -- "block_north_to_yard → FromBlockNorth" --> front_yard
+  front_yard -- "front_yard_north_inside → FromBlockNorth" --> corridor
+  corridor -- "corridor_to_grove → FromCorridor" --> north_grove
+  north_grove -- "north_grove_to_corridor → FromNorthGrove" --> corridor
   corridor -- "to_schoolyard → FromCorridor" --> playground
   front_yard -- "front_yard_to_grove → FromFrontYard" --> north_grove
   north_grove -- "north_grove_to_front_yard → FromGrove" --> front_yard
@@ -93,8 +97,8 @@ flowchart LR
   playground -- "pg_site_gate → FromPorch" --> site_interior
   playground -- "pg_site_climb → FromPorch" --> site_interior
   site_interior -- "site_interior_porch_door → FromSite" --> playground
-  north_grove -- "north_grove_to_gym → FromGrove" --> gym
-  gym -- "gym_to_grove → FromGym" --> north_grove
+  front_yard -- "front_yard_to_gym → FromFrontYard" --> gym
+  gym -- "gym_to_front_yard → FromGym" --> front_yard
   playground -- "pg_gap_in_fence（里程碑 end.slice）" --> endcard
 ```
 
