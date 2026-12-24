@@ -350,7 +350,7 @@ const STABLE_VIEWS := [
 ## gameplay camera; then the glass entrance looking out and the 01 gallery looking at the
 ## stairwell. Round 25: the shut glass doors (the way out) and the stable lane's side door.
 const TEACHING_STAIR_STANCES := [
-	["glass_doors", Vector3(-17.65, -3.4, 13.0)],
+	["glass_doors", Vector3(0.6, -3.4, -4.0)],
 	["lane_door", Vector3(-21.8, -3.4, 13.3)],
 	["lane_door_outside", Vector3(-21.8, -3.4, 15.6)],
 	["stairwell_door", Vector3(-11.0, -3.4, 12.6)],
@@ -358,7 +358,7 @@ const TEACHING_STAIR_STANCES := [
 	# Round 32: the bike chained to the lane-door pier, from the glass doors' side.
 	["porch_bike", Vector3(-19.7, -3.4, 13.0)],
 	["railless_landing", Vector3(-11.5, 1.8, 5.2)],
-	["dogleg_landing", Vector3(2.2, 1.8, -35.7)],
+	["dogleg_landing", Vector3(-0.3, -1.7, -34.7)],
 	["flooded_stair", Vector3(15.6, -1.5, -22.5)],
 	["lane_barrier", Vector3(-23.6, -3.4, 16.2)],
 	["iron_doors", Vector3(-9.6, -3.4, 8.8)],
@@ -570,7 +570,7 @@ func _run() -> void:
 	elif _gym:
 		await _capture_views(out_dir, "gym", ^"GymWallNorth", GYM_STANCES, GYM_VIEWS, "gym")
 	elif _teaching_stairs:
-		await _capture_views(out_dir, "corridor", ^"TeachingBlock/GroundFloor/Porch", TEACHING_STAIR_STANCES,
+		await _capture_views(out_dir, "corridor", ^"TeachingBlock/GroundFloor/EastPorchSlab", TEACHING_STAIR_STANCES,
 			TEACHING_STAIR_VIEWS, "teaching_stairs")
 	elif _stable_yard:
 		await _capture_views(out_dir, "corridor", ^"DreamAnnex/StableYard/DreamHouse", STABLE_STANCES, STABLE_VIEWS,
