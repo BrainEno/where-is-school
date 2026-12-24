@@ -407,15 +407,17 @@ func _check_pieces(holder: Node, where: String) -> void:
 func _check_ticket_counter(corridor: Node3D) -> void:
 	var booth := corridor.get_node_or_null(^"DreamAnnex/TicketCounter/Booth") as StaticBody3D
 	var door := corridor.get_node_or_null(^"TeachingBlock/GroundFloor/GlassEntrance") as Node3D
-	if not _check.expect(booth != null and door != null, "The clerk booth or the 01 glass entrance is missing."):
+	var gallery := corridor.get_node_or_null(^"TeachingBlock/GroundFloor/DirectoryWall") as Node3D
+	if not _check.expect(booth != null and door != null and gallery != null, "The clerk booth, 01 glass entrance, or directory wall is missing."):
 		return
 	var solid := booth.get_node(^"Solid") as CollisionShape3D
 	var half := (solid.shape as BoxShape3D).size * .5
 	var bounds := solid.global_transform * AABB(-half, half * 2.0)
-	var threshold := door.global_position
-	_check.expect(absf(bounds.position.y - threshold.y) < .01 and bounds.position.x > threshold.x + 1.33
-		and bounds.end.z < threshold.z and threshold.z - bounds.end.z < .65,
-		"The booth isn't beside the right glazing, entirely inside 01 and clear of the door opening.")
+	var floor_y := door.global_position.y
+	# The booth remains in the 1F west gallery while the teaching entrance moved to the east wall.
+	_check.expect(absf(bounds.position.y - floor_y) < .01 and bounds.position.x > -16.5 and bounds.end.x < -11.5
+		and bounds.position.z > 11.5 and bounds.end.z < 14.5,
+		"The booth isn't seated inside the 1F west gallery clear of the corridor lanes (%s)." % bounds)
 	var motion := booth.get_node_or_null(^"Motion") as AnimationPlayer
 	if not _check.expect(motion != null and motion.is_playing() and motion.current_animation == &"Stamp",
 			"The booth lost its single autoplay stamp clock."):
@@ -435,7 +437,7 @@ func _check_ticket_counter(corridor: Node3D) -> void:
 		var skin := face.mesh as ArrayMesh
 		_check.expect(skin != null and skin.surface_get_array_index_len(0) > 2100,
 			"Clerk %d has no shaped face for the close-up." % index)
-		_check.expect(absf((shoes.global_transform * shoes.get_aabb()).position.y - threshold.y) < .004,
+		_check.expect(absf((shoes.global_transform * shoes.get_aabb()).position.y - floor_y) < .004,
 			"Clerk %d's shoes don't rest on 01." % index)
 		var paper_top := (ticket.global_transform * ticket.get_aabb()).end.y
 		for beat: float in [0.0, .96, 1.65]:

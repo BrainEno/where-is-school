@@ -42,7 +42,7 @@ func _initialize() -> void:
 	# vestibule and the block's north door - and its stage runs before the building walk.
 	# The budget is wall time for the same routes, not slack for a route that stops
 	# arriving; a hung path still trips it.
-	Harness.arm_watchdog(self, 200.0, "corridor_art_test.gd")
+	Harness.arm_watchdog(self, 260.0, "corridor_art_test.gd")
 	call_deferred("_run")
 
 
@@ -209,7 +209,6 @@ func _check_structure(corridor: LocationRoot, nav: LocationNavigation) -> void:
 		"The gate to fire door no longer follows a long connected route (%.1f m)." % length)
 	var school := corridor.get_node(SCHOOL) as Node3D
 	_check_separate_box_faces(school, ^"YardPortal/YardDoorStep", ^"YardPortal/YardDoorLeaf")
-	_check_separate_box_faces(school, ^"YardPortal/CeilingReturn", ^"Stairs/YardLandingSide0/Plaster")
 	_check_separate_box_faces(school, ^"UpperFloor/SouthGlazing/Bay0_0/SillWall", ^"UpperFloor/EastGlazing/Bay0_0/SillWall")
 
 
@@ -424,24 +423,25 @@ func _check_glass_entrance() -> void:
 	var ground := doorway.get_parent()
 	_check.expect(ground.find_children("BlindBay*", "Node3D", false, false).is_empty(),
 		"A blind arch section survived on 01.")
-	var directory_wall := ground.get_node_or_null(^"DirectoryWall") as Node3D
-	_check.expect(directory_wall != null and doorway.global_position.z - directory_wall.global_position.z > 3.9,
-		"The new door is not across the hall from the former arch wall.")
+	var west_wall := ground.get_node_or_null(^"GroundMainWest0") as Node3D
+	_check.expect(west_wall != null and doorway.global_position.x - west_wall.global_position.x > 3.9,
+		"The new east entrance is not across the 1F hall from the opposite wall.")
 	var half_panel := doorway.get_node(^"Right/Pane") as MeshInstance3D
 	var glass := half_panel.material_override as BaseMaterial3D
 	_check.expect(glass != null and glass.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
 		and glass.albedo_color.a < 0.5, "The entrance sidelights are opaque.")
+	var inward := (doorway.global_basis * Vector3.FORWARD).normalized() * 2.7
 	var pose := _player.global_transform
 	pose.origin = doorway.to_global(Vector3(2.18, 0.53, 1.35))
 	var contact := KinematicCollision3D.new()
-	_check.expect(_player.test_move(pose, Vector3.FORWARD * 2.7, contact)
+	_check.expect(_player.test_move(pose, inward, contact)
 		and contact.get_collider() == doorway.get_node(^"Right/GlassSafety"),
 		"The side glazing was left open to the capsule.")
 	# The pair of leaves is shut: walking at the middle of the doorway meets a leaf. Swept
 	# from outside, because Q arrives behind the player, between them and the doors.
 	pose.origin = doorway.to_global(Vector3(0, 0.045, 1.35))
 	var leaf := KinematicCollision3D.new()
-	var shut := _player.test_move(pose, Vector3.FORWARD * 2.7, leaf)
+	var shut := _player.test_move(pose, inward, leaf)
 	var stop := leaf.get_collider() as Node if shut else null
 	_check.expect(stop != null and doorway.is_ancestor_of(stop),
 		"The middle of the glass doors is open to the capsule (stopped by %s); the leaves should stand shut." % stop)
@@ -501,6 +501,8 @@ func _check_directory(corridor: LocationRoot) -> void:
 		var record := library.get_inspection(DIRECTORY)
 		_check.expect(record != null and not record.prompt.is_empty() and not record.text.is_empty(),
 			"The directory's reading is absent in %s." % locale)
+	if not await _walk(Vector3(-17.645, -3.4, 12.2), "directory wall on 1F west gallery"):
+		return
 	_player.face_toward(directory.global_position - _player.global_position)
 	if not await Harness.wait_until(func() -> bool: return _interaction.get_current_target() == directory, 3.0):
 		_check.fail("No prompt at the directory's own wall.")

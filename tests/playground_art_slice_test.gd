@@ -73,8 +73,8 @@ const SOLIDS := {
 	"FramePost_0": [Vector3(18.0, 1.4, 7.0), Vector3(0.14, 2.8, 0.14)],
 	"FramePost_1": [Vector3(18.0, 1.4, 9.0), Vector3(0.14, 2.8, 0.14)],
 	"FramePost_2": [Vector3(18.0, 1.4, 11.0), Vector3(0.14, 2.8, 0.14)],
-	"ContainerFootingA": [Vector3(12.9, 0.1, -5.5), Vector3(0.8, 0.2, 2.6)],
-	"ContainerFootingB": [Vector3(18.1, 0.1, -5.5), Vector3(0.8, 0.2, 2.6)],
+	"ContainerFootingA": [Vector3(9.9, 0.1, -5.5), Vector3(0.8, 0.2, 2.6)],
+	"ContainerFootingB": [Vector3(15.1, 0.1, -5.5), Vector3(0.8, 0.2, 2.6)],
 	"FitnessPost_0": [Vector3(-20.6, 1.0, 4.8), Vector3(0.14, 2.0, 0.14)],
 	"FitnessPost_1": [Vector3(-20.6, 1.0, 7.2), Vector3(0.14, 2.0, 0.14)],
 	"SitupFrame": [Vector3(-20.4, 0.42, 9.4), Vector3(0.9, 0.1, 1.6)],
@@ -91,8 +91,8 @@ const INTERACTABLES := {
 	"pg_hoop_near": Vector3(-8.0, 1.4, 8.8), "pg_court_middle": Vector3(0.0, 0.9, 2.0),
 	"pg_bench_look": Vector3(10.2, 1.0, 3.2), "pg_frame_look": Vector3(17.0, 1.4, 9.0),
 	"pg_shed_door": Vector3(15.5, 1.1, -9.65), "pg_ball_look": Vector3(11.5, 0.8, -10.3),
-	"pg_container_look": Vector3(12.25, 1.05, -5.5),
-	"pg_cabin_papers_look": Vector3(13.29, 0.32, -6.09),
+	"pg_container_look": Vector3(15.75, 1.05, -5.5),
+	"pg_cabin_papers_look": Vector3(14.71, 0.32, -4.91),
 	"pg_tyre_look": Vector3(9.0, 1.1, -12.3),
 	"pg_tap": Vector3(-5.58, 1.08, 14.0),
 	"pg_site_look": Vector3(-22.6, 1.0, -13.4),
@@ -126,14 +126,14 @@ const EXITS := {
 }
 const SPAWNS := {
 	"FromAlley": Vector3(0.0, 0.0, 16.0), "FromCorridor": Vector3(17.6, 0.0, 1.5),
-	"FromSchool": Vector3(15.5, 2.6, -5.5), "FromSite": Vector3(-21.6, 0.0, -13.4),
+	"FromSchool": Vector3(12.5, 2.6, -5.5), "FromSite": Vector3(-21.6, 0.0, -13.4),
 	"FromContainerYard": Vector3(13.0, 0.0, -17.6),
 	"FromGrove": Vector3(18.6, 0.0, -17.9),
 }
 ## Godot 4.7.2 bake with the smaller shed, no return-board posts, the razor-wire edges,
 ## the alley threshold, the skipping girl's box, and SchoolBackWall/SchoolPlinth ending
 ## cleanly at the x = 10.0 east gable.
-const NAV_POLYGONS := 138
+const NAV_POLYGONS := 153
 
 ## [focus material, backdrop material, why]; separation in value or colourfulness.
 const HIERARCHY_PAIRS := [
@@ -222,7 +222,7 @@ func _run() -> void:
 	_check_collision()
 	Harness.stage = "colour system"
 	var earth := _yard.get_node_or_null(^"EarthYard") as Node3D
-	if earth == null or not earth.has_node(^"Soil") or not earth.has_node(^"EastRail0"):
+	if earth == null or not earth.has_node(^"Soil") or not earth.has_node(^"WestRail0"):
 		_failures.append("The shared soil and perimeter rails are missing.")
 	elif not earth.find_children("*", "CollisionObject3D", true, false).is_empty() \
 			or not earth.find_children("*", "CollisionShape3D", true, false).is_empty():
@@ -384,7 +384,7 @@ func _check_collision() -> void:
 
 
 func _check_container_shell(body: StaticBody3D) -> void:
-	_expect_position("shipping container", body, Vector3(12.0, 0.0, -15.5))
+	_expect_position("shipping container", body, Vector3(12.5, 0.0, -5.5))
 	var shell := {
 		"RoofCollision": [Vector3(0, 2.55, 0), Vector3(6, 0.1, 2.4)],
 		"DeckCollision": [Vector3(0, 0.11, 0), Vector3(6, 0.22, 2.4)],
@@ -413,10 +413,6 @@ func _check_container_shell(body: StaticBody3D) -> void:
 func _shape_origin(path: String) -> Vector3:
 	if path == "YardBench":
 		return Vector3(0.0, 0.52, 0.0)
-	if path == "SchoolBackWall" or path == "SchoolPlinth":
-		# The school back wall and plinth terminate cleanly at the east gable (x = 10.0)
-		# so the passage to the container yard and north grove is open.
-		return Vector3(-6.5, 0.0, 0.0)
 	return Vector3.ZERO
 
 

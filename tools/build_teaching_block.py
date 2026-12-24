@@ -158,7 +158,7 @@ EXTERNAL = {
     **{name: f"{STAGE}/materials/{name}.tres" for name in (
         "walk_plaster", "walk_dado", "walk_step", "school_haze_floor",
         # The soil outside the glass doors shares the front yard's (前操场) trodden line.
-        "yard_path",
+        "yard_path", "yard_dirt", "school_wall", "gate_steel", "housing_sage", "tree_trunk",
     )},
     **{name: f"{YARD}/materials/{name}.tres" for name in ("exit_frame", "exit_glass", "exit_steel")},
     "rose_plaster": "res://assets/materials/corridor/graffiti/rose_plaster.tres",
@@ -2002,10 +2002,11 @@ def foundations(b):
     b.box("WestApron", p, (-15.7, YARD_Y - 0.18, -3.0), (22.6, 0.20, 29.8), f"yard/{ground}")
     b.box("GroundWingApron", p, (-16.0, GROUND_Y - 0.22, (5.8 + ENTRANCE_APRON_END) / 2),
           (28.3, 0.18, ENTRANCE_APRON_END - 5.8), f"yard/{ground}")
-    # Do NOT place LowerNorth or LowerWest plinths across NorthStairwell (X=[-2.2, 2.2],
-    # Z=[-36.2, -30.0]) or 1F corridors (GroundMain, GroundNorthEast, GroundNorthWest).
+    # Do NOT place plinths across NorthStairwell (X=[-2.2, 2.2], Z=[-36.2, -30.0]),
+    # 1F corridors, or the 2F WestTurn / 1F GroundNorthWest arm (Z=[-30.0, -25.5]).
     for name, x, z, w, d, top in (
-        ("UpperWest", -17.2, -25.7, 5.9, 38.5, RISE - 0.60),
+        ("UpperWestNorth", -17.2, -37.5, 5.9, 14.9, RISE - 0.60),
+        ("UpperWestSouth", -17.2, -15.475, 5.9, 18.05, RISE - 0.60),
         ("UpperNorth", (UPPER_END - 14.25) / 2, -48.2, UPPER_END + 14.25, 6.4, RISE - 0.65),
     ):
         b.box(name, p, (x, (top + YARD_Y) / 2, z), (w, top - YARD_Y, d), "yard/plinth")
@@ -2033,26 +2034,23 @@ def courtyard_view():
 
     fy = "FrontYardView"
     b.node(fy, ".")
-    dirt = b.bind("yard_dirt_tex", f"{STAGE}/textures/yard_dirt.png", "Texture2D")
-    b.mat("fy_dirt", albedo_color="Color(0.95, 0.90, 0.82, 1)", albedo_texture=dirt,
-          texture_filter=3, roughness="0.98", uv1_scale=vec3((10.0, 12.0, 1.0)))
-    b.flat("FrontYardDirt", fy, plane(b, 38.0, 50.0), "fy_dirt", (21.2, GROUND_Y - 0.02, -0.5))
+    b.flat("FrontYardDirt", fy, plane(b, 38.0, 50.0), "yard_dirt", (21.2, GROUND_Y - 0.02, -0.5))
     b.flat("FrontYardPath", fy, plane(b, 26.0, 2.4), "yard_path", (15.2, GROUND_Y + 0.004, EAST_ENTRANCE_Z))
     # East school wall silhouette
-    b.box("EastSchoolWall", fy, (32.0, GROUND_Y + 1.3, -1.0), (0.4, 2.6, 46.0), "arch_chalk")
-    b.box("EastGateLeaf", fy, (31.8, GROUND_Y + 0.95, EAST_ENTRANCE_Z), (0.2, 1.9, 6.0), "shutter_steel")
+    b.box("EastSchoolWall", fy, (32.0, GROUND_Y + 1.3, -1.0), (0.4, 2.6, 46.0), "school_wall")
+    b.box("EastGateLeaf", fy, (31.8, GROUND_Y + 0.95, EAST_ENTRANCE_Z), (0.2, 1.9, 6.0), "gate_steel")
     # South-East Gym silhouette visible from the east side of the teaching block
     b.box("GymPlinthView", fy, (23.0, GROUND_Y + 0.6, 11.5), (12.4, 1.2, 10.4), "yard/plinth")
-    b.box("GymBodyView", fy, (23.0, GROUND_Y + 4.3, 11.5), (12.0, 8.6, 10.0), "office_sage")
+    b.box("GymBodyView", fy, (23.0, GROUND_Y + 4.3, 11.5), (12.0, 8.6, 10.0), "housing_sage")
     # Dead tree silhouettes in the dirt yard
     for i, (tx, tz) in enumerate(((10.0, -14.0), (14.5, -18.5), (22.0, -11.0), (11.5, 4.5), (9.0, 14.0))):
-        b.box(f"TreeTrunkView{i}", fy, (tx, GROUND_Y + 1.8, tz), (0.38, 3.6, 0.38), "room_ink")
+        b.box(f"TreeTrunkView{i}", fy, (tx, GROUND_Y + 1.8, tz), (0.38, 3.6, 0.38), "tree_trunk")
 
     # Quiet distant basketball court reference far to the West (-X) outside the classrooms
     wc = "WestCourtView"
     b.node(wc, ".")
-    b.flat("WestCourtApron", wc, plane(b, 32.0, 44.0), "upper_concrete", (-34.0, GROUND_Y - 0.02, -6.0))
-    b.flat("WestCourtSurface", wc, plane(b, 20.0, 26.0), "yard/asphalt", (-34.0, GROUND_Y + 0.005, -6.0))
+    b.flat("WestCourtApron", wc, plane(b, 32.0, 44.0), "yard/ground", (-34.0, GROUND_Y - 0.02, -6.0))
+    b.flat("WestCourtSurface", wc, plane(b, 20.0, 26.0), "yard/court", (-34.0, GROUND_Y + 0.005, -6.0))
 
     foundations(b)
     return b

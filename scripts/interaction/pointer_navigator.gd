@@ -304,58 +304,10 @@ func _world_tap(touch: InputEventScreenTouch) -> void:
 ## fence rail or a roof is a click on nothing walkable.
 func _ground_point_at(screen_position: Vector2) -> Variant:
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera == null:
-		return null
-	var world := _player.get_world_3d()
-	if world == null:
-		return null
-	var space := world.direct_space_state
-	if space == null:
-		return null
-	var from := camera.project_ray_origin(screen_position)
-	var direction := camera.project_ray_normal(screen_position)
-	if direction.length_squared() <= 0.0001:
-		return null
-	var map := _player.navigation_agent.get_navigation_map()
-	if not _map_has_geometry(map):
-		return null
-	var far := from + direction * 60.0
-	var cull_mask := camera.cull_mask
-	var max_local_y := _player.global_position.y + UPPER_STOREY_MARGIN
-	var excluded: Array[RID] = [_player.get_rid()]
-	var upper_fallback: Variant = null
-	for _attempt in GROUND_RAY_LIMIT:
-		var query := PhysicsRayQueryParameters3D.create(from, far, ground_mask)
-		query.collide_with_bodies = true
-		query.collide_with_areas = false
-		query.exclude = excluded
-		var hit := space.intersect_ray(query)
-		if hit.is_empty():
-			break
-		var body := hit.get("collider") as CollisionObject3D
-		if body != null:
-			var rid := body.get_rid()
-			if rid.is_valid():
-				excluded.append(rid)
-			if not InteractionVisibility.draws_opaque(body, cull_mask):
-				continue
-		var point: Vector3 = hit.get("position", Vector3.ZERO)
-		var normal: Vector3 = hit.get("normal", Vector3.UP)
-		if normal.normalized().dot(Vector3.UP) < min_ground_normal_y:
-			if point.y > max_local_y:
-				continue
-			break
-		var snapped := NavigationServer3D.map_get_closest_point(map, point)
-		if Vector2(snapped.x - point.x, snapped.z - point.z).length() > max_snap_distance \
-				or absf(snapped.y - point.y) > 1.2:
-			if point.y > max_local_y:
-				continue
-			break
-		if snapped.y <= max_local_y:
-			return snapped
-		if upper_fallback == null:
-			upper_fallback = snapped
-	return upper_fallback
+	return PointerNavApproach.ground_point_at(
+		_player, camera, screen_position, ground_mask, max_snap_distance,
+		min_ground_normal_y, GROUND_RAY_LIMIT, UPPER_STOREY_MARGIN
+	)
 
 
 ## Replaces whatever was in flight with a walk to `point`.

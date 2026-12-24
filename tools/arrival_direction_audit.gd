@@ -23,10 +23,10 @@ const REPORT_PATH := "res://docs/ARRIVAL_DIRECTION.md"
 ## the rotation arithmetic here disagrees with the shipped contract, the audit
 ## is wrong and says so rather than printing a confident table.
 const SELF_CHECK: Array = [
-	["corridor", "FromTeachingEntrance", Vector3.FORWARD],
-	["corridor", "FromSchoolyard", Vector3.FORWARD],
+	["corridor", "FromTeachingEntrance", Vector3.LEFT],
+	["corridor", "FromSchoolyard", Vector3.RIGHT],
 	["front_yard", "FromCorridor", Vector3.RIGHT],
-	["playground", "FromCorridor", Vector3.BACK],
+	["playground", "FromCorridor", Vector3.LEFT],
 	["north_grove", "FromFrontYard", Vector3.BACK],
 	["north_grove", "FromPlayground", Vector3.RIGHT],
 	["alley", "FromPlayground", Vector3.BACK],

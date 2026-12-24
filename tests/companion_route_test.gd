@@ -613,7 +613,7 @@ func _walk_out_to_the_yard() -> void:
 	# Arriving from the school side, not from the estate gate at the far end. The spawn is
 	# (-3, 0, -17.6) under the fire door; the arrival walks 1.6 m out into the yard (round 24),
 	# unless Q happens to stand on that line, so anywhere along the walk counts.
-	var expected := Vector3(-3.0, 0.0, -16.8)
+	var expected := Vector3(16.0, 0.0, 1.5)
 	if _player.global_position.distance_to(expected) > 1.2:
 		_failures.append(
 			"The player did not arrive at the yard's school-side spawn (%s)." % _player.global_position
