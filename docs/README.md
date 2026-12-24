@@ -22,7 +22,6 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 运行时模块边界与交互规则 | 现行 | 工程 Agent | 2026-12-01 | 全局类型见 [MODULE_INDEX.md](MODULE_INDEX.md)，离线诊断见 §7c |
 | [ARRIVAL_DIRECTION.md](ARRIVAL_DIRECTION.md) | 穿门到达朝向与固定相机的实测审计：51 条连接的到达朝向、16 处屏幕反向门、根因与所有者选项 | 提案/待所有者 | 工程 Agent | 2026-12-01 | 相机投影仍是 [ADR 0004](adr/0004-art-direction.md) 的开放问题；数字可用 [arrival_direction_audit.gd](../tools/arrival_direction_audit.gd) 复核 |
 | [CAMERA_TRANSITION_AUDIT.md](CAMERA_TRANSITION_AUDIT.md) | 换房间时的相机、朝向与构图审计：五个候选原因的逐项判定、#475 描边错误的最小复现与修复、三份新的回归测试 | 提案/待所有者 | 工程 Agent | 2026-12-03 | 相机投影与 16 处屏幕反向仍是 [ADR 0004](adr/0004-art-direction.md) 的开放问题；Roll 与 Tween 生命周期由已合并的 #481 负责，此处只复核结果；数字由 `arrival_heading_test`、`camera_transition_sequence_test`、`outline_swap_test` 守住 |
-| [audits/SCENE_RELIABILITY_AUDIT.md](audits/SCENE_RELIABILITY_AUDIT.md) | 场景可靠性与玩法回归专项审计：逐 Issue 状态表、52 个出口矩阵的运行时证据、PR #497 的 CI 调试轨迹与人工验收清单 | 证据/记录 | 工程 Agent | 2026-11-29 | 本轮汇总审计；不取代 [ARRIVAL_DIRECTION.md](ARRIVAL_DIRECTION.md) 与 [CAMERA_TRANSITION_AUDIT.md](CAMERA_TRANSITION_AUDIT.md) 的专项结论；运行时数字由 `location_exit_matrix` 检查守住 |
 | [audits/SPATIAL_ARCHITECTURE_OVERHAUL.md](audits/SPATIAL_ARCHITECTURE_OVERHAUL.md) | 全校空间建筑逻辑审计与模块化重构报告：西侧铁栅栏/跨层房间/操场后墙重叠修复、统一空间蓝图引擎与 11 个超长 GDScript 单体拆解 | 证据/记录 | 工程 Agent | 2026-12-23 | 架构数字由 `campus_spatial_blueprint.py --check`、`check_spatial_overlap.py --strict` 与 `school_spatial_architecture_test.gd` 守住 |
 | [ART_BIBLE.md](ART_BIBLE.md) | 英文美术方向源文档 | 现行 | 仓库所有者 | 2026-11-23 | 中文阅读副本为 [ART_BIBLE.zh-CN.md](ART_BIBLE.zh-CN.md) |
 | [ART_BIBLE.zh-CN.md](ART_BIBLE.zh-CN.md) | 美术方向中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-23 | 与 [ART_BIBLE.md](ART_BIBLE.md) 同步 |
@@ -35,15 +34,12 @@
 | [CHARACTER_ART.zh-CN.md](CHARACTER_ART.zh-CN.md) | 角色外观中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-23 | 与 [CHARACTER_ART.md](CHARACTER_ART.md) 全文同步（含 §9 V2 头部合同），不独立声称获批 |
 | [CHARACTER_MODEL_STANDARD.md](CHARACTER_MODEL_STANDARD.md) | 人物 3D 模型的行业标准与执行方案：业余感的五个来源、可测量的头部比例、N 的改造记录 | 现行 | 仓库所有者 | 2026-11-23 | 评审工具在 `tools/character_review/` |
 | [Q_IMPORTED_CHARACTER.md](Q_IMPORTED_CHARACTER.md) | 导入管线新 Q 的隔离测试说明（骨骼映射 q29-v1、运行方法、与表现主义渲染框架的兼容性边界） | 实验 | 角色资产 | 2026-12-09 | [CHARACTER_MODEL_STANDARD.md](CHARACTER_MODEL_STANDARD.md)、[CHARACTER_ANIMATION.md](CHARACTER_ANIMATION.md) |
-| [IMPLEMENTATION_NOTES_PROTAGONIST_REBUILD.zh-CN.md](IMPLEMENTATION_NOTES_PROTAGONIST_REBUILD.zh-CN.md) | 主角 V4 整体重建实施记录：面部/头发/服装/材质的完成与验证分账、验收渲染索引、未解决问题清单 | 证据/记录 | 实现 PR 作者 | 2026-11-28 | 头部合同见 [CHARACTER_ART.md](CHARACTER_ART.md) §9；渲染证据在 `art/protagonist_reconstruction_review/` |
-
 | [CHARACTER_INTEGRATION.md](CHARACTER_INTEGRATION.md) | 角色外观集成工程记录 | 现行 | 工程/美术 Agent | 2026-11-18 | 中文阅读副本为 [CHARACTER_INTEGRATION.zh-CN.md](CHARACTER_INTEGRATION.zh-CN.md)；§§9–12 说明 N／学生几何、全员头部精修与主角步态，对照待所有者验收 |
 | [CHARACTER_INTEGRATION.zh-CN.md](CHARACTER_INTEGRATION.zh-CN.md) | 角色集成中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-18 | 与 [CHARACTER_INTEGRATION.md](CHARACTER_INTEGRATION.md) §§9–12 几何修订同步，不独立声称获批 |
-| [CHARACTER_VISUAL_REVIEW_PROTOCOL.zh-CN.md](CHARACTER_VISUAL_REVIEW_PROTOCOL.zh-CN.md) | 主角与正式角色模型变更的身份基线、A/B 审看、机位与证据验收协议 | 现行 | 仓库所有者 | 2026-12-08 | 技术测试不等于艺术批准；风格重设计需明确批准 |
 | [CONCUSSION_VIEW.md](CONCUSSION_VIEW.md) | 序章摔伤后的“恍惚”画面：静止的后现代拼贴滤镜，落地最强、约四分钟内先快后慢淡出；再摔更重，水龙头可缓解或清除 | 实验 | 实现 PR 作者 | 2026-11-21 | 只做美术；检查见 `tests/concussion_view_test.gd` 与 `concussion-view-capture.yml` |
 | [CONCEPT_DIRECTION.md](CONCEPT_DIRECTION.md) | 英文概念方向源文档 | 现行 | 仓库所有者 | 2026-11-17 | 中文阅读副本为 [CONCEPT_DIRECTION.zh-CN.md](CONCEPT_DIRECTION.zh-CN.md) |
 | [CONCEPT_DIRECTION.zh-CN.md](CONCEPT_DIRECTION.zh-CN.md) | 概念方向中文阅读副本 | 阅读副本 | 内容/美术 Agent | 2026-11-17 | 与 [CONCEPT_DIRECTION.md](CONCEPT_DIRECTION.md) 同步 |
-| [CORRIDOR_ART.md](CORRIDOR_ART.md) | 三层教学楼、走廊与两端房间的美术与路线 | 现行 | 实现 PR 作者 | 2026-12-01 | 共用舞台规则见 `tests/location_art_test.gd`；考试梦叠加层见 [EXAM_DREAM_ART.md](EXAM_DREAM_ART.md)；同类改造见 [PROLOGUE_ART_MIGRATION.md](PROLOGUE_ART_MIGRATION.md) |
+| [CORRIDOR_ART.md](CORRIDOR_ART.md) | 三层教学楼、走廊与两端房间的美术与路线 | 现行 | 实现 PR 作者 | 2026-12-01 | 共用舞台规则见 `tests/location_art_test.gd`；考试梦叠加层见 [EXAM_DREAM_ART.md](EXAM_DREAM_ART.md) |
 | [EXAM_DREAM_ART.md](EXAM_DREAM_ART.md) | 考试梦实验层：扶梯、售票处、03 考场/候考室与 01 后的马棚院子 | 实验 | 实现 PR 作者 | 2026-11-20 | 一楼进门右侧售票处；三人同步盖章，点脸可近看。检查见 `tests/dream_annex_test.gd`、`tests/ticket_counter_test.gd` |
 | [GLOSSARY.md](GLOSSARY.md) | 术语表：游戏文字用词、17 个地点 id ↔ 中英地名、人物与徽章、对话章节、10 个 autoload | 现行 | 文档 Agent | 2026-11-23 | 台词用词以本表为准（器材棚、居民楼、球场等）；规则本身见 [ARCHITECTURE.md](ARCHITECTURE.md) |
 | [IMAGINED_LESSON.md](IMAGINED_LESSON.md) | 序章想象场景：B 的变形模型、残影与蒙克波浪滤镜 | 实验 | 实现 PR 作者 | 2026-11-23 | 美术已做；第 7 轮加了审问骨架（每句 B 的问话三个方向、2–4 轮占位、臆想检定），文案待作者；检查见 `tests/imagined_lesson_test.gd` |
@@ -68,7 +64,6 @@
 | [OFFLINE_DIAGNOSTICS.md](OFFLINE_DIAGNOSTICS.md) | 离线事件审计、导出隐私及开发验证 | 现行 | 工程 Agent | 2026-11-18 | 运行时边界见 [ARCHITECTURE.md](ARCHITECTURE.md) §7c |
 | [PLAYTEST_CHECKLIST.md](PLAYTEST_CHECKLIST.md) | 所有者人工试玩验收清单 | 现行 | 仓库所有者 | 2026-11-17 | 发布流程见 [RELEASE.md](RELEASE.md) |
 | [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) | 产品意图与范围 | 现行 | 仓库所有者 | 2026-11-17 | 叙事约束见 [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md) |
-| [PROLOGUE_ART_MIGRATION.md](PROLOGUE_ART_MIGRATION.md) | 序章美术迁移与证据记录 | 历史记录 | 实现 PR 作者 | 2026-11-17 | 现行截图证据说明见 [screenshots/README.md](screenshots/README.md) |
 | [PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md](PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md) | 生物老师 B 的主观幻想、异想天开、交织分支与人物刻板印象设计补充 | 提案/待所有者 | 仓库所有者 | 2026-11-23 | 不取代 [NARRATIVE_BIBLE.md](NARRATIVE_BIBLE.md)；具体作者文本留白，待后续定稿；首段注明本轮六声部决定优先于旧「独立异想天开」提案 |
 | [PROLOGUE_GAMEPLAY_DIRECTION.zh-CN.md](PROLOGUE_GAMEPLAY_DIRECTION.zh-CN.md) | 序章精选高价值玩法指导、德勒兹根茎式状态契约与 Agent 红线 | 现行 | 仓库所有者 | 2026-12-23 | 承接 [PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md](PROLOGUE_DESIGN_SUPPLEMENT.zh-CN.md) 并对齐 #280 六声部决议；具体对白与留白由作者撰写 |
 | [PROTOTYPE_BRIEF.md](PROTOTYPE_BRIEF.md) | 首个可玩垂直切片验收范围 | 现行 | 仓库所有者 | 2026-11-17 | 人工验收见 [PLAYTEST_CHECKLIST.md](PLAYTEST_CHECKLIST.md) |
