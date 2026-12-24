@@ -94,7 +94,7 @@ func _test_saved_transform_and_rollback(c: Harness.Checker) -> void:
 
 	var game_state := root.get_node(^"/root/GameState")
 	var narrative_state := root.get_node(^"/root/NarrativeState")
-	game_state.reset()
+	game_state.clear()
 	narrative_state.clear()
 	game_state.set_flag(&"met_q", true)
 	narrative_state.record(&"rollback_test", NarrativeEntry.Source.OBSERVED, &"protagonist", "Temp note")
@@ -113,7 +113,7 @@ func _test_saved_transform_and_rollback(c: Harness.Checker) -> void:
 	c.expect(not ok, "load_world_or_rollback returns false for unknown location")
 	c.expect(not opening_save.restored, "rollback clears restored flag")
 	c.expect(not bool(game_state.get_flag(&"met_q", false)), "rollback clears restored GameState flags")
-	c.expect(narrative_state.get_all_entries().is_empty(), "rollback clears restored NarrativeState entries")
+	c.expect(narrative_state.get_entries().is_empty(), "rollback clears restored NarrativeState entries")
 
 
 func _test_nonce_ordering(c: Harness.Checker) -> void:
