@@ -107,7 +107,9 @@ func fs() -> Variant:
 ## swaps, zero-padded so two of them sort in the order they were made.
 func new_nonce() -> String:
 	_serial += 1
-	return "%012d-%03d-%04d" % [Time.get_ticks_usec(), _serial, randi() % 10000]
+	return "%012d-%012d-%03d-%04d" % [
+		int(Time.get_unix_time_from_system()), Time.get_ticks_usec(), _serial, randi() % 10000
+	]
 
 
 func has_save() -> bool:

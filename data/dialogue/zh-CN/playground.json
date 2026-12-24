@@ -95,7 +95,13 @@
             "difficulty": 9,
             "kind": "visible",
             "success": "ps_boundary_ok",
-            "failure": "ps_boundary_bad"
+            "failure": "ps_boundary_bad",
+            "modifiers": [
+              {
+                "flag": "playground_shadow_measured",
+                "value": 1
+              }
+            ]
           }
         },
         {
@@ -379,7 +385,13 @@
             "difficulty": 7,
             "kind": "visible",
             "success": "pb_ledger_ok",
-            "failure": "pb_ledger_bad"
+            "failure": "pb_ledger_bad",
+            "modifiers": [
+              {
+                "flag": "playground_rota_read",
+                "value": 1
+              }
+            ]
           }
         },
         {
@@ -553,10 +565,16 @@
           "text": "待做·推演：落在箱子后头，箱子挡着他。",
           "check": {
             "ability": "inference",
-            "difficulty": 10,
+            "difficulty": 11,
             "kind": "visible",
             "success": "prj_hidden",
-            "failure": "prj_heard"
+            "failure": "prj_heard",
+            "modifiers": [
+              {
+                "flag": "playground_checked",
+                "value": 1
+              }
+            ]
           }
         },
         {
@@ -569,7 +587,14 @@
           "id": "prj_heard",
           "speaker": "protagonist",
           "text": "鞋底在水泥上擦了一声。门口那个人转过头来。",
-          "next": null
+          "next": null,
+          "effects": [
+            {
+              "type": "set_flag",
+              "flag": "playground_roof_heard",
+              "value": true
+            }
+          ]
         }
       ]
     },

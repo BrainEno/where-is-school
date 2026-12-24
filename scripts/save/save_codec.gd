@@ -233,7 +233,7 @@ static func decode_value(raw: Variant, path: String) -> Dictionary:
 
 ## JSON numbers arrive as floats, but callers can also supply native integers.
 ## Never narrow an int through float: the native signed 64-bit edges are valid.
-static func _is_signed_integer(value: Variant) -> bool:
+static func is_signed_integer(value: Variant) -> bool:
 	if value is int:
 		return true
 	if not (value is float):
@@ -244,6 +244,10 @@ static func _is_signed_integer(value: Variant) -> bool:
 		and number >= -INT64_FLOAT_LIMIT and number < INT64_FLOAT_LIMIT
 		and number == floorf(number)
 	)
+
+
+static func _is_signed_integer(value: Variant) -> bool:
+	return is_signed_integer(value)
 
 
 static func _refuse(reason: String, detail: String) -> Dictionary:

@@ -10,6 +10,7 @@ extends Control
 ## reports an unreadable save uses the same surface and shows neither.
 
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
+const RunRecapComposer := preload("res://scripts/narrative/run_recap_composer.gd")
 
 signal restart_confirmed
 
@@ -27,6 +28,9 @@ var _confirm: ConfirmPrompt = null
 var _notice: Label = null
 ## The report behind `_notice`, so a language switch renders it again.
 var _failure: Dictionary = {}
+## Optional run summary rendered on slice completion and rebuilt on locale change.
+var _recap: Label = null
+var _recap_data: Dictionary = {}
 
 
 func _ready() -> void:
@@ -57,6 +61,11 @@ func _fit_mobile() -> void:
 
 func _build_actions() -> void:
 	var layout := _title.get_parent()
+	_recap = MenuStyle.paragraph("", MenuStyle.BODY_SIZE, UiTextScale.current(self))
+	_recap.name = "EndRecap"
+	_recap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_recap.visible = false
+	layout.add_child(_recap)
 	_actions = HBoxContainer.new()
 	_actions.name = "EndActions"
 	_actions.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -115,6 +124,10 @@ func get_confirm() -> ConfirmPrompt:
 
 func get_notice_text() -> String:
 	return _notice.text if _notice != null and _notice.visible else ""
+
+
+func get_recap_text() -> String:
+	return _recap.text if _recap != null and _recap.visible else ""
 
 
 ## Asks before starting over: the save holds the end of the run.
@@ -182,6 +195,10 @@ func _refresh_action_text() -> void:
 	_title_button.text = L10n.t("menu.title")
 	if _notice != null and not _failure.is_empty():
 		_notice.text = NewGameFailureText.describe(_failure)
+	if _recap != null:
+		var recap_text := RunRecapComposer.format_text(_recap_data)
+		_recap.text = recap_text
+		_recap.visible = not recap_text.is_empty()
 
 
 func _on_locale_changed(_locale: String) -> void:
@@ -202,11 +219,12 @@ func get_body() -> String:
 	return _body.text if _body != null else ""
 
 
-func present(title: String, body: String, hint: String = "") -> void:
+func present(title: String, body: String, hint: String = "", recap: Dictionary = {}) -> void:
 	_title.text = title
 	_body.text = body
 	_hint.text = hint
 	_hint.visible = not hint.is_empty()
+	_recap_data = recap.duplicate(true)
 	# The unreadable-save notice leaves by itself; every other card is the end of a run.
 	var actions := title != L10n.t(SAVE_NOTICE_TITLE_KEY)
 	_actions.visible = actions

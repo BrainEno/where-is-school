@@ -21,6 +21,7 @@ extends RefCounted
 
 const OfflineDiagnostics := preload("res://scripts/autoload/diagnostics.gd")
 const StagedActorMotion := preload("res://scripts/actors/staged_actor_motion.gd")
+const RunRecapComposer := preload("res://scripts/narrative/run_recap_composer.gd")
 
 ## The only exit whose prompt is rewritten by the story.
 const COMPLETION_DOOR_ID := &"classroom_door"
@@ -466,7 +467,23 @@ func _finish_slice(exit: LocationExit) -> void:
 	var score := _host.get_node_or_null(^"ScoreDirector") as ScoreDirector
 	if score != null:
 		score.show_ending()
-	_ui.end_card.present(title, body, L10n.t("ui.end_hint"))
+	var recap := _compose_run_recap()
+	_ui.end_card.present(title, body, L10n.t("ui.end_hint"), recap)
+
+
+func _compose_run_recap() -> Dictionary:
+	var entries: Array[NarrativeEntry] = []
+	var narrative := _host.get_node_or_null(^"/root/NarrativeState") if _host != null else null
+	if narrative != null and narrative.has_method("get_all_entries"):
+		entries = narrative.get_all_entries()
+	var journal_catalog: JournalCatalog = null
+	if _dialogue != null:
+		journal_catalog = JournalCatalog.build(
+			_dialogue.get_dialogue_library(), _dialogue.get_inspection_library()
+		)
+	return RunRecapComposer.compose(
+		entries, journal_catalog, _catalog, _game_state, L10n.current
+	)
 
 
 # --- The one story-dependent prompt ---------------------------------------

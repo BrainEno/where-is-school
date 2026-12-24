@@ -341,11 +341,12 @@ func _resolve_check(node: DialogueGraph.DialogueNode) -> void:
 		var ability_value := 0
 		if _abilities != null:
 			ability_value = _abilities.get_value(ability_id)
-		var modifier := CheckResolver.modifier_for(
+		var mod_sources := CheckResolver.modifier_breakdown(
 			node.check.get("modifiers", []), Callable(self, "_get_flag")
 		)
 		result = _resolver.roll(
-			ability_id, ability_value, int(node.check.get("difficulty", 0)), modifier, key
+			ability_id, ability_value, int(node.check.get("difficulty", 0)),
+			CheckResolver.modifier_sum(mod_sources), key, mod_sources
 		)
 		if not repeatable:
 			_set_flag(record_flag, result)
