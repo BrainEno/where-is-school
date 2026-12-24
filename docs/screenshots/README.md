@@ -19,7 +19,7 @@ Every image directly in this folder is listed in [`MANIFEST.json`](MANIFEST.json
 
 Subfolders are their own reviews (`collections`), each with the document that owns it.
 
-`tools/screenshot_evidence.py --check` runs in Godot CI. It fails when:
+`tools/screenshot_evidence.py --check` and `tests/screenshot_evidence_test.py` run in the dedicated `Screenshot evidence` workflow (`.github/workflows/screenshot-evidence.yml`) on screenshot-, dialogue-, clock-scene-, or Markdown-touching PRs (and via manual `workflow_dispatch`). It fails when:
 
 - a current frame's line is no longer the authored one — **rewrite the opening line and
   CI fails until the frames are captured again or relabelled**;

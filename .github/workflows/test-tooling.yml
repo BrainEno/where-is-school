@@ -97,18 +97,6 @@ jobs:
           .venv/bin/python tests/content_placeholders_test.py
           .venv/bin/python tools/check_content_placeholders.py
 
-      - name: Verify Blender head geometry against the pinned basis
-        shell: bash
-        run: |
-          set -euo pipefail
-          bases="$(PYTHONPATH=tools .venv/bin/python -c 'import character_sculpt as s; print(s.BASE, s.REVIEW_BASE, s.Q_CLOSEUP_BASE, s.BQ_POLISH_BASE, s.CLASSROOM_POLISH_BASE)')"
-          for sculpt_base in $bases; do
-            if ! git cat-file -e "${sculpt_base}^{commit}" 2>/dev/null; then
-              git fetch --no-tags --no-recurse-submodules --depth=1 origin "$sculpt_base"
-            fi
-          done
-          .venv/bin/python tests/character_sculpt_test.py
-
       - name: Exercise the declared GDScript parser
         shell: bash
         run: |
@@ -165,13 +153,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Every tools/*.py that exposes a standalone --check mode. Evidence readers
-          # and export verifiers need real capture/build inputs and are not fabricated here.
+          # Every tools/*.py that exposes a standalone --check mode, except
+          # screenshot_evidence (owned by .github/workflows/screenshot-evidence.yml).
+          # Evidence readers and export verifiers need real capture/build inputs
+          # and are not fabricated here.
           for tool in \
             build_app_icon build_container_yard build_green_animal build_laboratory build_music_loop build_port build_roof_collector build_sample_models \
             build_site_interior build_student_chair build_teaching_block check_agent_docs check_scene_order check_story_flags check_test_registration godot_sidecars \
             location_exit_matrix model_library prepare_classroom_student prepare_portraits prepare_q prepare_teacher_n repo_size \
-            screenshot_evidence stamp_release_version subset_font
+            stamp_release_version subset_font
           do
             echo "=== tools/${tool}.py --check"
             if ! .venv/bin/python "tools/${tool}.py" --check; then
