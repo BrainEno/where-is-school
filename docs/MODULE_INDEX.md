@@ -148,6 +148,7 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 | `JournalCatalog` | [`scripts/narrative/journal_catalog.gd`](../scripts/narrative/journal_catalog.gd) | Resolve entry ids to localized content; validate authored notebook pairs. |
 | `JournalPage` | [`scripts/narrative/journal_page.gd`](../scripts/narrative/journal_page.gd) | Group, filter and compare already recorded entries without changing the log. |
 | `JournalRoute` | [`scripts/narrative/journal_route.gd`](../scripts/narrative/journal_route.gd) | Derive visited places from catalog arrival flags already stored by GameState. |
+| `RunRecapComposer` | [`scripts/narrative/run_recap_composer.gd`](../scripts/narrative/run_recap_composer.gd) | Pure end-of-slice run recap composer deriving counts, visited places, and check totals from existing state. |
 | `NarrativeEntry` | [`scripts/narrative/narrative_entry.gd`](../scripts/narrative/narrative_entry.gd) | Observed/reported/recalled/imagined knowledge model; never silently convert one source into another. |
 | `StoryFlags` | [`scripts/narrative/story_flags.gd`](../scripts/narrative/story_flags.gd) | Stable named flag constants and value contracts; renaming requires a save-migration plan. |
 
@@ -244,6 +245,7 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 | `InnerVoiceDirector` | [`scripts/world/inner_voice_director.gd`](../scripts/world/inner_voice_director.gd) | Schedule passive voices under rule/session caps and silence/beat constraints; CheckResolver owns dice. |
 | `LocationCatalog` | [`scripts/world/location_catalog.gd`](../scripts/world/location_catalog.gd) | Load location/start/arrival metadata from data/story/locations.json, not a new hard-coded location switch. |
 | `LocationFlow` | [`scripts/world/location_flow.gd`](../scripts/world/location_flow.gd) | Coordinate exit, fade, transactional load, arrival and checkpoint through the host's existing beat lock. |
+| `CorridorNoticeboardState` | [`scenes/locations/corridor/corridor_noticeboard_state.gd`](../scenes/locations/corridor/corridor_noticeboard_state.gd) | Return-visit corridor noticeboard duty-slip prop and prompt state derived from playground outcome flags. |
 | `LocationHost` | [`scripts/world/location_host.gd`](../scripts/world/location_host.gd) | Load/swap location scenes transactionally: validate scene/id/spawn/placement before replacing the old room. |
 | `MinimapSnapshot` | [`scripts/world/minimap_snapshot.gd`](../scripts/world/minimap_snapshot.gd) | Shared read-only world sampler for `DebugMinimap` and `MinimapCoordinateHud`: reads `LocationHost.get_current()`, typed exits/interactables, and oriented structural footprints. |
 | `LocationNavigation` | [`scripts/world/location_navigation.gd`](../scripts/world/location_navigation.gd) | Bake/query a location's own static-collider mesh and expose synchronization; never borrow a neighboring map. |

@@ -44,6 +44,8 @@ const BROKEN_PATH := SaveFileStore.BROKEN_PATH
 const SAVE_BASENAME := SaveFileStore.SAVE_BASENAME
 ## The directory every path above lives in.
 const USER_DIR := SaveFileStore.USER_DIR
+## Hard coordinate bound for saved player positions (rejects runaway/corrupt coordinates).
+const MAX_WORLD_COORD := 10000.0
 
 ## The node whose children are `Player`, `LocationHost` and `DialogueController`.
 ## Set by the director; without it a save still records progress, it just cannot
@@ -448,8 +450,8 @@ func validate_payload(payload: Dictionary) -> String:
 	if not (payload.get("entries", []) is Array):
 		return "'entries' is not an array"
 	var seed_value: Variant = payload.get("check_seed", 0)
-	if not (seed_value is int or seed_value is float):
-		return "'check_seed' is not a number"
+	if not SaveCodec.is_signed_integer(seed_value):
+		return "'check_seed' must be a finite signed 64-bit integer"
 	if payload.has("world"):
 		var world: Variant = payload["world"]
 		if not (world is Dictionary):
@@ -473,6 +475,17 @@ func _validate_world(world: Dictionary) -> String:
 		for value: Variant in point:
 			if not (value is float or value is int):
 				return "'world.%s' is not three numbers" % key
+			var number := float(value)
+			if not is_finite(number):
+				return "'world.%s' contains a non-finite number" % key
+			if key == "position" and absf(number) > MAX_WORLD_COORD:
+				return "'world.position' exceeds %.0f" % MAX_WORLD_COORD
+		if key == "facing":
+			var dir := Vector3(float(point[0]), float(point[1]), float(point[2]))
+			if dir.length_squared() <= 0.0001:
+				return "'world.facing' must be non-zero"
+			if absf(dir.normalized().dot(Vector3.UP)) >= 0.999:
+				return "'world.facing' must not be vertical"
 	return ""
 
 

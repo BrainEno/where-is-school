@@ -49,8 +49,12 @@ const PREPARATIONS := {
 	"q_after_dismissal/ad_square_check": "saw_set_square",
 	"classroom_curtain/cc_edges_check": "seen:classroom_window",
 	"classroom_curtain_void/cv_balance_check": "curtain_edges_examined",
+	"classroom_rear_door_borrow/rdb_check": "bell_rung",
+	"pg_shed/ps_boundary_check": "playground_shadow_measured",
 	"pg_shed/ps_ledger_check": "seen:staff_office_rota",
 	"pg_ball/pb_boundary_check": "playground_shadow_measured",
+	"pg_ball/pb_ledger_check": "playground_rota_read",
+	"pg_roof_jump/prj_check": "playground_checked",
 }
 
 var _failures: Array[String] = []

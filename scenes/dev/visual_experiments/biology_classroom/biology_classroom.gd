@@ -1,4 +1,7 @@
 extends Node3D
+const ClassroomHud := preload("res://scenes/dev/visual_experiments/biology_classroom/biology_classroom_hud.gd")
+const ClassroomStaging := preload("res://scenes/dev/visual_experiments/biology_classroom/biology_classroom_staging.gd")
+const ClassroomDirector := preload("res://scenes/dev/visual_experiments/biology_classroom/biology_classroom_director.gd")
 ## 生物课教室美术重构实验 — the biology classroom, redrawn. Open
 ## `biology_classroom.tscn` and press F6.
 ##
@@ -184,36 +187,8 @@ func _ready() -> void:
 # --- Public: the captures and the test drive the scene through these ----------------------
 
 
-## Back to the start: seated at the desk, beat 1, curtain shut, door shut, Q at home.
 func reset_experiment() -> void:
-	locked = false
-	_observing = false
-	_authored = false
-	_story_shot = &""
-	curtain_open = false
-	searched = false
-	door_open = false
-	_curtain_amount = 0.0
-	_door_amount = 0.0
-	_book_amount = 0.0
-	_ring_amount = 0.0
-	_ring_drawing = false
-	_bell_timer = -1.0
-	_forced_b = -1.0
-	room.call("set_curtain_open", 0.0)
-	room.call("set_door_open", 0.0)
-	(room.get("ring_mark") as Node3D).visible = false
-	(room.get("blank_sheet") as Node3D).visible = true
-	paper.call("set_paper", false, true)
-	_remove_n()
-	beat = WAKE
-	_sync_projector()
-	q.call("set_place_instant", QPresence.Place.HOME)
-	room.call("set_clock", 10, 52)
-	_sit_down(true)
-	focus = 1.0
-	snap_registers()
-	_say("", "")
+	ClassroomDirector.reset_experiment(self)
 
 
 func set_beat(value: int, instant: bool = false) -> void:
@@ -323,116 +298,24 @@ func snap_registers() -> void:
 	_apply_registers()
 
 
-## The shot the zones give for `point` (the protagonist's feet), holding the current one
-## while he is still inside its hold area and its frame.
 func shot_for(point: Vector3) -> StringName:
-	var current: StringName = camera.get("shot")
-	if SHOTS.has(current) and _holds(current, point):
-		return current
-	var zoned := _zone_shot(point)
-	if frame_margin(zoned, point) >= FRAME_MARGIN:
-		return zoned
-	# Nowhere a zone has thought of (a doorway, the stairs): the shot of this space that
-	# frames him best.
-	var space := _space_at(point)
-	var best := zoned
-	var best_margin := -INF
-	for shot: StringName in SHOTS:
-		if SHOTS[shot][2] != space or shot == &"seated" or shot == &"lectern_close" or shot == &"bell":
-			continue
-		var margin := frame_margin(shot, point)
-		if margin > best_margin:
-			best_margin = margin
-			best = shot
-	return best
+	return ClassroomDirector.shot_for(self, point)
 
 
-## Where each zone's shot takes over (enter) and how far it holds (hold, a little wider):
-## the gap between the two keeps the camera from swapping back and forth on a line.
 func _zone_shot(point: Vector3) -> StringName:
-	if Room.is_in_yard(point):
-		return &"yard_far" if point.x < -13.5 else &"yard"
-	if Room.is_in_corridor(point):
-		return &"corridor_south" if point.z > 6.0 else &"corridor"
-	if seated:
-		return &"seated"
-	if point.x <= -4.4 and point.z >= 0.2:
-		return &"curtain"
-	if point.x <= -2.2 and point.z <= -0.9:
-		return &"lectern"
-	if point.x >= 4.0:
-		return &"east"
-	if point.z >= 2.6:
-		return &"rear"
-	return &"classroom"
+	return ClassroomDirector._zone_shot(self, point)
 
 
 func _holds(shot: StringName, point: Vector3) -> bool:
-	if SHOTS[shot][2] != _space_at(point):
-		return false
-	if seated != (shot == &"seated"):
-		return false
-	if frame_margin(shot, point) < FRAME_MARGIN:
-		return false
-	match shot:
-		&"seated":
-			return seated
-		&"lectern_close":
-			return _observing
-		&"bell":
-			return _story_shot == &"bell"
-		&"curtain":
-			return point.x <= -4.0 and point.z >= -0.1
-		&"lectern":
-			return point.x <= -1.7 and point.z <= -0.4
-		&"east":
-			return point.x >= 3.6
-		&"rear":
-			return point.z >= 2.3 and point.x > -4.4 and point.x < 4.3
-		&"classroom":
-			return point.x <= 4.15 and point.z <= 2.7 and not (point.x <= -4.4 and point.z >= 0.2) \
-				and not (point.x <= -2.2 and point.z <= -0.9)
-		&"corridor":
-			return point.z <= 6.6
-		&"corridor_south":
-			return point.z >= 5.2
-		&"yard":
-			return point.x >= -14.2
-		&"yard_far":
-			return point.x <= -12.5
-	return false
+	return ClassroomDirector._holds(self, shot, point)
 
 
 func _space_at(point: Vector3) -> StringName:
-	if Room.is_in_yard(point):
-		return &"yard"
-	if Room.is_in_corridor(point):
-		return &"corridor"
-	return &"room"
+	return ClassroomDirector._space_at(self, point)
 
 
-## How far inside `shot`'s frame the protagonist standing at `feet` is: 1 = the centre,
-## 0 = touching the edge, negative = (partly) out. Feet and head both count.
 func frame_margin(shot: StringName, feet: Vector3) -> float:
-	if not SHOTS.has(shot):
-		return -1.0
-	var entry: Array = SHOTS[shot]
-	var eye: Vector3 = entry[0]
-	var look: Vector3 = entry[1]
-	var view := Basis.looking_at(look - eye, Vector3.UP).inverse()
-	var tan_y := tan(deg_to_rad(camera.fov * 0.5))
-	var size := get_viewport().get_visible_rect().size
-	var aspect := size.x / size.y if size.y > 0.0 and size.x > 0.0 else 16.0 / 9.0
-	var worst := 1.0
-	for height: float in [0.05, 1.75]:
-		var local := view * (feet + Vector3(0.0, height, 0.0) - eye)
-		var depth := -local.z
-		if depth < 0.2:
-			return -1.0
-		var x := local.x / (depth * tan_y * aspect)
-		var y := local.y / (depth * tan_y)
-		worst = minf(worst, 1.0 - maxf(absf(x), absf(y)))
-	return worst
+	return ClassroomDirector.frame_margin(self, shot, feet)
 
 
 func current_shot() -> StringName:
@@ -461,38 +344,7 @@ func is_n_standing() -> bool:
 
 
 func sample_performance(frames: int = 30) -> Dictionary:
-	var draw_calls := 0.0
-	var primitives := 0.0
-	var objects := 0.0
-	var frame_ms := 0.0
-	var worst_ms := 0.0
-	var tree := get_tree()
-	await tree.process_frame
-	var last := Time.get_ticks_usec()
-	for _frame in frames:
-		await tree.process_frame
-		var now := Time.get_ticks_usec()
-		var elapsed := float(now - last) / 1000.0
-		last = now
-		frame_ms += elapsed
-		worst_ms = maxf(worst_ms, elapsed)
-		draw_calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
-		primitives += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
-		objects += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
-	var count := float(maxi(frames, 1))
-	return {
-		"renderer": RenderingServer.get_current_rendering_method(),
-		"draw_calls": snappedf(draw_calls / count, 0.1),
-		"primitives": int(primitives / count),
-		"objects": snappedf(objects / count, 0.1),
-		"frame_ms": snappedf(frame_ms / count, 0.01),
-		"worst_ms": snappedf(worst_ms, 0.01),
-		"video_mem_mib": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
-		"texture_mem_mib": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1),
-		"generated_texture_kib": int((Art.generated_bytes() + Kit.generated_bytes() + Classmates.generated_bytes()) / 1024),
-		"paper": bool(paper.call("is_on")),
-		"beat": beat,
-	}
+	return await ClassroomDirector.sample_performance(self, frames)
 
 
 # --- Input ---------------------------------------------------------------------------------
@@ -599,632 +451,147 @@ func _process(delta: float) -> void:
 
 
 func _lectern_nearness() -> float:
-	var feet := visitor.global_position
-	var distance := Vector2(feet.x - Room.LECTERN.x, feet.z - Room.LECTERN.z).length()
-	return clampf(1.0 - (distance - 1.3) / 3.2, 0.0, 1.0)
+	return ClassroomDirector._lectern_nearness(self)
 
 
 func _b_target() -> float:
-	if _forced_b >= 0.0:
-		return _forced_b
-	var feet := visitor.global_position
-	if not Room.is_inside_room(feet):
-		return 0.0
-	var near := _lectern_nearness()
-	match beat:
-		LESSON:
-			return 0.55 + 0.45 * near
-		BELL:
-			return 0.12 * near
-		_:
-			return 0.35 * near
+	return ClassroomDirector._b_target(self)
 
 
 func _dull_target() -> float:
-	return 1.0 if beat == BELL else 0.0
+	return ClassroomDirector._dull_target(self)
 
 
 func _focus_target() -> float:
-	return 1.0 if seated and beat == WAKE else 0.0
+	return ClassroomDirector._focus_target(self)
 
 
 func _outside_target() -> float:
-	var feet := visitor.global_position
-	return 1.0 if Room.is_in_corridor(feet) or Room.is_in_yard(feet) else 0.0
+	return ClassroomDirector._outside_target(self)
 
 
 func _apply_registers() -> void:
-	var materials: Array[ShaderMaterial] = room.get("register_materials")
-	for material: ShaderMaterial in materials:
-		material.set_shader_parameter("chill", b_weight * 0.85)
-		material.set_shader_parameter("dull", dull * 0.6)
-		material.set_shader_parameter("focus_amount", focus * 0.85)
-	var warm := Color(1.0, 0.86, 0.66)
-	var cold := Color(0.72, 0.8, 1.0)
-	var fluorescent := Color(0.94, 0.98, 0.95)
-	sun.light_color = warm.lerp(cold, b_weight).lerp(fluorescent, dull * 0.6)
-	# Outside is daylight, not glare: the yard's pale ground needs less light than the room.
-	sun.light_energy = lerpf(lerpf(1.35, 0.95, b_weight), 0.9, outside)
-	var environment := world_environment.environment
-	var inside_ambient := Color(0.44, 0.38, 0.52).lerp(Color(0.22, 0.26, 0.44), b_weight)
-	inside_ambient = inside_ambient.lerp(Color(0.5, 0.52, 0.5), dull)
-	environment.ambient_light_color = inside_ambient.lerp(Color(0.4, 0.44, 0.52), outside)
-	var inside_background := Color(0.11, 0.09, 0.15).lerp(Color(0.05, 0.06, 0.12), b_weight)
-	inside_background = inside_background.lerp(Color(0.16, 0.17, 0.16), dull)
-	environment.background_color = inside_background.lerp(Color(0.72, 0.8, 0.86), outside)
-	var b_shadow := room.get("b_shadow") as MeshInstance3D
-	Room.set_mark_amount(b_shadow, smoothstep(0.12, 0.85, b_weight))
-	Room.set_mark_amount(room.get("square_shadow") as MeshInstance3D, (b_weight - 0.45) / 0.45)
-	Room.set_mark_opacity(room.get("chalk_overlay") as MeshInstance3D, 0.22 + 0.55 * b_weight)
-	room.call("set_lectern_stretch", (b_weight - 0.3) / 0.6)
-	if _intrusion != null:
-		_intrusion.scale = Vector2.ONE * clampf((b_weight - 0.2) / 0.7, 0.0, 1.0)
-		_intrusion.visible = _intrusion.scale.x > 0.01
-		_dialogue.modulate = Color.WHITE.lerp(Color(0.78, 0.84, 1.0), b_weight)
+	ClassroomDirector._apply_registers(self)
 
 
 func _update_lamps(delta: float) -> void:
-	var target := 1.0 if beat == BELL else 0.0
-	if target > 0.0 and lamp_level < 1.0:
-		# Fluorescent tubes do not fade up: they catch, fail, and catch.
-		_flicker += delta
-		lamp_level = minf(1.0, _flicker / 1.1)
-		var shown := lamp_level if fmod(_flicker, 0.23) > 0.08 or lamp_level >= 1.0 else 0.15
-		room.call("set_lamps", shown)
-	elif target <= 0.0:
-		_flicker = 0.0
-		lamp_level = 0.0
-		room.call("set_lamps", 0.0)
-	else:
-		room.call("set_lamps", 1.0)
+	ClassroomDirector._update_lamps(self, delta)
 
 
-## Gives the camera the shot it should have now: a story moment's, or the zones'. Same
-## space: a glide (or a cut if `instant`); another space: a cut behind a dip to dark.
 func _direct(instant: bool) -> void:
-	var feet := visitor.global_position
-	var wanted := _story_shot
-	if wanted != &"" and SHOTS.has(wanted) and SHOTS[wanted][2] != _space_at(feet):
-		_observing = false
-		wanted = &""
-	if wanted == &"" or not SHOTS.has(wanted) or frame_margin(wanted, feet) < FRAME_MARGIN:
-		if wanted != &"lectern_close" or not _observing:
-			_story_shot = &""
-			wanted = shot_for(feet)
-	var current: StringName = camera.get("shot")
-	if wanted == current and not instant:
-		return
-	var entry: Array = SHOTS[wanted]
-	var from_space: StringName = &""
-	if SHOTS.has(current):
-		from_space = SHOTS[current][2]
-	if instant:
-		camera.call("frame", wanted, entry[0], entry[1], true)
-	elif from_space != entry[2] or not _glides_to(wanted):
-		_dip_cut(wanted)
-		return
-	else:
-		camera.call("frame", wanted, entry[0], entry[1], false)
-	visitor.set("view_yaw", float(camera.call("view_yaw")))
+	ClassroomDirector._direct(self, instant)
 
 
-## A glide only between shots that look roughly the same way from not too far apart: a
-## reverse angle is a cut (a swing of 150 degrees through the room is what makes people
-## dizzy), and so is anything through a wall.
 func _glides_to(shot: StringName) -> bool:
-	var target: Transform3D = camera.call("target_transform")
-	var entry: Array = SHOTS[shot]
-	var eye: Vector3 = entry[0]
-	var look: Vector3 = entry[1]
-	var forward := (look - eye).normalized()
-	var current := -target.basis.z
-	return forward.dot(current) > cos(deg_to_rad(GLIDE_MAX_TURN)) and eye.distance_to(target.origin) < GLIDE_MAX_TRAVEL
+	return ClassroomDirector._glides_to(self, shot)
 
 
 func _dip_cut(shot: StringName) -> void:
-	if _dipping:
-		return
-	_dipping = true
-	await _fade_to(0.92, DIP_OUT)
-	var entry: Array = SHOTS[shot]
-	camera.call("frame", shot, entry[0], entry[1], true)
-	visitor.set("view_yaw", float(camera.call("view_yaw")))
-	await _fade_to(0.0, DIP_IN)
-	_dipping = false
+	await ClassroomDirector._dip_cut(self, shot)
 
 
 # --- Interactions --------------------------------------------------------------------------
 
 
-## What Space would do here, as a key and a prompt; empty key = nothing.
 func current_interaction() -> Array:
-	var feet := visitor.global_position
-	if seated:
-		return [&"", "移动键 站起来"]
-	if Room.is_in_yard(feet):
-		if _flat_distance(feet, YARD_DOOR_FEET) < 2.0:
-			return [&"stair_up", "空格 上楼，回到走廊"]
-		return [&"", ""]
-	if Room.is_in_corridor(feet):
-		if _flat_distance(feet, Room.door_centre()) < INTERACT_RADIUS:
-			return [&"door", "空格 关门" if door_open else "空格 开门"]
-		if feet.z < -4.0:
-			return [&"stair_down", "空格 下楼，去操场"]
-		if absf(feet.z - Room.NEIGHBOUR_DOOR_Z) < 1.2:
-			return [&"neighbour", "空格 看看旁边的班"]
-		return [&"", ""]
-	if _n_standing and _flat_distance(feet, _n.global_position) < 1.8:
-		return [&"n", "空格 问 N 关于 B"]
-	if _flat_distance(feet, q.global_position) < 1.6:
-		return [&"q", "空格 和 Q 说话"]
-	if _flat_distance(feet, Room.door_centre()) < INTERACT_RADIUS:
-		return [&"door", "空格 关门" if door_open else "空格 开门"]
-	if _near_opening(2.2):
-		return [&"curtain", "空格 探身出去" if curtain_open else "空格 拉开窗帘"]
-	if _flat_distance(feet, Room.LECTERN) < 1.9:
-		return [&"lectern", "空格 离开讲台" if _observing else "空格 看讲台"]
-	if _flat_distance(feet, Room.seat_feet(Room.PLAYER_DESK)) < 1.1:
-		if beat == NO_BOOK and not searched:
-			return [&"search", "空格 翻书桌和书包"]
-		return [&"sit", "空格 坐下"]
-	return [&"", ""]
+	return ClassroomStaging.current_interaction(self)
 
 
 func _interact() -> void:
-	var action: StringName = current_interaction()[0]
-	match action:
-		&"q":
-			_talk_to_q()
-		&"n":
-			_say("N", "［占位］问起 B，N 答得含糊：他也不清楚，只说这节课自由活动。")
-		&"door":
-			open_door(not door_open)
-		&"curtain":
-			if curtain_open:
-				_fall()
-			else:
-				open_curtain(false)
-		&"lectern":
-			_observe_lectern()
-		&"search":
-			search_desk()
-		&"sit":
-			_sit_down(false)
-		&"stair_down":
-			_travel(YARD_DOOR_FEET + Vector3(-0.8, 0.0, 0.0), YARD_DOOR_FEET + Vector3(-4.0, 0.0, 0.0))
-		&"stair_up":
-			_travel(CORRIDOR_ARRIVAL, CORRIDOR_ARRIVAL + Vector3(0.0, 0.0, 2.0))
-		&"neighbour":
-			_say("旁边的班", "［占位］门关着。去要课本的那一段，留给后续剧情。")
+	ClassroomStaging._interact(self)
 
 
 func _talk_to_q() -> void:
-	if beat == BELL:
-		_say("Q", "［占位］自由活动。Q 坐在自己的位子上，没有跟来。")
-		return
-	show_note_for_beat()
-	if beat == WAKE:
-		set_beat(LESSON)
-	elif beat == LESSON:
-		set_beat(NO_BOOK)
+	ClassroomStaging._talk_to_q(self)
 
 
 func _observe_lectern() -> void:
-	if _observing:
-		_observing = false
-		_story_shot = &""
-		_direct(false)
-		return
-	_observing = true
-	_story_shot = &"lectern_close"
-	_direct(false)
-	_say("讲台", "三角尺（裂过，用胶带缠着），点名册和一支红笔，粉笔盒，靠在一边的教杆。")
+	ClassroomStaging._observe_lectern(self)
 
 
 func _near_opening(distance: float) -> bool:
-	var feet := visitor.global_position
-	return Room.is_inside_room(feet) and _flat_distance(feet, Room.opening_centre()) < distance
+	return ClassroomStaging._near_opening(self, distance)
 
 
 func _flat_distance(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x - b.x, a.z - b.z).length()
+	return ClassroomStaging._flat_distance(self, a, b)
 
 
 func _place_ring() -> void:
-	var ring := room.get("ring_mark") as MeshInstance3D
-	var feet := visitor.global_position
-	ring.global_position = Vector3(feet.x, feet.y + 0.008, feet.z)
-	ring.visible = true
-	_ring_amount = 0.0
-	Room.set_mark_amount(ring, 0.0)
+	ClassroomStaging._place_ring(self)
 
 
 # --- Seated, standing ----------------------------------------------------------------------
 
 
 func _sit_down(instant: bool) -> void:
-	var feet := Room.seat_feet(Room.PLAYER_DESK)
-	_observing = false
-	_story_shot = &""
-	visitor.call("place", feet, feet + Vector3(0.0, 0.0, -2.0))
-	visitor.set_physics_process(false)
-	seated = true
-	var visual := visitor.get("visual") as Node3D
-	visual.rotation_degrees.x = SLUMP_DEGREES
-	var character := visitor.call("character") as Node3D
-	if character != null and character.has_method("set_seated"):
-		character.call("set_seated", true)
-	_direct(instant)
-	if not instant:
-		focus = maxf(focus, 0.5)
+	ClassroomStaging._sit_down(self, instant)
 
 
 func _stand_up(instant: bool) -> void:
-	if not seated:
-		return
-	seated = false
-	var visual := visitor.get("visual") as Node3D
-	var character := visitor.call("character") as Node3D
-	if character != null and character.has_method("set_seated"):
-		character.call("set_seated", false)
-	if instant:
-		visual.rotation_degrees.x = 0.0
-		visitor.set_physics_process(true)
-		return
-	locked = true
-	if character != null and character.has_method("play_action"):
-		character.call("play_action", "get_up", GET_UP_SECONDS)
-	var tween := create_tween()
-	tween.tween_property(visual, "rotation_degrees:x", 0.0, GET_UP_SECONDS)
-	await tween.finished
-	visitor.set_physics_process(true)
-	locked = false
-	_direct(false)
+	await ClassroomStaging._stand_up(self, instant)
 
 
 # --- The fall, and the ways back -----------------------------------------------------------
 
 
 func _fall() -> void:
-	locked = true
-	falls += 1
-	visitor.set_physics_process(false)
-	visitor.call("stop_gliding")
-	var visual := visitor.get("visual") as Node3D
-	var feet := visitor.global_position
-	var toward := Room.opening_centre() - feet
-	toward.y = 0.0
-	var yaw := atan2(toward.x, toward.z)
-	visual.rotation = Vector3(0.0, yaw, 0.0)
-	var forward := Vector3(sin(yaw), 0.0, cos(yaw))
-	var distance := toward.length()
-	var rest := visual.position
-	var lean_reach := clampf(distance - 0.45, 0.3, 1.1)
-	var lean := create_tween()
-	lean.set_parallel(true)
-	lean.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	lean.tween_property(visual, "rotation_degrees:x", LEAN_DEGREES, LEAN_SECONDS)
-	lean.tween_property(visual, "position", rest + Vector3(0.0, 0.3, 0.0) + forward * lean_reach, LEAN_SECONDS)
-	await lean.finished
-	# The blank gives way: the sheet is gone, the paper lifts, and he drops into colour.
-	(room.get("blank_sheet") as Node3D).visible = false
-	paper.call("set_paper", false)
-	var drop := create_tween()
-	drop.set_parallel(true)
-	drop.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	drop.tween_property(visual, "rotation_degrees:x", DROP_DEGREES, DROP_SECONDS)
-	drop.tween_property(visual, "position", rest + Vector3(0.0, -DROP_DEPTH, 0.0) + forward * (distance + 0.6), DROP_SECONDS)
-	await _fade_to(1.0, 0.6)
-	paper.call("set_paper", false, true)
-	visual.rotation = Vector3.ZERO
-	visual.position = rest
-	(room.get("blank_sheet") as Node3D).visible = true
-	_story_shot = &""
-	visitor.call("place", Room.LANDING, Room.LANDING + Vector3(-3.0, 0.0, 0.0))
-	_direct(true)
-	var character := visitor.call("character") as Node3D
-	if character != null and character.has_method("set_seated"):
-		character.call("set_seated", true)
-		character.call("set_seated", false)
-		character.call("play_action", "get_up", GET_UP_SECONDS)
-	await _fade_to(0.0, 0.9)
-	visitor.set_physics_process(true)
-	locked = false
+	await ClassroomStaging._fall(self)
 
 
-## Stairs: the screen goes dark, and you are at the other end.
 func _travel(feet: Vector3, target: Vector3) -> void:
-	locked = true
-	await _fade_to(1.0, 0.45)
-	visitor.call("place", feet, target)
-	_direct(true)
-	await _fade_to(0.0, 0.55)
-	locked = false
+	await ClassroomStaging._travel(self, feet, target)
 
 
 func _fade_to(alpha: float, seconds: float) -> void:
-	var tween := create_tween()
-	tween.tween_property(_fade, "color:a", alpha, seconds)
-	await tween.finished
+	await ClassroomStaging._fade_to(self, alpha, seconds)
 
 
 # --- The bell and N ------------------------------------------------------------------------
 
 
 func _start_bell(instant: bool) -> void:
-	_say("", "［铃声］")
-	q.call("go", QPresence.Place.SEAT)
-	var clock := create_tween()
-	clock.tween_method(_set_clock_minutes, 52.0, 60.0, 0.01 if instant else 0.8)
-	_remove_n()
-	_n = N_SCENE.instantiate() as Node3D
-	_n.name = "TeacherN"
-	add_child(_n)
-	var body := AnimatableBody3D.new()
-	body.name = "Body"
-	body.sync_to_physics = false
-	var shape := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.28
-	capsule.height = 1.65
-	shape.shape = capsule
-	shape.position = Vector3(0.0, 0.83, 0.0)
-	body.add_child(shape)
-	_n.add_child(body)
-	if instant:
-		_n.position = N_SPOT
-		_face_n(Vector3(0.0, 0.0, 1.0), 1.0)
-		_n_route.clear()
-		_n_standing = true
-		_say("N", "［占位］N 没有准备，说这节课自由活动。")
-		return
-	_n.position = N_ROUTE[0]
-	_n_route = N_ROUTE.duplicate()
-	_n_route.remove_at(0)
-	_n_delay = 2.5
-	_n.visible = false
-	_n_standing = false
+	ClassroomStaging._start_bell(self, instant)
 
 
 func _set_clock_minutes(minutes: float) -> void:
-	var whole := int(round(minutes))
-	if whole >= 60:
-		room.call("set_clock", 11, 0)
-	else:
-		room.call("set_clock", 10, whole)
+	ClassroomStaging._set_clock_minutes(self, minutes)
 
 
 func _remove_n() -> void:
-	if _n != null and is_instance_valid(_n):
-		_n.queue_free()
-	_n = null
-	_n_route.clear()
-	_n_standing = false
-	if _story_shot == &"bell":
-		_story_shot = &""
+	ClassroomStaging._remove_n(self)
 
 
 func _update_n(delta: float) -> void:
-	if _n == null or _n_route.is_empty():
-		return
-	if _n_delay > 0.0:
-		_n_delay -= delta
-		if _n_delay <= 0.0:
-			_n.visible = true
-			door_open = true
-			# A character's entrance: the camera takes the shot that sees the door and the
-			# platform, if he is in the room to see it, and holds it while N walks in.
-			if Room.is_inside_room(visitor.global_position) and not seated:
-				_story_shot = &"bell"
-		return
-	var goal: Vector3 = _n_route[0]
-	var to_goal := goal - _n.position
-	to_goal.y = 0.0
-	var step := N_WALK_SPEED * delta
-	var moved := to_goal
-	if to_goal.length() <= step:
-		_n_route.remove_at(0)
-	else:
-		moved = to_goal.normalized() * step
-	_n.position += moved
-	# Up the platform's ramp.
-	if _n.position.x < Room.PLATFORM_MAX.x:
-		var onto := clampf((Room.PLATFORM_MAX.y + Room.RAMP - _n.position.z) / Room.RAMP, 0.0, 1.0)
-		_n.position.y = Room.PLATFORM_HEIGHT * onto
-	if moved.length() > 0.0001:
-		_face_n(moved, clampf(6.0 * delta, 0.0, 1.0))
-	if _n.has_method("report_velocity"):
-		_n.call("report_velocity", moved / maxf(delta, 0.0001))
-	if _n_route.is_empty():
-		if _story_shot == &"bell":
-			_story_shot = &""
-		if _n.has_method("report_velocity"):
-			_n.call("report_velocity", Vector3.ZERO)
-		_n_standing = true
-		_face_n(Vector3(0.3, 0.0, 1.0), 1.0)
-		_say("N", "［占位］N 没有准备，说这节课自由活动。")
+	ClassroomStaging._update_n(self, delta)
 
 
-## N's model looks down -Z: turn it half a turn further than Q or the protagonist.
 func _face_n(direction: Vector3, weight: float) -> void:
-	var angle := atan2(direction.x, direction.z) + PI
-	_n.rotation.y = lerp_angle(_n.rotation.y, angle, weight)
+	ClassroomStaging._face_n(self, direction, weight)
 
 
 # --- Environment and HUD -------------------------------------------------------------------
 
 
 func _build_environment() -> void:
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.11, 0.09, 0.15)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.44, 0.38, 0.52)
-	environment.ambient_light_energy = 1.0
-	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	world_environment.environment = environment
-	# The sun comes from the west, through the window wall, 42 degrees up: the wall's
-	# shadow covers the window side of the room, and the front window lays its patch
-	# across the lectern.
-	var elevation := deg_to_rad(42.0)
-	var direction := Vector3(cos(elevation) * 0.96, -sin(elevation), cos(elevation) * 0.28).normalized()
-	sun.global_transform = Transform3D(Basis.looking_at(direction, Vector3.UP), Vector3(0.0, 10.0, 0.0))
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 40.0
+	ClassroomHud._build_environment(self)
 
 
 func _build_hud() -> void:
-	_hud = CanvasLayer.new()
-	_hud.name = "HUD"
-	_hud.layer = 10
-	add_child(_hud)
-	var panel := ColorRect.new()
-	panel.name = "Panel"
-	panel.color = Color(0.06, 0.05, 0.08, 0.78)
-	panel.position = Vector2(12, 12)
-	panel.size = Vector2(560, 132)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(panel)
-	_hud_text = Label.new()
-	_hud_text.name = "Text"
-	_hud_text.position = Vector2(12, 8)
-	_hud_text.size = Vector2(540, 120)
-	_hud_text.add_theme_font_size_override("font_size", 14)
-	_hud_text.add_theme_color_override("font_color", Color(0.94, 0.91, 0.82))
-	panel.add_child(_hud_text)
-	_prompt = Label.new()
-	_prompt.name = "Prompt"
-	_anchor_bottom_centre(_prompt, Vector2(520, 30), 206.0)
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.add_theme_font_size_override("font_size", 18)
-	_prompt.add_theme_color_override("font_color", Color(0.98, 0.94, 0.84))
-	_prompt.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.1))
-	_prompt.add_theme_constant_override("outline_size", 6)
-	_hud.add_child(_prompt)
-	# The dialogue strip: torn paper pinned along the bottom. The impression of B is an ink
-	# wedge (the set square's corner) that pushes in over its top-left corner.
-	_dialogue = Control.new()
-	_dialogue.name = "Dialogue"
-	_anchor_bottom_centre(_dialogue, Vector2(640, 160), 172.0)
-	_dialogue.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Its own layer, above the paper and below the fade, and not hidden with the HUD: it is
-	# part of what is being proposed, not a debugging aid.
-	var stage := CanvasLayer.new()
-	stage.name = "DialogueLayer"
-	stage.layer = 9
-	add_child(stage)
-	stage.add_child(_dialogue)
-	var strip := TextureRect.new()
-	strip.name = "Paper"
-	strip.texture = Art.dialogue_paper()
-	strip.size = Vector2(640, 160)
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dialogue.add_child(strip)
-	_speaker = Label.new()
-	_speaker.name = "Speaker"
-	_speaker.position = Vector2(80, 22)
-	_speaker.size = Vector2(300, 26)
-	_speaker.add_theme_font_size_override("font_size", 17)
-	_speaker.add_theme_color_override("font_color", Color(0.3, 0.16, 0.2))
-	_dialogue.add_child(_speaker)
-	_line = Label.new()
-	_line.name = "Line"
-	_line.position = Vector2(80, 52)
-	_line.size = Vector2(530, 80)
-	_line.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-	_line.add_theme_font_size_override("font_size", 16)
-	_line.add_theme_color_override("font_color", Color(0.16, 0.14, 0.2))
-	_dialogue.add_child(_line)
-	var note := Label.new()
-	note.name = "Note"
-	note.position = Vector2(400, 128)
-	note.size = Vector2(220, 20)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	note.add_theme_font_size_override("font_size", 11)
-	note.add_theme_color_override("font_color", Color(0.45, 0.42, 0.44))
-	note.text = "对白框位置示意 · 不是正式台词"
-	_dialogue.add_child(note)
-	_intrusion = Polygon2D.new()
-	_intrusion.name = "Intrusion"
-	_intrusion.color = Color(0.12, 0.1, 0.22, 0.92)
-	_intrusion.polygon = PackedVector2Array([Vector2(0, 0), Vector2(250, 0), Vector2(0, 120)])
-	_intrusion.position = Vector2(-18, -10)
-	_dialogue.add_child(_intrusion)
-	# The set square's own hole, drawn as a pale line inside the wedge.
-	var hole := Line2D.new()
-	hole.name = "Hole"
-	hole.width = 2.0
-	hole.default_color = Color(0.88, 0.83, 0.7, 0.8)
-	hole.points = PackedVector2Array([
-		Vector2(26, 18), Vector2(140, 18), Vector2(26, 74), Vector2(26, 18)
-	])
-	_intrusion.add_child(hole)
-	_fade = ColorRect.new()
-	_fade.name = "Fade"
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade.color = Color(0.03, 0.02, 0.05, 0.0)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var curtain_layer := CanvasLayer.new()
-	curtain_layer.name = "FadeLayer"
-	curtain_layer.layer = 12
-	add_child(curtain_layer)
-	curtain_layer.add_child(_fade)
+	ClassroomHud._build_hud(self)
 
 
 func _anchor_bottom_centre(control: Control, size: Vector2, from_bottom: float) -> void:
-	control.anchor_left = 0.5
-	control.anchor_right = 0.5
-	control.anchor_top = 1.0
-	control.anchor_bottom = 1.0
-	control.offset_left = -size.x * 0.5
-	control.offset_right = size.x * 0.5
-	control.offset_top = -from_bottom
-	control.offset_bottom = -from_bottom + size.y
+	ClassroomHud._anchor_bottom_centre(self, control, size, from_bottom)
 
 
 func _say(speaker: String, text: String) -> void:
-	if _speaker == null:
-		return
-	_speaker.text = speaker
-	_line.text = text
-	_say_timer = 6.0 if not text.is_empty() else 0.0
+	ClassroomHud._say(self, speaker, text)
 
 
 func _update_hud(delta: float) -> void:
-	if _hud_text == null:
-		return
-	if _say_timer > 0.0:
-		_say_timer -= delta
-	var talking := _say_timer > 0.0
-	# The strip stays up while B presses on it, so the pressure can be seen, empty or not.
-	_dialogue.visible = talking or b_weight > 0.35
-	if not talking:
-		_speaker.text = ""
-		_line.text = ""
-	var interaction := current_interaction()
-	_prompt.text = "" if locked else String(interaction[1])
-	var place := {
-		&"yard": "操场", &"corridor": "走廊", &"lectern": "讲台旁", &"curtain": "窗帘旁",
-		&"classroom": "教室",
-	}
-	var lines: Array[String] = [
-		"生物课教室 · 重画实验      %s      位置：%s" % [
-			String(BEAT_TITLES.get(beat, "")), String(place.get(current_zone(), "教室"))
-		],
-		"WASD 移动（按画面方向）   Shift 快走   镜头：%s（定点机位，不跟随）" % String(current_shot()),
-		"空格 互动   1–4 切换剧情段   0 重新开始   M 纸面开关   H 隐藏界面",
-		"B 的印象 %.2f   褪色 %.2f   纸面 %s   Q：%s" % [
-			b_weight, dull, "开" if bool(paper.call("is_on")) else "关", _q_state_text()
-		],
-	]
-	_hud_text.text = "\n".join(lines)
+	ClassroomHud._update_hud(self, delta)
 
 
 func _q_state_text() -> String:
-	var walking := bool(q.call("is_walking"))
-	var names := {
-		QPresence.Place.HOME: "在过道", QPresence.Place.WINDOW: "在窗边",
-		QPresence.Place.THRESHOLD: "在门口（不出门）", QPresence.Place.SEAT: "在座位上",
-	}
-	var where: String = names.get(int(q.get("place")), "")
-	return ("走向" if walking else "") + where
+	return ClassroomHud._q_state_text(self)

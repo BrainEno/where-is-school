@@ -76,7 +76,7 @@ func is_showing() -> bool:
 func present(ability_id: StringName, ability_name: String, result: Dictionary) -> void:
 	_ability_id = ability_id
 	_ability_name = ability_name
-	_result = result
+	_result = result.duplicate(true)
 	_render()
 	show()
 
@@ -99,7 +99,7 @@ func _render() -> void:
 	var face_text := ""
 	for index in faces.size():
 		face_text += ("+" if index > 0 else "") + str(int(faces[index]))
-	_detail.text = L10n.t("check.detail", {
+	var detail := L10n.t("check.detail", {
 		"value": int(_result.get("ability_value", 0)),
 		"die": int(_result.get("die", 0)),
 		"dice": "%dd%d" % [
@@ -112,6 +112,10 @@ func _render() -> void:
 		"total": int(_result.get("total", 0)),
 		"difficulty": int(_result.get("difficulty", 0)),
 	})
+	var sources_line := _modifier_sources_text(_result.get("modifier_sources", []))
+	if not sources_line.is_empty():
+		detail = "%s\n%s" % [detail, sources_line]
+	_detail.text = detail
 	_detail.add_theme_color_override("font_color", detail_color)
 	var success: bool = _result.get("success", false) == true
 	_verdict.text = L10n.t("check.success" if success else "check.failure")
@@ -127,6 +131,24 @@ func _modifier_text(modifier: int) -> String:
 	if modifier == 0:
 		return ""
 	return " %s %d" % ["+" if modifier > 0 else "−", absi(modifier)]
+
+
+func _modifier_sources_text(sources: Variant) -> String:
+	if not (sources is Array) or (sources as Array).is_empty():
+		return ""
+	var parts: PackedStringArray = []
+	for entry: Variant in sources:
+		if not (entry is Dictionary):
+			continue
+		var data: Dictionary = entry
+		var flag := String(data.get("flag", ""))
+		var value := int(data.get("value", 0))
+		if flag.is_empty() or value == 0:
+			continue
+		var key := "check.mod.%s" % flag
+		var label := L10n.t(key) if L10n.has_key(key) else flag.replace(":", " ").replace("_", " ")
+		parts.append("%s%d %s" % ["+" if value > 0 else "−", absi(value), label])
+	return " · ".join(parts)
 
 
 func _on_locale_changed(_locale: String) -> void:

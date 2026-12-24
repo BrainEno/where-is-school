@@ -10,6 +10,7 @@ extends Control
 ## reports an unreadable save uses the same surface and shows neither.
 
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
+const RunRecapComposer := preload("res://scripts/narrative/run_recap_composer.gd")
 
 signal restart_confirmed
 
@@ -27,15 +28,24 @@ var _confirm: ConfirmPrompt = null
 var _notice: Label = null
 ## The report behind `_notice`, so a language switch renders it again.
 var _failure: Dictionary = {}
+## Optional run summary rendered on slice completion and rebuilt on locale change.
+var _content_scroll: ScrollContainer = null
+var _content_box: VBoxContainer = null
+var _recap: Label = null
+var _recap_data: Dictionary = {}
+var _fade_tween: Tween = null
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
 	_build_actions()
+	resized.connect(_fit_layout)
 	if MobileLayout.enabled:
 		MobileLayout.watch(self, _fit_mobile)
 		_fit_mobile()
+	else:
+		_fit_layout()
 	var settings := get_node_or_null(^"/root/Settings")
 	if settings != null:
 		settings.connect("setting_changed", _on_setting_changed)
@@ -45,18 +55,80 @@ func _ready() -> void:
 	UiTextScale.apply(self, UiTextScale.current(self))
 
 
-func _fit_mobile() -> void:
-	var safe := MobileLayout.safe_rect(self).grow(-MobileLayout.EDGE)
-	var column := $Layout as VBoxContainer
+func _fit_layout() -> void:
+	var column := get_node_or_null(^"Layout") as VBoxContainer
+	if column == null:
+		return
+	var safe := (
+		MobileLayout.safe_rect(self).grow(-MobileLayout.EDGE)
+		if MobileLayout.enabled
+		else Rect2(
+			Vector2(32.0, 16.0 if size.y < 480.0 else 24.0),
+			Vector2(maxf(320.0, size.x - 64.0), maxf(200.0, size.y - (32.0 if size.y < 480.0 else 48.0)))
+		)
+	)
 	var width := minf(840.0, safe.size.x)
+	var sep := 10 if safe.size.y < 480.0 else 18
+	column.add_theme_constant_override(&"separation", sep)
+	column.anchor_left = 0.0
+	column.anchor_top = 0.0
+	column.anchor_right = 0.0
+	column.anchor_bottom = 0.0
+	column.grow_horizontal = Control.GROW_DIRECTION_END
+	column.grow_vertical = Control.GROW_DIRECTION_END
 	column.size.x = width
-	column.position = Vector2(safe.get_center().x - width * 0.5, safe.get_center().y - column.size.y * 0.5)
+	if _content_scroll != null and _content_box != null:
+		_content_scroll.custom_minimum_size = Vector2.ZERO
+		_content_box.add_theme_constant_override(&"separation", 8 if safe.size.y < 480.0 else 14)
+		var fixed_h := 0.0
+		var visible_others := 0
+		for child in column.get_children():
+			var ctrl := child as Control
+			if ctrl == null or not ctrl.visible or ctrl == _content_scroll:
+				continue
+			visible_others += 1
+			fixed_h += ctrl.get_combined_minimum_size().y
+		var gaps := float(sep * visible_others)
+		var budget := maxf(48.0, safe.size.y - fixed_h - gaps)
+		var content_h := _content_box.get_combined_minimum_size().y
+		_content_scroll.custom_minimum_size = Vector2(0.0, minf(content_h, budget))
+	var target_h := minf(column.get_combined_minimum_size().y, safe.size.y)
+	column.size = Vector2(width, target_h)
+	column.position = Vector2(
+		safe.get_center().x - width * 0.5,
+		maxf(safe.position.y, safe.get_center().y - target_h * 0.5)
+	)
+
+
+func _fit_mobile() -> void:
+	_fit_layout()
 	MobileLayout.enlarge(_restart)
 	MobileLayout.enlarge(_title_button)
 
 
 func _build_actions() -> void:
 	var layout := _title.get_parent()
+	_content_scroll = ScrollContainer.new()
+	_content_scroll.name = "EndContentScroll"
+	_content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_content_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_content_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.add_child(_content_scroll)
+	_content_box = VBoxContainer.new()
+	_content_box.name = "EndContent"
+	_content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content_box.add_theme_constant_override(&"separation", 14)
+	_content_scroll.add_child(_content_box)
+	_body.reparent(_content_box, false)
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint.reparent(_content_box, false)
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_recap = MenuStyle.paragraph("", MenuStyle.BODY_SIZE, UiTextScale.current(self))
+	_recap.name = "EndRecap"
+	_recap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_recap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_recap.visible = false
+	_content_box.add_child(_recap)
 	_actions = HBoxContainer.new()
 	_actions.name = "EndActions"
 	_actions.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -115,6 +187,10 @@ func get_confirm() -> ConfirmPrompt:
 
 func get_notice_text() -> String:
 	return _notice.text if _notice != null and _notice.visible else ""
+
+
+func get_recap_text() -> String:
+	return _recap.text if _recap != null and _recap.visible else ""
 
 
 ## Asks before starting over: the save holds the end of the run.
@@ -182,6 +258,11 @@ func _refresh_action_text() -> void:
 	_title_button.text = L10n.t("menu.title")
 	if _notice != null and not _failure.is_empty():
 		_notice.text = NewGameFailureText.describe(_failure)
+	if _recap != null:
+		var recap_text := RunRecapComposer.format_text(_recap_data)
+		_recap.text = recap_text
+		_recap.visible = not recap_text.is_empty()
+		_fit_layout()
 
 
 func _on_locale_changed(_locale: String) -> void:
@@ -202,11 +283,12 @@ func get_body() -> String:
 	return _body.text if _body != null else ""
 
 
-func present(title: String, body: String, hint: String = "") -> void:
+func present(title: String, body: String, hint: String = "", recap: Dictionary = {}) -> void:
 	_title.text = title
 	_body.text = body
 	_hint.text = hint
 	_hint.visible = not hint.is_empty()
+	_recap_data = recap.duplicate(true)
 	# The unreadable-save notice leaves by itself; every other card is the end of a run.
 	var actions := title != L10n.t(SAVE_NOTICE_TITLE_KEY)
 	_actions.visible = actions
@@ -215,12 +297,18 @@ func present(title: String, body: String, hint: String = "") -> void:
 	show()
 	if MobileLayout.enabled:
 		_fit_mobile()
+		_fit_mobile.call_deferred()
+	else:
+		_fit_layout()
+		_fit_layout.call_deferred()
 	move_to_front()
 	if actions:
 		_focus_restart.call_deferred()
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
 	modulate = Color(1, 1, 1, 0)
-	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 1.0, 0.9)
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(self, "modulate:a", 1.0, 0.9)
 
 
 ## Fades the card out and hides it. The end of the slice leaves its card up on purpose;
@@ -229,8 +317,10 @@ func present(title: String, body: String, hint: String = "") -> void:
 func dismiss(duration: float = 0.6) -> void:
 	if not visible:
 		return
-	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 0.0, duration)
-	await tween.finished
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(self, "modulate:a", 0.0, duration)
+	await _fade_tween.finished
 	hide()
 	_actions.visible = false
