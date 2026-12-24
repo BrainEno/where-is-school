@@ -306,8 +306,8 @@ func _on_visibility_changed() -> void:
 		_timer.stop()
 
 
-## Reads the world once per tick: place, body, exits - every value straight from
-## the nodes that own it, nothing cached across a location swap.
+## Reads the world once per tick through `MinimapSnapshot`: place, body, exits -
+## every value straight from the nodes that own it, nothing cached across a swap.
 func _refresh() -> void:
 	if not visible:
 		return
@@ -318,58 +318,42 @@ func _refresh() -> void:
 		_coords.text = "场景不可用"
 		_apply_box_height()
 		return
-	var host := scene.get_node_or_null(^"LocationHost")
-	var location: Node = null
-	if host != null and host.has_method("get_current"):
-		location = host.call("get_current")
-	var location_id := String(location.get("location_id")) if location != null else "<无地点>"
-	if location_id.is_empty():
-		location_id = "<无地点>"
+	var host := MinimapSnapshot.resolve_location_host(scene)
+	var location := MinimapSnapshot.get_current_location(host)
+	var raw_id := MinimapSnapshot.get_location_id(location)
+	var location_id := raw_id if not raw_id.is_empty() else "<无地点>"
 	# 标题与坐标都写明"局部"：每个地点是一套独立坐标系（舞台制），
 	# 跨地点比较 XYZ 会得出"两个空间叠在同一坐标"的错觉（见排查报告）。
 	_title.text = "方位示意图 · %s（局部坐标）" % location_id
-	var player := scene.get_node_or_null(^"Player") as Node3D
+	var player_info := MinimapSnapshot.sample_player(scene)
 	var points: Array[Dictionary] = []
-	_exit_count = 0
-	_nearest_id = ""
-	_nearest_distance = -1.0
-	_player_marker_valid = player != null
-	if player != null:
-		var feet := player.global_position
+	_player_marker_valid = bool(player_info.get("valid", false))
+	var feet: Vector3 = player_info.get("position", Vector3.ZERO)
+	if _player_marker_valid:
 		_player_marker = feet
 		_coords.text = "主角(局部) X=%.2f  Y=%.2f  Z=%.2f" % [feet.x, feet.y, feet.z]
 		points.append({"x": feet.x, "z": feet.z, "kind": "player"})
 	else:
 		_coords.text = "主角节点不可用"
-	var nearest_index := -1
-	if location != null:
-		for child: Node in location.find_children("*", "", true, false):
-			if not (child is LocationExit) or not (child is Node3D):
-				continue
-			var exit := child as LocationExit
-			var spot: Vector3 = (child as Node3D).global_position
-			_exit_count += 1
-			points.append({
-				"x": spot.x,
-				"z": spot.z,
-				"kind": "exit",
-				"id": String(exit.interact_id),
-				"n": _exit_count,
-			})
-			if player != null:
-				var body := player.global_position
-				var gap := Vector2(body.x - spot.x, body.z - spot.z).length()
-				if _nearest_distance < 0.0 or gap < _nearest_distance:
-					_nearest_distance = gap
-					_nearest_id = String(exit.interact_id)
-					nearest_index = points.size() - 1
-	if nearest_index >= 0:
-		points[nearest_index]["nearest"] = true
+	var exit_info := MinimapSnapshot.collect_exits(location, feet, _player_marker_valid)
+	_exit_count = int(exit_info.get("count", 0))
+	_nearest_id = String(exit_info.get("nearest_id", ""))
+	_nearest_distance = float(exit_info.get("nearest_distance", -1.0))
+	for exit_item: Dictionary in exit_info.get("exits", []):
+		var spot: Vector2 = exit_item.get("pos", Vector2.ZERO)
+		points.append({
+			"x": spot.x,
+			"z": spot.y,
+			"kind": "exit",
+			"id": String(exit_item.get("id", "")),
+			"n": int(exit_item.get("n", 0)),
+			"nearest": bool(exit_item.get("nearest", false)),
+		})
 	_map.points = points
 	if _exit_count == 0:
 		_nearest.text = "本地点没有出口节点"
 		_legend.text = "出口：无（本地点没有出口节点）"
-	elif player == null:
+	elif not _player_marker_valid:
 		_nearest.text = "主角不可用，未测最近出口"
 		_legend.text = _legend_for(points)
 	else:

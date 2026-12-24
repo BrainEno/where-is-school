@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/game_ui.gd" id="1_game_ui"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="2_hud"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/check_overlay.tscn" id="8_check_overlay"]
 
 [ext_resource type="Script" path="res://scripts/ui/touch_actions.gd" id="9_touch_actions"]
+[ext_resource type="Script" path="res://scripts/ui/minimap_coordinate_hud.gd" id="10_minimap_hud"]
 
 [node name="GameUI" type="CanvasLayer"]
 script = ExtResource("1_game_ui")
@@ -190,3 +191,12 @@ theme_override_colors/font_color = Color(0.55, 0.56, 0.54, 1)
 theme_override_font_sizes/font_size = 14
 text = ""
 horizontal_alignment = 1
+
+[node name="MinimapHud" type="Control" parent="."]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("10_minimap_hud")
