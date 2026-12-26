@@ -138,7 +138,6 @@ static func ground_point_at(
 	var cull_mask := camera.cull_mask
 	var max_local_y := player.global_position.y + upper_storey_margin
 	var excluded: Array[RID] = [player.get_rid()]
-	var upper_fallback: Variant = null
 	for _attempt in ground_ray_limit:
 		var query := PhysicsRayQueryParameters3D.create(from, far, ground_mask)
 		query.collide_with_bodies = true
@@ -174,9 +173,7 @@ static func ground_point_at(
 			break
 		if snapped.y <= max_local_y:
 			return snapped
-		if upper_fallback == null:
-			upper_fallback = snapped
-	return upper_fallback
+	return null
 
 
 static func _body_culled_by_camera(node: Node, cull_mask: int) -> bool:

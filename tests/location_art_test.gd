@@ -117,7 +117,7 @@ const LOCATIONS := {
 		# (run, stub, door leaf, header: 4), and the lane adds the two floors, two rails,
 		# four posts and the beam gate (9); the exit keeps its sphere, and now outlines
 		# the lane door's one mesh.
-		# Updated for east T-arm and SE Gym entrance; recount runtime shapes in Godot 4.7.2 CI.
+		# Updated for east T-arm and SE Gym entrance.
 		"shapes": 143,
 		"interactables": 10,
 		"spawns": ["FromCorridor", "FromStreet", "FromGrove", "FromBlockNorth", "FromGym"],
@@ -146,7 +146,7 @@ const LOCATIONS := {
 		# frame's three pieces) (5). Round 34: the lane door in the west run - the run
 		# splits again (run, stub, door leaf, header: 4) and the walk side gains the two
 		# gate posts and the beam (3); the exit's outline picks the door's one mesh.
-		# Updated for removed NE gym and added HiddenGroveDoor to corridor; recount runtime shapes in Godot 4.7.2 CI.
+		# Updated for removed NE gym and added HiddenGroveDoor to corridor.
 		"shapes": 73,
 		"interactables": 4,
 		"spawns": ["FromFrontYard", "FromPlayground", "FromCorridor"],

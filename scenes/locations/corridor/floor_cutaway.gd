@@ -27,11 +27,14 @@ const CUTAWAY_LAYER := 1 << 18
 
 var _cutaway_active: bool = false
 var _cutaway_meshes: Array[VisualInstance3D] = []
+var _upper_roots: Array[Node] = []
 var _cutaway_camera: Camera3D = null
 
 
 func _ready() -> void:
 	add_to_group(&"floor_cutaway")
+	_sync_cutaway()
+	_sync_cutaway.call_deferred()
 
 
 func is_cutaway_active() -> bool:
@@ -42,10 +45,6 @@ func sync_cutaway() -> void:
 	_sync_cutaway()
 
 
-func _process(_delta: float) -> void:
-	_sync_cutaway()
-
-
 func _physics_process(_delta: float) -> void:
 	_sync_cutaway()
 
@@ -53,9 +52,11 @@ func _physics_process(_delta: float) -> void:
 func _exit_tree() -> void:
 	if _cutaway_active:
 		_set_cutaway(false)
-	elif is_instance_valid(_cutaway_camera):
-		_cutaway_camera.cull_mask |= CUTAWAY_LAYER
-		_cutaway_camera = null
+	else:
+		_disconnect_node_added()
+		if is_instance_valid(_cutaway_camera):
+			_cutaway_camera.cull_mask |= CUTAWAY_LAYER
+			_cutaway_camera = null
 
 
 func _sync_cutaway() -> void:
@@ -97,11 +98,16 @@ func _set_cutaway(active: bool) -> void:
 	_cutaway_active = active
 	if active:
 		_ensure_camera_masked()
+		_upper_roots.clear()
 		for path: NodePath in upper_node_paths:
 			var root_node := get_node_or_null(path)
 			if root_node != null:
+				_upper_roots.append(root_node)
 				_hide_visuals_recursive(root_node)
+		_connect_node_added()
 	else:
+		_disconnect_node_added()
+		_upper_roots.clear()
 		for mesh: VisualInstance3D in _cutaway_meshes:
 			if is_instance_valid(mesh):
 				mesh.layers = (mesh.layers & ~CUTAWAY_LAYER) | 1
@@ -113,6 +119,31 @@ func _set_cutaway(active: bool) -> void:
 			var camera := get_viewport().get_camera_3d()
 			if camera != null:
 				camera.cull_mask |= CUTAWAY_LAYER
+
+
+func _connect_node_added() -> void:
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	if not tree.node_added.is_connected(_on_node_added):
+		tree.node_added.connect(_on_node_added)
+
+
+func _disconnect_node_added() -> void:
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	if tree.node_added.is_connected(_on_node_added):
+		tree.node_added.disconnect(_on_node_added)
+
+
+func _on_node_added(node: Node) -> void:
+	if not _cutaway_active or not (node is VisualInstance3D):
+		return
+	for root_node: Node in _upper_roots:
+		if is_instance_valid(root_node) and (node == root_node or root_node.is_ancestor_of(node)):
+			_hide_visuals_recursive(node)
+			break
 
 
 func _hide_visuals_recursive(node: Node) -> void:
