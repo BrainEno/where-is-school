@@ -167,18 +167,16 @@ var _recording_status: Label
 ## the world row keeps its three buttons and this one states what it never does.
 func _state_section(column: VBoxContainer) -> void:
 	column.add_child(_section_title("故事与叙事调试"))
-	var row := HBoxContainer.new()
-	column.add_child(row)
 	var button := Button.new()
 	button.name = "StateButton"
-	button.text = "打开状态检视"
+	button.text = "打开状态检视（旗标 / 目标 / 知识）"
 	button.pressed.connect(func() -> void: state_requested.emit())
-	row.add_child(button)
+	column.add_child(button)
 	var narrative_btn := Button.new()
 	narrative_btn.name = "NarrativeDebuggerButton"
-	narrative_btn.text = "打开叙事调试器"
+	narrative_btn.text = "打开叙事调试器（叙事流 / 检定沙盒）"
 	narrative_btn.pressed.connect(func() -> void: narrative_debugger_requested.emit())
-	row.add_child(narrative_btn)
+	column.add_child(narrative_btn)
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override(&"font_size", 13)

@@ -434,6 +434,10 @@ func is_overlay_visible() -> bool:
 	return _overlay.visible
 
 
+func _exit_tree() -> void:
+	CheckResolver.clear_global_overrides()
+
+
 ## Called by `DebugEntry.shutdown()` before the node goes: stop the overlay's timer
 ## now rather than at queue_free time, so no tick lands between the shutdown button
 ## and the tree's own cleanup.

@@ -18,8 +18,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_test_probability_and_overrides()
+	_test_exhaustive_2d6_probabilities()
 	_test_white_and_red_retry_policies()
 	_test_locked_choices_and_condition_trace()
+	await _test_debug_override_cleanup_on_exit()
 	CheckResolver.clear_global_overrides()
 	if _failures.is_empty():
 		print("narrative_check_framework_test: PASS")
@@ -75,6 +77,36 @@ func _test_white_and_red_retry_policies() -> void:
 	var white_flag := {"check_type": "white", "retry_policy": "on_flag", "retry_flag": "found_clue"}
 	_assert(not DialogueRuntimeHelper.can_retry_recorded_check(white_flag, prior_fail, 2, no_flags), "white on_flag blocked without flag")
 	_assert(DialogueRuntimeHelper.can_retry_recorded_check(white_flag, prior_fail, 2, has_clue), "white on_flag unlocks with flag")
+	var consumed_fail := {"success": false, "ability_value": 2, "retry_flag_consumed": true}
+	_assert(
+		not DialogueRuntimeHelper.can_retry_recorded_check(white_flag, consumed_fail, 2, has_clue),
+		"white on_flag does not allow infinite rerolls once consumed"
+	)
+
+
+func _test_exhaustive_2d6_probabilities() -> void:
+	for needed in range(1, 15):
+		var wins := 0
+		for d1 in range(1, 7):
+			for d2 in range(1, 7):
+				if d1 + d2 >= needed:
+					wins += 1
+		var expected := roundi(float(wins) * 100.0 / 36.0)
+		var actual := CheckResolver.probability_percent(0, needed, 0)
+		_assert(actual == expected, "2d6 probability for needed=%d expected %d got %d" % [needed, expected, actual])
+
+
+func _test_debug_override_cleanup_on_exit() -> void:
+	var dbg_script := load("res://scripts/debug/debug_narrative.gd")
+	var dbg: Node = dbg_script.new()
+	root.add_child(dbg)
+	await process_frame
+	dbg.call("force_check_success")
+	_assert(CheckResolver.has_global_overrides(), "debug narrative sets global override")
+	dbg.queue_free()
+	await process_frame
+	await process_frame
+	_assert(not CheckResolver.has_global_overrides(), "debug narrative clears global override on exit_tree")
 
 
 func _test_locked_choices_and_condition_trace() -> void:

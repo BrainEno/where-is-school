@@ -17,6 +17,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_test_stream_classification_and_snapshot()
+	_test_save_compatibility_and_corruption()
 	await _test_stream_view_scroll_and_renderer()
 	if _failures.is_empty():
 		print("narrative_stream_test: PASS")
@@ -135,5 +136,68 @@ func _test_stream_view_scroll_and_renderer() -> void:
 	_assert(not view.is_user_scrolled_up(), "jump_to_bottom clears scroll-up state")
 	_assert(not view.has_unread_pill(), "jump_to_bottom hides unread pill")
 
+	# Verify entry_id deduplication and stream_restored sync.
+	view.append_entry(e19)
+	_assert(view.get_rendered_count() == 19, "duplicate append_entry with same entry_id is deduplicated")
+	stream.restore_snapshot([{"entry_id": "restored_1", "entry_type": "narration", "content": "Loaded from save.", "narrative_sequence": 42}])
+	await process_frame
+	_assert(view.get_rendered_count() == 1, "stream_restored rebuilds NarrativeStreamView automatically")
+
 	host.queue_free()
 	await process_frame
+
+
+func _test_save_compatibility_and_corruption() -> void:
+	var ns: Node = load("res://scripts/autoload/narrative_state.gd").new()
+	# 1. Legacy save without `stream` or `stereotypes` loads cleanly.
+	var legacy_res: Dictionary = ns.restore_snapshot({
+		"entries": [
+			{"entry_id": "k_bell", "source": "observed", "speaker_id": "protagonist", "text": "The bell rang late."}
+		]
+	})
+	_assert(bool(legacy_res.get("ok", false)), "legacy snapshot without stream restores ok")
+	_assert(int(legacy_res.get("restored", 0)) == 1, "legacy knowledge entry restored")
+	_assert((legacy_res.get("rejected", []) as Array).is_empty(), "legacy snapshot produces zero rejections")
+	_assert(ns.get_stream().is_empty(), "legacy snapshot leaves stream empty")
+
+	# 2. Corrupted non-array stream clears stale stream entries without corrupting knowledge.
+	ns.get_stream().append_entry({"entry_type": NarrativeStream.EntryType.NARRATION, "content": "Stale line."})
+	_assert(ns.get_stream().size() == 1, "stale entry present before corrupted restore")
+	var corrupt_res: Dictionary = ns.restore_snapshot({
+		"entries": [
+			{"entry_id": "k_bell", "source": "observed", "speaker_id": "protagonist", "text": "The bell rang late."}
+		],
+		"stream": "not-an-array",
+	})
+	_assert(bool(corrupt_res.get("ok", false)), "corrupted stream does not fail knowledge restore")
+	_assert(ns.has_entry(&"k_bell"), "knowledge survives corrupted stream")
+	_assert(ns.get_stream().is_empty(), "corrupted stream clears stale stream entries")
+	_assert(not (corrupt_res.get("rejected", []) as Array).is_empty(), "corrupted stream recorded in rejected")
+
+	# 3. Malformed items (non-dict, invalid color, duplicate id, out-of-order seq) handled safely.
+	var partial_res: Dictionary = ns.get_stream().restore_snapshot([
+		"bad-item",
+		{"entry_id": "dup_1", "entry_type": "narration", "content": "First.", "accent_hex": "NOT_A_COLOR", "narrative_sequence": 10},
+		{"entry_id": "dup_1", "entry_type": "narration", "content": "Duplicate.", "narrative_sequence": 11},
+		{"entry_id": "ok_2", "entry_type": "dialogue", "content": "Second.", "narrative_sequence": 5},
+	])
+	_assert(bool(partial_res.get("ok", false)), "partial malformed stream still restores valid entries")
+	_assert(ns.get_stream().size() == 2, "two valid unique entries restored")
+	_assert((partial_res.get("rejected", []) as Array).size() == 2, "non-dict and duplicate id rejected")
+	var restored_entries: Array = ns.get_stream().get_entries()
+	_assert(
+		int(restored_entries[1]["narrative_sequence"]) > int(restored_entries[0]["narrative_sequence"]),
+		"out-of-order narrative_sequence normalized to monotonic"
+	)
+
+	# 4. MAX_PERSISTED_ENTRIES trims to 200 without resetting sequence numbers.
+	var big := NarrativeStream.new()
+	for i in range(230):
+		big.append_entry({"entry_type": NarrativeStream.EntryType.NARRATION, "content": "Line %d" % i})
+	var big_snap := big.to_snapshot()
+	_assert(big_snap.size() == NarrativeStream.MAX_PERSISTED_ENTRIES, "snapshot trims to MAX_PERSISTED_ENTRIES")
+	var big_restored := NarrativeStream.new()
+	big_restored.restore_snapshot(big_snap)
+	var after_load := big_restored.append_entry({"entry_type": NarrativeStream.EntryType.NARRATION, "content": "Next line"})
+	_assert(int(after_load["narrative_sequence"]) == 230, "sequence continues monotonically after trimmed restore")
+	ns.free()

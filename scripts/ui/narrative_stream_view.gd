@@ -20,6 +20,7 @@ var _list: VBoxContainer = null
 var _new_pill: Button = null
 var _empty_label: Label = null
 var _rendered_nodes: Array[Control] = []
+var _rendered_ids: Dictionary = {}
 var _user_scrolled_up: bool = false
 var _programmatic_scroll: bool = false
 var _body_size: int = 18
@@ -103,11 +104,34 @@ func _build_ui() -> void:
 func bind_stream(stream: NarrativeStream) -> void:
 	if _stream == stream:
 		return
-	if _stream != null and _stream.stream_cleared.is_connected(rebuild_from_stream):
-		_stream.stream_cleared.disconnect(rebuild_from_stream)
+	_disconnect_stream()
 	_stream = stream
-	if _stream != null and not _stream.stream_cleared.is_connected(rebuild_from_stream):
-		_stream.stream_cleared.connect(rebuild_from_stream)
+	if _stream != null:
+		if not _stream.stream_cleared.is_connected(rebuild_from_stream):
+			_stream.stream_cleared.connect(rebuild_from_stream)
+		if not _stream.stream_restored.is_connected(_on_stream_restored):
+			_stream.stream_restored.connect(_on_stream_restored)
+		if not _stream.entry_appended.is_connected(append_entry):
+			_stream.entry_appended.connect(append_entry)
+	rebuild_from_stream()
+
+
+func _exit_tree() -> void:
+	_disconnect_stream()
+
+
+func _disconnect_stream() -> void:
+	if _stream == null:
+		return
+	if _stream.stream_cleared.is_connected(rebuild_from_stream):
+		_stream.stream_cleared.disconnect(rebuild_from_stream)
+	if _stream.stream_restored.is_connected(_on_stream_restored):
+		_stream.stream_restored.disconnect(_on_stream_restored)
+	if _stream.entry_appended.is_connected(append_entry):
+		_stream.entry_appended.disconnect(append_entry)
+
+
+func _on_stream_restored(_count: int) -> void:
 	rebuild_from_stream()
 
 
@@ -130,6 +154,9 @@ func refresh_static_text() -> void:
 
 
 func append_entry(entry: Dictionary) -> void:
+	var eid := String(entry.get("entry_id", ""))
+	if not eid.is_empty() and _rendered_ids.has(eid):
+		return
 	if _empty_label != null:
 		_empty_label.visible = false
 	if not _rendered_nodes.is_empty():
@@ -139,6 +166,8 @@ func append_entry(entry: Dictionary) -> void:
 	)
 	_list.add_child(node)
 	_rendered_nodes.append(node)
+	if not eid.is_empty():
+		_rendered_ids[eid] = true
 	if _user_scrolled_up:
 		_new_pill.visible = true
 	else:
@@ -153,6 +182,7 @@ func rebuild_from_stream() -> void:
 			_list.remove_child(node)
 			node.queue_free()
 	_rendered_nodes.clear()
+	_rendered_ids.clear()
 
 	if _stream == null or _stream.is_empty():
 		if _empty_label != null:
@@ -171,6 +201,9 @@ func rebuild_from_stream() -> void:
 		)
 		_list.add_child(node)
 		_rendered_nodes.append(node)
+		var eid := String(entries[i].get("entry_id", ""))
+		if not eid.is_empty():
+			_rendered_ids[eid] = true
 
 	if was_scrolled_up:
 		call_deferred(&"_restore_scroll", saved_scroll)

@@ -134,6 +134,8 @@ static func can_retry_recorded_check(
 		"on_ability_increase":
 			return ability_value > int(recorded.get("ability_value", 0))
 		"on_flag":
+			if bool(recorded.get("retry_flag_consumed", false)):
+				return false
 			var retry_flag := StringName(String(check.get("retry_flag", "")))
 			return not String(retry_flag).is_empty() and bool(flag_is_set.call(retry_flag))
 	return false
@@ -173,11 +175,12 @@ static func resolve_check_roll(
 		result["attempt"] = next_attempt
 		result["check_type"] = check_type
 		result["retry_policy"] = retry_policy
+		if retry_policy == "on_flag":
+			var retry_flag := StringName(String(node.check.get("retry_flag", "")))
+			result["retry_flag_consumed"] = (
+				not String(retry_flag).is_empty() and bool(flag_is_set.call(retry_flag))
+			)
 		if not repeatable:
 			flag_setter.call(record_flag, result)
 	result["kind"] = String(node.check.get("kind", "visible"))
-	if not result.has("check_type"):
-		result["check_type"] = check_type
-	if not result.has("retry_policy"):
-		result["retry_policy"] = retry_policy
 	return result

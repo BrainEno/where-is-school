@@ -249,7 +249,7 @@ static func _build_choice_record(entry: Dictionary, body_size: int) -> Control:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var mark := Label.new()
-	mark.text = "▸"
+	mark.text = "→"
 	mark.add_theme_font_size_override(&"font_size", maxi(body_size - 2, 14))
 	mark.add_theme_color_override(&"font_color", Palette.RED_INK)
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE

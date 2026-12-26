@@ -118,17 +118,29 @@ static func handle_gui_input(panel: DialoguePanel, event: InputEvent) -> void:
 static func touch_reading(panel: DialoguePanel, event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		if touch.pressed and panel._body_touch < 0 and panel._body_label.scroll_active \
-				and panel._body_label.get_global_rect().has_point((panel.get_global_transform() * touch.position)):
-			panel._body_touch = touch.index
+		var pt := panel.get_global_transform() * touch.position
+		if touch.pressed and panel._body_touch < 0:
+			if panel._stream_view != null and panel._stream_view.visible \
+					and panel._stream_view.get_global_rect().has_point(pt):
+				panel._body_touch = touch.index
+			elif panel._body_label.scroll_active \
+					and panel._body_label.get_global_rect().has_point(pt):
+				panel._body_touch = touch.index
 		elif not touch.pressed and touch.index == panel._body_touch:
 			panel._body_touch = -1
 		return true
 	if event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if drag.index == panel._body_touch:
-			panel._body_label.get_content_height()
-			panel._body_label.get_v_scroll_bar().value -= drag.relative.y
+			var pt := panel.get_global_transform() * drag.position
+			if panel._stream_view != null and panel._stream_view.visible \
+					and panel._stream_view.get_global_rect().has_point(pt):
+				var scroll := panel._stream_view.get_scroll_container()
+				if scroll != null:
+					scroll.get_v_scroll_bar().value -= drag.relative.y
+			else:
+				panel._body_label.get_content_height()
+				panel._body_label.get_v_scroll_bar().value -= drag.relative.y
 		return true
 	return MobileLayout.is_emulated_mouse(event)
 
