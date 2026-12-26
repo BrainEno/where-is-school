@@ -10,6 +10,29 @@ extends RefCounted
 const SERIF_FONT: FontFile = preload("res://assets/fonts/NotoSerifSC-Regular.otf")
 
 
+## True when `curr` continues the same spoken/inner line immediately after `prev`
+## without a new title, so the repeated speaker header can be suppressed.
+static func continues_speaker(prev: Dictionary, curr: Dictionary) -> bool:
+	if prev.is_empty() or curr.is_empty():
+		return false
+	if not String(curr.get("title", "")).strip_edges().is_empty():
+		return false
+	var prev_type := int(prev.get("entry_type", -1))
+	var curr_type := int(curr.get("entry_type", -1))
+	if prev_type != curr_type:
+		return false
+	if not (curr_type in [
+		NarrativeStream.EntryType.DIALOGUE,
+		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE,
+		NarrativeStream.EntryType.INNER_MONOLOGUE,
+		NarrativeStream.EntryType.OBSERVATION,
+	]):
+		return false
+	var prev_id := String(prev.get("speaker_id", "")).strip_edges()
+	var curr_id := String(curr.get("speaker_id", "")).strip_edges()
+	return not prev_id.is_empty() and prev_id == curr_id
+
+
 ## Builds a Control node representing one NarrativeStream entry.
 ## `is_current` highlights the active tail entry vs historical transcript entries.
 static func build_entry_control(
@@ -17,7 +40,8 @@ static func build_entry_control(
 	body_size: int = 19,
 	speaker_size: int = 16,
 	meta_size: int = 12,
-	is_current: bool = false
+	is_current: bool = false,
+	suppress_speaker_header: bool = false
 ) -> Control:
 	var entry_type := int(entry.get("entry_type", NarrativeStream.EntryType.NARRATION))
 	match entry_type:
@@ -28,14 +52,21 @@ static func build_entry_control(
 		NarrativeStream.EntryType.SYSTEM_EVENT:
 			return _build_system_event(entry, meta_size)
 		_:
-			return _build_prose_entry(entry, entry_type, body_size, speaker_size, meta_size, is_current)
+			return _build_prose_entry(
+				entry, entry_type, body_size, speaker_size, meta_size, is_current, suppress_speaker_header
+			)
 
 
 ## Updates a rendered entry's visual emphasis when a newer entry arrives after it.
 static func set_current_emphasis(node: Control, is_current: bool) -> void:
 	if node == null or not is_instance_valid(node):
 		return
-	node.modulate = Color(1.0, 1.0, 1.0, 1.0 if is_current else 0.78)
+	node.modulate = Color(1.0, 1.0, 1.0, 1.0 if is_current else 0.82)
+	var body := node.find_child("EntryBody", true, false) as RichTextLabel
+	if body != null:
+		body.add_theme_color_override(
+			&"default_color", Palette.STREAM_BODY_INK if is_current else Palette.STREAM_HISTORY_INK
+		)
 
 
 static func _build_prose_entry(
@@ -44,7 +75,8 @@ static func _build_prose_entry(
 	body_size: int,
 	speaker_size: int,
 	meta_size: int,
-	is_current: bool
+	is_current: bool,
+	suppress_speaker_header: bool = false
 ) -> Control:
 	var outer := PanelContainer.new()
 	outer.name = String(entry.get("entry_id", "NarrativeEntry"))
@@ -58,8 +90,8 @@ static func _build_prose_entry(
 	style.border_width_left = _left_rule_width(entry_type)
 	style.content_margin_left = 14.0 if style.border_width_left > 0 else 4.0
 	style.content_margin_right = 8.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
+	style.content_margin_top = 2.0 if suppress_speaker_header else 6.0
+	style.content_margin_bottom = 4.0 if suppress_speaker_header else 6.0
 	outer.add_theme_stylebox_override(&"panel", style)
 
 	var vbox := VBoxContainer.new()
@@ -69,23 +101,24 @@ static func _build_prose_entry(
 	outer.add_child(vbox)
 
 	var speaker_text := _speaker_heading(entry, entry_type)
+	var sid := String(entry.get("speaker_id", "")).strip_edges()
 	var role_text := String(entry.get("speaker_role", ""))
-	var tag_text := _marginalia_tag(entry, entry_type)
-	if not speaker_text.is_empty() or not tag_text.is_empty():
+	if entry_type == NarrativeStream.EntryType.DIALOGUE and not sid.is_empty() and L10n.has_key("role.%s" % sid):
+		role_text = L10n.t("role.%s" % sid)
+	if not suppress_speaker_header and not speaker_text.is_empty():
 		var header := HBoxContainer.new()
 		header.add_theme_constant_override(&"separation", 8)
 		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(header)
 
-		if not speaker_text.is_empty():
-			var speaker_label := Label.new()
-			speaker_label.text = speaker_text
-			speaker_label.uppercase = true
-			speaker_label.add_theme_font_override(&"font", _tracked_serif(2))
-			speaker_label.add_theme_font_size_override(&"font_size", speaker_size)
-			speaker_label.add_theme_color_override(&"font_color", accent)
-			speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			header.add_child(speaker_label)
+		var speaker_label := Label.new()
+		speaker_label.text = speaker_text
+		speaker_label.uppercase = true
+		speaker_label.add_theme_font_override(&"font", _tracked_serif(2))
+		speaker_label.add_theme_font_size_override(&"font_size", speaker_size)
+		speaker_label.add_theme_color_override(&"font_color", accent)
+		speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		header.add_child(speaker_label)
 
 		if not role_text.is_empty() and entry_type == NarrativeStream.EntryType.DIALOGUE:
 			var role_label := Label.new()
@@ -100,15 +133,6 @@ static func _build_prose_entry(
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		header.add_child(spacer)
-
-		if not tag_text.is_empty():
-			var badge := Label.new()
-			badge.text = tag_text
-			badge.size_flags_vertical = Control.SIZE_SHRINK_END
-			badge.add_theme_font_size_override(&"font_size", maxi(meta_size - 1, 10))
-			badge.add_theme_color_override(&"font_color", Color(accent, 0.72))
-			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			header.add_child(badge)
 
 	var title_text := String(entry.get("title", "")).strip_edges()
 	if not title_text.is_empty():
@@ -321,9 +345,9 @@ static func _resolve_entry_accent(entry: Dictionary, entry_type: int) -> Color:
 		NarrativeStream.EntryType.NARRATION:
 			return Palette.NOTEBOOK_MUTED
 		NarrativeStream.EntryType.INNER_MONOLOGUE:
-			return Palette.SOURCE_IMAGINED
+			return Palette.STREAM_SYSTEM_INK
 		NarrativeStream.EntryType.OBSERVATION:
-			return Palette.source_ink("observed")
+			return Palette.NOTEBOOK_MUTED
 		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE:
 			var raw: Variant = entry.get("accent_color", Palette.ACCENT)
 			return _darken_for_paper(raw as Color) if raw is Color else Palette.RED_INK
@@ -338,11 +362,9 @@ static func _darken_for_paper(color: Color) -> Color:
 	return Color.from_hsv(color.h, clampf(color.s * 1.45 + 0.18, 0.28, 0.78), 0.36, 1.0)
 
 
-static func _background_for(entry_type: int, is_current: bool) -> Color:
+static func _background_for(entry_type: int, _is_current: bool) -> Color:
 	if entry_type == NarrativeStream.EntryType.CONSCIOUSNESS_VOICE:
-		return Color(Palette.STREAM_CARD_TINT, 0.44 if is_current else 0.24)
-	if is_current:
-		return Color(Palette.NOTEBOOK_PAPER, 0.25)
+		return Color(Palette.STREAM_CARD_TINT, 0.28)
 	return Color(Palette.NOTEBOOK_PAPER, 0.0)
 
 
@@ -370,23 +392,6 @@ static func _speaker_heading(entry: Dictionary, entry_type: int) -> String:
 	if not sid.is_empty() and L10n.has_key("name.%s" % sid):
 		return L10n.t("name.%s" % sid)
 	return ""
-
-
-static func _marginalia_tag(entry: Dictionary, entry_type: int) -> String:
-	var badge_key := String(entry.get("badge", ""))
-	if not badge_key.is_empty() and L10n.has_key(badge_key):
-		return L10n.t(badge_key)
-	match entry_type:
-		NarrativeStream.EntryType.NARRATION:
-			return _t("ui.narrative_entry_narration", "NARRATION")
-		NarrativeStream.EntryType.INNER_MONOLOGUE:
-			return _t("ui.narrative_entry_monologue", "INNER")
-		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE:
-			return _t("ui.narrative_entry_voice", "VOICE")
-		NarrativeStream.EntryType.OBSERVATION:
-			return _t("ui.narrative_entry_observation", "OBSERVATION")
-		_:
-			return ""
 
 
 static func _check_type_color(check_type: String) -> Color:

@@ -92,6 +92,25 @@ func wedge_polygon() -> PackedVector2Array:
 	])
 
 
+## Y coordinates of every pale blue rule across the full sheet, phase-locked to `rule_top`.
+func rule_y_positions() -> PackedFloat32Array:
+	var positions := PackedFloat32Array()
+	var top_limit := TEAR_DEPTH * 3.0
+	var bottom_limit := size.y - TEAR_DEPTH * 3.0
+	var pitch := maxf(rule_pitch, 12.0)
+	if bottom_limit <= top_limit:
+		return positions
+	var y := rule_top
+	while y - pitch > top_limit:
+		y -= pitch
+	while y <= top_limit:
+		y += pitch
+	while y < bottom_limit:
+		positions.append(y)
+		y += pitch
+	return positions
+
+
 func _draw() -> void:
 	# Before the band is measured the rect can be a sliver; a torn outline that small would
 	# cross itself, and there is nothing to read on it yet.
@@ -113,13 +132,9 @@ func _draw() -> void:
 		foot.append(outline[index])
 	foot.append(Vector2(0.0, foot_top))
 	draw_colored_polygon(foot, Color(PAPER_FOOT, 0.55))
-	# Pale blue rules at the body's line pitch, inside the torn edges.
-	var y := rule_top
-	var last := height - TEAR_DEPTH * 3.0
-	while y < last:
-		if y > TEAR_DEPTH * 3.0:
-			draw_line(Vector2(6.0, y), Vector2(width - 6.0, y), RULE, 1.0)
-		y += rule_pitch
+	# Pale blue rules at the body's line pitch, running uniformly from top to bottom.
+	for y in rule_y_positions():
+		draw_line(Vector2(6.0, y), Vector2(width - 6.0, y), RULE, 1.0)
 	# The red margin line, top to bottom.
 	draw_line(
 		Vector2(margin_x, TEAR_DEPTH * 2.5), Vector2(margin_x, height - TEAR_DEPTH * 2.5), MARGIN, 1.5

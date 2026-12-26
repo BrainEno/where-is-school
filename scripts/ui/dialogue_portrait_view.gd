@@ -60,16 +60,14 @@ static func plan_portrait(panel: DialoguePanel, band_width: float) -> Dictionary
 		return {}
 	var style := panel._frame.get_theme_stylebox(&"panel")
 	var column_left := style.get_margin(SIDE_LEFT) if style != null else 0.0
+	var column_top := style.get_margin(SIDE_TOP) if style != null else 0.0
 	var column := band_width - column_left - (style.get_margin(SIDE_RIGHT) if style != null else 0.0)
-	var row_bottom := header_row_top(panel, style) + panel._header_row.get_combined_minimum_size().y
-	var overhang := minf(panel.portrait_overhang_max, maxf(-panel._wash.offset_top, 0.0))
-	var height := clampf(
-		panel.get_viewport_rect().size.y * panel.portrait_screen_ratio, row_bottom, row_bottom + overhang
-	)
-	var width := height * texture_size.x / texture_size.y
-	var max_width := column * panel.portrait_max_column_ratio
+	var viewport_size := panel.get_viewport_rect().size
+	var target_height := clampf(viewport_size.y * 0.095, 60.0, 144.0)
+	var width := target_height * texture_size.x / texture_size.y
+	var max_width := minf(column * panel.portrait_max_column_ratio, viewport_size.x * 0.095)
 	if width > max_width:
-		height *= max_width / width
+		target_height *= max_width / width
 		width = max_width
 	if width < panel.portrait_min_width:
 		if panel._portrait_status != "no_room":
@@ -83,7 +81,7 @@ static func plan_portrait(panel: DialoguePanel, band_width: float) -> Dictionary
 	if panel._portrait_status == "no_room":
 		panel._portrait_status = "ok"
 		panel._portrait_message = ""
-	return {"rect": Rect2(column_left, row_bottom - height, width, height)}
+	return {"rect": Rect2(column_left, column_top, width, target_height)}
 
 
 static func fit_speaker_width(panel: DialoguePanel, band_width: float) -> void:
@@ -105,31 +103,21 @@ static func fit_speaker_width(panel: DialoguePanel, band_width: float) -> void:
 	panel._speaker_label.custom_minimum_size.x = clampf(natural, 0.0, maxf(floorf(room) - 2.0, 0.0))
 
 
-static func header_row_top(panel: DialoguePanel, style: StyleBox) -> float:
-	var top := style.get_margin(SIDE_TOP) if style != null else 0.0
-	var gap := float(panel._content.get_theme_constant(&"separation"))
-	for child in panel._content.get_children():
-		if child == panel._header_row:
-			break
-		var control := child as Control
-		if control != null and control.visible:
-			top += control.get_combined_minimum_size().y + gap
-	return top
-
-
 static func place_portrait(panel: DialoguePanel, plan: Dictionary) -> void:
 	if plan.is_empty():
 		panel._portrait.visible = false
 		panel._portrait.texture = null
-		panel._portrait_slot.visible = false
-		panel._portrait_slot.custom_minimum_size = Vector2.ZERO
+		if panel._portrait_header != null:
+			panel._portrait_header.visible = false
+			panel._portrait_header.custom_minimum_size = Vector2.ZERO
 		return
 	var rect: Rect2 = plan["rect"]
 	panel._portrait.texture = panel._portrait_texture
 	panel._portrait.position = rect.position
 	panel._portrait.size = rect.size
-	panel._portrait_slot.custom_minimum_size = Vector2(ceilf(rect.size.x), 0.0)
-	panel._portrait_slot.visible = true
+	if panel._portrait_header != null:
+		panel._portrait_header.custom_minimum_size = Vector2(0.0, ceilf(rect.size.y) + 4.0)
+		panel._portrait_header.visible = true
 	var fade := panel._portrait.material as ShaderMaterial
 	if fade != null:
 		fade.set_shader_parameter("fade_left", 0.0)
@@ -157,8 +145,9 @@ static func get_portrait_report(panel: DialoguePanel) -> Dictionary:
 		"speaker_id": panel._portrait_speaker,
 		"visible": shown,
 		"rect": panel._portrait.get_global_rect() if shown else Rect2(),
-		"side": "left" if shown else "",
-		"slot_width": panel._portrait_slot.custom_minimum_size.x if shown else 0.0,
+		"header_rect": panel._portrait_header.get_global_rect() if shown and panel._portrait_header != null else Rect2(),
+		"side": "top" if shown else "",
+		"slot_width": panel._portrait.size.x if shown else 0.0,
 		"source_size": panel._portrait_source_size,
 		"mouse_filter": panel._portrait.mouse_filter if panel._portrait != null else -1,
 	}

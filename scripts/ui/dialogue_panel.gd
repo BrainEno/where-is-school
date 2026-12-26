@@ -36,7 +36,6 @@ var preview_only := false
 @export_category("Type")
 @export var speaker_size: int = 24
 @export var role_size: int = 14
-@export var badge_size: int = 12
 @export var title_size: int = 18
 @export var body_size: int = 25
 @export var choice_size: int = 22
@@ -52,18 +51,18 @@ var preview_only := false
 
 @onready var _speaker_label: Label = %SpeakerLabel
 @onready var _role_label: Label = %RoleLabel
-@onready var _badge_label: Label = %SourceBadge
 @onready var _title_label: Label = %TitleLabel
 @onready var _body_label: RichTextLabel = %BodyLabel
 @onready var _choices_container: VBoxContainer = %ChoicesContainer
 @onready var _hint_label: Label = %HintLabel
 @onready var _frame: PanelContainer = %Frame
-@onready var _source_rule: ColorRect = %SourceRule
+@onready var _portrait_header: Control = %PortraitHeader
+@onready var _portrait_rule: ColorRect = %PortraitRule
+@onready var _stream_divider: ColorRect = %StreamDivider
 @onready var _choice_rule: ColorRect = %ChoiceRule
 @onready var _wash: TextureRect = %Wash
 @onready var _paper: NotebookPaper = %Paper
 @onready var _portrait: TextureRect = %Portrait
-@onready var _portrait_slot: Control = %PortraitSlot
 @onready var _content: VBoxContainer = $Frame/Content
 @onready var _header_row: HBoxContainer = $Frame/Content/HeaderRow
 
@@ -86,7 +85,7 @@ const CHOICE_SEEN := Color(0.58, 0.44, 0.4, 1.0)
 ## How long the hint says why skip stopped before it goes back to naming the inputs.
 const PLAYBACK_NOTICE_SECONDS := 2.6
 ## The serif the sentence, the name, the title and the options are set in. Everything else
-## in the panel (role, source label, hint) stays in the project's Sans.
+## in the panel (role, hint) stays in the project's Sans.
 const DIALOGUE_FONT: FontFile = preload("res://assets/fonts/NotoSerifSC-Regular.otf")
 
 var _reveal_progress: float = 0.0
@@ -133,6 +132,7 @@ var _playback_notice_until_msec := 0
 var _mode_bar: DialogueModeBar = null
 var _stream_view: NarrativeStreamView = null
 var _narrative_stream: NarrativeStream = null
+var _active_stream_entry_id: String = ""
 var _touch_footer: HBoxContainer
 var _touch_page: Label
 var _touch_buttons: Dictionary[StringName, Button] = {}
@@ -161,23 +161,36 @@ func bind_narrative_stream(stream: NarrativeStream) -> void:
 	_narrative_stream = stream
 	if _stream_view != null:
 		_stream_view.bind_stream(stream)
-		_stream_view.visible = stream != null and not stream.is_empty()
+		_stream_view.set_excluded_entry_id(_active_stream_entry_id)
+		sync_stream_header_visibility()
 		_queue_fit()
+
+
+func set_active_stream_entry(entry_id: String) -> void:
+	_active_stream_entry_id = entry_id
+	if _stream_view != null:
+		_stream_view.set_excluded_entry_id(entry_id)
+	sync_stream_header_visibility()
+	_queue_fit()
+
+
+func sync_stream_header_visibility() -> void: DialoguePanelInput.sync_stream_header_visibility(self)
 
 
 func append_stream_entry(entry: Dictionary) -> void:
 	if _stream_view == null:
 		return
-	_stream_view.visible = true
 	_stream_view.append_entry(entry)
+	sync_stream_header_visibility()
 	_queue_fit()
 
 
 func rebuild_stream() -> void:
 	if _stream_view == null:
 		return
+	_stream_view.set_excluded_entry_id(_active_stream_entry_id)
 	_stream_view.rebuild_from_stream()
-	_stream_view.visible = _narrative_stream != null and not _narrative_stream.is_empty()
+	sync_stream_header_visibility()
 	_queue_fit()
 
 
@@ -197,7 +210,7 @@ func _remember_base_type() -> void:
 	if not _base_type.is_empty():
 		return
 	_base_type = {
-		"speaker": speaker_size, "role": role_size, "badge": badge_size,
+		"speaker": speaker_size, "role": role_size,
 		"title": title_size, "body": body_size, "choice": choice_size, "hint": hint_size,
 	}
 
@@ -267,6 +280,8 @@ func set_author_controls(edit_line: Callable = Callable(), edit_choice: Callable
 
 func update_author_body(text: String) -> void:
 	if _edit_line.is_valid() and _replace_body_text(text):
+		if _narrative_stream != null and not _active_stream_entry_id.is_empty():
+			_narrative_stream.update_entry_content(_active_stream_entry_id, text)
 		_queue_fit()
 
 
@@ -287,13 +302,9 @@ func close() -> void:
 	_body_touch = -1
 	_line = {}
 	_revealing = false
+	set_active_stream_entry("")
 	set_choices([])
 	_clear_portrait()
-
-
-## Text of the source badge currently shown, for the language switch and tests.
-func get_speaker_badge_text() -> String:
-	return _badge_label.text if _badge_label != null else ""
 
 
 func get_speaker_text() -> String:
@@ -375,10 +386,10 @@ func refresh_static_text() -> void:
 		_stream_view.refresh_static_text()
 	if _line.is_empty():
 		return
-	_badge_label.text = _badge_text(_line)
 	_role_label.text = _role_text(_line)
 	_speaker_label.text = _speaker_text(_line)
 	_choice_rule.visible = has_choices()
+	sync_stream_header_visibility()
 	_queue_fit()
 
 
@@ -551,7 +562,6 @@ func _place_portrait(plan: Dictionary) -> void: DialoguePortraitView.place_portr
 func _clear_portrait() -> void: DialoguePortraitView.clear_portrait(self)
 func _speaker_text(line: Dictionary) -> String: return DialoguePanelStyle.speaker_text(line)
 func _role_text(line: Dictionary) -> String: return DialoguePanelStyle.role_text(line)
-func _badge_text(line: Dictionary) -> String: return DialoguePanelStyle.badge_text(line)
 func _speaker_color(line: Dictionary) -> Color: return DialoguePanelStyle.speaker_color(line)
 static func _ink_for(accent: Color) -> Color: return DialoguePanelStyle.ink_for(accent)
 func _accent_for(line: Dictionary) -> Color: return DialoguePanelStyle.accent_for(line)
