@@ -801,6 +801,22 @@ def the_relay_carries_the_clock_set() -> None:
 
 
 def the_repository_passes() -> None:
+    manifest = REPO / "docs" / "screenshots" / "MANIFEST.json"
+    if not manifest.exists():
+        # Committed screenshots are retired from Git; enforce that no binary screenshot
+        # artifacts sneak back in without a verified manifest.
+        stray: list[str] = []
+        for rel in ("docs/screenshots", "docs/rendering/evidence"):
+            base = REPO / rel
+            if base.exists():
+                for item in base.rglob("*"):
+                    if item.is_file() and item.suffix.lower() in evidence.IMAGE_SUFFIXES:
+                        stray.append(item.relative_to(REPO).as_posix())
+        expect(
+            not stray,
+            "committed screenshot binary(ies) found without MANIFEST.json:\n  " + "\n  ".join(stray[:10]),
+        )
+        return
     result = evidence.check(REPO)
     expect(result.ok(), "the repository's own screenshots fail the check:\n  " + "\n  ".join(result.errors))
 

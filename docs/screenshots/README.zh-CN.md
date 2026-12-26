@@ -6,7 +6,7 @@
 
 ## 标签：`MANIFEST.json`
 
-本目录下直接存放的每一张图片都列在 [`MANIFEST.json`](MANIFEST.json) 里，并带有 `status`：
+本目录下直接存放的每一张图片都列在 `MANIFEST.json` 里，并带有 `status`：
 
 | status | 含义 | 必须带有 |
 |---|---|---|
