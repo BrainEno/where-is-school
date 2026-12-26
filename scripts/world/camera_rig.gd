@@ -218,7 +218,7 @@ func is_frame_gliding() -> bool:
 ## record first; this only touches the rig's half.
 func clear_framing(duration: float = 0.0) -> void:
 	_focus_layers.clear()
-	_reset_zone()
+	snap_zone()
 	_roll_generation += 1
 	_roll_degrees = 0.0
 	await _glide_frame(0.0, duration)
@@ -352,8 +352,21 @@ func release_focus() -> void:
 ## Back to the default framing at once (a location change: nothing to glide from).
 func clear_focus() -> void:
 	_focus_layers.clear()
-	_reset_zone()
+	snap_zone()
 	snap()
+
+
+## Immediately matches the highest-priority `CameraZone` containing the target (no glide).
+func snap_zone() -> void:
+	if not _zone_initialized:
+		_zone_initialized = true
+	var best := _find_active_zone()
+	var target_offset := best.camera_offset if best != null else offset
+	_active_zone = best
+	_zone_from_offset = target_offset
+	_zone_to_offset = target_offset
+	_zone_weight = 1.0
+	_zone_velocity = 0.0
 
 
 ## The camera zone currently containing the target, or null when using default framing.
@@ -396,12 +409,9 @@ func _reset_zone() -> void:
 	_zone_velocity = 0.0
 
 
-func _step_zone(delta: float) -> void:
+func _find_active_zone() -> CameraZone:
 	if _target == null or not is_inside_tree():
-		return
-	if not _zone_initialized:
-		_reset_zone()
-		_zone_initialized = true
+		return null
 	var best: CameraZone = null
 	var pos := _target.global_position
 	for node: Node in get_tree().get_nodes_in_group(&"camera_zone"):
@@ -412,6 +422,16 @@ func _step_zone(delta: float) -> void:
 			continue
 		if best == null or zone.priority > best.priority:
 			best = zone
+	return best
+
+
+func _step_zone(delta: float) -> void:
+	if _target == null or not is_inside_tree():
+		return
+	if not _zone_initialized:
+		_reset_zone()
+		_zone_initialized = true
+	var best := _find_active_zone()
 	if best != _active_zone:
 		var previous := _active_zone
 		_zone_from_offset = _effective_offset()
