@@ -21,6 +21,10 @@ var _new_pill: Button = null
 var _empty_label: Label = null
 var _rendered_nodes: Array[Control] = []
 var _rendered_ids: Dictionary = {}
+var _entries_cache: Array[Dictionary] = []
+var _node_by_id: Dictionary = {}
+var _excluded_entry_id: String = ""
+var _hide_empty_placeholder: bool = false
 var _user_scrolled_up: bool = false
 var _programmatic_scroll: bool = false
 var _body_size: int = 18
@@ -56,7 +60,9 @@ func _build_ui() -> void:
 	_list = VBoxContainer.new()
 	_list.name = "StreamList"
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override(&"separation", 10)
+	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.alignment = BoxContainer.ALIGNMENT_END
+	_list.add_theme_constant_override(&"separation", 6)
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scroll.add_child(_list)
 
@@ -159,24 +165,64 @@ func refresh_static_text() -> void:
 		_empty_label.text = _t("ui.narrative_idle_empty", "The page is still blank.")
 
 
+func set_hide_empty_placeholder(hidden: bool) -> void:
+	_hide_empty_placeholder = hidden
+	if _empty_label != null and _hide_empty_placeholder:
+		_empty_label.visible = false
+
+
+func set_excluded_entry_id(entry_id: String) -> void:
+	if _excluded_entry_id == entry_id:
+		return
+	_excluded_entry_id = entry_id
+	rebuild_from_stream()
+
+
+func has_visible_entries() -> bool:
+	return get_visible_rendered_count() > 0
+
+
+func get_visible_rendered_count() -> int:
+	var count := 0
+	for node in _rendered_nodes:
+		if is_instance_valid(node) and node.visible:
+			count += 1
+	return count
+
+
+func get_last_visible_entry() -> Dictionary:
+	for i in range(_entries_cache.size() - 1, -1, -1):
+		var eid := String(_entries_cache[i].get("entry_id", ""))
+		if eid.is_empty() or eid != _excluded_entry_id:
+			return _entries_cache[i]
+	return {}
+
+
 func append_entry(entry: Dictionary) -> void:
 	var eid := String(entry.get("entry_id", ""))
 	if not eid.is_empty() and _rendered_ids.has(eid):
 		return
-	if _empty_label != null:
+	var prev_entry := get_last_visible_entry()
+	var is_excluded := not eid.is_empty() and eid == _excluded_entry_id
+	if _empty_label != null and not is_excluded:
 		_empty_label.visible = false
-	if not _rendered_nodes.is_empty():
-		NarrativeEntryRenderer.set_current_emphasis(_rendered_nodes[_rendered_nodes.size() - 1], false)
+	var last_visible := _last_visible_node()
+	if not is_excluded and last_visible != null:
+		NarrativeEntryRenderer.set_current_emphasis(last_visible, false)
+	var suppress := (not is_excluded) and NarrativeEntryRenderer.continues_speaker(prev_entry, entry)
 	var node := NarrativeEntryRenderer.build_entry_control(
-		entry, _body_size, _speaker_size, _meta_size, true
+		entry, _body_size, _speaker_size, _meta_size, not is_excluded, suppress
 	)
+	node.visible = not is_excluded
 	_list.add_child(node)
 	_rendered_nodes.append(node)
+	_entries_cache.append(entry)
 	if not eid.is_empty():
 		_rendered_ids[eid] = true
-	if _user_scrolled_up:
+		_node_by_id[eid] = node
+	if _user_scrolled_up and not is_excluded:
 		_new_pill.visible = true
-	else:
+	elif not is_excluded:
 		call_deferred(&"_scroll_to_bottom")
 
 
@@ -189,32 +235,55 @@ func rebuild_from_stream() -> void:
 			node.queue_free()
 	_rendered_nodes.clear()
 	_rendered_ids.clear()
+	_entries_cache.clear()
+	_node_by_id.clear()
 
 	if _stream == null or _stream.is_empty():
 		if _empty_label != null:
-			_empty_label.visible = true
+			_empty_label.visible = not _hide_empty_placeholder
 		_new_pill.visible = false
 		_user_scrolled_up = false
 		return
 
-	if _empty_label != null:
-		_empty_label.visible = false
 	var entries := _stream.get_entries()
-	var last_idx := entries.size() - 1
+	var last_visible_idx := -1
 	for i in entries.size():
+		var cid := String(entries[i].get("entry_id", ""))
+		if cid.is_empty() or cid != _excluded_entry_id:
+			last_visible_idx = i
+	if _empty_label != null:
+		_empty_label.visible = (last_visible_idx < 0) and (not _hide_empty_placeholder)
+	var prev_visible: Dictionary = {}
+	for i in entries.size():
+		var entry := entries[i]
+		var eid := String(entry.get("entry_id", ""))
+		var is_excluded := not eid.is_empty() and eid == _excluded_entry_id
+		var suppress := (not is_excluded) and NarrativeEntryRenderer.continues_speaker(prev_visible, entry)
 		var node := NarrativeEntryRenderer.build_entry_control(
-			entries[i], _body_size, _speaker_size, _meta_size, i == last_idx
+			entry, _body_size, _speaker_size, _meta_size, i == last_visible_idx, suppress
 		)
+		node.visible = not is_excluded
 		_list.add_child(node)
 		_rendered_nodes.append(node)
-		var eid := String(entries[i].get("entry_id", ""))
+		_entries_cache.append(entry)
 		if not eid.is_empty():
 			_rendered_ids[eid] = true
+			_node_by_id[eid] = node
+		if not is_excluded:
+			prev_visible = entry
 
 	if was_scrolled_up:
 		call_deferred(&"_restore_scroll", saved_scroll)
 	else:
 		call_deferred(&"_scroll_to_bottom")
+
+
+func _last_visible_node() -> Control:
+	for i in range(_rendered_nodes.size() - 1, -1, -1):
+		var node := _rendered_nodes[i]
+		if is_instance_valid(node) and node.visible:
+			return node
+	return null
 
 
 func jump_to_bottom() -> void:

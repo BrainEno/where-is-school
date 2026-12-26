@@ -13,21 +13,19 @@ static func show_line(panel: DialoguePanel, line: Dictionary, keep_state: bool =
 	panel._move_to_front()
 	panel.line_shown.emit()
 
-	panel._speaker_label.text = panel._speaker_text(line)
+	var speaker_text := panel._speaker_text(line)
+	panel._speaker_label.text = speaker_text
 	panel._speaker_label.add_theme_color_override("font_color", panel._speaker_color(line))
 	var role_text := panel._role_text(line)
 	panel._role_label.text = role_text
 	panel._role_label.visible = not role_text.is_empty()
 
-	var badge := panel._badge_text(line)
-	panel._badge_label.text = badge
-	panel._badge_label.visible = not badge.is_empty()
-
 	panel._accent = panel._accent_for(line)
 	panel._apply_accent(panel._accent)
 	panel._resolve_portrait(line)
-	panel._place_portrait(panel._plan_portrait(panel.size.x))
-	panel._fit_speaker_width(panel.size.x)
+	panel._place_portrait(panel._plan_portrait(maxf(panel.size.x, 460.0)))
+	panel._fit_speaker_width(maxf(panel.size.x, 460.0))
+	panel.sync_stream_header_visibility()
 
 	var title := String(line.get("title", ""))
 	panel._title_label.text = title
@@ -238,13 +236,15 @@ static func initialize(panel: DialoguePanel) -> void:
 	panel._build_choice_styles()
 	panel._choices_container.add_theme_constant_override("separation", 2)
 	panel._stream_view = NarrativeStreamView.new()
+	panel._stream_view.set_hide_empty_placeholder(true)
 	panel._stream_view.visible = false
 	panel._stream_view.custom_minimum_size = Vector2(0.0, 120.0)
 	panel._content.add_child(panel._stream_view)
-	panel._content.move_child(panel._stream_view, 0)
+	panel._content.move_child(panel._stream_view, 1)
 	if panel._narrative_stream != null:
 		panel._stream_view.bind_stream(panel._narrative_stream)
-		panel._stream_view.visible = not panel._narrative_stream.is_empty()
+		panel._stream_view.set_excluded_entry_id(panel._active_stream_entry_id)
+	panel.sync_stream_header_visibility()
 	panel._make_band_clickable()
 	if MobileLayout.enabled:
 		panel._body_label.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
@@ -264,7 +264,6 @@ static func set_text_scale(panel: DialoguePanel, factor: float) -> void:
 	panel._text_scale = maxf(factor, 0.5)
 	panel.speaker_size = UiTextScale.scaled(int(panel._base_type["speaker"]), panel._text_scale)
 	panel.role_size = UiTextScale.scaled(int(panel._base_type["role"]), panel._text_scale)
-	panel.badge_size = UiTextScale.scaled(int(panel._base_type["badge"]), panel._text_scale)
 	panel.title_size = UiTextScale.scaled(int(panel._base_type["title"]), panel._text_scale)
 	panel.body_size = UiTextScale.scaled(int(panel._base_type["body"]), panel._text_scale)
 	panel.choice_size = UiTextScale.scaled(int(panel._base_type["choice"]), panel._text_scale)
@@ -274,9 +273,9 @@ static func set_text_scale(panel: DialoguePanel, factor: float) -> void:
 	panel._apply_type()
 	if panel._stream_view != null:
 		panel._stream_view.set_type_sizes(
-			maxi(panel.body_size - 5, 14),
-			maxi(panel.speaker_size - 8, 13),
-			maxi(panel.badge_size, 11)
+			maxi(panel.body_size - 2, 16),
+			maxi(panel.speaker_size - 4, 15),
+			maxi(panel.hint_size, 11)
 		)
 	for button in panel._choice_buttons:
 		if is_instance_valid(button):
@@ -315,3 +314,27 @@ static func replace_body_text(panel: DialoguePanel, text: String) -> bool:
 	panel._reveal_progress = float(text.length())
 	panel._revealing = false
 	return true
+
+
+static func sync_stream_header_visibility(panel: DialoguePanel) -> void:
+	if panel._stream_divider == null or panel._header_row == null:
+		return
+	var has_history := (
+		panel._stream_view != null
+		and panel._stream_view.has_visible_entries()
+	)
+	if panel._stream_view != null:
+		panel._stream_view.visible = has_history
+	panel._stream_divider.visible = has_history
+	if panel._line.is_empty():
+		return
+	var speaker_text := panel._speaker_text(panel._line)
+	var active_probe := {
+		"entry_type": NarrativeStream.classify_line(panel._line),
+		"speaker_id": String(panel._line.get("speaker_id", "")),
+		"title": String(panel._line.get("title", "")),
+	}
+	var continues := has_history and NarrativeEntryRenderer.continues_speaker(
+		panel._stream_view.get_last_visible_entry(), active_probe
+	)
+	panel._header_row.visible = not speaker_text.is_empty() and not continues

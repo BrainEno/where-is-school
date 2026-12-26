@@ -28,9 +28,9 @@ static func settle_layout(panel: DialoguePanel) -> void:
 	width = minf(width, safe.size.x - margin * 2.0)
 	var right := safe.end.x - margin
 	var left := maxf(safe.position.x + margin, right - width)
-	var height_ratio := 0.88 if has_stream else 0.86
+	var height_ratio := 0.89 if has_stream else 0.88
 	if grow > 1.0:
-		height_ratio = minf(height_ratio + (grow - 1.0) * 0.06, 0.92)
+		height_ratio = minf(height_ratio + (grow - 1.0) * 0.18, 0.935)
 	var max_height := safe.size.y * height_ratio
 	if panel._touch_footer != null:
 		width = safe.size.x - margin * 2.0
@@ -45,6 +45,10 @@ static func settle_layout(panel: DialoguePanel) -> void:
 		panel.offset_bottom = -foot
 		panel.offset_top = -foot - retained_height
 		panel._body_label.fit_content = panel._touch_footer == null and not panel.preview_only
+		panel._body_label.size_flags_vertical = (
+			Control.SIZE_FILL if (has_stream and panel._body_label.fit_content)
+			else Control.SIZE_EXPAND_FILL
+		)
 		if not panel.preview_only:
 			panel._body_label.scroll_active = false
 		panel._body_label.custom_minimum_size = Vector2(0.0, 0.0)
@@ -76,6 +80,10 @@ static func settle_layout(panel: DialoguePanel) -> void:
 	panel._choice_window_count = 0
 	if scrolling and not panel._choice_buttons.is_empty():
 		fit_choice_window(panel, needed, max_height, body_height)
+	panel._body_label.size_flags_vertical = (
+		Control.SIZE_FILL if (has_stream and panel._body_label.fit_content)
+		else Control.SIZE_EXPAND_FILL
+	)
 	if panel._touch_footer == null and (was_windowed or panel._choice_window_count > 0):
 		panel._hint_label.text = panel._hint_text()
 	panel._place_portrait(portrait_plan)
@@ -85,6 +93,8 @@ static func settle_layout(panel: DialoguePanel) -> void:
 	panel._fit_mode_bar()
 	panel._refresh_touch_footer()
 	rule_paper(panel)
+	if panel._stream_view != null and panel._stream_view.visible and not panel._stream_view.is_user_scrolled_up():
+		panel._stream_view.call_deferred(&"_scroll_to_bottom")
 	panel.layout_settled.emit()
 
 

@@ -12,8 +12,6 @@ static func apply_type(panel: DialoguePanel) -> void:
 	panel._speaker_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	panel._speaker_label.size_flags_horizontal = Control.SIZE_FILL
 	panel._role_label.add_theme_font_size_override("font_size", panel.role_size)
-	panel._badge_label.add_theme_font_size_override("font_size", panel.badge_size)
-	panel._badge_label.add_theme_font_override("font", tracked_font(panel._badge_label.get_theme_font("font"), 2))
 	panel._title_label.add_theme_font_size_override("font_size", panel.title_size)
 	panel._title_label.add_theme_font_override("font", serif)
 	panel._hint_label.add_theme_font_size_override("font_size", panel.hint_size)
@@ -92,13 +90,6 @@ static func role_text(line: Dictionary) -> String:
 	return String(line.get("speaker_role", ""))
 
 
-static func badge_text(line: Dictionary) -> String:
-	var badge_key := String(line.get("badge", ""))
-	if badge_key.is_empty():
-		return ""
-	return L10n.t(badge_key)
-
-
 static func speaker_color(line: Dictionary) -> Color:
 	if line.get("subjective", false):
 		return DialoguePanel.SUBJECTIVE_TINT
@@ -116,21 +107,21 @@ static func ink_for(accent: Color) -> Color:
 static func accent_for(line: Dictionary) -> Color:
 	if line.get("subjective", false):
 		return DialoguePanel.SUBJECTIVE_TINT
-	var source_value := int(line.get("source", NarrativeEntry.Source.OBSERVED))
-	return Palette.source_ink(NarrativeEntry.source_to_id(source_value))
+	return Palette.STREAM_DIVIDER
 
 
 static func apply_accent(panel: DialoguePanel, accent: Color) -> void:
-	panel._source_rule.color = Color(accent.r, accent.g, accent.b, 0.55)
-	panel._badge_label.add_theme_color_override(
-		"font_color", Color(accent.r, accent.g, accent.b, 0.66)
-	)
+	var rule_color := Color(accent.r, accent.g, accent.b, 0.45)
+	if panel._stream_divider != null:
+		panel._stream_divider.color = rule_color
+	if panel._portrait_rule != null:
+		panel._portrait_rule.color = rule_color
 	var style := StyleBoxFlat.new()
 	style.bg_color = DialoguePanel.INK
 	style.content_margin_left = 36.0
-	style.content_margin_top = 16.0
-	style.content_margin_right = 32.0
-	style.content_margin_bottom = 14.0
+	style.content_margin_top = 12.0
+	style.content_margin_right = 26.0
+	style.content_margin_bottom = 10.0
 	panel._frame.add_theme_stylebox_override("panel", style)
 	panel._wash.modulate = Color(1.0, 1.0, 1.0, 0.9)
 	panel._body_label.add_theme_color_override("default_color", DialoguePanel.BODY_INK)
