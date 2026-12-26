@@ -91,9 +91,15 @@ static func handle_gui_input(panel: DialoguePanel, event: InputEvent) -> void:
 		panel.accept_event()
 		return
 	var mouse := event as InputEventMouseButton
-	if mouse != null and panel._stream_view != null and panel._stream_view.visible:
+	if mouse != null and mouse.pressed and panel._stream_view != null and panel._stream_view.visible:
 		if panel._stream_view.get_global_rect().has_point(panel.get_global_transform() * mouse.position):
-			if mouse.button_index == MOUSE_BUTTON_WHEEL_UP or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if mouse.button_index == MOUSE_BUTTON_WHEEL_UP:
+				panel._stream_view.scroll_by_delta(-48.0)
+				panel.accept_event()
+				return
+			if mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				panel._stream_view.scroll_by_delta(48.0)
+				panel.accept_event()
 				return
 	if mouse != null and mouse.pressed and panel._choice_window_count > 0 and (
 		mouse.button_index == MOUSE_BUTTON_WHEEL_UP or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN

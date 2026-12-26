@@ -74,7 +74,7 @@ func _run() -> void:
 	dock.queue_free()
 	await process_frame
 	if _failures.is_empty():
-		print("narrative_editor_preview_test: PASS")
+		print("PASS: narrative_editor_preview_test")
 		quit(0)
 	else:
 		print("narrative_editor_preview_test: FAIL (%d)" % _failures.size())

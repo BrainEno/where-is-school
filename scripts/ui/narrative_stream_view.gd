@@ -32,7 +32,7 @@ func _init() -> void:
 	name = "NarrativeStreamView"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui()
 
 
@@ -44,7 +44,13 @@ func _build_ui() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.follow_focus = false
-	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vbar_init := _scroll.get_v_scroll_bar()
+	if vbar_init != null:
+		vbar_init.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hbar_init := _scroll.get_h_scroll_bar()
+	if hbar_init != null:
+		hbar_init.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_scroll)
 
 	_list = VBoxContainer.new()
@@ -216,6 +222,20 @@ func jump_to_bottom() -> void:
 	if _new_pill != null:
 		_new_pill.visible = false
 	_scroll_to_bottom()
+
+
+func scroll_by_delta(delta_px: float) -> void:
+	if _scroll == null:
+		return
+	var vbar := _scroll.get_v_scroll_bar()
+	if vbar == null:
+		return
+	var max_scroll := maxf(0.0, vbar.max_value - vbar.page)
+	var target := clampf(vbar.value + delta_px, 0.0, max_scroll)
+	_programmatic_scroll = false
+	_scroll.scroll_vertical = int(roundf(target))
+	vbar.value = target
+	_on_scroll_value_changed(target)
 
 
 func scroll_up_for_test(target_scroll: int) -> void:

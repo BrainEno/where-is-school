@@ -427,10 +427,11 @@ func capture() -> Dictionary:
 	if narrative_state != null:
 		var snapshot: Dictionary = narrative_state.to_snapshot()
 		payload["entries"] = snapshot.get("entries", [])
-		if snapshot.has("stream"):
-			payload["stream"] = snapshot["stream"]
 		if snapshot.has("stereotypes"):
 			payload["stereotypes"] = snapshot["stereotypes"]
+		var stream: NarrativeStream = narrative_state.call("get_stream")
+		if stream != null and not stream.is_empty():
+			payload["stream"] = stream.to_snapshot()
 
 	var dialogue := _world_child("DialogueController")
 	if dialogue != null and dialogue.has_method("get_session_seed"):
