@@ -335,9 +335,12 @@ func load_game() -> Dictionary:
 	var rejected: Array = []
 	var narrative_state := get_node_or_null(^"/root/NarrativeState")
 	if narrative_state != null:
-		var restored: Dictionary = narrative_state.restore_snapshot(
-			{"entries": payload.get("entries", [])}
-		)
+		var restore_payload: Dictionary = {"entries": payload.get("entries", [])}
+		if payload.has("stream"):
+			restore_payload["stream"] = payload["stream"]
+		if payload.has("stereotypes"):
+			restore_payload["stereotypes"] = payload["stereotypes"]
+		var restored: Dictionary = narrative_state.restore_snapshot(restore_payload)
 		if restored["ok"] != true:
 			var no_log := _refuse("payload", String(restored["rejected"][0]))
 			_last_result = no_log
@@ -424,6 +427,11 @@ func capture() -> Dictionary:
 	if narrative_state != null:
 		var snapshot: Dictionary = narrative_state.to_snapshot()
 		payload["entries"] = snapshot.get("entries", [])
+		if snapshot.has("stereotypes"):
+			payload["stereotypes"] = snapshot["stereotypes"]
+		var stream: NarrativeStream = narrative_state.call("get_stream")
+		if stream != null and not stream.is_empty():
+			payload["stream"] = stream.to_snapshot()
 
 	var dialogue := _world_child("DialogueController")
 	if dialogue != null and dialogue.has_method("get_session_seed"):

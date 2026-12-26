@@ -56,6 +56,7 @@ var _save_button: Button = null
 var _discard_button: Button = null
 var _validate_button: Button = null
 var _dirty_label: Label = null
+var _parity_label: Label = null
 var _file_label: Label = null
 var _list_title: Label = null
 var _id_list: ItemList = null
@@ -63,6 +64,7 @@ var _node_title: Label = null
 var _node_list: ItemList = null
 var _editor_scroll: ScrollContainer = null
 var _editor_box: VBoxContainer = null
+var _preview_panel: Control = null
 var _structure_box: TextEdit = null
 var _guard_panel: PanelContainer = null
 var _guard_label: Label = null
@@ -115,6 +117,7 @@ func _build_ui() -> void:
 	_discard_button = _widgets.discard_button
 	_validate_button = _widgets.validate_button
 	_dirty_label = _widgets.dirty_label
+	_parity_label = _widgets.parity_label
 	_file_label = _widgets.file_label
 	_list_title = _widgets.list_title
 	_id_list = _widgets.id_list
@@ -122,11 +125,15 @@ func _build_ui() -> void:
 	_node_list = _widgets.node_list
 	_editor_scroll = _widgets.editor_scroll
 	_editor_box = _widgets.editor_box
+	_preview_panel = _widgets.preview_panel
 	_structure_box = _widgets.structure_box
 	_guard_panel = _widgets.guard_panel
 	_guard_label = _widgets.guard_label
 	_status_label = _widgets.status_label
 	_status_text = _widgets.status_text
+	if _preview_panel != null:
+		_preview_panel.jump_requested.connect(_on_preview_jump_requested)
+		_preview_panel.locale_changed.connect(func(_loc: String) -> void: _refresh_preview())
 
 
 # --- switching units --------------------------------------------------------
@@ -354,6 +361,42 @@ func _show_model(model: Dictionary) -> void:
 		_on_field_changed
 	)
 	_pending_focus = ""
+	_refresh_preview()
+	_refresh_parity_badge()
+
+
+func _refresh_preview() -> void:
+	if _preview_panel == null or _selected_id.is_empty():
+		return
+	var locale := String(_preview_panel.call("get_preview_locale"))
+	var payload := store.preview_payload(_selected_id, _selected_node, locale)
+	var nav := {}
+	if _kind == "dialogue" and _selected_node >= 0:
+		nav = store.node_navigation_links(_selected_id, _selected_node)
+	_preview_panel.call("update_preview", payload, nav)
+
+
+func _on_preview_jump_requested(target_node_index: int) -> void:
+	if _kind != "dialogue" or target_node_index < 0 or target_node_index >= _nodes.size():
+		return
+	_with_guard(func() -> void: _choose_node(target_node_index))
+
+
+func _refresh_parity_badge() -> void:
+	if _parity_label == null or not store.is_loaded():
+		return
+	var report := store.bilingual_parity_report()
+	var missing := int(report.get("missing_count", 0))
+	if missing == 0:
+		_parity_label.text = "双语检查：完整"
+		_parity_label.add_theme_color_override(&"font_color", Palette.STREAM_CHECK_PASS)
+	else:
+		_parity_label.text = "双语缺译：%d 处" % missing
+		_parity_label.add_theme_color_override(&"font_color", Palette.STREAM_CHECK_FAIL)
+
+
+func get_preview_panel() -> Control:
+	return _preview_panel
 
 
 func _build_readonly_row(label_text: String, value: String) -> Control:
@@ -375,6 +418,8 @@ func _on_field_changed(field: Dictionary, locale: String, edit: TextEdit) -> voi
 	var values: Dictionary = field.get("values", {})
 	values[locale] = edit.text
 	_refresh_dirty()
+	_refresh_preview()
+	_refresh_parity_badge()
 
 
 # --- saving and status ------------------------------------------------------

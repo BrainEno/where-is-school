@@ -432,6 +432,21 @@
     "ui.language_switch": "[{key}] {name}",
     "ui.log_empty": "Nothing recorded yet.",
     "ui.log_hint": "[{key}] close",
-    "ui.log_title": "What you know"
+    "ui.log_title": "What you know",
+    "ui.narrative_check_fail": "FAILURE",
+    "ui.narrative_check_pass": "SUCCESS",
+    "ui.narrative_check_passive": "PASSIVE",
+    "ui.narrative_check_red": "RED CHECK",
+    "ui.narrative_check_white": "WHITE CHECK",
+    "ui.narrative_choice_locked": "LOCKED",
+    "ui.narrative_entry_choice": "CHOSEN",
+    "ui.narrative_entry_monologue": "INNER",
+    "ui.narrative_entry_narration": "NARRATION",
+    "ui.narrative_entry_observation": "OBSERVATION",
+    "ui.narrative_entry_system": "EVENT",
+    "ui.narrative_entry_voice": "VOICE",
+    "ui.narrative_idle_empty": "The page is still blank.",
+    "ui.narrative_idle_title": "NOTEBOOK",
+    "ui.narrative_new_entries": "↓ New entries"
   }
 }

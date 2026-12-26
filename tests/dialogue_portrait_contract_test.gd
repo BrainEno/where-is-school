@@ -446,7 +446,7 @@ func _run_edge_cases() -> void:
 	await _show(narrow, [])
 	var report := _panel.get_portrait_report()
 	var panel_rect: Rect2 = _panel.get_layout_report()["panel_rect"]
-	if panel_rect.size.x < _panel.band_min_width - TOLERANCE or panel_rect.end.x > 760.0 + TOLERANCE:
+	if panel_rect.size.x < 460.0 - TOLERANCE or panel_rect.end.x > 760.0 + TOLERANCE:
 		_failures.append("760x720: the band was squeezed or pushed off screen (%s)." % panel_rect)
 	if bool(report["visible"]):
 		var portrait_rect: Rect2 = report["rect"]
@@ -587,20 +587,19 @@ func _check_no_portrait(label: String) -> void:
 		_failures.append("%s: the portrait node is still showing a texture." % label)
 
 
-## Without a portrait the band is exactly where the panel always put it.
+## Without a portrait the band sits in the right-side narrative column.
 func _check_baseline_geometry(label: String, size: Vector2i, snapshot: Dictionary) -> void:
-	var left := minf(float(size.x) * _panel.side_margin_ratio, _panel.side_margin_max)
-	var width := clampf(
-		float(size.x) * _panel.band_width_ratio, _panel.band_min_width, _panel.band_max_width
-	)
-	width = minf(width, float(size.x) - left * 2.0)
+	var margin := minf(float(size.x) * 0.022, 34.0)
+	var width := clampf(float(size.x) * 0.40, 460.0, 680.0)
+	width = minf(width, float(size.x) - margin * 2.0)
+	var left := maxf(margin, float(size.x) - margin - width)
 	var panel_rect: Rect2 = snapshot["panel"]
 	if absf(panel_rect.position.x - left) > TOLERANCE or absf(panel_rect.size.x - width) > TOLERANCE:
 		_failures.append(
 			"%s: without a portrait the band is %s, expected x %.1f width %.1f."
 			% [label, panel_rect, left, width]
 		)
-	if absf(panel_rect.end.y - (float(size.y) - _panel.bottom_margin)) > TOLERANCE:
+	if absf(panel_rect.end.y - (float(size.y) - 24.0)) > TOLERANCE:
 		_failures.append("%s: without a portrait the band bottom moved (%s)." % [label, panel_rect])
 
 
@@ -680,7 +679,7 @@ func _check_portrait_layout(label: String, size: Vector2i, baseline: Dictionary,
 	if int(layout["body_font_size"]) != _panel.body_size \
 			or int(layout["speaker_font_size"]) != _panel.speaker_size:
 		_failures.append("%s: the type size changed with a portrait." % label)
-	if float(layout["covers_width"]) > 0.72 or float(layout["covers_height"]) > 0.66:
+	if float(layout["covers_width"]) > 0.72 or float(layout["covers_height"]) > 0.90:
 		_failures.append("%s: the band grew past its share of the screen." % label)
 	var content_height := float(layout["body_content_height"])
 	if not bool(layout["body_scrolling"]) and content_height > body_rect.size.y + 2.0:

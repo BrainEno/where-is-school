@@ -44,12 +44,18 @@ class DialogueChoice extends RefCounted:
 	var not_flags: Array[StringName] = []
 	var effects: Array = []
 	var once: bool = false
+	## Optional Disco-style locked choice presentation: keep visible but disabled with reason.
+	var show_when_locked: bool = false
+	var lock_reason: String = ""
 
 
 class DialogueNode extends RefCounted:
 	var node_id: StringName = &""
 	var speaker_id: StringName = &""
 	var text: String = ""
+	## Optional explicit narrative stream entry type ("narration", "dialogue",
+	## "inner_monologue", "consciousness_voice", "observation", "system_event").
+	var entry_type: String = ""
 	## -1 means "inherit the conversation default".
 	var source: int = -1
 	## Empty means fall through to the next node in file order.
@@ -257,6 +263,7 @@ func _parse_node(
 		speaker_ids[node.speaker_id] = true
 
 	node.text = String(data.get("text", "")).strip_edges()
+	node.entry_type = String(data.get("entry_type", "")).strip_edges().to_lower()
 
 	if data.has("source"):
 		var source_name := String(data["source"])
@@ -339,6 +346,8 @@ func _parse_choice(data: Dictionary, index: int, context: String) -> DialogueCho
 	if String(choice.next_id).is_empty():
 		errors.append("%s: choice '%s' must name a 'next' node." % [context, choice.choice_id])
 	choice.once = bool(data.get("once", false))
+	choice.show_when_locked = bool(data.get("show_when_locked", false))
+	choice.lock_reason = String(data.get("lock_reason", "")).strip_edges()
 	if data.has("requires"):
 		var requires_raw: Variant = data["requires"]
 		if requires_raw is Dictionary:
@@ -408,6 +417,20 @@ func _parse_check(raw: Variant, context: String, targets: Array[StringName]) -> 
 		else:
 			targets.append(target)
 	check["repeatable"] = data.get("repeatable", false) == true
+	var raw_check_type := String(data.get("check_type", "")).strip_edges().to_lower()
+	if not raw_check_type.is_empty() and not ["white", "red", "passive"].has(raw_check_type):
+		errors.append("%s: check_type '%s' must be 'white', 'red', or 'passive'." % [context, raw_check_type])
+	check["check_type"] = raw_check_type if not raw_check_type.is_empty() else CheckResolver.resolve_check_type(check)
+	var default_retry := "always" if (check["repeatable"] or check["check_type"] == "white") else "never"
+	var retry_policy := String(data.get("retry_policy", default_retry)).strip_edges().to_lower()
+	if not ["never", "always", "on_ability_increase", "on_flag"].has(retry_policy):
+		errors.append(
+			"%s: check retry_policy '%s' must be 'never', 'always', 'on_ability_increase', or 'on_flag'."
+			% [context, retry_policy]
+		)
+		retry_policy = default_retry
+	check["retry_policy"] = retry_policy
+	check["retry_flag"] = StringName(String(data.get("retry_flag", "")).strip_edges())
 	var modifiers: Array = []
 	var raw_modifiers: Variant = data.get("modifiers", [])
 	if not (raw_modifiers is Array):
@@ -427,11 +450,12 @@ func _parse_check(raw: Variant, context: String, targets: Array[StringName]) -> 
 	check["modifiers"] = modifiers
 	for key: Variant in data.keys():
 		if String(key) not in [
-			"ability", "difficulty", "kind", "success", "failure", "modifiers", "repeatable"
+			"ability", "difficulty", "kind", "success", "failure", "modifiers", "repeatable",
+			"check_type", "retry_policy", "retry_flag"
 		]:
 			errors.append(
 				"%s: unknown check field '%s' (use ability, difficulty, kind, success, " % [context, String(key)]
-				+ "failure, modifiers or repeatable)."
+				+ "failure, modifiers, repeatable, check_type, retry_policy or retry_flag)."
 			)
 	return check
 

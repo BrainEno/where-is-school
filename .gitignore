@@ -158,3 +158,13 @@ __pycache__/
 
 # 29-bone Q intermediate assets awaiting a spec-compliant Blender rebuild
 art/character_models/q/q29_pending/
+
+# Local screenshot captures are not committed to Git to keep repository size lean.
+docs/screenshots/**/*.png
+docs/screenshots/**/*.jpg
+docs/screenshots/**/*.jpeg
+docs/screenshots/**/*.webp
+docs/rendering/evidence/**/*.png
+docs/rendering/evidence/**/*.jpg
+docs/rendering/evidence/**/*.jpeg
+docs/rendering/evidence/**/*.webp

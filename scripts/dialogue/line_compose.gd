@@ -35,7 +35,7 @@ static func line(
 		var voice_name := abilities.get_name_for_speaker(speaker_id)
 		if not voice_name.is_empty():
 			speaker_name = voice_name
-	return {
+	var composed := {
 		"conversation_id": conversation.conversation_id,
 		"node_id": node.node_id,
 		"speaker_id": speaker_id,
@@ -49,3 +49,6 @@ static func line(
 		"subjective": conversation.subjective,
 		"tags": node.tags,
 	}
+	if not node.entry_type.is_empty():
+		composed["entry_type"] = node.entry_type
+	return composed

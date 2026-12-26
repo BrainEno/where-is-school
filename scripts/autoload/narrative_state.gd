@@ -26,6 +26,11 @@ var _entries: Array[NarrativeEntry] = []
 var _by_id: Dictionary = {}
 var _stereotypes: Dictionary = {}
 var _stereotype_ledger := StereotypeLedger.new()
+var _stream := NarrativeStream.new()
+
+
+func get_stream() -> NarrativeStream:
+	return _stream
 
 
 ## Records an entry. Returns false when the id already exists or the data is
@@ -147,6 +152,10 @@ func restore_snapshot(snapshot: Dictionary) -> Dictionary:
 	for problem in rejected:
 		push_error("NarrativeState.restore_snapshot: rejected %s." % problem)
 	_restore_stereotypes(snapshot.get("stereotypes", null), rejected)
+	var stream_restore := _stream.restore_snapshot(snapshot.get("stream", null))
+	if stream_restore.get("rejected", []) is Array:
+		for problem: Variant in stream_restore["rejected"]:
+			rejected.append(String(problem))
 	entries_restored.emit(_entries.size())
 	return {"ok": true, "restored": _entries.size(), "rejected": rejected}
 
@@ -155,6 +164,7 @@ func clear() -> void:
 	_entries.clear()
 	_by_id.clear()
 	_stereotypes.clear()
+	_stream.clear()
 	entries_cleared.emit()
 
 

@@ -432,6 +432,21 @@
     "ui.language_switch": "[{key}] {name}",
     "ui.log_empty": "还没有记下什么。",
     "ui.log_hint": "[{key}] 关闭",
-    "ui.log_title": "你记得的事"
+    "ui.log_title": "你记得的事",
+    "ui.narrative_check_fail": "检定失败",
+    "ui.narrative_check_pass": "检定成功",
+    "ui.narrative_check_passive": "被动检定",
+    "ui.narrative_check_red": "红色检定",
+    "ui.narrative_check_white": "白色检定",
+    "ui.narrative_choice_locked": "未解锁",
+    "ui.narrative_entry_choice": "抉择",
+    "ui.narrative_entry_monologue": "独白",
+    "ui.narrative_entry_narration": "旁白",
+    "ui.narrative_entry_observation": "观察",
+    "ui.narrative_entry_system": "事件",
+    "ui.narrative_entry_voice": "意识",
+    "ui.narrative_idle_empty": "纸页尚白。",
+    "ui.narrative_idle_title": "叙事手记",
+    "ui.narrative_new_entries": "↓ 有新叙事"
   }
 }
