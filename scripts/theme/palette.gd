@@ -88,6 +88,20 @@ const RED_INK := Color(0.66, 0.24, 0.14, 1.0)
 ## The deeper red of an option under the pointer and of a mode that is on.
 const RED_INK_LIT := Color(0.44, 0.1, 0.06, 1.0)
 
+## Literary narrative stream inks on warm notebook paper (#narrative-framework).
+const STREAM_BODY_INK := Color(0.15, 0.13, 0.18, 1.0)
+const STREAM_HISTORY_INK := Color(0.32, 0.29, 0.31, 0.84)
+const STREAM_DIVIDER := Color(0.48, 0.42, 0.36, 0.32)
+const STREAM_CHECK_PASS := Color(0.20, 0.43, 0.27, 1.0)
+const STREAM_CHECK_FAIL := Color(0.68, 0.19, 0.14, 1.0)
+const STREAM_WHITE_CHECK := Color(0.28, 0.34, 0.44, 1.0)
+const STREAM_RED_CHECK := Color(0.62, 0.16, 0.13, 1.0)
+const STREAM_PASSIVE_CHECK := Color(0.55, 0.37, 0.16, 1.0)
+const STREAM_CARD_TINT := Color(0.84, 0.79, 0.69, 0.52)
+const STREAM_CHOICE_LOCKED := Color(0.46, 0.43, 0.41, 0.76)
+const STREAM_NEW_PILL_BG := Color(0.18, 0.14, 0.16, 0.92)
+const STREAM_SYSTEM_INK := Color(0.38, 0.31, 0.24, 0.90)
+
 
 ## Ink for a narrative source on the reading band's light paper.
 static func source_ink(source_id: String) -> Color:

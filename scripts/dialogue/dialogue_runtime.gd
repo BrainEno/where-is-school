@@ -134,6 +134,27 @@ func get_current_node_id() -> StringName:
 	return _node.node_id
 
 
+func get_current_node() -> DialogueGraph.DialogueNode:
+	return _node
+
+
+func get_active_conversation() -> DialogueGraph.Conversation:
+	return _conversation
+
+
+## Debug-only node jump inside the active conversation (evaluates node normally).
+func jump_to_node_debug(node_id: StringName) -> bool:
+	if not _active or _conversation == null:
+		return false
+	if not _conversation.nodes.has(node_id):
+		return false
+	_awaiting_choice = false
+	_pending_branch = &""
+	_pending_branch_node = &""
+	_enter_node(node_id)
+	return true
+
+
 ## A detached author trial may start later in the graph. Conditions use the supplied
 ## state; skipped nodes and their effects are not replayed. Gameplay omits `first_node`.
 func start(graph: DialogueGraph, conversation_id: StringName, first_node: StringName = &"") -> bool:
@@ -224,14 +245,27 @@ func get_current_line() -> Dictionary:
 func get_current_choices() -> Array:
 	if _node == null or not _awaiting_choice:
 		return []
-	var presented: Array = []
-	var available := _available_choices(_node)
-	for index in available.size():
-		var choice: DialogueGraph.DialogueChoice = available[index]
-		# The id lets the controller remember an option across runs (`ReadLog`); the index
-		# is still what `choose()` takes.
-		presented.append({"index": index, "text": choice.text, "choice_id": choice.choice_id})
-	return presented
+	return DialogueRuntimeHelper.build_presented_choices(
+		_conversation.conversation_id, _node, Callable(self, "_get_flag"), Callable(self, "_flag_is_set")
+	)
+
+
+## Evaluates every choice on the current node with full condition trace for Debug Mode.
+func inspect_current_choices() -> Array[Dictionary]:
+	if _node == null or _conversation == null:
+		return []
+	return DialogueRuntimeHelper.inspect_choices(
+		_conversation.conversation_id, _node, Callable(self, "_get_flag"), Callable(self, "_flag_is_set")
+	)
+
+
+## Detailed condition evaluation trace for Debug Mode & locked choice diagnostics.
+func evaluate_conditions_trace(
+	requires: Dictionary, all_flags: Array[StringName], not_flags: Array[StringName]
+) -> Dictionary:
+	return DialogueRuntimeHelper.evaluate_conditions_trace(
+		Callable(self, "_get_flag"), Callable(self, "_flag_is_set"), requires, all_flags, not_flags
+	)
 
 
 # --- Internals --------------------------------------------------------------
@@ -327,30 +361,10 @@ func _resolve_check(node: DialogueGraph.DialogueNode) -> void:
 		_pending_branch = node.check.get("failure", &"")
 		_pending_branch_node = node.node_id
 		return
-	var key := "%s/%s" % [conversation_id, node.node_id]
-	var record_flag := StoryFlags.check_record_flag(conversation_id, node.node_id)
-	var repeatable: bool = node.check.get("repeatable", false) == true
-	var recorded: Variant = _get_flag(record_flag, null)
-	var result: Dictionary = {}
-	if not repeatable and recorded is Dictionary:
-		# The die already fell here. Replaying the record is what makes walking away
-		# and coming back useless as a reroll strategy.
-		result = CheckResolver.reuse(recorded as Dictionary)
-	else:
-		var ability_id: StringName = node.check.get("ability", &"")
-		var ability_value := 0
-		if _abilities != null:
-			ability_value = _abilities.get_value(ability_id)
-		var mod_sources := CheckResolver.modifier_breakdown(
-			node.check.get("modifiers", []), Callable(self, "_get_flag")
-		)
-		result = _resolver.roll(
-			ability_id, ability_value, int(node.check.get("difficulty", 0)),
-			CheckResolver.modifier_sum(mod_sources), key, mod_sources
-		)
-		if not repeatable:
-			_set_flag(record_flag, result)
-	result["kind"] = String(node.check.get("kind", "visible"))
+	var result := DialogueRuntimeHelper.resolve_check_roll(
+		conversation_id, node, _abilities, _resolver,
+		Callable(self, "_get_flag"), Callable(self, "_flag_is_set"), Callable(self, "_set_flag")
+	)
 	_last_check = result
 	_pending_branch_node = node.node_id
 	_pending_branch = (
@@ -522,18 +536,12 @@ func _apply_effect(effect: Dictionary) -> void:
 		"set_flag":
 			var flag := StringName(String(effect.get("flag", "")))
 			if _conversation.subjective:
-				_reject(
-					"Subjective conversation '%s' tried to set story flag '%s'. Ignored."
-					% [_conversation.conversation_id, flag]
-				)
+				_reject("Subjective conversation '%s' tried to set story flag '%s'. Ignored." % [_conversation.conversation_id, flag])
 				return
 			_set_flag(flag, effect.get("value", true))
 		"set_objective":
 			if _conversation.subjective:
-				_reject(
-					"Subjective conversation '%s' tried to change the objective. Ignored."
-					% _conversation.conversation_id
-				)
+				_reject("Subjective conversation '%s' tried to change the objective. Ignored." % _conversation.conversation_id)
 				return
 			_set_flag(StoryFlags.OBJECTIVE_KEY, String(effect.get("key", "")))
 		"record":
@@ -543,36 +551,23 @@ func _apply_effect(effect: Dictionary) -> void:
 		_:
 			_reject("Unknown dialogue effect '%s'. Ignored." % type_name)
 
-
 func _record_narrative(effect: Dictionary) -> void:
 	var source_name := String(effect.get("source", ""))
 	var source_value := NarrativeEntry.source_from_id(source_name)
 	if source_value < 0:
 		_reject("Record effect has unknown source '%s'. Ignored." % source_name)
 		return
-	if _conversation.subjective and source_value in [
-		NarrativeEntry.Source.OBSERVED, NarrativeEntry.Source.REPORTED
-	]:
-		_reject(
-			"Subjective conversation '%s' tried to record '%s' knowledge. Ignored."
-			% [_conversation.conversation_id, source_name]
-		)
+	if _conversation.subjective and source_value in [NarrativeEntry.Source.OBSERVED, NarrativeEntry.Source.REPORTED]:
+		_reject("Subjective conversation '%s' tried to record '%s' knowledge. Ignored." % [_conversation.conversation_id, source_name])
 		return
 	var entry_id := StringName(String(effect.get("entry_id", "")))
-	if _narrative_state.record(
-		entry_id,
-		source_value,
-		StringName(String(effect.get("speaker", ""))),
-		String(effect.get("text", ""))
-	):
+	if _narrative_state.record(entry_id, source_value, StringName(String(effect.get("speaker", ""))), String(effect.get("text", ""))):
 		narrative_entry_recorded.emit(_narrative_state.get_entry(entry_id))
-
 
 func _reject(reason: String) -> void:
 	_note("dialogue.effect_refused")
 	push_warning("DialogueRuntime: %s" % reason)
 	effect_rejected.emit(reason)
-
 
 func _finish() -> void:
 	var finished_id := _conversation.conversation_id if _conversation else &""
@@ -585,12 +580,8 @@ func _finish() -> void:
 	_note("dialogue.ended")
 	conversation_finished.emit(finished_id)
 
-
 func _get_flag(flag: StringName, default_value: Variant) -> Variant:
-	if _game_state == null:
-		return default_value
-	return _game_state.get_flag(flag, default_value)
-
+	return default_value if _game_state == null else _game_state.get_flag(flag, default_value)
 
 func _set_flag(flag: StringName, value: Variant) -> void:
 	if _game_state == null:

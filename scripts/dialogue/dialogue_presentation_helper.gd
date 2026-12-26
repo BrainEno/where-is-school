@@ -71,6 +71,9 @@ static func initialize(ctrl: DialogueController) -> void:
 	if ctrl._backlog != null:
 		ctrl._backlog.hide()
 		ctrl._backlog.set_resolver(ctrl._render_entry)
+	var stream := ctrl.get_narrative_stream()
+	if ctrl._panel.has_method("bind_narrative_stream"):
+		ctrl._panel.bind_narrative_stream(stream)
 	ctrl._panel.refresh_static_text()
 
 	var loc := ctrl.get_node_or_null(^"/root/Loc")
@@ -87,6 +90,10 @@ static func present_line(ctrl: DialogueController, line: Dictionary, republished
 	ctrl._history.record(descriptor)
 	apply_line_state(ctrl, line)
 	ctrl._remember_line(line, String(descriptor.get("identity", "")))
+	var stream := ctrl.get_narrative_stream()
+	var stream_entry := stream.append_from_line(line, descriptor, ctrl._abilities)
+	if ctrl._panel.has_method("append_stream_entry"):
+		ctrl._panel.append_stream_entry(stream_entry)
 	ctrl._panel.show_line(line)
 	ctrl._commit_read_if_shown()
 	if ctrl._backlog != null:
@@ -102,8 +109,18 @@ static func publish_again(ctrl: DialogueController, line: Dictionary) -> void:
 	ctrl._current_line = line
 	var descriptor := ctrl._descriptor(line)
 	ctrl._history.update_last(descriptor)
+	var stream := ctrl.get_narrative_stream()
+	var identity := String(descriptor.get("identity", ""))
+	if not identity.is_empty():
+		stream.update_last_by_identity(identity, {
+			"content": String(line.get("text", "")),
+			"title": String(line.get("title", "")),
+			"badge": String(line.get("badge", "")),
+			"speaker_display_name": String(line.get("speaker_name", "")),
+			"speaker_role": String(line.get("speaker_role", "")),
+		})
 	ctrl._pending_read = {
-		"identity": String(descriptor.get("identity", "")),
+		"identity": identity,
 		"locale": L10n.current,
 		"text": String(line.get("text", "")),
 	}
@@ -162,3 +179,79 @@ static func close_presentation(ctrl: DialogueController) -> void:
 		ctrl._subjective = false
 		ctrl.subjective_changed.emit(false)
 	ctrl._set_active(false)
+
+
+static func append_system_event(
+	ctrl: DialogueController,
+	text: String,
+	content_key: String,
+	source_event_id: String,
+	metadata: Dictionary
+) -> Dictionary:
+	var entry := ctrl.get_narrative_stream().append_system_event(
+		text, content_key, source_event_id, metadata
+	)
+	if ctrl._panel != null and ctrl._panel.has_method("append_stream_entry"):
+		ctrl._panel.append_stream_entry(entry)
+	return entry
+
+
+static func jump_to_node_debug(
+	ctrl: DialogueController, conversation_id: StringName, node_id: StringName
+) -> bool:
+	if ctrl._mode == DialogueController.Mode.CONVERSATION and ctrl._runtime != null and ctrl._runtime.is_active():
+		if ctrl._runtime.get_active_conversation_id() == conversation_id:
+			return ctrl._runtime.jump_to_node_debug(node_id)
+	if ctrl.is_busy():
+		close_presentation(ctrl)
+	var graph := ctrl._graph_for(conversation_id)
+	if graph == null:
+		return false
+	ctrl._mode = DialogueController.Mode.CONVERSATION
+	ctrl._set_active(true)
+	if not ctrl._runtime.start(graph, conversation_id, node_id):
+		ctrl._mode = DialogueController.Mode.NONE
+		ctrl._set_active(false)
+		return false
+	return true
+
+
+static func handle_check_resolved(ctrl: DialogueController, result: Dictionary) -> void:
+	ctrl.check_resolved.emit(result)
+	if String(result.get("kind", "visible")) != "visible":
+		return
+	var ability_id := StringName(String(result.get("ability", "")))
+	var ability_name := ""
+	if ctrl._abilities != null and ctrl._abilities.has_ability(ability_id):
+		ability_name = ctrl._abilities.get_ability(ability_id).display_name
+	var entry := ctrl.get_narrative_stream().append_skill_check(ability_id, ability_name, result)
+	if ctrl._panel != null and ctrl._panel.has_method("append_stream_entry"):
+		ctrl._panel.append_stream_entry(entry)
+	if ctrl._overlay != null:
+		ctrl._overlay.present(ability_id, ability_name, result)
+
+
+static func handle_choice_selected(ctrl: DialogueController, index: int) -> void:
+	if ctrl._author_editing or ctrl._mode != DialogueController.Mode.CONVERSATION:
+		return
+	ctrl._commit_read()
+	var chosen_dict: Dictionary = {}
+	for candidate: Variant in ctrl._current_choices:
+		if candidate is Dictionary and int((candidate as Dictionary).get("index", -1)) == index:
+			chosen_dict = candidate as Dictionary
+			break
+	if ctrl._read_log != null and not chosen_dict.is_empty():
+		ctrl._read_log.mark_chosen(ctrl._choice_identity(chosen_dict))
+	if not chosen_dict.is_empty():
+		var conv_id := String(ctrl._runtime.get_active_conversation_id()) if ctrl._runtime != null else ""
+		var node_id := String(ctrl._runtime.get_current_node_id()) if ctrl._runtime != null else ""
+		var entry := ctrl.get_narrative_stream().append_choice_record(
+			String(chosen_dict.get("text", "")),
+			StringName(String(chosen_dict.get("choice_id", ""))),
+			"%s/%s" % [conv_id, node_id]
+		)
+		if ctrl._panel != null and ctrl._panel.has_method("append_stream_entry"):
+			ctrl._panel.append_stream_entry(entry)
+	ctrl._current_choices = []
+	ctrl._panel.set_choices([])
+	ctrl._runtime.choose(index)

@@ -14,6 +14,7 @@ const GlossaryScript := preload("res://scripts/debug/debug_glossary.gd")
 const NavigatorScript := preload("res://scripts/debug/debug_navigator.gd")
 const RecorderScript := preload("res://scripts/debug/debug_recorder.gd")
 const StateScript := preload("res://scripts/debug/debug_state.gd")
+const NarrativeDebugScript := preload("res://scripts/debug/debug_narrative.gd")
 const MinimapScript := preload("res://scripts/debug/debug_minimap.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
@@ -26,6 +27,7 @@ var _glossary: GlossaryScript
 var _navigator: NavigatorScript
 var _recorder: RecorderScript
 var _state: StateScript
+var _narrative_debug: NarrativeDebugScript
 var _minimap: CanvasLayer
 var _toast_layer: CanvasLayer
 var _toast: Label
@@ -56,6 +58,8 @@ func _ready() -> void:
 	add_child(_recorder)
 	_state = StateScript.new()
 	add_child(_state)
+	_narrative_debug = NarrativeDebugScript.new()
+	add_child(_narrative_debug)
 	_minimap = MinimapScript.new()
 	add_child(_minimap)
 	_build_toast()
@@ -70,6 +74,7 @@ func _ready() -> void:
 	_panel.glossary_requested.connect(func() -> void: _glossary.call("set_shown", true))
 	_panel.navigator_requested.connect(func() -> void: _navigator.call("set_shown", true))
 	_panel.state_requested.connect(func() -> void: _state.call("set_shown", true))
+	_panel.narrative_debugger_requested.connect(func() -> void: _narrative_debug.call("set_shown", true))
 	_panel.minimap_toggled.connect(func(shown: bool) -> void: _minimap.call("set_shown", shown))
 	_panel.recording_toggled.connect(_on_recording_toggled)
 	add_child(_panel)
@@ -446,6 +451,9 @@ func prepare_shutdown() -> void:
 		_navigator.call("set_shown", false)
 	if is_instance_valid(_state):
 		_state.call("set_shown", false)
+	if is_instance_valid(_narrative_debug):
+		_narrative_debug.call("set_shown", false)
+		CheckResolver.clear_global_overrides()
 	if is_instance_valid(_minimap):
 		_minimap.call("set_shown", false)
 	if is_instance_valid(_toast_timer):

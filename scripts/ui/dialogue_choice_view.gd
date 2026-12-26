@@ -24,32 +24,51 @@ static func set_choices(panel: DialoguePanel, choices: Array) -> void:
 		panel._queue_fit()
 		return
 
+	var unlocked_num := 0
 	for index in choices.size():
 		var choice: Dictionary = choices[index]
+		var locked := bool(choice.get("locked", false))
+		var action_index := int(choice.get("index", index))
 		var button := Button.new()
 		button.name = "Choice%d" % (index + 1)
-		button.text = "%d.  %s" % [index + 1, String(choice.get("text", ""))]
+		if locked:
+			var lock_tag := L10n.t("ui.narrative_choice_locked") if L10n.has_key("ui.narrative_choice_locked") else "LOCKED"
+			var reason := String(choice.get("lock_reason", "")).strip_edges()
+			var suffix := "  [%s: %s]" % [lock_tag, reason] if not reason.is_empty() else "  [%s]" % lock_tag
+			button.text = "×  %s%s" % [String(choice.get("text", "")), suffix]
+			button.disabled = true
+			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		else:
+			unlocked_num += 1
+			button.text = "%d.  %s" % [unlocked_num, String(choice.get("text", ""))]
+			button.mouse_filter = Control.MOUSE_FILTER_STOP
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.focus_mode = Control.FOCUS_NONE
-		button.mouse_filter = Control.MOUSE_FILTER_STOP
 		button.add_theme_font_size_override("font_size", panel.choice_size)
 		button.add_theme_font_override("font", panel._dialogue_font())
 		button.add_theme_constant_override("outline_size", 0)
 		button.custom_minimum_size = Vector2(0.0, panel._choice_min_height())
 		button.set_meta(&"chosen_before", bool(choice.get("chosen_before", false)))
-		apply_choice_colors(button)
+		button.set_meta(&"locked", locked)
+		if locked:
+			button.add_theme_color_override("font_color", Palette.STREAM_CHOICE_LOCKED)
+			button.add_theme_color_override("font_disabled_color", Palette.STREAM_CHOICE_LOCKED)
+		else:
+			apply_choice_colors(button)
 		button.add_theme_stylebox_override("normal", panel._style_normal)
 		button.add_theme_stylebox_override("hover", panel._style_hover)
 		button.add_theme_stylebox_override("pressed", panel._style_pressed)
 		button.add_theme_stylebox_override("hover_pressed", panel._style_pressed)
 		button.add_theme_stylebox_override("focus", panel._style_normal)
 		button.add_theme_stylebox_override("disabled", panel._style_normal)
-		button.pressed.connect(panel._on_choice_button_pressed.bind(index))
+		if not locked:
+			button.pressed.connect(panel._on_choice_button_pressed.bind(action_index))
 		var row := choice_row(panel, button, String(choice.get("choice_id", "")))
 		panel._choices_container.add_child(row)
 		panel._choice_rows.append(row)
-		panel._choice_buttons.append(button)
+		if not locked:
+			panel._choice_buttons.append(button)
 	panel._choices_container.show()
 	panel._choice_rule.visible = true
 	if MenuStyle.using_gamepad(panel):

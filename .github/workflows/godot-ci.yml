@@ -562,6 +562,10 @@ jobs:
           run_check check_resolver 120 godot --headless --path . --script res://tests/check_resolver_test.gd || status=1
           run_check inner_abilities 120 godot --headless --path . --script res://tests/inner_abilities_test.gd || status=1
           run_check dialogue_check 180 godot --headless --path . --script res://tests/dialogue_check_test.gd || status=1
+          run_check narrative_stream 120 godot --headless --path . --script res://tests/narrative_stream_test.gd || status=1
+          run_check narrative_check_framework 120 godot --headless --path . --script res://tests/narrative_check_framework_test.gd || status=1
+          run_check narrative_debug 120 godot --headless --path . --script res://tests/narrative_debug_test.gd || status=1
+          run_check narrative_editor_preview 120 godot --headless --path . --script res://tests/narrative_editor_preview_test.gd || status=1
           # The duty-sheet loop end to end: office look -> situational +1 -> notebook
           # comparison -> recorded attempt -> flags+entries restore (issue #382).
           run_check duty_sheets_loop 240 godot --headless --path . --script res://tests/duty_sheets_loop_test.gd || status=1

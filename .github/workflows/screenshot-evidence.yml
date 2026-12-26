@@ -44,5 +44,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/screenshot_evidence.py --check
+          if [ -f docs/screenshots/MANIFEST.json ]; then
+            python3 tools/screenshot_evidence.py --check
+          else
+            echo "Committed screenshots retired; skipping manifest check."
+          fi
           python3 tests/screenshot_evidence_test.py

@@ -1,6 +1,8 @@
 extends RefCounted
 ## Typed UI layout builders split out of narrative_editor_dock.gd (issue #349).
 
+const PreviewPanel := preload("res://addons/narrative_editor/ui/narrative_preview_panel.gd")
+
 
 ## Typed widget handles returned by `build_ui()` so the dock never exposes
 ## untyped private fields to dynamic mutation.
@@ -14,6 +16,7 @@ class Widgets extends RefCounted:
 	var discard_button: Button = null
 	var validate_button: Button = null
 	var dirty_label: Label = null
+	var parity_label: Label = null
 	var file_label: Label = null
 	var list_title: Label = null
 	var id_list: ItemList = null
@@ -21,6 +24,8 @@ class Widgets extends RefCounted:
 	var node_list: ItemList = null
 	var editor_scroll: ScrollContainer = null
 	var editor_box: VBoxContainer = null
+	var right_tabs: TabContainer = null
+	var preview_panel: Control = null
 	var structure_box: TextEdit = null
 	var guard_panel: PanelContainer = null
 	var guard_label: Label = null
@@ -112,9 +117,15 @@ static func _build_toolbar(
 static func _build_status_strip(w: Widgets) -> Control:
 	var strip := HBoxContainer.new()
 	strip.name = "StatusStrip"
+	strip.add_theme_constant_override(&"separation", 12)
 	w.dirty_label = Label.new()
 	w.dirty_label.text = "没有未保存的修改"
 	strip.add_child(w.dirty_label)
+	w.parity_label = Label.new()
+	w.parity_label.name = "BilingualParityLabel"
+	w.parity_label.text = "双语检查：完整"
+	w.parity_label.add_theme_font_size_override("font_size", 13)
+	strip.add_child(w.parity_label)
 	w.file_label = Label.new()
 	w.file_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	w.file_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -189,16 +200,31 @@ static func _build_editor_column(w: Widgets) -> Control:
 static func _build_structure_column(w: Widgets) -> Control:
 	var column := VBoxContainer.new()
 	column.name = "Structure"
-	column.custom_minimum_size = Vector2(320, 0)
-	var title := Label.new()
-	title.text = "结构（只读）"
-	column.add_child(title)
+	column.custom_minimum_size = Vector2(380, 0)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	w.right_tabs = TabContainer.new()
+	w.right_tabs.name = "RightTabs"
+	w.right_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	w.right_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(w.right_tabs)
+
+	w.preview_panel = PreviewPanel.new()
+	w.preview_panel.name = "叙事预览"
+	w.right_tabs.add_child(w.preview_panel)
+
+	var structure_tab := VBoxContainer.new()
+	structure_tab.name = "结构（只读）"
+	structure_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	structure_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	w.structure_box = TextEdit.new()
 	w.structure_box.editable = false
 	w.structure_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	w.structure_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	w.structure_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	column.add_child(w.structure_box)
+	structure_tab.add_child(w.structure_box)
+	w.right_tabs.add_child(structure_tab)
 	return column
 
 
