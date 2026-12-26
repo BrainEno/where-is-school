@@ -58,6 +58,8 @@ var _current_line: Dictionary = {}
 ## Every event the player has read, identified by content ids rather than by text.
 ## The backlog renders it; the tests read it to prove a language switch adds nothing.
 var _history := DialogueHistory.new()
+## Unified chronological literary narrative stream (shared with NarrativeState & UI).
+var _stream: NarrativeStream = null
 ## True while a language switch is re-emitting the current line. The runtime cannot
 ## tell a rebind from a new node, so the controller says so explicitly instead of
 ## guessing from the text.
@@ -121,6 +123,25 @@ func get_abilities() -> InnerAbilities:
 
 func get_check_resolver() -> CheckResolver:
 	return _resolver
+
+
+func get_narrative_stream() -> NarrativeStream:
+	if _stream == null:
+		if _narrative_state != null and _narrative_state.has_method("get_stream"):
+			_stream = _narrative_state.get_stream()
+		else:
+			_stream = NarrativeStream.new()
+	return _stream
+
+
+func append_system_event(
+	text: String, content_key: String = "", source_event_id: String = "", metadata: Dictionary = {}
+) -> Dictionary:
+	return DialoguePresentationHelper.append_system_event(self, text, content_key, source_event_id, metadata)
+
+
+func jump_to_node_debug(conversation_id: StringName, node_id: StringName) -> bool:
+	return DialoguePresentationHelper.jump_to_node_debug(self, conversation_id, node_id)
 
 
 ## Replaces the dice core. The session seed is otherwise taken from the clock, so a
@@ -270,6 +291,11 @@ func apply_locale(locale: String) -> bool:
 		_panel.refresh_static_text()
 	if _backlog != null:
 		_backlog.rebuild()
+	var stream := get_narrative_stream()
+	if stream != null:
+		stream.re_render_all(_render_entry, _abilities)
+		if _panel != null and _panel.has_method("rebuild_stream"):
+			_panel.rebuild_stream()
 	locale_applied.emit(code)
 	return true
 
@@ -429,19 +455,8 @@ func _on_line_changed(line: Dictionary) -> void:
 	_present_line(line, _republishing)
 
 
-# A visible check gets the numbers on screen; a hidden one gets nothing at all, so
-# the only thing the player learns is what the voice said about it.
 func _on_check_resolved(result: Dictionary) -> void:
-	check_resolved.emit(result)
-	if String(result.get("kind", "visible")) != "visible":
-		return
-	if _overlay == null:
-		return
-	var ability_id := StringName(String(result.get("ability", "")))
-	var ability_name := ""
-	if _abilities != null and _abilities.has_ability(ability_id):
-		ability_name = _abilities.get_ability(ability_id).display_name
-	_overlay.present(ability_id, ability_name, result)
+	DialoguePresentationHelper.handle_check_resolved(self, result)
 
 
 func _on_choices_changed(choices: Array) -> void:
@@ -486,14 +501,7 @@ func _on_advance_requested() -> void:
 
 
 func _on_choice_selected(index: int) -> void:
-	if _author_editing or _mode != Mode.CONVERSATION:
-		return
-	_commit_read()
-	if _read_log != null and index >= 0 and index < _current_choices.size():
-		_read_log.mark_chosen(_choice_identity(_current_choices[index]))
-	_current_choices = []
-	_panel.set_choices([])
-	_runtime.choose(index)
+	DialoguePresentationHelper.handle_choice_selected(self, index)
 
 
 func _on_backlog_requested() -> void:
@@ -568,19 +576,14 @@ func _on_auto_toggle_requested() -> void:
 	if not _author_editing:
 		_playback.toggle_auto()
 
-
 func _on_skip_requested() -> void:
 	if not _author_editing:
 		_playback.press_skip()
 
-
 func _on_playback_mode_changed(mode: int, reason: StringName) -> void:
-	var notice := ""
-	if reason == DialoguePlayback.REASON_UNREAD:
-		notice = L10n.t("ui.dialogue_skip_stopped")
+	var notice := L10n.t("ui.dialogue_skip_stopped") if reason == DialoguePlayback.REASON_UNREAD else ""
 	if _panel != null:
 		_panel.set_playback_state(mode, notice)
-
 
 func _connect_playback_settings() -> void:
 	var settings := get_node_or_null(^"/root/Settings")
@@ -589,7 +592,6 @@ func _connect_playback_settings() -> void:
 	if not settings.is_connected("setting_changed", _on_playback_setting_changed):
 		settings.connect("setting_changed", _on_playback_setting_changed)
 	_on_playback_setting_changed(&"all")
-
 
 func _on_playback_setting_changed(key: StringName) -> void:
 	DialogueReadTracker.apply_playback_setting(self, _playback, key)

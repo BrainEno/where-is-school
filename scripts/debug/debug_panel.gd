@@ -14,6 +14,7 @@ signal inspector_requested
 signal glossary_requested
 signal navigator_requested
 signal state_requested
+signal narrative_debugger_requested
 signal recording_toggled(shown: bool)
 signal minimap_toggled(shown: bool)
 
@@ -165,16 +166,23 @@ var _recording_status: Label
 ## The story-state window (read-only flags/objective/knowledge): its own section so
 ## the world row keeps its three buttons and this one states what it never does.
 func _state_section(column: VBoxContainer) -> void:
-	column.add_child(_section_title("故事状态"))
+	column.add_child(_section_title("故事与叙事调试"))
+	var row := HBoxContainer.new()
+	column.add_child(row)
 	var button := Button.new()
 	button.name = "StateButton"
-	button.text = "打开状态检视（旗标 / 目标 / 知识）"
+	button.text = "打开状态检视"
 	button.pressed.connect(func() -> void: state_requested.emit())
-	column.add_child(button)
+	row.add_child(button)
+	var narrative_btn := Button.new()
+	narrative_btn.name = "NarrativeDebuggerButton"
+	narrative_btn.text = "打开叙事调试器"
+	narrative_btn.pressed.connect(func() -> void: narrative_debugger_requested.emit())
+	row.add_child(narrative_btn)
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override(&"font_size", 13)
-	note.text = "只读快照、按需刷新：不写旗标、不记知识、不改目标"
+	note.text = "状态检视只读；叙事调试器支持查看叙事流、检定覆盖、节点跳转与剧情图审计"
 	column.add_child(note)
 	column.add_child(HSeparator.new())
 
