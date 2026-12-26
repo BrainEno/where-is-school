@@ -31,6 +31,10 @@ func _ready() -> void:
 	visibility_changed.connect(_on_visibility_changed)
 
 
+func _exit_tree() -> void:
+	CheckResolver.clear_global_overrides()
+
+
 func set_shown(shown: bool) -> void:
 	visible = shown
 

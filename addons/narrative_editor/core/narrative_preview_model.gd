@@ -223,11 +223,16 @@ static func preview_ability(
 	return {"entries": entries, "choices": [], "check": {}}
 
 
-## Scans fields for missing bilingual translations.
+## Scans fields for missing bilingual translations and empty required content.
 static func bilingual_parity_report(fields: Array[Dictionary], locales: Array[String]) -> Dictionary:
 	var missing: Array[String] = []
 	for field: Dictionary in fields:
 		var values: Dictionary = field.get("values", {})
+		var label := String(field.get("label", ""))
+		var is_required := bool(field.get("required", false)) or (
+			not bool(field.get("optional", false))
+			and (label.contains("台词") or label.contains("正文") or label.contains("选项") or label == "text")
+		)
 		var has_any := false
 		var empty_locales: Array[String] = []
 		for loc: String in locales:
@@ -236,7 +241,9 @@ static func bilingual_parity_report(fields: Array[Dictionary], locales: Array[St
 			else:
 				empty_locales.append(loc)
 		if has_any and not empty_locales.is_empty():
-			missing.append("%s 缺少 %s" % [String(field.get("label", "")), ",".join(PackedStringArray(empty_locales))])
+			missing.append("%s 缺少 %s" % [label, ",".join(PackedStringArray(empty_locales))])
+		elif is_required and not has_any and not empty_locales.is_empty():
+			missing.append("%s 内容为空（%s）" % [label, ",".join(PackedStringArray(empty_locales))])
 	return {"missing_count": missing.size(), "missing_items": missing}
 
 

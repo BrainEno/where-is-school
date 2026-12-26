@@ -171,7 +171,7 @@ func append_entry(data: Dictionary) -> Dictionary:
 	if identity.is_empty():
 		identity = source_event_id if not source_event_id.is_empty() else "stream:%d" % seq
 	var entry_id := String(data.get("entry_id", ""))
-	if entry_id.is_empty():
+	if entry_id.is_empty() or _has_entry_id(entry_id):
 		entry_id = "ns_%04d_%s" % [seq, type_to_id(entry_type)]
 
 	var entry: Dictionary = {
@@ -416,9 +416,12 @@ func restore_snapshot(raw: Variant) -> Dictionary:
 		stream_restored.emit(0)
 		return {"ok": true, "restored": 0, "rejected": []}
 	if not (raw is Array):
+		clear()
+		stream_restored.emit(0)
 		return {"ok": false, "restored": 0, "rejected": ["'stream' is not an array"]}
 	var incoming: Array[Dictionary] = []
 	var rejected: Array[String] = []
+	var seen_ids: Dictionary = {}
 	var max_seq := -1
 	for item: Variant in raw:
 		if not (item is Dictionary):
@@ -429,14 +432,22 @@ func restore_snapshot(raw: Variant) -> Dictionary:
 		var source_val := NarrativeEntry.source_from_id(String(d.get("source", "observed")))
 		if source_val < 0:
 			source_val = NarrativeEntry.Source.OBSERVED
-		var seq := int(d.get("narrative_sequence", incoming.size()))
-		max_seq = maxi(max_seq, seq)
+		var raw_seq := int(d.get("narrative_sequence", max_seq + 1))
+		var seq := maxi(raw_seq, max_seq + 1)
+		max_seq = seq
+		var entry_id := String(d.get("entry_id", "")).strip_edges()
+		if entry_id.is_empty():
+			entry_id = "ns_%04d_%s" % [seq, type_to_id(entry_type)]
+		if seen_ids.has(entry_id):
+			rejected.append("stream entry_id '%s' appears twice" % entry_id)
+			continue
+		seen_ids[entry_id] = true
 		var accent := Palette.ACCENT
 		var hex := String(d.get("accent_hex", ""))
-		if not hex.is_empty():
+		if not hex.is_empty() and Color.html_is_valid(hex):
 			accent = Color.html(hex)
 		incoming.append({
-			"entry_id": String(d.get("entry_id", "ns_%04d" % seq)),
+			"entry_id": entry_id,
 			"identity": String(d.get("identity", "stream:%d" % seq)),
 			"entry_type": entry_type,
 			"entry_type_id": type_to_id(entry_type),
@@ -460,3 +471,10 @@ func restore_snapshot(raw: Variant) -> Dictionary:
 	_next_seq = max_seq + 1
 	stream_restored.emit(_entries.size())
 	return {"ok": true, "restored": _entries.size(), "rejected": rejected}
+
+
+func _has_entry_id(entry_id: String) -> bool:
+	for entry in _entries:
+		if String(entry.get("entry_id", "")) == entry_id:
+			return true
+	return false

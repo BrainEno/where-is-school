@@ -49,9 +49,21 @@ func _run() -> void:
 		var fail_count := int(preview.call("get_rendered_entry_count"))
 		_assert(fail_count >= initial_count + 1, "check failure simulation appends check card")
 
-	# Verify bilingual parity report runs cleanly
+	# Verify bilingual parity report runs cleanly and catches empty required fields
 	var parity := dock.store.bilingual_parity_report()
 	_assert(parity.has("missing_count"), "bilingual_parity_report returns missing_count")
+	var preview_model := load("res://addons/narrative_editor/core/narrative_preview_model.gd")
+	var req_fields: Array[Dictionary] = [
+		{"label": "台词", "required": true, "values": {"zh-CN": "", "en": "   "}}
+	]
+	var locs: Array[String] = ["zh-CN", "en"]
+	var empty_req: Dictionary = preview_model.bilingual_parity_report(req_fields, locs)
+	_assert(int(empty_req.get("missing_count", 0)) == 1, "bilingual parity catches required field empty in all locales")
+	var one_fields: Array[Dictionary] = [
+		{"label": "标题", "values": {"zh-CN": "教室", "en": ""}}
+	]
+	var one_sided: Dictionary = preview_model.bilingual_parity_report(one_fields, locs)
+	_assert(int(one_sided.get("missing_count", 0)) == 1, "bilingual parity catches missing single-locale translation")
 
 	# Verify navigation links API returns predecessors/successors structure
 	var ids := dock.store.list_ids()
