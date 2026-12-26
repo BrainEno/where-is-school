@@ -9,7 +9,7 @@ has (#186). Take nothing here as the state of the game without checking its labe
 
 ## The label: `MANIFEST.json`
 
-Every image directly in this folder is listed in [`MANIFEST.json`](MANIFEST.json) with a
+Every image directly in this folder is listed in `MANIFEST.json` with a
 `status`:
 
 | status | means | must carry |
