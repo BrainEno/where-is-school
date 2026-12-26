@@ -99,6 +99,8 @@ Profile 只描述「画面应该是什么样」，控制器只写自己负责的
 | `JournalPanel` | [`scripts/ui/journal_panel.gd`](../scripts/ui/journal_panel.gd) | Render the notebook from existing knowledge, routes and reading progress; do not create a second knowledge store. |
 | `Palette` | [`scripts/theme/palette.gd`](../scripts/theme/palette.gd) | Own the project's colour values and the four narrative source mappings: `source_ink` for light paper, `source_accent` for the dark notebook/HUD. Pass `NarrativeEntry.source_to_id()` to keep Palette a leaf (imports nothing). `tools/check_ui_palette.py` refuses duplicated literal values and loads from this file. |
 | `MenuStyle` | [`scripts/ui/menu_style.gd`](../scripts/ui/menu_style.gd) | Menu type, entry buttons, labels, page/form styling and control factories; it re-exports `Palette`'s names, so `MenuStyle.INK` and `Palette.INK` are one value. Do not add a colour here - add it to `Palette`. |
+| `NarrativeEntryRenderer` | [`scripts/ui/narrative_entry_renderer.gd`](../scripts/ui/narrative_entry_renderer.gd) | Shared literary entry renderer for both runtime `NarrativeStreamView` and the in-engine `NarrativePreviewPanel`; all colours come from `Palette`. |
+| `NarrativeStreamView` | [`scripts/ui/narrative_stream_view.gd`](../scripts/ui/narrative_stream_view.gd) | Continuous scrolling right-side literary transcript with scroll-position preservation, unread-entry jump pill, and live tail emphasis; no story-state ownership. |
 | `NewGameFailureText` | [`scripts/ui/new_game_failure_text.gd`](../scripts/ui/new_game_failure_text.gd) | Turn a Session failure report into localized player-facing text; keep technical details in the log. |
 | `NotebookPaper` | [`scripts/ui/notebook_paper.gd`](../scripts/ui/notebook_paper.gd) | Draw the dialogue band's torn notebook sheet, rules, red margin and set-square wedge; never takes input; DialoguePanel sizes it and aligns its rules. |
 | `PauseMenu` | [`scripts/ui/pause_menu.gd`](../scripts/ui/pause_menu.gd) | In-game pause, notebook, settings and save/quit UI; Session owns the transactions. |
@@ -135,6 +137,7 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 | `DialogueParity` | [`scripts/dialogue/dialogue_parity.gd`](../scripts/dialogue/dialogue_parity.gd) | Compare bilingual content structure, branches, choices and effects while allowing translated text. |
 | `DialoguePlayback` | [`scripts/dialogue/dialogue_playback.gd`](../scripts/dialogue/dialogue_playback.gd) | Pure auto/skip/manual pacing decisions; controller owns input and performs the returned action. |
 | `DialogueRuntime` | [`scripts/dialogue/dialogue_runtime.gd`](../scripts/dialogue/dialogue_runtime.gd) | UI-independent graph walker with explicit story/knowledge references and subjective-world restrictions. |
+| `DialogueRuntimeHelper` | [`scripts/dialogue/dialogue_runtime_helper.gd`](../scripts/dialogue/dialogue_runtime_helper.gd) | Extracted passive/active check resolution, choice-availability evaluation, and retry-policy helpers for `DialogueRuntime`. |
 | `ReadLog` | [`scripts/dialogue/read_log.gd`](../scripts/dialogue/read_log.gd) | Cross-run read lines and taken choices; distinct from this session's DialogueHistory. |
 | `ReadingProgress` | [`scripts/dialogue/reading_progress.gd`](../scripts/dialogue/reading_progress.gd) | Compute the shared reading-progress denominator and totals from loaded content and ReadLog. |
 
@@ -150,6 +153,7 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 | `JournalRoute` | [`scripts/narrative/journal_route.gd`](../scripts/narrative/journal_route.gd) | Derive visited places from catalog arrival flags already stored by GameState. |
 | `RunRecapComposer` | [`scripts/narrative/run_recap_composer.gd`](../scripts/narrative/run_recap_composer.gd) | Pure end-of-slice run recap composer deriving counts, visited places, and check totals from existing state. |
 | `NarrativeEntry` | [`scripts/narrative/narrative_entry.gd`](../scripts/narrative/narrative_entry.gd) | Observed/reported/recalled/imagined knowledge model; never silently convert one source into another. |
+| `NarrativeStream` | [`scripts/narrative/narrative_stream.gd`](../scripts/narrative/narrative_stream.gd) | Unified chronological narrative stream owned by `NarrativeState` with typed entries, monotonic sequencing, identity updates, and save/load serialization. |
 | `StoryFlags` | [`scripts/narrative/story_flags.gd`](../scripts/narrative/story_flags.gd) | Stable named flag constants and value contracts; renaming requires a save-migration plan. |
 
 ### Inner abilities and dice

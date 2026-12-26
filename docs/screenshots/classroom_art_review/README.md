@@ -25,10 +25,10 @@
 
 | 视角 | 修改前：批准的 main | 修改后：最终代码形态 |
 |---|---|---|
-| 主角／Q／N 和主要道具 | [01_gameplay.png](before/01_gameplay.png) | [01_gameplay.png](after/01_gameplay.png) |
-| 南墙遮挡避让 | [02_wall_occlusion.png](before/02_wall_occlusion.png) | [02_wall_occlusion.png](after/02_wall_occlusion.png) |
-| 离开遮挡后的恢复 | [03_walls_restored.png](before/03_walls_restored.png) | [03_walls_restored.png](after/03_walls_restored.png) |
-| 黑板、原横幅区域和讲台 | [04_board_and_teacher.png](before/04_board_and_teacher.png) | [04_board_and_teacher.png](after/04_board_and_teacher.png) |
+| 主角／Q／N 和主要道具 | 01_gameplay.png (`before/01_gameplay.png`, retired from Git) | 01_gameplay.png (`after/01_gameplay.png`, retired from Git) |
+| 南墙遮挡避让 | 02_wall_occlusion.png (`before/02_wall_occlusion.png`, retired from Git) | 02_wall_occlusion.png (`after/02_wall_occlusion.png`, retired from Git) |
+| 离开遮挡后的恢复 | 03_walls_restored.png (`before/03_walls_restored.png`, retired from Git) | 03_walls_restored.png (`after/03_walls_restored.png`, retired from Git) |
+| 黑板、原横幅区域和讲台 | 04_board_and_teacher.png (`before/04_board_and_teacher.png`, retired from Git) | 04_board_and_teacher.png (`after/04_board_and_teacher.png`, retired from Git) |
 
 逐帧 SHA-256、材质状态：[修改前 CAPTURE](before/CAPTURE.txt)、[修改后 CAPTURE](after/CAPTURE.txt)。
 源版本及哈希：[修改前 SOURCE_CODE](before/SOURCE_CODE.txt)、[修改后 SOURCE_CODE](after/SOURCE_CODE.txt)。8 张图片均已逐一校验清单哈希。
@@ -49,8 +49,8 @@
 
 旧 Forward+ 路径将 18% 实例不透明度与 18% 材质 alpha 叠乘为 3.24%。真实运行确认后，才按所有者条件授权修改共享 fader：Forward+ 不再替换作者材质，Mobile／Compatibility 保留原材质 alpha 回退。射线、速度、交互控制器、全局 Shader 和其他地点场景均未修改。
 
-- 修改前：[对照](pixels-before/reference.png)、[旧 fader](pixels-before/fader.png)、[数值](pixels-before/RESULT.txt)、[日志](logs/pixels-before.log)。
-- 修改后：[对照](pixels-after/reference.png)、[新 fader](pixels-after/fader.png)、[数值](pixels-after/RESULT.txt)、[日志](logs/pixels-after.log)。
+- 修改前：对照 (`pixels-before/reference.png`, retired from Git)、旧 fader (`pixels-before/fader.png`, retired from Git)、[数值](pixels-before/RESULT.txt)、[日志](logs/pixels-before.log)。
+- 修改后：对照 (`pixels-after/reference.png`, retired from Git)、新 fader (`pixels-after/fader.png`, retired from Git)、[数值](pixels-after/RESULT.txt)、[日志](logs/pixels-after.log)。
 - 修改后像素命令退出 0，仍有 2 个实例泄漏和 1 个未释放资源 ERROR，未将其隐藏。
 - 墙体运行契约实测 8 个站位 × 3 个朝向，46 个实际淡出状态；离开后 instance transparency 为 0，恢复精确的作者材质。六面墙／门楣的法线、4 mm 分离、opaque/depth/back-cull 契约也已检查。
 

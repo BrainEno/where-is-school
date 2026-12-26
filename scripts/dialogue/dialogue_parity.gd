@@ -108,6 +108,8 @@ static func _compare_node(
 		problems.append("%s: narrative source tag differs between languages." % node_label)
 	if String(reference.next_id) != String(other.next_id) or reference.ends_here != other.ends_here:
 		problems.append("%s: jump target differs between languages." % node_label)
+	if reference.entry_type != other.entry_type:
+		problems.append("%s: entry_type differs between languages." % node_label)
 	if reference.tags != other.tags:
 		problems.append("%s: tags differ between languages." % node_label)
 	_compare_check(reference.check, other.check, node_label, problems)
@@ -144,6 +146,8 @@ static func _compare_node(
 			problems.append("%s: jump target differs between languages." % choice_label)
 		if reference_choice.once != other_choice.once:
 			problems.append("%s: 'once' differs between languages." % choice_label)
+		if reference_choice.show_when_locked != other_choice.show_when_locked:
+			problems.append("%s: 'show_when_locked' differs between languages." % choice_label)
 		_compare_effects(reference_choice.effects, other_choice.effects, choice_label, problems)
 		# A choice that is gated in one language and open in the other lets the
 		# player reach a branch the translation cannot show. Compare the gate
@@ -170,7 +174,10 @@ static func _compare_check(
 		return
 	if reference.is_empty():
 		return
-	for field: String in ["ability", "difficulty", "kind", "success", "failure", "repeatable"]:
+	for field: String in [
+		"ability", "difficulty", "kind", "success", "failure", "repeatable",
+		"check_type", "retry_policy", "retry_flag"
+	]:
 		if str(reference.get(field, "<none>")) != str(other.get(field, "<none>")):
 			problems.append(
 				"%s: check field '%s' is '%s' but should be '%s'."

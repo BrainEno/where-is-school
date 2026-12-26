@@ -91,6 +91,16 @@ static func handle_gui_input(panel: DialoguePanel, event: InputEvent) -> void:
 		panel.accept_event()
 		return
 	var mouse := event as InputEventMouseButton
+	if mouse != null and mouse.pressed and panel._stream_view != null and panel._stream_view.visible:
+		if panel._stream_view.get_global_rect().has_point(panel.get_global_transform() * mouse.position):
+			if mouse.button_index == MOUSE_BUTTON_WHEEL_UP:
+				panel._stream_view.scroll_by_delta(-48.0)
+				panel.accept_event()
+				return
+			if mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				panel._stream_view.scroll_by_delta(48.0)
+				panel.accept_event()
+				return
 	if mouse != null and mouse.pressed and panel._choice_window_count > 0 and (
 		mouse.button_index == MOUSE_BUTTON_WHEEL_UP or mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN
 	):
@@ -114,17 +124,29 @@ static func handle_gui_input(panel: DialoguePanel, event: InputEvent) -> void:
 static func touch_reading(panel: DialoguePanel, event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		if touch.pressed and panel._body_touch < 0 and panel._body_label.scroll_active \
-				and panel._body_label.get_global_rect().has_point((panel.get_global_transform() * touch.position)):
-			panel._body_touch = touch.index
+		var pt := panel.get_global_transform() * touch.position
+		if touch.pressed and panel._body_touch < 0:
+			if panel._stream_view != null and panel._stream_view.visible \
+					and panel._stream_view.get_global_rect().has_point(pt):
+				panel._body_touch = touch.index
+			elif panel._body_label.scroll_active \
+					and panel._body_label.get_global_rect().has_point(pt):
+				panel._body_touch = touch.index
 		elif not touch.pressed and touch.index == panel._body_touch:
 			panel._body_touch = -1
 		return true
 	if event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if drag.index == panel._body_touch:
-			panel._body_label.get_content_height()
-			panel._body_label.get_v_scroll_bar().value -= drag.relative.y
+			var pt := panel.get_global_transform() * drag.position
+			if panel._stream_view != null and panel._stream_view.visible \
+					and panel._stream_view.get_global_rect().has_point(pt):
+				var scroll := panel._stream_view.get_scroll_container()
+				if scroll != null:
+					scroll.get_v_scroll_bar().value -= drag.relative.y
+			else:
+				panel._body_label.get_content_height()
+				panel._body_label.get_v_scroll_bar().value -= drag.relative.y
 		return true
 	return MobileLayout.is_emulated_mouse(event)
 
@@ -215,6 +237,14 @@ static func initialize(panel: DialoguePanel) -> void:
 	MobileLayout.watch(panel, panel._on_viewport_resized)
 	panel._build_choice_styles()
 	panel._choices_container.add_theme_constant_override("separation", 2)
+	panel._stream_view = NarrativeStreamView.new()
+	panel._stream_view.visible = false
+	panel._stream_view.custom_minimum_size = Vector2(0.0, 120.0)
+	panel._content.add_child(panel._stream_view)
+	panel._content.move_child(panel._stream_view, 0)
+	if panel._narrative_stream != null:
+		panel._stream_view.bind_stream(panel._narrative_stream)
+		panel._stream_view.visible = not panel._narrative_stream.is_empty()
 	panel._make_band_clickable()
 	if MobileLayout.enabled:
 		panel._body_label.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
@@ -242,6 +272,12 @@ static func set_text_scale(panel: DialoguePanel, factor: float) -> void:
 	if panel._speaker_label == null:
 		return
 	panel._apply_type()
+	if panel._stream_view != null:
+		panel._stream_view.set_type_sizes(
+			maxi(panel.body_size - 5, 14),
+			maxi(panel.speaker_size - 8, 13),
+			maxi(panel.badge_size, 11)
+		)
 	for button in panel._choice_buttons:
 		if is_instance_valid(button):
 			button.add_theme_font_size_override("font_size", panel.choice_size)

@@ -13,27 +13,29 @@ static func settle_layout(panel: DialoguePanel) -> void:
 	var safe := MobileLayout.safe_rect(panel)
 	if panel._preview_bounds.has_area():
 		safe = safe.intersection(panel._preview_bounds)
-	var margin := minf(safe.size.x * panel.side_margin_ratio, panel.side_margin_max)
-	var foot := panel.bottom_margin + viewport_size.y - safe.end.y if panel._preview_bounds.has_area() else panel.bottom_margin
+	var margin := minf(safe.size.x * 0.022, 34.0)
+	var foot := 24.0 + viewport_size.y - safe.end.y if panel._preview_bounds.has_area() else 24.0
 	if panel._touch_footer != null:
 		margin = MobileLayout.EDGE
 		foot = viewport_size.y - safe.end.y + MobileLayout.EDGE
-	var left := safe.position.x + margin
 	var grow := maxf(panel._text_scale, 1.0)
-	var width_ratio := panel.band_width_ratio
-	var height_ratio := panel.max_height_ratio
-	if grow > 1.0:
-		width_ratio = maxf(panel.band_width_ratio, minf(panel.band_width_ratio * grow, DialoguePanel.LARGE_TEXT_MAX_WIDTH_RATIO))
-		height_ratio = maxf(
-			panel.max_height_ratio,
-			minf(panel.max_height_ratio * (1.0 + (grow - 1.0) * 0.5), DialoguePanel.LARGE_TEXT_MAX_HEIGHT_RATIO)
-		)
-	var width := clampf(safe.size.x * width_ratio, panel.band_min_width, panel.band_max_width * grow)
+	var has_stream := panel._stream_view != null and panel._stream_view.visible
+	# Right-side persistent literary reading column: 38%-44% of screen width on desktop,
+	# leaving the left 3D world open for exploration and interaction.
+	var width_ratio := 0.40 * grow
+	width_ratio = clampf(width_ratio, 0.36, 0.50)
+	var width := clampf(safe.size.x * width_ratio, 460.0, 680.0 * grow)
 	width = minf(width, safe.size.x - margin * 2.0)
+	var right := safe.end.x - margin
+	var left := maxf(safe.position.x + margin, right - width)
+	var height_ratio := 0.88 if has_stream else 0.86
+	if grow > 1.0:
+		height_ratio = minf(height_ratio + (grow - 1.0) * 0.06, 0.92)
 	var max_height := safe.size.y * height_ratio
 	if panel._touch_footer != null:
 		width = safe.size.x - margin * 2.0
-		max_height = safe.size.y * 0.79
+		left = safe.position.x + margin
+		max_height = safe.size.y * 0.84
 	var portrait_plan := panel._plan_portrait(width)
 
 	if panel._layout_stage == 0:
@@ -61,7 +63,8 @@ static func settle_layout(panel: DialoguePanel) -> void:
 		needed += maxf(0.0, content_height - body_height)
 		body_height = maxf(content_height, body_height)
 	var scrolling := needed > max_height + 0.5
-	var height := max_height if scrolling else clampf(needed, panel.min_height, max_height)
+	var target_min := maxf(panel.min_height, safe.size.y * 0.82) if has_stream else panel.min_height
+	var height := max_height if scrolling else clampf(needed, target_min, max_height)
 	panel.offset_top = -foot - height
 	if panel.preview_only:
 		panel._body_label.scroll_active = scrolling

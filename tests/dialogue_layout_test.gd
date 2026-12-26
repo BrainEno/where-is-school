@@ -39,11 +39,12 @@ const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(3840, 2160),
 ]
 
-## Hard ceilings on how much of the screen the band may occupy. They are the contract:
-## the 3D scene stays the protagonist.
-const MAX_WIDTH_RATIO := 0.72
-const MAX_HEIGHT_RATIO := 0.66
-const MAX_AREA_RATIO := 0.45
+## Hard ceilings on how much of the screen the right-side narrative column may occupy.
+## The column runs tall on the right (up to 94% height) while staying <= 52% wide so the
+## 3D world on the left remains unobstructed.
+const MAX_WIDTH_RATIO := 0.52
+const MAX_HEIGHT_RATIO := 0.94
+const MAX_AREA_RATIO := 0.48
 
 var _failures: Array[String] = []
 var _panel: DialoguePanel = null
@@ -391,6 +392,8 @@ func _measure(label: String, size: Vector2i, expect_body_fits: bool) -> void:
 		_failures.append("%s: the band starts outside the viewport at %s." % [label, rect.position])
 	if rect.end.x > viewport.x + 0.5 or rect.end.y > viewport.y + 0.5:
 		_failures.append("%s: the band ends outside the viewport at %s." % [label, rect.end])
+	if rect.position.x < viewport.x * 0.45:
+		_failures.append("%s: the right-side narrative panel starts too far left at %.0f / %.0f." % [label, rect.position.x, viewport.x])
 	if float(report["covers_width"]) > MAX_WIDTH_RATIO:
 		_failures.append(
 			"%s: the band is %.0f%% of the screen width." % [label, float(report["covers_width"]) * 100.0]

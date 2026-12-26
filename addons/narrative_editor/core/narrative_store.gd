@@ -30,6 +30,7 @@ const NarrativePaths := preload("res://addons/narrative_editor/core/narrative_pa
 const FileWriter := preload("res://addons/narrative_editor/core/narrative_file_writer.gd")
 const NarrativeDescriber := preload("res://addons/narrative_editor/core/narrative_describer.gd")
 const NarrativeValidator := preload("res://addons/narrative_editor/core/narrative_validator.gd")
+const PreviewModel := preload("res://addons/narrative_editor/core/narrative_preview_model.gd")
 
 const KIND_DIALOGUE := "dialogue"
 const KIND_INSPECTIONS := "inspections"
@@ -229,6 +230,31 @@ func inspection_model(inspection_id: String) -> Dictionary:
 func ability_model(ability_id: String) -> Dictionary:
 	_configure_describer()
 	return _describer.ability_model(ability_id)
+
+
+func node_navigation_links(conversation_id: String, node_index: int) -> Dictionary:
+	var root: Variant = _structure.get(reference_locale, {})
+	if not (root is Dictionary):
+		return {"predecessors": [], "successors": [], "has_check": false, "check": {}}
+	return PreviewModel.node_navigation_links(root as Dictionary, conversation_id, node_index)
+
+
+func preview_payload(id: String, node_index: int, locale: String) -> Dictionary:
+	var root: Variant = _structure.get(reference_locale, {})
+	if not (root is Dictionary):
+		return {"entries": [], "choices": [], "check": {}}
+	match kind:
+		KIND_DIALOGUE:
+			return PreviewModel.preview_dialogue(_docs, root as Dictionary, id, node_index, locale)
+		KIND_INSPECTIONS:
+			return PreviewModel.preview_inspection(_docs, root as Dictionary, id, locale)
+		_:
+			return PreviewModel.preview_ability(_docs, root as Dictionary, id, locale)
+
+
+func bilingual_parity_report() -> Dictionary:
+	_configure_describer()
+	return PreviewModel.bilingual_parity_report(_describer.all_fields(), locales)
 
 
 # --- editing ----------------------------------------------------------------

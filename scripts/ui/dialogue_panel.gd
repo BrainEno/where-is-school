@@ -131,6 +131,8 @@ var _playback_mode: int = 0
 var _playback_notice := ""
 var _playback_notice_until_msec := 0
 var _mode_bar: DialogueModeBar = null
+var _stream_view: NarrativeStreamView = null
+var _narrative_stream: NarrativeStream = null
 var _touch_footer: HBoxContainer
 var _touch_page: Label
 var _touch_buttons: Dictionary[StringName, Button] = {}
@@ -153,6 +155,34 @@ func _set_transparent_to_mouse(node: Node) -> void:
 		control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for child in node.get_children():
 		_set_transparent_to_mouse(child)
+
+
+func bind_narrative_stream(stream: NarrativeStream) -> void:
+	_narrative_stream = stream
+	if _stream_view != null:
+		_stream_view.bind_stream(stream)
+		_stream_view.visible = stream != null and not stream.is_empty()
+		_queue_fit()
+
+
+func append_stream_entry(entry: Dictionary) -> void:
+	if _stream_view == null:
+		return
+	_stream_view.visible = true
+	_stream_view.append_entry(entry)
+	_queue_fit()
+
+
+func rebuild_stream() -> void:
+	if _stream_view == null:
+		return
+	_stream_view.rebuild_from_stream()
+	_stream_view.visible = _narrative_stream != null and not _narrative_stream.is_empty()
+	_queue_fit()
+
+
+func get_stream_view() -> NarrativeStreamView:
+	return _stream_view
 
 
 func _apply_type() -> void:
@@ -341,6 +371,8 @@ func refresh_static_text() -> void:
 	_update_hint_visibility()
 	_refresh_mode_bar()
 	_fit_mode_bar()
+	if _stream_view != null:
+		_stream_view.refresh_static_text()
 	if _line.is_empty():
 		return
 	_badge_label.text = _badge_text(_line)
@@ -509,88 +541,32 @@ func set_preview_bounds(bounds: Rect2) -> void:
 	_queue_fit()
 
 
-func _settle_layout() -> void:
-	DialoguePanelLayout.settle_layout(self)
+func _settle_layout() -> void: DialoguePanelLayout.settle_layout(self)
+func get_layout_report() -> Dictionary: return DialoguePanelLayout.get_layout_report(self)
+func get_portrait_report() -> Dictionary: return DialoguePortraitView.get_portrait_report(self)
+func _resolve_portrait(line: Dictionary) -> void: DialoguePortraitView.resolve_portrait(self, line)
+func _plan_portrait(band_width: float) -> Dictionary: return DialoguePortraitView.plan_portrait(self, band_width)
+func _fit_speaker_width(band_width: float) -> void: DialoguePortraitView.fit_speaker_width(self, band_width)
+func _place_portrait(plan: Dictionary) -> void: DialoguePortraitView.place_portrait(self, plan)
+func _clear_portrait() -> void: DialoguePortraitView.clear_portrait(self)
+func _speaker_text(line: Dictionary) -> String: return DialoguePanelStyle.speaker_text(line)
+func _role_text(line: Dictionary) -> String: return DialoguePanelStyle.role_text(line)
+func _badge_text(line: Dictionary) -> String: return DialoguePanelStyle.badge_text(line)
+func _speaker_color(line: Dictionary) -> Color: return DialoguePanelStyle.speaker_color(line)
+static func _ink_for(accent: Color) -> Color: return DialoguePanelStyle.ink_for(accent)
+func _accent_for(line: Dictionary) -> Color: return DialoguePanelStyle.accent_for(line)
+func _apply_accent(accent: Color) -> void: DialoguePanelStyle.apply_accent(self, accent)
 
-
-func get_layout_report() -> Dictionary:
-	return DialoguePanelLayout.get_layout_report(self)
-
-
-func get_portrait_report() -> Dictionary:
-	return DialoguePortraitView.get_portrait_report(self)
-
-
-# --- Portrait ---------------------------------------------------------------
-
-
-func _resolve_portrait(line: Dictionary) -> void:
-	DialoguePortraitView.resolve_portrait(self, line)
-
-
-func _plan_portrait(band_width: float) -> Dictionary:
-	return DialoguePortraitView.plan_portrait(self, band_width)
-
-
-func _fit_speaker_width(band_width: float) -> void:
-	DialoguePortraitView.fit_speaker_width(self, band_width)
-
-
-func _place_portrait(plan: Dictionary) -> void:
-	DialoguePortraitView.place_portrait(self, plan)
-
-
-func _clear_portrait() -> void:
-	DialoguePortraitView.clear_portrait(self)
-
-
-# --- Text -------------------------------------------------------------------
-
-
-func _speaker_text(line: Dictionary) -> String:
-	return DialoguePanelStyle.speaker_text(line)
-
-
-func _role_text(line: Dictionary) -> String:
-	return DialoguePanelStyle.role_text(line)
-
-
-func _badge_text(line: Dictionary) -> String:
-	return DialoguePanelStyle.badge_text(line)
-
-
-func _speaker_color(line: Dictionary) -> Color:
-	return DialoguePanelStyle.speaker_color(line)
-
-
-static func _ink_for(accent: Color) -> Color:
-	return DialoguePanelStyle.ink_for(accent)
-
-
-func _accent_for(line: Dictionary) -> Color:
-	return DialoguePanelStyle.accent_for(line)
-
-
-func _apply_accent(accent: Color) -> void:
-	DialoguePanelStyle.apply_accent(self, accent)
-
-
-## Whether option `index` was taken in an earlier run, as the panel shows it.
 func is_choice_marked_chosen(index: int) -> bool:
 	if index < 0 or index >= _choice_buttons.size() or not is_instance_valid(_choice_buttons[index]):
 		return false
 	return bool(_choice_buttons[index].get_meta(&"chosen_before", false))
 
-
-func _build_choice_styles() -> void:
-	DialogueChoiceView.build_choice_styles(self)
-
+func _build_choice_styles() -> void: DialogueChoiceView.build_choice_styles(self)
 
 func _update_hint_visibility() -> void:
 	_hint_label.visible = visible and not _edit_line.is_valid() and (_touch_footer == null or not _playback_notice.is_empty())
 
-
 func _move_to_front() -> void:
-	# Keep the dialogue above the HUD without reordering the scene at edit time.
 	if get_parent() is Control:
 		get_parent().move_child(self, get_parent().get_child_count() - 1)

@@ -6,10 +6,10 @@
 
 | 文件 | 阶段 | 画面证明 |
 |---|---|---|
-| [01_explorable.png](01_explorable.png) | `explorable` | 教室中主角可自由走动，状态机 `IDLE`，HUD 提示为 `[E] Search the schoolbag`（背包检查点仍在），控制权在玩家手里。 |
-| [02_new_interaction.png](02_new_interaction.png) | `interaction` | 面向课桌文具（本任务新增的交互点之一）站立，facing 评分选中 `stationery`，HUD 提示 `[E] Look at the stationery`，状态 `IDLE`、N 仍在教室外。 |
-| [03_post_q_wait.png](03_post_q_wait.png) | `waiting` | Q 的对话与想象课之后的等待阶段：状态机 `WAITING`、铃未响（`bell_run` 未写）、N 不可见（距讲台 8.76 m）、玩家仍持有控制权，时钟从该位置可被 targeting，提示 `[E] Look up at the clock`。 |
-| [04_n_entered.png](04_n_entered.png) | `entered` | N 入场后：状态 `DONE`（`class_dismissed` 已写）、N 可见且正好站在 `NEntryPath` 终点（0.00 m）、控制权交还，课已上完。 |
+| `01_explorable.png` | `explorable` | 教室中主角可自由走动，状态机 `IDLE`，HUD 提示为 `[E] Search the schoolbag`（背包检查点仍在），控制权在玩家手里。 |
+| `02_new_interaction.png` | `interaction` | 面向课桌文具（本任务新增的交互点之一）站立，facing 评分选中 `stationery`，HUD 提示 `[E] Look at the stationery`，状态 `IDLE`、N 仍在教室外。 |
+| `03_post_q_wait.png` | `waiting` | Q 的对话与想象课之后的等待阶段：状态机 `WAITING`、铃未响（`bell_run` 未写）、N 不可见（距讲台 8.76 m）、玩家仍持有控制权，时钟从该位置可被 targeting，提示 `[E] Look up at the clock`。 |
+| `04_n_entered.png` | `entered` | N 入场后：状态 `DONE`（`class_dismissed` 已写）、N 可见且正好站在 `NEntryPath` 终点（0.00 m）、控制权交还，课已上完。 |
 
 ## 2. 环境与边界
 
