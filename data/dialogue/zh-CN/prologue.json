@@ -4,7 +4,6 @@
   "chapter": "prologue",
   "conversations": {
     "q_wake": {
-      "default_source": "reported",
       "subjective": false,
       "start": "q_1",
       "nodes": [
@@ -25,7 +24,6 @@
           "id": "p_who",
           "speaker": "protagonist",
           "text": "……这人是谁？我这是在哪儿？\n",
-          "source": "observed",
           "next": "q_3",
           "effects": [
             {
@@ -78,7 +76,6 @@
           "id": "p_day",
           "speaker": "protagonist",
           "text": "现在几点了？",
-          "source": "observed",
           "next": "q_who_1",
           "effects": [
             {
@@ -92,7 +89,6 @@
           "id": "p_silent",
           "speaker": "protagonist",
           "text": "（没接话。）",
-          "source": "observed",
           "next": "q_who_1",
           "effects": [
             {
@@ -118,7 +114,6 @@
           "id": "q_who_look",
           "speaker": "protagonist",
           "text": "（Q看向讲台上的三角尺）",
-          "source": "observed",
           "choices": [
             {
               "id": "look_square",
@@ -148,7 +143,6 @@
           "id": "p_why",
           "speaker": "protagonist",
           "text": "抽我？为什么",
-          "source": "observed",
           "next": "q_zero"
         },
         {
@@ -161,7 +155,6 @@
           "id": "p_zero",
           "speaker": "protagonist",
           "text": "什么？零分？",
-          "source": "observed",
           "choices": [
             {
               "id": "blank",
@@ -184,7 +177,6 @@
           "id": "p_blank",
           "speaker": "protagonist",
           "text": "零分？我交了白卷？",
-          "source": "observed",
           "next": "q_blank_1"
         },
         {
@@ -197,7 +189,6 @@
           "id": "p_absent",
           "speaker": "protagonist",
           "text": "我是不是没去考试？",
-          "source": "observed",
           "next": "q_absent_1"
         },
         {
@@ -210,7 +201,6 @@
           "id": "p_none",
           "speaker": "protagonist",
           "text": "关于那次考试你没有任何印象。所以你一句话也没说，显得不是很在乎。",
-          "source": "observed",
           "next": "q_none_1",
           "effects": [
             {
@@ -236,7 +226,6 @@
           "id": "p_topic_what",
           "speaker": "protagonist",
           "text": "你们在背什么？",
-          "source": "observed",
           "next": "q_topic_ask"
         },
         {
@@ -265,7 +254,6 @@
           "id": "p_topic",
           "speaker": "protagonist",
           "text": "生态系统？",
-          "source": "observed",
           "next": "q_topic_answer"
         },
         {
@@ -278,7 +266,6 @@
           "id": "p_ecosystem_question",
           "speaker": "protagonist",
           "text": "你看到Q捧着一本书在摇头晃脑地默念着什么，但是你怀疑像他那样把书晃来晃去，连书上的字都看不清楚，更不用说记住什么了。你突然意识到Q是不是只是想跟你展示他带了课本。",
-          "source": "observed",
           "next": "q_ecosystem"
         },
         {
@@ -319,7 +306,6 @@
           "id": "p_topic_silent",
           "speaker": "protagonist",
           "text": "（没有回答。）",
-          "source": "observed",
           "next": "q_topic_silent"
         },
         {
@@ -332,7 +318,6 @@
           "id": "p_topic_book",
           "speaker": "protagonist",
           "text": "（你低头翻找课本。）",
-          "source": "observed",
           "next": "q_topic_book"
         },
         {
@@ -345,14 +330,12 @@
           "id": "p_old_lady",
           "speaker": "protagonist",
           "text": "小老太太？",
-          "source": "observed",
           "next": "p_b_looks"
         },
         {
           "id": "p_b_looks",
           "speaker": "protagonist",
           "text": "她长什么样子？我不记得她，她为什么记得我。",
-          "source": "observed",
           "next": "q_b_looks"
         },
         {
@@ -395,13 +378,11 @@
           "id": "q_end_grin",
           "speaker": "protagonist",
           "text": "（嘿嘿，Q朝你幸灾乐祸地笑了一下）",
-          "source": "observed",
           "next": null
         }
       ]
     },
     "q_studying": {
-      "default_source": "reported",
       "subjective": false,
       "start": "qs_call",
       "nodes": [
@@ -409,7 +390,6 @@
           "id": "qs_call",
           "speaker": "protagonist",
           "text": "你还是没找到生物书。你喊了Q一声。",
-          "source": "observed",
           "next": "q_studying_1"
         },
         {
@@ -421,7 +401,6 @@
       ]
     },
     "q_waiting": {
-      "default_source": "reported",
       "subjective": false,
       "start": "qw_call",
       "nodes": [
@@ -429,7 +408,6 @@
           "id": "qw_call",
           "speaker": "protagonist",
           "text": "Q把课本立起来挡着脸，自己却扭头看你。",
-          "source": "observed",
           "next": "qw_1"
         },
         {
@@ -442,7 +420,6 @@
           "id": "qw_2",
           "speaker": "protagonist",
           "text": "你没应声。反正应不应，他都说得下去。",
-          "source": "observed",
           "next": "qw_3"
         },
         {
@@ -454,7 +431,6 @@
       ]
     },
     "q_after_bag": {
-      "default_source": "reported",
       "subjective": false,
       "start": "q_ab_1",
       "nodes": [
@@ -495,7 +471,6 @@
           "id": "p_told",
           "speaker": "protagonist",
           "text": "找不到了，哪里都没有。",
-          "source": "observed",
           "next": "q_told_2",
           "effects": [
             {
@@ -522,7 +497,6 @@
           "id": "p_accused",
           "speaker": "protagonist",
           "text": "是不是你拿了我的书？",
-          "source": "observed",
           "next": "q_accused_2",
           "effects": [
             {
@@ -549,7 +523,6 @@
           "id": "p_never",
           "speaker": "protagonist",
           "text": "你怎么证明这是你的笔迹不是我的？",
-          "source": "observed",
           "next": "q_never_1"
         },
         {
@@ -569,7 +542,6 @@
           "id": "p_square",
           "speaker": "protagonist",
           "text": "等一下，讲台上那把三角尺不是数学课用的吗？",
-          "source": "observed",
           "next": "q_sq_1"
         },
         {
@@ -628,7 +600,6 @@
       ]
     },
     "q_after_dismissal": {
-      "default_source": "reported",
       "subjective": false,
       "start": "q_ad_1",
       "nodes": [
@@ -690,7 +661,6 @@
           "id": "p_yes",
           "speaker": "protagonist",
           "text": "好，一起走。",
-          "source": "observed",
           "next": "q_yes",
           "effects": [
             {
@@ -710,7 +680,6 @@
             {
               "type": "record",
               "entry_id": "n_leaving",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "你决定趁着自由活动时间离开教室。"
             }
@@ -726,7 +695,6 @@
           "id": "p_later",
           "speaker": "protagonist",
           "text": "你先去吧，我再坐一会儿。",
-          "source": "observed",
           "next": "q_later",
           "effects": [
             {
@@ -755,14 +723,12 @@
           "id": "p_ad_square",
           "speaker": "protagonist",
           "text": "刚才点名的时候，你看见 N 碰那把尺了吗？",
-          "source": "observed",
           "next": "p_ad_square_memory"
         },
         {
           "id": "p_ad_square_memory",
           "speaker": "protagonist",
           "text": "我也记得一声。好像不是黑板，是讲台。",
-          "source": "recalled",
           "conditions": {
             "all_flags": [
               "expectation_played"
@@ -790,7 +756,6 @@
         {
           "id": "ad_square_check",
           "speaker": "voice_echo",
-          "source": "recalled",
           "text": "先放好两样东西。讲桌在前，黑板在后。那一声落在哪边？",
           "check": {
             "ability": "echo",
@@ -810,14 +775,12 @@
           "id": "ad_square_close",
           "speaker": "voice_echo",
           "text": "那一下离你左手很近。",
-          "source": "recalled",
           "next": "q_ad_1",
           "effects": [
             {
               "type": "record",
               "entry_id": "recall_square_sound_close",
               "speaker": "protagonist",
-              "source": "recalled",
               "text": "你试着把记得的响声放回教室，想起它离自己的左手很近。你无法确定当时是否站在讲台边。"
             }
           ]
@@ -826,8 +789,7 @@
           "id": "p_ad_square_unplaced",
           "speaker": "protagonist",
           "text": "算了。只记得响。你那回还记得什么？",
-          "next": "q_ad_square_pause",
-          "source": "observed"
+          "next": "q_ad_square_pause"
         },
         {
           "id": "q_ad_square_pause",
@@ -839,7 +801,6 @@
           "id": "p_no",
           "speaker": "protagonist",
           "text": "不去了，我想在这儿待着。",
-          "source": "observed",
           "next": null,
           "effects": [
             {
@@ -862,7 +823,6 @@
           "id": "p_silent",
           "speaker": "protagonist",
           "text": "（没回答，继续收拾东西。）",
-          "source": "observed",
           "next": null,
           "effects": [
             {
@@ -884,7 +844,6 @@
       ]
     },
     "bell_moment": {
-      "default_source": "reported",
       "subjective": false,
       "start": "q_bm_1",
       "nodes": [
@@ -907,7 +866,6 @@
       ]
     },
     "expected_b": {
-      "default_source": "imagined",
       "subjective": true,
       "start": "b_e_1",
       "nodes": [
@@ -1003,12 +961,10 @@
           "id": "rec_1",
           "speaker": "protagonist",
           "text": "你仿佛听到三角尺又一次砸在讲台上的声音。很重，但是有厚厚的塑料胶带的缓冲，所以显得有点可笑。你记得这个可笑的声音，听起来很像放屁。",
-          "source": "recalled",
           "effects": [
             {
               "type": "record",
               "entry_id": "recall_set_square_sound",
-              "source": "recalled",
               "speaker": "protagonist",
               "text": "你隐约记得那把木头三角尺被重重放在讲台上，你自己也不太信这个记忆。"
             }
@@ -1277,7 +1233,6 @@
             {
               "type": "record",
               "entry_id": "imagined_b_clue_normal",
-              "source": "imagined",
               "speaker": "protagonist",
               "text": "待做·线索（「课本呢」·正常应对走到底才得到）"
             }
@@ -1379,7 +1334,6 @@
             {
               "type": "record",
               "entry_id": "imagined_b_clue_whimsy",
-              "source": "imagined",
               "speaker": "protagonist",
               "text": "待做·线索（「课本呢」·臆想高走到底才得到）"
             }
@@ -1482,7 +1436,6 @@
       ]
     },
     "n_class": {
-      "default_source": "reported",
       "subjective": false,
       "start": "n_1",
       "nodes": [
@@ -1501,7 +1454,6 @@
             {
               "type": "record",
               "entry_id": "n_covers_for_b",
-              "source": "reported",
               "speaker": "n",
               "text": "N 说自己今天来代生物课，原来的老师没有来。"
             }
@@ -1517,7 +1469,6 @@
           "id": "p_attendance",
           "speaker": "protagonist",
           "text": "她照着名单念了几个名字。有两声「到」，没人站起来。她又念了几个名字，教室里一直没有声音。",
-          "source": "observed",
           "next": "n_6"
         },
         {
@@ -1580,7 +1531,6 @@
           "id": "p_where",
           "speaker": "protagonist",
           "text": "原来的老师呢？",
-          "source": "observed",
           "next": "n_where_1",
           "effects": [
             {
@@ -1600,7 +1550,6 @@
           "id": "p_textbook",
           "speaker": "protagonist",
           "text": "今天要用课本吗？",
-          "source": "observed",
           "next": "n_textbook_1",
           "effects": [
             {
@@ -1643,7 +1592,6 @@
           "id": "p_wait",
           "speaker": "protagonist",
           "text": "（你没说话。）",
-          "source": "observed",
           "next": "n_wait_1"
         },
         {
@@ -1670,7 +1618,6 @@
             {
               "type": "record",
               "entry_id": "n_allows_free_period",
-              "source": "reported",
               "speaker": "n",
               "text": "N 说这节课可以自习，也可以去操场活动。"
             }
@@ -1685,7 +1632,6 @@
       ]
     },
     "q_ask_along": {
-      "default_source": "observed",
       "subjective": false,
       "start": "qa_1",
       "nodes": [
@@ -1693,13 +1639,11 @@
           "id": "qa_1",
           "speaker": "q",
           "text": "自由活动，去不去？",
-          "next": null,
-          "source": "observed"
+          "next": null
         }
       ]
     },
     "q_walk_talk": {
-      "default_source": "observed",
       "subjective": false,
       "start": "qt_1",
       "nodes": [
@@ -1734,7 +1678,6 @@
           "id": "qt_care",
           "speaker": "protagonist",
           "text": "走这么久，书包要不要我帮你背一段？",
-          "source": "observed",
           "next": "qt_care_q"
         },
         {
@@ -1747,7 +1690,6 @@
           "id": "qt_tease",
           "speaker": "protagonist",
           "text": "你这么跟着，不怕别人以为我们是一伙的？",
-          "source": "observed",
           "next": "qt_tease_q"
         },
         {
@@ -1760,7 +1702,6 @@
           "id": "qt_plan",
           "speaker": "protagonist",
           "text": "接下来去哪？你要是有主意，现在说。",
-          "source": "observed",
           "next": "qt_plan_q"
         },
         {
@@ -1773,7 +1714,6 @@
           "id": "qt_silent",
           "speaker": "protagonist",
           "text": "（没有回头，继续走。）",
-          "source": "observed",
           "next": "qt_end"
         },
         {
@@ -1792,7 +1732,6 @@
       ]
     },
     "q_walk_talk_again": {
-      "default_source": "observed",
       "subjective": false,
       "start": "qta_1",
       "nodes": [
@@ -1822,7 +1761,6 @@
           "id": "qta_brief",
           "speaker": "protagonist",
           "text": "今天话不多？",
-          "source": "observed",
           "next": "qta_brief_q"
         },
         {
@@ -1835,7 +1773,6 @@
           "id": "qta_follow",
           "speaker": "protagonist",
           "text": "还跟着我？",
-          "source": "observed",
           "next": "qta_follow_q"
         },
         {
@@ -1848,7 +1785,6 @@
           "id": "qta_nod",
           "speaker": "protagonist",
           "text": "（点点头，继续走。）",
-          "source": "observed",
           "next": "qta_end"
         },
         {
@@ -1860,7 +1796,6 @@
       ]
     },
     "classroom_curtain_lesson": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ccl_1",
       "nodes": [
@@ -1878,7 +1813,6 @@
       ]
     },
     "classroom_curtain": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cc_1",
       "nodes": [
@@ -1942,7 +1876,6 @@
             {
               "type": "record",
               "entry_id": "curtain_hangs_still",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "开口前的蓝窗帘一动不动。"
             }
@@ -1985,7 +1918,6 @@
             {
               "type": "record",
               "entry_id": "drew_back_curtain",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "你拉开了生物教室后窗的窗帘。"
             }
@@ -2001,7 +1933,6 @@
       ]
     },
     "classroom_curtain_void": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cv_1",
       "nodes": [
@@ -2013,7 +1944,6 @@
             {
               "type": "record",
               "entry_id": "saw_void_window",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "蓝帘后面是断开的墙，再往外什么也看不见。"
             }
@@ -2046,7 +1976,6 @@
       ]
     },
     "classroom_curtain_drawn": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ccd_1",
       "nodes": [
@@ -2064,7 +1993,6 @@
       ]
     },
     "classroom_curtain_step": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cs_1",
       "nodes": [
@@ -2107,7 +2035,6 @@
       ]
     },
     "classroom_fall_landing": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cl_1",
       "nodes": [
@@ -2139,7 +2066,6 @@
             {
               "type": "record",
               "entry_id": "hurt_ankle_at_container",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "你落在箱顶时伤了脚。"
             }
@@ -2162,7 +2088,6 @@
             {
               "type": "record",
               "entry_id": "fell_into_playground",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "你从蓝帘后的开口落下，掉在操场的蓝色集装箱顶上。"
             }
@@ -2172,7 +2097,6 @@
       ]
     },
     "classroom_rear_door": {
-      "default_source": "observed",
       "subjective": false,
       "start": "rd_1",
       "nodes": [
@@ -2194,7 +2118,6 @@
             {
               "type": "record",
               "entry_id": "saw_suspended_stair",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "打开教室黑板墙上的另一扇门之后，教室里多了一段楼梯。它从天花板上垂下来，悬在讲台前面，什么也没托着它。"
             }
@@ -2204,7 +2127,6 @@
       ]
     },
     "classroom_rear_door_borrow": {
-      "default_source": "observed",
       "subjective": false,
       "start": "rdb_check",
       "nodes": [
@@ -2252,7 +2174,6 @@
           "id": "st_let_be",
           "speaker": "protagonist",
           "text": "他低下头，从断掉的地方接着背。",
-          "source": "observed",
           "next": null
         },
         {
@@ -2265,7 +2186,6 @@
           "id": "st_2",
           "speaker": "protagonist",
           "text": "他说话时不看你，看的是桌面。手一直放在桌沿上，像在按住什么东西，不让它动。",
-          "source": "observed",
           "next": "st_3"
         },
         {
@@ -2278,7 +2198,6 @@
           "id": "st_4",
           "speaker": "protagonist",
           "text": "你顺着他的视线看过去。",
-          "source": "observed",
           "next": "st_5"
         },
         {
@@ -2291,7 +2210,6 @@
           "id": "st_ask",
           "speaker": "protagonist",
           "text": "他这才看了你一眼。",
-          "source": "observed",
           "choices": [
             {
               "id": "ask_moved",
@@ -2320,7 +2238,6 @@
           "id": "st_m2",
           "speaker": "protagonist",
           "text": "他说「一模一样」的时候，语气是平的，像在念一句背熟了的话。",
-          "source": "observed",
           "next": "st_end"
         },
         {
@@ -2333,7 +2250,6 @@
           "id": "st_q2",
           "speaker": "protagonist",
           "text": "停了一下，他又补了一句。",
-          "source": "observed",
           "next": "st_q3"
         },
         {
@@ -2352,7 +2268,6 @@
           "id": "st_w2",
           "speaker": "protagonist",
           "text": "他把手从桌沿上拿开。桌上什么都没有，连一层灰也没有——那张桌子干净得像刚刚擦过。",
-          "source": "observed",
           "next": "st_end"
         },
         {
@@ -2371,7 +2286,6 @@
       ]
     },
     "student_after_lesson": {
-      "default_source": "reported",
       "subjective": false,
       "start": "sta_1",
       "nodes": [
@@ -2385,7 +2299,6 @@
           "id": "sta_2",
           "speaker": "protagonist",
           "text": "他往旁边挪了半格，腾出半张凳子。",
-          "source": "observed",
           "next": "sta_3"
         },
         {
@@ -2398,7 +2311,6 @@
           "id": "sta_4",
           "speaker": "protagonist",
           "text": "你不记得自己应过。【待修改】",
-          "source": "observed",
           "next": "sta_5"
         },
         {

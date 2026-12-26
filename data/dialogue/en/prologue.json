@@ -4,7 +4,6 @@
   "chapter": "prologue",
   "conversations": {
     "q_wake": {
-      "default_source": "reported",
       "subjective": false,
       "start": "q_1",
       "nodes": [
@@ -25,7 +24,6 @@
           "id": "p_who",
           "speaker": "protagonist",
           "text": "…Who is this? Where am I?\n",
-          "source": "observed",
           "next": "q_3",
           "effects": [
             {
@@ -78,7 +76,6 @@
           "id": "p_day",
           "speaker": "protagonist",
           "text": "What time is it?",
-          "source": "observed",
           "next": "q_who_1",
           "effects": [
             {
@@ -92,7 +89,6 @@
           "id": "p_silent",
           "speaker": "protagonist",
           "text": "(You say nothing.)",
-          "source": "observed",
           "next": "q_who_1",
           "effects": [
             {
@@ -118,7 +114,6 @@
           "id": "q_who_look",
           "speaker": "protagonist",
           "text": "(Q glances at the set square on the lectern.)",
-          "source": "observed",
           "choices": [
             {
               "id": "look_square",
@@ -148,7 +143,6 @@
           "id": "p_why",
           "speaker": "protagonist",
           "text": "Pick on me? Why",
-          "source": "observed",
           "next": "q_zero"
         },
         {
@@ -161,7 +155,6 @@
           "id": "p_zero",
           "speaker": "protagonist",
           "text": "What? Zero?",
-          "source": "observed",
           "choices": [
             {
               "id": "blank",
@@ -184,7 +177,6 @@
           "id": "p_blank",
           "speaker": "protagonist",
           "text": "Zero? I handed in a blank paper?",
-          "source": "observed",
           "next": "q_blank_1"
         },
         {
@@ -197,7 +189,6 @@
           "id": "p_absent",
           "speaker": "protagonist",
           "text": "Did I not go to the exam?",
-          "source": "observed",
           "next": "q_absent_1"
         },
         {
@@ -210,7 +201,6 @@
           "id": "p_none",
           "speaker": "protagonist",
           "text": "You have no memory of that exam at all. So you don't say a word, and you look like you don't much care.",
-          "source": "observed",
           "next": "q_none_1",
           "effects": [
             {
@@ -236,7 +226,6 @@
           "id": "p_topic_what",
           "speaker": "protagonist",
           "text": "What are you all memorising?",
-          "source": "observed",
           "next": "q_topic_ask"
         },
         {
@@ -265,7 +254,6 @@
           "id": "p_topic",
           "speaker": "protagonist",
           "text": "Ecosystems?",
-          "source": "observed",
           "next": "q_topic_answer"
         },
         {
@@ -278,7 +266,6 @@
           "id": "p_ecosystem_question",
           "speaker": "protagonist",
           "text": "You watch Q holding a book, rocking his head as he mouths something. But with the book swinging around like that, you doubt he can even read the words, let alone remember any of them. It suddenly occurs to you that maybe Q just wants to show you he brought his textbook.",
-          "source": "observed",
           "next": "q_ecosystem"
         },
         {
@@ -319,7 +306,6 @@
           "id": "p_topic_silent",
           "speaker": "protagonist",
           "text": "(You don't answer.)",
-          "source": "observed",
           "next": "q_topic_silent"
         },
         {
@@ -332,7 +318,6 @@
           "id": "p_topic_book",
           "speaker": "protagonist",
           "text": "(You look for the textbook.)",
-          "source": "observed",
           "next": "q_topic_book"
         },
         {
@@ -345,14 +330,12 @@
           "id": "p_old_lady",
           "speaker": "protagonist",
           "text": "Little old lady?",
-          "source": "observed",
           "next": "p_b_looks"
         },
         {
           "id": "p_b_looks",
           "speaker": "protagonist",
           "text": "What does she look like? I don't remember her. Why would she remember me?",
-          "source": "observed",
           "next": "q_b_looks"
         },
         {
@@ -395,13 +378,11 @@
           "id": "q_end_grin",
           "speaker": "protagonist",
           "text": "(Heh heh. Q gives you a gloating grin.)",
-          "source": "observed",
           "next": null
         }
       ]
     },
     "q_studying": {
-      "default_source": "reported",
       "subjective": false,
       "start": "qs_call",
       "nodes": [
@@ -409,7 +390,6 @@
           "id": "qs_call",
           "speaker": "protagonist",
           "text": "You still haven't found your biology book. You call Q's name.",
-          "source": "observed",
           "next": "q_studying_1"
         },
         {
@@ -421,7 +401,6 @@
       ]
     },
     "q_waiting": {
-      "default_source": "reported",
       "subjective": false,
       "start": "qw_call",
       "nodes": [
@@ -429,7 +408,6 @@
           "id": "qw_call",
           "speaker": "protagonist",
           "text": "Q props his textbook up like a wall, then twists around to you.",
-          "source": "observed",
           "next": "qw_1"
         },
         {
@@ -442,7 +420,6 @@
           "id": "qw_2",
           "speaker": "protagonist",
           "text": "You don't answer. He never needed you to.",
-          "source": "observed",
           "next": "qw_3"
         },
         {
@@ -454,7 +431,6 @@
       ]
     },
     "q_after_bag": {
-      "default_source": "reported",
       "subjective": false,
       "start": "q_ab_1",
       "nodes": [
@@ -495,7 +471,6 @@
           "id": "p_told",
           "speaker": "protagonist",
           "text": "I can't find it. It's not anywhere.",
-          "source": "observed",
           "next": "q_told_2",
           "effects": [
             {
@@ -522,7 +497,6 @@
           "id": "p_accused",
           "speaker": "protagonist",
           "text": "Was it you who took my book?",
-          "source": "observed",
           "next": "q_accused_2",
           "effects": [
             {
@@ -549,7 +523,6 @@
           "id": "p_never",
           "speaker": "protagonist",
           "text": "How can you prove that's your handwriting and not mine?",
-          "source": "observed",
           "next": "q_never_1"
         },
         {
@@ -569,7 +542,6 @@
           "id": "p_square",
           "speaker": "protagonist",
           "text": "Wait, that set square on the lectern, isn't it for maths?",
-          "source": "observed",
           "next": "q_sq_1"
         },
         {
@@ -628,7 +600,6 @@
       ]
     },
     "q_after_dismissal": {
-      "default_source": "reported",
       "subjective": false,
       "start": "q_ad_1",
       "nodes": [
@@ -690,7 +661,6 @@
           "id": "p_yes",
           "speaker": "protagonist",
           "text": "All right. Let's go.",
-          "source": "observed",
           "next": "q_yes",
           "effects": [
             {
@@ -710,7 +680,6 @@
             {
               "type": "record",
               "entry_id": "n_leaving",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "You decided to leave the classroom for the free period."
             }
@@ -726,7 +695,6 @@
           "id": "p_later",
           "speaker": "protagonist",
           "text": "You go ahead. I'll sit here for a bit.",
-          "source": "observed",
           "next": "q_later",
           "effects": [
             {
@@ -755,14 +723,12 @@
           "id": "p_ad_square",
           "speaker": "protagonist",
           "text": "Did you see N touch the set square when she called the names?",
-          "source": "observed",
           "next": "p_ad_square_memory"
         },
         {
           "id": "p_ad_square_memory",
           "speaker": "protagonist",
           "text": "I remember a knock too. I think it was the teacher’s desk, not the board.",
-          "source": "recalled",
           "conditions": {
             "all_flags": [
               "expectation_played"
@@ -790,7 +756,6 @@
         {
           "id": "ad_square_check",
           "speaker": "voice_echo",
-          "source": "recalled",
           "text": "Put two things in place first. Desk in front, board behind. Where does the sound go?",
           "check": {
             "ability": "echo",
@@ -810,14 +775,12 @@
           "id": "ad_square_close",
           "speaker": "voice_echo",
           "text": "The knock was close to your left hand.",
-          "source": "recalled",
           "next": "q_ad_1",
           "effects": [
             {
               "type": "record",
               "entry_id": "recall_square_sound_close",
               "speaker": "protagonist",
-              "source": "recalled",
               "text": "Trying to place the sound in the room, you remember it close to your left hand. You can’t tell whether you were standing by the teacher’s desk."
             }
           ]
@@ -826,8 +789,7 @@
           "id": "p_ad_square_unplaced",
           "speaker": "protagonist",
           "text": "Never mind. Just the sound. What else do you remember?",
-          "next": "q_ad_square_pause",
-          "source": "observed"
+          "next": "q_ad_square_pause"
         },
         {
           "id": "q_ad_square_pause",
@@ -839,7 +801,6 @@
           "id": "p_no",
           "speaker": "protagonist",
           "text": "No. I think I'll stay here.",
-          "source": "observed",
           "next": null,
           "effects": [
             {
@@ -862,7 +823,6 @@
           "id": "p_silent",
           "speaker": "protagonist",
           "text": "(You say nothing and keep packing.)",
-          "source": "observed",
           "next": null,
           "effects": [
             {
@@ -884,7 +844,6 @@
       ]
     },
     "bell_moment": {
-      "default_source": "reported",
       "subjective": false,
       "start": "q_bm_1",
       "nodes": [
@@ -907,7 +866,6 @@
       ]
     },
     "expected_b": {
-      "default_source": "imagined",
       "subjective": true,
       "start": "b_e_1",
       "nodes": [
@@ -1003,12 +961,10 @@
           "id": "rec_1",
           "speaker": "protagonist",
           "text": "You seem to hear the set square slam down on the lectern again. Heavy, but cushioned by the thick plastic tape, so it sounds a bit ridiculous. You remember that ridiculous sound. It sounds a lot like a fart.",
-          "source": "recalled",
           "effects": [
             {
               "type": "record",
               "entry_id": "recall_set_square_sound",
-              "source": "recalled",
               "speaker": "protagonist",
               "text": "You half-remember the wooden set square being put down hard on the lectern, and you do not trust the memory."
             }
@@ -1277,7 +1233,6 @@
             {
               "type": "record",
               "entry_id": "imagined_b_clue_normal",
-              "source": "imagined",
               "speaker": "protagonist",
               "text": "TODO · clue (only at the end of the normal response to “where's your textbook”)"
             }
@@ -1379,7 +1334,6 @@
             {
               "type": "record",
               "entry_id": "imagined_b_clue_whimsy",
-              "source": "imagined",
               "speaker": "protagonist",
               "text": "TODO · clue (only at the end of the high Imagination branch)"
             }
@@ -1482,7 +1436,6 @@
       ]
     },
     "n_class": {
-      "default_source": "reported",
       "subjective": false,
       "start": "n_1",
       "nodes": [
@@ -1501,7 +1454,6 @@
             {
               "type": "record",
               "entry_id": "n_covers_for_b",
-              "source": "reported",
               "speaker": "n",
               "text": "N says she is covering biology today because the usual teacher isn't here."
             }
@@ -1517,7 +1469,6 @@
           "id": "p_attendance",
           "speaker": "protagonist",
           "text": "She reads a few names off the list. Two voices say 'here'. Nobody stands up. She reads a few more names, and the room stays silent.",
-          "source": "observed",
           "next": "n_6"
         },
         {
@@ -1580,7 +1531,6 @@
           "id": "p_where",
           "speaker": "protagonist",
           "text": "Where's the usual teacher?",
-          "source": "observed",
           "next": "n_where_1",
           "effects": [
             {
@@ -1600,7 +1550,6 @@
           "id": "p_textbook",
           "speaker": "protagonist",
           "text": "Do we need the textbook?",
-          "source": "observed",
           "next": "n_textbook_1",
           "effects": [
             {
@@ -1643,7 +1592,6 @@
           "id": "p_wait",
           "speaker": "protagonist",
           "text": "(You wait.)",
-          "source": "observed",
           "next": "n_wait_1"
         },
         {
@@ -1670,7 +1618,6 @@
             {
               "type": "record",
               "entry_id": "n_allows_free_period",
-              "source": "reported",
               "speaker": "n",
               "text": "N says the class may study quietly or spend the period in the yard."
             }
@@ -1685,7 +1632,6 @@
       ]
     },
     "q_ask_along": {
-      "default_source": "observed",
       "subjective": false,
       "start": "qa_1",
       "nodes": [
@@ -1693,13 +1639,11 @@
           "id": "qa_1",
           "speaker": "q",
           "text": "Free time. Coming or not?",
-          "next": null,
-          "source": "observed"
+          "next": null
         }
       ]
     },
     "q_walk_talk": {
-      "default_source": "observed",
       "subjective": false,
       "start": "qt_1",
       "nodes": [
@@ -1734,7 +1678,6 @@
           "id": "qt_care",
           "speaker": "protagonist",
           "text": "Been walking a while. Want me to carry your bag for a bit?",
-          "source": "observed",
           "next": "qt_care_q"
         },
         {
@@ -1747,7 +1690,6 @@
           "id": "qt_tease",
           "speaker": "protagonist",
           "text": "Following me like this - won't people think we're in this together?",
-          "source": "observed",
           "next": "qt_tease_q"
         },
         {
@@ -1760,7 +1702,6 @@
           "id": "qt_plan",
           "speaker": "protagonist",
           "text": "Where to next? If you've got a plan, say it now.",
-          "source": "observed",
           "next": "qt_plan_q"
         },
         {
@@ -1773,7 +1714,6 @@
           "id": "qt_silent",
           "speaker": "protagonist",
           "text": "(You don't look back. You keep walking.)",
-          "source": "observed",
           "next": "qt_end"
         },
         {
@@ -1792,7 +1732,6 @@
       ]
     },
     "q_walk_talk_again": {
-      "default_source": "observed",
       "subjective": false,
       "start": "qta_1",
       "nodes": [
@@ -1822,7 +1761,6 @@
           "id": "qta_brief",
           "speaker": "protagonist",
           "text": "Not talking much today?",
-          "source": "observed",
           "next": "qta_brief_q"
         },
         {
@@ -1835,7 +1773,6 @@
           "id": "qta_follow",
           "speaker": "protagonist",
           "text": "Still following me?",
-          "source": "observed",
           "next": "qta_follow_q"
         },
         {
@@ -1848,7 +1785,6 @@
           "id": "qta_nod",
           "speaker": "protagonist",
           "text": "(You nod and keep walking.)",
-          "source": "observed",
           "next": "qta_end"
         },
         {
@@ -1860,7 +1796,6 @@
       ]
     },
     "classroom_curtain_lesson": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ccl_1",
       "nodes": [
@@ -1878,7 +1813,6 @@
       ]
     },
     "classroom_curtain": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cc_1",
       "nodes": [
@@ -1942,7 +1876,6 @@
             {
               "type": "record",
               "entry_id": "curtain_hangs_still",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The curtain over the opening hung perfectly still."
             }
@@ -1985,7 +1918,6 @@
             {
               "type": "record",
               "entry_id": "drew_back_curtain",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "You drew aside the curtain over the back window of the biology classroom."
             }
@@ -2001,7 +1933,6 @@
       ]
     },
     "classroom_curtain_void": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cv_1",
       "nodes": [
@@ -2013,7 +1944,6 @@
             {
               "type": "record",
               "entry_id": "saw_void_window",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "Past the blue curtain was an open edge and no view beyond it."
             }
@@ -2046,7 +1976,6 @@
       ]
     },
     "classroom_curtain_drawn": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ccd_1",
       "nodes": [
@@ -2064,7 +1993,6 @@
       ]
     },
     "classroom_curtain_step": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cs_1",
       "nodes": [
@@ -2107,7 +2035,6 @@
       ]
     },
     "classroom_fall_landing": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cl_1",
       "nodes": [
@@ -2139,7 +2066,6 @@
             {
               "type": "record",
               "entry_id": "hurt_ankle_at_container",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "You hurt your ankle landing on the container roof."
             }
@@ -2162,7 +2088,6 @@
             {
               "type": "record",
               "entry_id": "fell_into_playground",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "You dropped through the opening behind the curtain and landed on the blue container in the yard."
             }
@@ -2172,7 +2097,6 @@
       ]
     },
     "classroom_rear_door": {
-      "default_source": "observed",
       "subjective": false,
       "start": "rd_1",
       "nodes": [
@@ -2194,7 +2118,6 @@
             {
               "type": "record",
               "entry_id": "saw_suspended_stair",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "Opening the second door in the classroom's blackboard wall put a staircase in the room. It hangs from the ceiling in front of the lectern, held by nothing."
             }
@@ -2204,7 +2127,6 @@
       ]
     },
     "classroom_rear_door_borrow": {
-      "default_source": "observed",
       "subjective": false,
       "start": "rdb_check",
       "nodes": [
@@ -2252,7 +2174,6 @@
           "id": "st_let_be",
           "speaker": "protagonist",
           "text": "He lowers his head and picks up where he left off.",
-          "source": "observed",
           "next": null
         },
         {
@@ -2265,7 +2186,6 @@
           "id": "st_2",
           "speaker": "protagonist",
           "text": "He does not look at you while he says it. He looks at the desk. Both hands stay on the edge of it, as if holding something down.",
-          "source": "observed",
           "next": "st_3"
         },
         {
@@ -2278,7 +2198,6 @@
           "id": "st_4",
           "speaker": "protagonist",
           "text": "You follow where he is looking.",
-          "source": "observed",
           "next": "st_5"
         },
         {
@@ -2291,7 +2210,6 @@
           "id": "st_ask",
           "speaker": "protagonist",
           "text": "Only then does he glance at you.",
-          "source": "observed",
           "choices": [
             {
               "id": "ask_moved",
@@ -2320,7 +2238,6 @@
           "id": "st_m2",
           "speaker": "protagonist",
           "text": "He says exactly the same in a flat voice, like a line he has said often enough to stop hearing.",
-          "source": "observed",
           "next": "st_end"
         },
         {
@@ -2333,7 +2250,6 @@
           "id": "st_q2",
           "speaker": "protagonist",
           "text": "He stops, then adds one more thing.",
-          "source": "observed",
           "next": "st_q3"
         },
         {
@@ -2352,7 +2268,6 @@
           "id": "st_w2",
           "speaker": "protagonist",
           "text": "He takes his hands off the edge of the desk. There is nothing on it, not even a film of dust - the surface is as clean as if it had just been wiped.",
-          "source": "observed",
           "next": "st_end"
         },
         {
@@ -2371,7 +2286,6 @@
       ]
     },
     "student_after_lesson": {
-      "default_source": "reported",
       "subjective": false,
       "start": "sta_1",
       "nodes": [
@@ -2385,7 +2299,6 @@
           "id": "sta_2",
           "speaker": "protagonist",
           "text": "He shifts half a seat over, making room for half a bench. Whether it's an invitation or a habit, you can't tell.",
-          "source": "observed",
           "next": "sta_3"
         },
         {
@@ -2398,7 +2311,6 @@
           "id": "sta_4",
           "speaker": "protagonist",
           "text": "You don't remember answering.【待修改】",
-          "source": "observed",
           "next": "sta_5"
         },
         {

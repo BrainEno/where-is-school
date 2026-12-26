@@ -16,9 +16,6 @@ static func line(
 	characters: CharacterDirectory,
 	abilities: InnerAbilities
 ) -> Dictionary:
-	var source_value: int = conversation.default_source
-	if node.source >= 0:
-		source_value = node.source
 	var speaker_id := node.speaker_id
 	var speaker_name := String(speaker_id)
 	var speaker_role := ""
@@ -29,6 +26,8 @@ static func line(
 		accent_color = characters.get_accent_color(speaker_id)
 	elif L10n.has_key("name.%s" % String(speaker_id)):
 		speaker_name = L10n.t("name.%s" % String(speaker_id))
+	if not String(speaker_id).is_empty() and L10n.has_key("role.%s" % String(speaker_id)):
+		speaker_role = L10n.t("role.%s" % String(speaker_id))
 	# Inner voices are not people: their name is the translated ability name, not
 	# a fixed string in a character resource.
 	if abilities != null:
@@ -44,8 +43,6 @@ static func line(
 		"accent_color": accent_color,
 		"title": "",
 		"text": node.text,
-		"source": source_value,
-		"badge": NarrativeEntry.badge_key_for(source_value),
 		"subjective": conversation.subjective,
 		"tags": node.tags,
 	}
