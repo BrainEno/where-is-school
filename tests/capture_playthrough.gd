@@ -213,6 +213,7 @@ func _run() -> void:
 	await _shot("06_chinese_world", "The same classroom after switching to simplified Chinese at runtime.")
 	await _wait_for_free(60.0)
 	await _position_near(bag, 1.4)
+	await _wait_for_free(30.0)
 	if not await _wait_for_target(&"schoolbag", 30.0):
 		_failures.append("The schoolbag was not prompted again after the language switch.")
 		await _shot("FAIL_prompt_chinese", "No prompt appeared after the language switch.")
@@ -2143,10 +2144,23 @@ func _wait_for_target(interact_id: StringName, timeout_seconds: float) -> bool:
 	if interactable != null:
 		await _mouse_over_interactable(interactable)
 		await _physics_frames(2)
-	var found := await _poll(func() -> bool:
+	var started := Time.get_ticks_msec()
+	var deadline := started + int(timeout_seconds * 1000.0)
+	var found := false
+	while Time.get_ticks_msec() < deadline:
+		if _dialogue.is_busy() or not _player.is_control_enabled():
+			var remaining := maxf(1.0, float(deadline - Time.get_ticks_msec()) / 1000.0)
+			if not await _wait_for_free(remaining):
+				break
+			if interactable != null:
+				await _mouse_over_interactable(interactable)
+				await _physics_frames(2)
+			continue
 		var target := _interaction.get_current_target()
-		return target != null and target.interact_id == interact_id and not _ui.hud.get_prompt_text().is_empty(),
-		timeout_seconds)
+		if target != null and target.interact_id == interact_id and not _ui.hud.get_prompt_text().is_empty():
+			found = true
+			break
+		await process_frame
 	if not found:
 		var target := _interaction.get_current_target()
 		_note("prompt for '%s' never appeared: target=%s prompt='%s' position=%s busy=%s control=%s" % [
