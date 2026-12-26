@@ -167,7 +167,7 @@ func _ask_q() -> void:
 	var reply := await _card("q_title", "", [_text("q_followup"), _text("back")], "q")
 	if reply == 0:
 		var clue := _clue()
-		_knowledge().record(Q_CLUE, NarrativeEntry.Source.REPORTED, &"q", clue)
+		_knowledge().record(Q_CLUE, &"q", clue)
 		await _card("q_report", clue, [_text("back")])
 	end_beat()
 	if reply == 0:
@@ -178,7 +178,7 @@ func _read_board(item: Interactable) -> void:
 	await begin_beat()
 	await _inspect(item)
 	var clue := _clue()
-	_knowledge().record(BOARD_CLUE, NarrativeEntry.Source.OBSERVED, &"protagonist", clue)
+	_knowledge().record(BOARD_CLUE, &"protagonist", clue)
 	await _card("board_title", clue, [_text("back")])
 	end_beat()
 	autosave("preview:board_clue")
@@ -273,7 +273,7 @@ func _choose_original() -> bool:
 		var file := FILES[pick]
 		if file["original"] and file["reference"] == _reference() \
 				and file["class"] == CLASS_MARK and file["seat"] == SEAT_MARK:
-			_knowledge().record(VERIFIED, NarrativeEntry.Source.OBSERVED, &"protagonist", _text("reveal_name"))
+			_knowledge().record(VERIFIED, &"protagonist", _text("reveal_name"))
 			return true
 		hint = _index_clue() + "\n" + _text("wrong_original")
 	return false

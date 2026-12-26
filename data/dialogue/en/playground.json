@@ -4,7 +4,6 @@
   "chapter": "playground",
   "conversations": {
     "playground_arrival": {
-      "default_source": "observed",
       "subjective": false,
       "start": "pa_1",
       "nodes": [
@@ -30,7 +29,6 @@
             {
               "type": "record",
               "entry_id": "playground_arrived",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "You reached the open yard behind the flats: a court two hoops wide, a shed, a bench, a climbing frame."
             }
@@ -45,7 +43,6 @@
       ]
     },
     "pg_shed": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ps_1",
       "nodes": [
@@ -122,7 +119,6 @@
             {
               "type": "record",
               "entry_id": "pg_shed_open",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The shed door swings in: the padlock is shut around empty air and the hasp is held by nothing."
             }
@@ -165,7 +161,6 @@
             {
               "type": "record",
               "entry_id": "pg_shed_looked",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The shed door does not close flush. The paint behind the hasp is clean and the hasp is screwed in crooked."
             }
@@ -208,7 +203,6 @@
             {
               "type": "record",
               "entry_id": "pg_rota_read",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The duty sheet in the shed window lists the same day twice; the second copy is dated next week."
             }
@@ -239,7 +233,6 @@
             {
               "type": "record",
               "entry_id": "pg_rota_smudged",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The duty sheet has been rained on. One surname on it is also chalked on the alley wall."
             }
@@ -255,7 +248,6 @@
       ]
     },
     "pg_ball": {
-      "default_source": "observed",
       "subjective": false,
       "start": "pb_1",
       "nodes": [
@@ -332,7 +324,6 @@
             {
               "type": "record",
               "entry_id": "pg_tag_found",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "Behind the ball, on a ledge under the shed, there is a flat metal tag with a hole in one end."
             }
@@ -369,7 +360,6 @@
             {
               "type": "record",
               "entry_id": "pg_ball_stuck",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The ball stays wedged. The shed has two footings and the gap is only on one side."
             }
@@ -412,7 +402,6 @@
             {
               "type": "record",
               "entry_id": "pg_shadow_measured",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The pale thing under the hedge sits nearer than the wedged ball, so it is not the ball's shadow."
             }
@@ -443,7 +432,6 @@
             {
               "type": "record",
               "entry_id": "pg_ball_balance_failed",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The sums balanced and told you nothing. The shed has two footings and the gap is only on the left one."
             }
@@ -459,7 +447,6 @@
       ]
     },
     "pg_roof_way_down": {
-      "default_source": "observed",
       "subjective": false,
       "start": "prw_1",
       "nodes": [
@@ -527,7 +514,6 @@
       ]
     },
     "pg_collector_stop": {
-      "default_source": "reported",
       "subjective": false,
       "start": "pcs_1",
       "nodes": [
@@ -550,7 +536,6 @@
       ]
     },
     "pg_roof_jump": {
-      "default_source": "observed",
       "subjective": false,
       "start": "prj_1",
       "nodes": [
@@ -599,7 +584,6 @@
       ]
     },
     "pg_tap_use": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ptu_1",
       "nodes": [

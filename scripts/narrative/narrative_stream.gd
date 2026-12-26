@@ -186,8 +186,6 @@ func append_entry(data: Dictionary) -> Dictionary:
 		"content_key": String(data.get("content_key", "")),
 		"content": String(data.get("content", "")),
 		"title": String(data.get("title", "")),
-		"source": int(data.get("source", NarrativeEntry.Source.OBSERVED)),
-		"badge": String(data.get("badge", "")),
 		"subjective": bool(data.get("subjective", false)),
 		"narrative_sequence": seq,
 		"presentation_style": String(data.get("presentation_style", default_style_for(entry_type))),
@@ -233,8 +231,11 @@ func append_from_line(
 
 	var speaker_display := String(line.get("speaker_name", ""))
 	var speaker_id := StringName(String(line.get("speaker_id", "")))
+	var speaker_role := String(line.get("speaker_role", ""))
 	if not String(speaker_id).is_empty() and L10n.has_key("name.%s" % String(speaker_id)):
 		speaker_display = L10n.t("name.%s" % String(speaker_id))
+	if not String(speaker_id).is_empty() and L10n.has_key("role.%s" % String(speaker_id)):
+		speaker_role = L10n.t("role.%s" % String(speaker_id))
 	if abilities != null:
 		var voice_name := abilities.get_name_for_speaker(speaker_id)
 		if not voice_name.is_empty():
@@ -245,13 +246,11 @@ func append_from_line(
 		"entry_type": entry_type,
 		"speaker_id": speaker_id,
 		"speaker_display_name": speaker_display,
-		"speaker_role": String(line.get("speaker_role", "")),
+		"speaker_role": speaker_role,
 		"accent_color": line.get("accent_color", Palette.ACCENT),
 		"content_key": source_event,
 		"content": String(line.get("text", "")),
 		"title": String(line.get("title", "")),
-		"source": int(line.get("source", NarrativeEntry.Source.OBSERVED)),
-		"badge": String(line.get("badge", "")),
 		"subjective": bool(line.get("subjective", false)),
 		"source_event_id": source_event,
 		"metadata": metadata,
@@ -281,7 +280,6 @@ func append_skill_check(
 		"speaker_display_name": ability_name if not ability_name.is_empty() else String(ability_id),
 		"content_key": check_key,
 		"content": summary,
-		"source": NarrativeEntry.Source.RECALLED,
 		"source_event_id": check_key,
 		"related_check_id": check_key,
 		"metadata": meta,
@@ -304,7 +302,6 @@ func append_choice_record(
 		"speaker_display_name": L10n.t("name.protagonist") if L10n.has_key("name.protagonist") else "",
 		"content_key": "%s#%s" % [source_event_id, String(choice_id)],
 		"content": choice_text,
-		"source": NarrativeEntry.Source.OBSERVED,
 		"source_event_id": source_event_id,
 		"metadata": meta,
 	})
@@ -324,7 +321,6 @@ func append_system_event(
 		"speaker_display_name": "",
 		"content_key": content_key,
 		"content": text,
-		"source": NarrativeEntry.Source.OBSERVED,
 		"source_event_id": source_event_id,
 		"metadata": metadata,
 	})
@@ -343,6 +339,18 @@ func update_last_by_identity(identity: String, updates: Dictionary) -> bool:
 	return true
 
 
+## Updates the stored content of an entry by `entry_id` (used by live author editing).
+func update_entry_content(entry_id: String, text: String) -> bool:
+	if entry_id.is_empty():
+		return false
+	for idx in range(_entries.size() - 1, -1, -1):
+		if String(_entries[idx].get("entry_id", "")) == entry_id:
+			_entries[idx]["content"] = text
+			entry_updated.emit(idx, _entries[idx].duplicate(true))
+			return true
+	return false
+
+
 ## Re-renders every stream entry whose descriptor can be resolved in the active locale.
 func re_render_all(resolver: Callable, abilities: InnerAbilities = null) -> void:
 	if not resolver.is_valid():
@@ -357,17 +365,19 @@ func re_render_all(resolver: Callable, abilities: InnerAbilities = null) -> void
 				var line: Dictionary = rendered
 				entry["content"] = String(line.get("text", entry["content"]))
 				entry["title"] = String(line.get("title", entry.get("title", "")))
-				entry["badge"] = String(line.get("badge", entry.get("badge", "")))
 				var speaker_id := StringName(String(line.get("speaker_id", entry.get("speaker_id", ""))))
 				var speaker_display := String(line.get("speaker_name", entry.get("speaker_display_name", "")))
+				var speaker_role := String(line.get("speaker_role", entry.get("speaker_role", "")))
 				if not String(speaker_id).is_empty() and L10n.has_key("name.%s" % String(speaker_id)):
 					speaker_display = L10n.t("name.%s" % String(speaker_id))
+				if not String(speaker_id).is_empty() and L10n.has_key("role.%s" % String(speaker_id)):
+					speaker_role = L10n.t("role.%s" % String(speaker_id))
 				if abilities != null:
 					var voice_name := abilities.get_name_for_speaker(speaker_id)
 					if not voice_name.is_empty():
 						speaker_display = voice_name
 				entry["speaker_display_name"] = speaker_display
-				entry["speaker_role"] = String(line.get("speaker_role", entry.get("speaker_role", "")))
+				entry["speaker_role"] = speaker_role
 				_entries[idx] = entry
 				entry_updated.emit(idx, entry.duplicate(true))
 		elif int(entry.get("entry_type", -1)) == EntryType.SKILL_CHECK_RESULT and abilities != null:
@@ -397,8 +407,6 @@ func to_snapshot() -> Array:
 			"content_key": String(e.get("content_key", "")),
 			"content": String(e.get("content", "")),
 			"title": String(e.get("title", "")),
-			"source": NarrativeEntry.source_to_id(int(e.get("source", NarrativeEntry.Source.OBSERVED))),
-			"badge": String(e.get("badge", "")),
 			"subjective": bool(e.get("subjective", false)),
 			"narrative_sequence": int(e.get("narrative_sequence", idx)),
 			"presentation_style": String(e.get("presentation_style", "literary_narration")),
@@ -410,6 +418,7 @@ func to_snapshot() -> Array:
 
 
 ## Restores stream entries from a saved snapshot array. Malformed items are skipped cleanly.
+## Legacy `"source"`/`"badge"` fields from older saves are silently ignored.
 func restore_snapshot(raw: Variant) -> Dictionary:
 	if raw == null:
 		clear()
@@ -429,9 +438,6 @@ func restore_snapshot(raw: Variant) -> Dictionary:
 			continue
 		var d: Dictionary = item
 		var entry_type := type_from_id(String(d.get("entry_type", "narration")))
-		var source_val := NarrativeEntry.source_from_id(String(d.get("source", "observed")))
-		if source_val < 0:
-			source_val = NarrativeEntry.Source.OBSERVED
 		var raw_seq := int(d.get("narrative_sequence", max_seq + 1))
 		var seq := maxi(raw_seq, max_seq + 1)
 		max_seq = seq
@@ -458,8 +464,6 @@ func restore_snapshot(raw: Variant) -> Dictionary:
 			"content_key": String(d.get("content_key", "")),
 			"content": String(d.get("content", "")),
 			"title": String(d.get("title", "")),
-			"source": source_val,
-			"badge": String(d.get("badge", "")),
 			"subjective": bool(d.get("subjective", false)),
 			"narrative_sequence": seq,
 			"presentation_style": String(d.get("presentation_style", default_style_for(entry_type))),

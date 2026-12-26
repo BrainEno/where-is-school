@@ -51,8 +51,6 @@ static func build_inspection_line(
 		"accent_color": accent,
 		"title": inspection.title,
 		"text": text,
-		"source": inspection.source,
-		"badge": NarrativeEntry.badge_key_for(inspection.source),
 		"subjective": false,
 		"tags": PackedStringArray(),
 		"inspection_id": inspection.inspection_id,
@@ -66,16 +64,12 @@ static func compose_inspection(
 ) -> Dictionary:
 	var chosen := variant if not variant.is_empty() else "first"
 	var text := inspection.text
-	var badge_source := inspection.source
 	if chosen == "repeat":
 		text = observation_text(inspection, true)
 	elif chosen == "recall":
 		text = inspection.recall_text
-		badge_source = NarrativeEntry.Source.RECALLED
 	var line := build_inspection_line(inspection, text, characters)
 	line["variant"] = chosen
-	line["source"] = int(badge_source)
-	line["badge"] = NarrativeEntry.badge_key_for(badge_source)
 	if chosen == "recall":
 		line["title"] = String(inspection.title)
 	return line
@@ -97,19 +91,15 @@ static func build_inspection_queue(
 		if not String(inspection.record_entry_id).is_empty():
 			observation["record"] = {
 				"entry_id": inspection.record_entry_id,
-				"source": inspection.record_source,
 				"speaker": inspection.speaker_id,
 				"text": inspection.record_text,
 			}
 		if not inspection.recall_text.is_empty():
 			var recall := build_inspection_line(inspection, inspection.recall_text, characters)
-			recall["source"] = int(NarrativeEntry.Source.RECALLED)
-			recall["badge"] = NarrativeEntry.badge_key_for(NarrativeEntry.Source.RECALLED)
 			recall["title"] = String(inspection.title)
 			recall["variant"] = "recall"
 			recall["record"] = {
 				"entry_id": inspection.recall_entry_id,
-				"source": int(NarrativeEntry.Source.RECALLED),
 				"speaker": inspection.speaker_id,
 				"text": inspection.recall_text,
 			}

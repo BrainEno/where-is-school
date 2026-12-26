@@ -4,7 +4,6 @@
   "chapter": "residential",
   "conversations": {
     "residential_arrival": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ra_1",
       "nodes": [
@@ -30,7 +29,6 @@
             {
               "type": "record",
               "entry_id": "residential_arrived",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "Off the street, in a courtyard. The slide faces an empty bench; a narrow way leads between the blocks."
             }
@@ -45,7 +43,6 @@
       ]
     },
     "residential_stair": {
-      "default_source": "observed",
       "subjective": false,
       "start": "rs_1",
       "nodes": [
@@ -74,7 +71,6 @@
             {
               "type": "record",
               "entry_id": "residential_loop_stair",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "From the courtyard I could count steps only as far as the first landing. I didn’t go up."
             }
@@ -95,7 +91,6 @@
       ]
     },
     "animal_sighting": {
-      "default_source": "observed",
       "subjective": false,
       "start": "a_1",
       "nodes": [
@@ -116,7 +111,6 @@
             {
               "type": "record",
               "entry_id": "animal_seen",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "You saw a green animal on the concrete beside the planter. You cannot say what it is."
             }
@@ -153,7 +147,6 @@
             {
               "type": "record",
               "entry_id": "animal_bill_seen",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The green animal has a flat bill and a flat tail. Nothing else about it is clear."
             }
@@ -174,12 +167,10 @@
           "id": "a_recall",
           "speaker": "protagonist",
           "text": "You remember a picture in the textbook. A caption underneath. All you can recall of the caption is how short it was.",
-          "source": "recalled",
           "effects": [
             {
               "type": "record",
               "entry_id": "animal_recall",
-              "source": "recalled",
               "speaker": "protagonist",
               "text": "I recall a textbook picture with a short caption. I don’t remember what it said."
             }
@@ -194,7 +185,6 @@
       ]
     },
     "animal_again": {
-      "default_source": "observed",
       "subjective": false,
       "start": "aa_1",
       "nodes": [

@@ -4,7 +4,6 @@
   "chapter": "corridor",
   "conversations": {
     "corridor_speaker": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cs_1",
       "nodes": [
@@ -12,14 +11,12 @@
           "id": "cs_1",
           "speaker": "protagonist",
           "text": "喇叭在响。凑近一点，才知道不是电流声。",
-          "source": "observed",
           "next": "cs_2"
         },
         {
           "id": "cs_2",
           "speaker": "protagonist",
           "text": "里头有人开了口。还没听清，就又有几个人叠了上来。",
-          "source": "observed",
           "next": "cs_q_q"
         },
         {
@@ -31,20 +28,17 @@
             "all_flags": [
               "q_companion"
             ]
-          },
-          "source": "reported"
+          }
         },
         {
           "id": "cs_3",
           "speaker": "protagonist",
           "text": "声音一断，你才发觉自己等的是一个姓。",
-          "source": "observed",
           "next": null
         }
       ]
     },
     "corridor_trolley": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ct_1",
       "nodes": [
@@ -52,14 +46,12 @@
           "id": "ct_1",
           "speaker": "protagonist",
           "text": "车停得很正。一只轮子倒斜着，像是刚才有人想把它推出去。",
-          "source": "observed",
           "next": "ct_2"
         },
         {
           "id": "ct_2",
           "speaker": "protagonist",
           "text": "车从这儿挪开，柜门也只够开一半。可总有人把它停在这儿。",
-          "source": "observed",
           "next": "ct_q_q"
         },
         {
@@ -71,20 +63,17 @@
             "all_flags": [
               "q_companion"
             ]
-          },
-          "source": "reported"
+          }
         },
         {
           "id": "ct_3",
           "speaker": "protagonist",
           "text": "柜子里的本子露着一排白边。哪本是谁的，得抽出来才知道。",
-          "source": "observed",
           "next": null
         }
       ]
     },
     "corridor_wait": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cw_1",
       "nodes": [
@@ -92,21 +81,18 @@
           "id": "cw_1",
           "speaker": "protagonist",
           "text": "窗台在这里接了一截。手放上去，接缝那头稍微高一点。",
-          "source": "observed",
           "next": "cw_2"
         },
         {
           "id": "cw_2",
           "speaker": "protagonist",
           "text": "球场上有条白线被窗框挡住了。侧一点身，它又露出来。",
-          "source": "observed",
           "next": "cw_3"
         },
         {
           "id": "cw_3",
           "speaker": "protagonist",
           "text": "一直没人来捡球。你又往场地边上看了眼，才记起刚才并没有球。",
-          "source": "observed",
           "next": null,
           "conditions": {
             "not_flags": [
@@ -122,7 +108,6 @@
             {
               "type": "record",
               "entry_id": "corridor_waited",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "课间在窗边站了一会儿，看球场上的线。"
             }
@@ -131,7 +116,6 @@
       ]
     },
     "corridor_directory_tab": {
-      "default_source": "observed",
       "subjective": false,
       "start": "cd_choose",
       "nodes": [
@@ -180,7 +164,6 @@
             {
               "type": "record",
               "entry_id": "directory_mark_glass",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "在两处 01 下面，我把路签拨向玻璃门。"
             }
@@ -195,7 +178,6 @@
             {
               "type": "record",
               "entry_id": "directory_mark_stair",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "在两处 01 下面，我把路签拨向楼梯。"
             }
@@ -210,7 +192,6 @@
       ]
     },
     "corridor_screen_reveal": {
-      "default_source": "observed",
       "subjective": false,
       "start": "look",
       "nodes": [
@@ -218,13 +199,11 @@
           "id": "look",
           "speaker": "protagonist",
           "text": "挡墙后头还有半截楼梯，差一点才够到平台。",
-          "source": "observed",
           "next": null,
           "effects": [
             {
               "type": "record",
               "entry_id": "corridor_screen_revealed",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "折梯平台的挡墙升了起来，露出的台阶停在栏杆外面。"
             }
@@ -233,7 +212,6 @@
       ]
     },
     "corridor_bell_reveal": {
-      "default_source": "observed",
       "subjective": false,
       "start": "look",
       "nodes": [
@@ -241,13 +219,11 @@
           "id": "look",
           "speaker": "protagonist",
           "text": "铃声已经过去，最后一块牌子还是翻了过来。背面什么也没写。",
-          "source": "observed",
           "next": null,
           "effects": [
             {
               "type": "record",
               "entry_id": "corridor_bell_revealed",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "实验室外的试铃翻了三块牌子。最后一块晚了一拍，翻过来是空白。"
             }
