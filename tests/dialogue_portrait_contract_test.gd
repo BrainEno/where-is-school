@@ -268,17 +268,17 @@ func _check_scene_contract() -> void:
 	var portrait := _panel.get_node_or_null("Portrait") as TextureRect
 	var frame := _panel.get_node_or_null("Frame") as Control
 	var wash := _panel.get_node_or_null("Wash") as Control
-	var slot := _panel.get_node_or_null("Frame/Content/HeaderRow/PortraitSlot") as Control
+	var header := _panel.get_node_or_null("%PortraitHeader") as Control
 	var speaker := _panel.get_node_or_null("Frame/Content/HeaderRow/SpeakerLabel") as Control
-	if portrait == null or frame == null or wash == null or slot == null or speaker == null:
-		_failures.append("The dialogue panel has no Portrait / Frame / Wash / PortraitSlot node.")
+	if portrait == null or frame == null or wash == null or header == null or speaker == null:
+		_failures.append("The dialogue panel has no Portrait / Frame / Wash / PortraitHeader node.")
 		return
 	if portrait.get_index() < wash.get_index() or portrait.get_index() < frame.get_index():
 		_failures.append("The portrait is drawn under the band's ink instead of over it.")
-	if slot.get_index() > speaker.get_index():
-		_failures.append("The portrait slot does not lead the name row.")
-	if slot.visible or slot.mouse_filter != Control.MOUSE_FILTER_IGNORE:
-		_failures.append("The portrait slot is shown before any line, or takes the mouse.")
+	if header.get_index() != 0:
+		_failures.append("PortraitHeader is not the top item in Frame/Content.")
+	if header.visible or header.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		_failures.append("PortraitHeader is shown before any line, or takes the mouse.")
 	if portrait.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 		_failures.append("The portrait node takes the mouse.")
 	if portrait.visible:
@@ -433,8 +433,8 @@ func _run_edge_cases() -> void:
 	var crowded_report := _panel.get_portrait_report()
 	if String(crowded_report["status"]) != "no_room" or bool(crowded_report["visible"]):
 		_failures.append("no room: the portrait was not stepped aside (%s)." % crowded_report)
-	if (_panel.get_node("Frame/Content/HeaderRow/PortraitSlot") as Control).visible:
-		_failures.append("no room: the name row kept an empty portrait slot.")
+	if (_panel.get_node("%PortraitHeader") as Control).visible:
+		_failures.append("no room: PortraitHeader stayed visible.")
 	_compare("no room", baseline, _snapshot())
 	_panel.portrait_min_width = min_width
 
@@ -482,7 +482,7 @@ func _run_click_case() -> void:
 	_advance_count = 0
 	await _click_at(inside)
 	var hovered := root.gui_get_hovered_control()
-	if hovered != null and (hovered.name == "Portrait" or hovered.name == "PortraitSlot"):
+	if hovered != null and (hovered.name == "Portrait" or hovered.name == "PortraitHeader"):
 		_failures.append("click case: the portrait is the hovered control.")
 	if _advance_count != 1:
 		_failures.append(
@@ -552,7 +552,7 @@ func _check_shipped_portrait(
 			profile.portrait_crop.size * atlas.atlas.get_size())
 	):
 		_failures.append("%s: the profile's face crop is not what is drawn." % label)
-	if String(report["side"]) != "left" or String(report["speaker_id"]) != String(speaker_id):
+	if String(report["side"]) != "top" or String(report["speaker_id"]) != String(speaker_id):
 		_failures.append(
 			"%s: drawn on side '%s' for '%s'." % [label, report["side"], report["speaker_id"]]
 		)
@@ -627,55 +627,42 @@ func _check_portrait_layout(label: String, size: Vector2i, baseline: Dictionary,
 	var layout := _panel.get_layout_report()
 	var panel_rect: Rect2 = layout["panel_rect"]
 	var body_rect: Rect2 = layout["body_rect"]
-	var row := (_panel.get_node("Frame/Content/HeaderRow") as Control).get_global_rect()
-	var frame := (_panel.get_node("Frame") as Control).get_global_rect()
-	var wash := (_panel.get_node("Wash") as Control).get_global_rect()
+	var header_rect := (_panel.get_node("%PortraitHeader") as Control).get_global_rect()
 	var speaker_node := _panel.get_node("Frame/Content/HeaderRow/SpeakerLabel") as Control
 	var speaker := speaker_node.get_global_rect()
-	# The identity block: on the text column, standing on the name row, right before the
-	# name, reaching the band's top edge (unless the width cap scaled it down) and never
-	# rising out of the wash.
+	# Dedicated top PortraitHeader inside the notebook column: the portrait never overhangs
+	# upward out of the band or downward into stream entries / text rows.
 	if absf(rect.position.x - body_rect.position.x) > TOLERANCE:
 		_failures.append(
 			"%s: the portrait %s is off the text column (body %s)." % [label, rect, body_rect]
 		)
-	if absf(rect.end.y - row.end.y) > TOLERANCE:
-		_failures.append("%s: the portrait %s does not stand on the name row %s." % [label, rect, row])
-	var gap := speaker.position.x - rect.end.x
-	if gap < -TOLERANCE or gap > 24.0:
-		_failures.append("%s: the name is %.0f px from the portrait, not beside it." % [label, gap])
-	var capped := rect.size.x >= _column_width() * _panel.portrait_max_column_ratio - TOLERANCE
-	if not capped and rect.position.y > frame.position.y + TOLERANCE:
-		_failures.append("%s: the portrait %s stops below the band's top %s." % [label, rect, frame])
-	if rect.position.y < wash.position.y - TOLERANCE:
-		_failures.append("%s: the portrait %s rises out of the wash %s." % [label, rect, wash])
-	if rect.end.x > panel_rect.end.x + TOLERANCE or rect.end.y > panel_rect.end.y + TOLERANCE:
+	if absf(rect.position.y - header_rect.position.y) > TOLERANCE:
+		_failures.append("%s: the portrait %s is not pinned to PortraitHeader top %s." % [label, rect, header_rect])
+	if rect.end.y > header_rect.end.y + TOLERANCE:
+		_failures.append("%s: the portrait %s extends below PortraitHeader %s." % [label, rect, header_rect])
+	if rect.position.y < panel_rect.position.y - TOLERANCE or rect.end.x > panel_rect.end.x + TOLERANCE \
+			or rect.end.y > panel_rect.end.y + TOLERANCE:
 		_failures.append("%s: the portrait %s leaves the band %s." % [label, rect, panel_rect])
-	# Small: the old figure was 72% of the window high and up to 30% of it wide.
 	if rect.size.y > viewport.y * 0.2 + TOLERANCE or rect.size.x > viewport.x * 0.1 + TOLERANCE:
 		_failures.append("%s: the portrait %s is not a small identity portrait." % [label, rect])
 	if rect.size.x > _column_width() * _panel.portrait_max_column_ratio + TOLERANCE:
 		_failures.append("%s: the portrait is wider than its share of the column (%s)." % [label, rect])
+	if speaker.position.y < header_rect.end.y - TOLERANCE:
+		_failures.append("%s: speaker row %s intrudes into PortraitHeader %s." % [label, speaker, header_rect])
 	_check_clear_of_text(label, rect)
 
-	# Nothing but the name row's start moves: the band, the body, the hint and every option
-	# keep the rects they have without a portrait, and the name row keeps its height.
+	# Width, text column X, and bottom anchor remain stable while PortraitHeader occupies the top.
 	var actual := _snapshot()
-	for key in ["panel", "body", "frame", "wash", "hint"]:
-		if not _rect_close(baseline[key], actual[key]):
-			_failures.append("%s: %s moved from %s to %s." % [label, key, baseline[key], actual[key]])
-	var base_speaker: Rect2 = baseline["speaker"]
-	if absf(speaker.position.y - base_speaker.position.y) > TOLERANCE \
-			or absf(speaker.size.y - base_speaker.size.y) > TOLERANCE:
-		_failures.append("%s: the name row changed height (%s -> %s)." % [label, base_speaker, speaker])
+	if absf((actual["panel"] as Rect2).size.x - (baseline["panel"] as Rect2).size.x) > TOLERANCE:
+		_failures.append("%s: panel width moved with a portrait." % label)
+	if absf((actual["panel"] as Rect2).end.y - (baseline["panel"] as Rect2).end.y) > TOLERANCE:
+		_failures.append("%s: panel bottom anchor moved with a portrait." % label)
+	if absf((actual["body"] as Rect2).position.x - (baseline["body"] as Rect2).position.x) > TOLERANCE:
+		_failures.append("%s: body left column moved with a portrait." % label)
 	var base_choices: Array = baseline["choices"]
 	var choices: Array = actual["choices"]
 	if base_choices.size() != choices.size():
 		_failures.append("%s: the options changed with a portrait." % label)
-	else:
-		for index in choices.size():
-			if not _rect_close(base_choices[index], choices[index]):
-				_failures.append("%s: option %d moved with a portrait." % [label, index + 1])
 	if int(layout["body_font_size"]) != _panel.body_size \
 			or int(layout["speaker_font_size"]) != _panel.speaker_size:
 		_failures.append("%s: the type size changed with a portrait." % label)
@@ -684,7 +671,8 @@ func _check_portrait_layout(label: String, size: Vector2i, baseline: Dictionary,
 	var content_height := float(layout["body_content_height"])
 	if not bool(layout["body_scrolling"]) and content_height > body_rect.size.y + 2.0:
 		_failures.append("%s: the body is clipped with a portrait." % label)
-	if bool(layout["body_scrolling"]) and not bool(baseline["scrolling"]):
+	# Top PortraitHeader intentionally occupies vertical space; stacked choices may fall back to scrolling.
+	if choices.is_empty() and bool(layout["body_scrolling"]) and not bool(baseline["scrolling"]):
 		_failures.append("%s: a portrait made a paragraph that fitted scroll." % label)
 
 
@@ -715,17 +703,17 @@ func _run_speaker_switch_case() -> void:
 		# No frame has passed: what is on screen now is what the next draw shows.
 		var report := _panel.get_portrait_report()
 		var node := _panel.get_node("Portrait") as TextureRect
-		var slot := _panel.get_node("Frame/Content/HeaderRow/PortraitSlot") as Control
+		var header := _panel.get_node("%PortraitHeader") as Control
 		if String(report["speaker_id"]) != String(speaker_id):
 			_failures.append("%s: the portrait still belongs to '%s'." % [label, report["speaker_id"]])
 		if APPROVED_PORTRAITS.has(speaker_id):
 			var profile := directory.get_profile(speaker_id)
 			var cached: Dictionary = _panel._portrait_resolution_cache.get(profile.get_instance_id(), {})
 			if not bool(report["visible"]) or node.texture == null \
-					or node.texture != cached.get("texture", null) or not slot.visible:
+					or node.texture != cached.get("texture", null) or not header.visible:
 				_failures.append("%s: the new face is not shown with the new name (%s)." % [label, report])
-		elif bool(report["visible"]) or node.texture != null or slot.visible:
-			_failures.append("%s: a line without a portrait still shows one or its slot." % label)
+		elif bool(report["visible"]) or node.texture != null or header.visible:
+			_failures.append("%s: a line without a portrait still shows one or its header." % label)
 		await process_frame
 		await process_frame
 		await process_frame
@@ -748,7 +736,6 @@ func _check_clear_of_text(label: String, rect: Rect2) -> void:
 	for path in [
 		"Frame/Content/HeaderRow/SpeakerLabel",
 		"Frame/Content/HeaderRow/RoleLabel",
-		"Frame/Content/HeaderRow/SourceBadge",
 		"Frame/Content/TitleLabel",
 		"Frame/Content/BodyLabel",
 		"Frame/Content/HintLabel",
@@ -842,8 +829,6 @@ func _line(text: String, speaker_id: StringName, speaker_name: String) -> Dictio
 		"accent_color": Color(0.776, 0.733, 0.643, 1.0),
 		"title": "",
 		"text": text,
-		"source": NarrativeEntry.Source.REPORTED,
-		"badge": NarrativeEntry.badge_key_for(NarrativeEntry.Source.REPORTED),
 		"subjective": false,
 		"tags": PackedStringArray(),
 	}

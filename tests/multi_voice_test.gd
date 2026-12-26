@@ -630,7 +630,6 @@ func _write_check_graph(locale: String = "en") -> DialogueGraph:
 		"chapter": "mv",
 		"conversations": {
 			"mv_trial": {
-				"default_source": "observed",
 				"start": "a_roll",
 				"nodes": [
 					{

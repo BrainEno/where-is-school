@@ -433,7 +433,7 @@ func _pause_navigation() -> void:
 	_check.expect(touch_menu.icon != null and _return_button().icon != null and use.icon != null,
 		"The HUD buttons lost their phone glyphs")
 	_settings.call("set_input_device", &"touch")
-	_ui.hud.show_noted(0)
+	_ui.hud.show_noted()
 	_check.expect(not _ui.hud.get_noted_text().contains("["), "Touch notebook notice exposes a keyboard shortcut")
 	var before := _nav.get_world_click_event_count()
 	await _tap_control(touch_menu)
@@ -570,7 +570,7 @@ func _compare_touch() -> void:
 	for pair: Dictionary in pairs:
 		for id: StringName in [pair["left"], pair["right"]]:
 			var note := catalog.lookup(id, "en")
-			narrative.record(id, int(note["source"]), StringName(note["speaker_id"]), String(note["text"]))
+			narrative.record(id, StringName(note["speaker_id"]), String(note["text"]))
 	for metrics: Array in SCREENS:
 		await _set_screen(metrics)
 		for locale: String in L10n.locales:

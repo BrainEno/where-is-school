@@ -101,6 +101,18 @@ def main() -> int:
         'extends Node\n\n\nfunc run() -> void:\n\tload("res://scenes/main/main.tscn")\n',
         False,
     )
+    # 9. 继承自 class_name 父类的私有方法不误报。
+    passed &= case(
+        "继承自父类的方法不误报",
+        'extends OpeningSequence\n\n\nfunc run() -> void:\n\t_has_flag(&"met_q")\n',
+        False,
+    )
+    # 10. 继承链上也不存在的方法依然报错。
+    passed &= case(
+        "父类也不存在的方法仍然报错",
+        "extends OpeningSequence\n\n\nfunc run() -> void:\n\t_definitely_missing_parent_method()\n",
+        True, "_definitely_missing_parent_method()",
+    )
 
     print("GDSCRIPT_SYMBOLS_TEST=" + ("success" if passed else "failure"))
     return 0 if passed else 1

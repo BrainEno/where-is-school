@@ -102,7 +102,6 @@ chapter list comes from the chapter files, and it warns if that disagrees with
   "chapter": "prologue",
   "conversations": {
     "conversation_id": {
-      "default_source": "observed",
       "subjective": false,
       "start": "node_id",
       "nodes": []
@@ -116,8 +115,7 @@ chapter list comes from the chapter files, and it warns if that disagrees with
 | `format_version` | Must be `2`. Bumped when the schema changes incompatibly. |
 | `locale` | Must match the directory. |
 | `chapter` | Free-text label; one file per chapter. |
-| `default_source` | Narrative category inherited by every node: `observed`, `reported`, `recalled`, `imagined`. |
-| `subjective` | `true` for imagined or expected sequences. Such a conversation **cannot** set flags, change the objective, record observed/reported knowledge, carry a `check` (except a 「臆想」 `imagination` check, see Checks), or mark a choice `once`. The last two are refused because both write story state (the dice record and the "already taken" record); see the notes under Checks and Choices. |
+| `subjective` | `true` for imagined or expected sequences. Such a conversation **cannot** set flags, change the objective, carry a `check` (except a 「臆想」 `imagination` check, see Checks), or mark a choice `once`. The last two are refused because both write story state (the dice record and the "already taken" record); see the notes under Checks and Choices. |
 | `start` | Node id the conversation opens on. |
 
 ### Nodes
@@ -127,7 +125,6 @@ chapter list comes from the chapter files, and it warns if that disagrees with
 | `id` | yes | Stable, unique inside the conversation. Used by tests, parity and `next`. |
 | `speaker` | yes | Character id from `data/characters/` (`protagonist`, `q`, `n`, `b`, `student`) or an inner voice (`voice_scrutiny`, `voice_imagination`, etc.; see the six-voice registry below). There is no narrator: narration is a `protagonist` line. |
 | `text` | yes | The line. May not be empty; a node with only choices may omit it. |
-| `source` | no | Overrides `default_source` for this line. |
 | `next` | no | Id of the next node. **Absent** = fall through to the next node in file order. **`null`** = the conversation ends here. |
 | `choices` | no | Player choices. A node with choices never falls through: only the branches the options point at are reachable from it, so a line placed after a hub needs an explicit `next` from somewhere. If no option is available the presentation ends rather than continuing. |
 | `effects` | no | State changes applied when the line is shown. |
@@ -331,17 +328,8 @@ not declare anything — its text is the source.
 |---|---|---|
 | Set a story flag | `{"type": "set_flag", "flag": "textbook_missing", "value": true}` | Flag names live in `scripts/narrative/story_flags.gd`. |
 | Change the objective | `{"type": "set_objective", "key": "objective.check_bag"}` | `key` only — literal text is rejected, because it could not be translated. |
-| Record knowledge | `{"type": "record", "entry_id": "...", "source": "observed", "speaker": "protagonist", "text": "..."}` | `source` is one of the four categories below; `text` is what the player later sees in the recollection list, so it is translated like any other line. |
+| Record knowledge | `{"type": "record", "entry_id": "...", "speaker": "protagonist", "text": "..."}` | `text` is what the player later sees in the notebook, so it is translated like any other line. |
 | Look at something | `{"type": "camera_focus", "target": "set_square"}` | Presentation only: the camera turns to the interactable with that `interact_id` in the current room while the next line is read, then goes back. Writes no state, so a `subjective` conversation may use it. In the story docs it is 「效果：聚焦 set_square」. |
-
-### Narrative sources
-
-| `source` | Badge the player sees | Meaning |
-|---|---|---|
-| `observed` | SEEN / 亲眼所见 | The protagonist saw or heard it happen. |
-| `reported` | HEARD / 听人说的 | Someone else said it. Not verified. |
-| `recalled` | REMEMBERED / 记忆里的 | The protagonist remembers it, possibly wrongly. |
-| `imagined` | IMAGINED / 想象中的 | Fantasy, worry, expectation. Never becomes world state. |
 
 ## Inspection files
 
@@ -353,11 +341,10 @@ not declare anything — its text is the source.
     "title": "Your schoolbag",
     "prompt": "Search the bag",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "…",
     "repeat_text": "…",
     "recall": {"entry_id": "...", "text": "..."},
-    "record": {"entry_id": "...", "source": "observed", "text": "..."},
+    "record": {"entry_id": "...", "text": "..."},
     "effects": [{"type": "set_objective", "key": "objective.no_textbook"}]
   }
 }
@@ -374,7 +361,7 @@ literal `prompt_text`/`prompt_key` only when the object has no inspection.
 ## Interface strings
 
 Short strings the interface generates (`prompt.talk`, `objective.check_bag`,
-`badge.observed`, `end.slice.title`, …) live in `data/locale/<locale>.json` under
+`hud.noted`, `end.slice.title`, …) live in `data/locale/<locale>.json` under
 `strings`. Both languages must define exactly the same keys; a missing key shows
 as `[[key]]` on screen and fails the build.
 
@@ -391,9 +378,8 @@ the content test check, in CI, that:
   ordinary node — so "unreachable" here means unreachable in play;
 - every node has text or choices, and every choice has text, an id and a `next`;
 - speakers exist in `data/characters/`, and objective keys exist in every locale;
-- a subjective conversation writes no flags, no objective, and no observed or
-  reported knowledge, and rolls no check other than `imagination` (this is refused while
-  parsing, before any line is shown);
+- a subjective conversation writes no flags and no objective, and rolls no check
+  other than `imagination` (this is refused while parsing, before any line is shown);
 - both languages define the same conversations, node ids, order, branches and
   effects, and no inspection is left with an empty translation;
 - the inner-voice registry has the types it says it has: `once` is a JSON boolean,

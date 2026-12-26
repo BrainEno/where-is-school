@@ -14,7 +14,6 @@ const FIXTURE := {
 	"chapter": "fixture",
 	"conversations": {
 		"fixture_subjective": {
-			"default_source": "imagined",
 			"subjective": true,
 			"start": "s1",
 			"nodes": [
@@ -24,9 +23,9 @@ const FIXTURE := {
 					"text": "Fixture line inside an imagined conversation.",
 					"effects": [
 						{"type": "record", "entry_id": "fixture_recalled",
-						 "source": "recalled", "speaker": "protagonist", "text": "Fixture memory."},
+						 "speaker": "protagonist", "text": "Fixture memory."},
 						{"type": "record", "entry_id": "fixture_imagined",
-						 "source": "imagined", "speaker": "b", "text": "Fixture imagined line."}
+						 "speaker": "b", "text": "Fixture imagined line."}
 					],
 					"next": null
 				}
@@ -36,7 +35,6 @@ const FIXTURE := {
 		## after it in file order is reachable only as a choice target, so the file is
 		## valid; a hub with nothing to offer must end, not fall into that line.
 		"fixture_no_options": {
-			"default_source": "observed",
 			"start": "n1",
 			"nodes": [
 				{
@@ -55,7 +53,6 @@ const FIXTURE := {
 			]
 		},
 		"fixture_once": {
-			"default_source": "observed",
 			"start": "o1",
 			"nodes": [
 				{
@@ -74,7 +71,6 @@ const FIXTURE := {
 		## `camera_focus` is presentation only: it is allowed in a subjective
 		## conversation, asks for one look per effect, and writes nothing.
 		"fixture_focus": {
-			"default_source": "imagined",
 			"subjective": true,
 			"start": "c1",
 			"nodes": [
@@ -95,14 +91,13 @@ const FIXTURE := {
 }
 
 ## Content that the parser has to refuse: a subjective conversation may never
-## write story state or record factual knowledge.
+## write story state.
 const FORBIDDEN := {
 	"format_version": 2,
 	"locale": "en",
 	"chapter": "fixture",
 	"conversations": {
 		"fixture_forbidden": {
-			"default_source": "imagined",
 			"subjective": true,
 			"start": "f1",
 			"nodes": [
@@ -112,11 +107,7 @@ const FORBIDDEN := {
 					"text": "Fixture line inside a forbidden conversation.",
 					"effects": [
 						{"type": "set_flag", "flag": "fixture_forbidden_flag", "value": true},
-						{"type": "set_objective", "key": "objective.check_bag"},
-						{"type": "record", "entry_id": "fixture_observed",
-						 "source": "observed", "speaker": "b", "text": "Fixture observed claim."},
-						{"type": "record", "entry_id": "fixture_reported",
-						 "source": "reported", "speaker": "b", "text": "Fixture reported claim."}
+						{"type": "set_objective", "key": "objective.check_bag"}
 					],
 					"next": null
 				}
@@ -151,7 +142,7 @@ func _run() -> void:
 
 	game_state.free()
 	narrative.free()
-	Harness.finish(self, _failures, "dialogue runtime walks graphs and enforces source boundaries.")
+	Harness.finish(self, _failures, "dialogue runtime walks graphs and enforces subjective boundaries.")
 
 
 func _new_runtime(game_state: Node, narrative: Node, characters: CharacterDirectory) -> DialogueRuntime:
@@ -245,10 +236,6 @@ func _test_subjective_boundaries(
 		_failures.append("A subjective conversation changed a story flag.")
 	if String(game_state.get_flag(StoryFlags.OBJECTIVE_KEY, "")) != objective_before:
 		_failures.append("A subjective conversation changed the objective.")
-	if narrative.has_entry(&"fixture_observed"):
-		_failures.append("A subjective conversation recorded observed knowledge.")
-	if narrative.has_entry(&"fixture_reported"):
-		_failures.append("A subjective conversation recorded reported knowledge.")
 	if not narrative.has_entry(&"fixture_recalled"):
 		_failures.append("A subjective conversation could not record a memory.")
 	if not narrative.has_entry(&"fixture_imagined"):
@@ -268,7 +255,7 @@ func _test_subjective_boundaries(
 		_failures.append("A subjective conversation that writes story state was accepted.")
 		return
 	var joined := "\n".join(forbidden.errors)
-	for fragment: String in ["fixture_forbidden", "f1", "flag", "objective", "observed", "reported"]:
+	for fragment: String in ["fixture_forbidden", "f1", "flag", "objective"]:
 		if not joined.contains(fragment):
 			_failures.append(
 				"The subjective-content error does not mention '%s': %s" % [fragment, joined]

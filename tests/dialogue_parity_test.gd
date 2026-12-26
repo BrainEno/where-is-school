@@ -87,7 +87,6 @@ func _fixture(
 		"chapter": "parity",
 		"conversations": {
 			"c": {
-				"default_source": "observed",
 				"start": "start",
 				"nodes": [node, done],
 			}
