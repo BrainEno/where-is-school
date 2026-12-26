@@ -552,7 +552,7 @@ func _finish_search() -> void:
 		"The stage opened a different inspection.")
 	_check.expect(absf(_lid.rotation.x) < 0.001, "The bag was left open after searching it.")
 	var entry := root.get_node(^"NarrativeState").call("get_entry", &"bag_missing_textbook") as NarrativeEntry
-	_check.expect(_has_missing_book() and entry != null and entry.source == NarrativeEntry.Source.OBSERVED,
+	_check.expect(_has_missing_book() and entry != null,
 		"The inspection lost the missing-textbook flag or the journal observation.")
 	_ui.dialogue_panel.complete_reveal()
 	await _shot("06_inspection")

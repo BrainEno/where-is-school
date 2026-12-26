@@ -222,8 +222,6 @@ func _line(text: String, speaker_id: String) -> Dictionary:
 		"accent_color": accent,
 		"title": "",
 		"text": text,
-		"source": NarrativeEntry.Source.REPORTED,
-		"badge": NarrativeEntry.badge_key_for(NarrativeEntry.Source.REPORTED),
 		"subjective": false,
 		"tags": PackedStringArray(),
 	}

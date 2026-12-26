@@ -74,8 +74,8 @@ func _square_then_bag(locale: String, succeeds: bool) -> void:
 	if not await _imagine():
 		return
 	await _inspect(&"set_square")
-	_entry(&"saw_set_square", NarrativeEntry.Source.OBSERVED)
-	_entry(&"recall_set_square_placed", NarrativeEntry.Source.RECALLED)
+	_entry(&"saw_set_square")
+	_entry(&"recall_set_square_placed")
 	await _inspect(&"schoolbag")
 	if not await _menu(&"q_after_bag", &"q_ab_1") or not _pick(&"square"):
 		return
@@ -123,7 +123,7 @@ func _square_then_bag(locale: String, succeeds: bool) -> void:
 	_checks.expect(not _flag(StoryFlags.LEFT_CLASSROOM) and not _flag(StoryFlags.FREE_PERIOD_STAYED)
 		and not _flag(StoryFlags.FREE_PERIOD_LEAVING), "An inquiry decided where the player would go.")
 	if succeeds:
-		_entry(&"recall_square_sound_close", NarrativeEntry.Source.RECALLED)
+		_entry(&"recall_square_sound_close")
 	else:
 		_checks.expect(_lines.has(&"q_ad_square_pause") and not _narrative.has_entry(&"recall_square_sound_close"),
 			"A failed placement recorded the sound anyway, or Q did not answer.")
@@ -460,7 +460,7 @@ func _flag(key: StringName) -> bool:
 	return _state.get_flag(key, false) == true
 
 
-func _entry(id: StringName, source: int) -> void:
+func _entry(id: StringName) -> void:
 	var entry: NarrativeEntry = _narrative.get_entry(id)
-	_checks.expect(entry != null and entry.source == source,
-		"%s: %s is absent or filed under the wrong source." % [Harness.stage, id])
+	_checks.expect(entry != null,
+		"%s: %s is absent." % [Harness.stage, id])

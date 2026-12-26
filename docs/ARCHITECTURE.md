@@ -670,64 +670,50 @@ out of the same failure.
 
 ## 5g. The reading surface: dialogue panel, history, name labels
 
-The dialogue is a **reading surface at the edge of the world**, not a chat window.
-The room is the picture; the panel is the text laid over its lower edge.
+The dialogue is a **persistent right-side notebook reading column** inspired by *Disco Elysium*, leaving the left 3D world open for exploration and interaction.
 
 ### Hierarchy and layout (`scenes/ui/dialogue_panel.tscn`)
 
 ```
-DialoguePanel (Control, lower-left band, mouse passes through)
-└── Wash            vertical ink gradient, fades the band's top edge into the scene
-└── Frame           subtle PanelContainer, no border, no glow
-    └── Content     VBox
-        ├── SourceRule     2 px hairline tinted by narrative source
-        ├── HeaderRow      SpeakerLabel (26, tracked) · RoleLabel (13, muted)
-        │                  · Spacer · SourceBadge (12, tracked, muted)
-        ├── TitleLabel     16, only for recollections
-        ├── BodyLabel      RichTextLabel, 22, line separation 10, the largest thing here
-        ├── ChoiceRule     1 px rule separating prose from options
-        ├── ChoicesContainer
-        └── HintLabel      12, right aligned
+DialoguePanel (Control, right-side notebook column, mouse passes through)
+└── Wash            vertical ink gradient under the sheet
+└── Paper           NotebookPaper: torn sheet, full-height uniform pale-blue rules,
+│                   red left margin, set-square wedge on the top-left corner
+└── Frame           PanelContainer, transparent ground (paper shows through)
+│   └── Content     VBox
+│       ├── PortraitHeader  Control (visible when speaker has portrait)
+│       │   └── PortraitRule  1 px bottom divider under portrait area
+│       ├── NarrativeStreamView (inserted at index 1 in code, bottom-aligned history,
+│       │   active line excluded so it never duplicates BodyLabel)
+│       ├── StreamDivider   1 px hairline separating history from active line
+│       ├── HeaderRow       SpeakerLabel (24, tracked) · RoleLabel (14, muted) · Spacer
+│       │                   (hidden when continuing the same speaker or narration)
+│       ├── TitleLabel      18, only for titled entries / recollections
+│       ├── BodyLabel       RichTextLabel, 25, line separation 6, the active line
+│       ├── ChoiceRule      1 px rule separating prose from options
+│       ├── ChoicesContainer
+│       └── HintLabel       13, right aligned
+└── Portrait        TextureRect pinned strictly inside PortraitHeader at top-left
 ```
 
 Rules the layout keeps, and why:
 
-1. **The band never becomes the screen.** Width is 60% of the viewport, clamped to
-   620-1040 px; height is measured from the content and capped at 62% of the viewport.
-   A long paragraph scrolls inside the body instead of growing the panel.
-2. **Type is fixed.** 22 px body, 20 px options, 26 px speaker name at every
-   resolution. The panel adapts to the text; the text never shrinks to fit the panel.
-3. **The name is the anchor, the role is secondary.** The speaker name carries the
-   character's accent colour; the role is smaller and muted; the source is a hairline
-   plus a 12 px tracked label. `observed`/`reported`/`recalled`/`imagined` stay
-   distinguishable, but nothing shouts.
-4. **Options are text, not buttons.** Flat, left aligned, numbered, one per line; hover
-   raises the line and draws a 2 px margin mark. They keep
-   `mouse_filter = MOUSE_FILTER_STOP` and `focus_mode = FOCUS_NONE` so a left click
-   selects exactly one option and never leaks to the world, and the 1-9 keys go through
-   the same `choice_selected(index)` signal. Everything else in the band is
-   `MOUSE_FILTER_IGNORE` and the band root is `MOUSE_FILTER_STOP`, so a click on the
-   reading surface itself continues the line (`_gui_input` → `_request_advance()`), a
-   click while a choice is open does nothing, and a click outside the band is swallowed
-   instead of continuing the line from the other side of the screen.
-5. **No portraits yet.** The layout leaves the left margin and the free space above the
-   band for a future portrait; nothing renders one. (Portrait art is not in the
-   repository and must not be faked with a placeholder silhouette.)
-6. The panel is measured, not tuned: `_settle_layout()` runs in two passes, first
-   applying the width the text will wrap at, then measuring what that produced.
-   `tests/dialogue_layout_test.gd` asserts the result at 1280x720, 1600x900 and
-   1920x1080 with long English, long Chinese, three paragraphs of recollection, four
-   long options, an over-long name and role, and an inner voice.
+1. **The column stays on the right side.** Desktop width is 36–50% of the viewport (460–680 px scaled by text size) and height runs up to 88% (92% with large text) so the left 3D scene remains the focus. A long active paragraph scrolls inside the body instead of overflowing.
+2. **Type is fixed.** 25 px body, 22 px options, 24 px speaker name at every resolution (scaled only by Settings text size). The panel adapts to the text; the text never shrinks to fit the panel.
+3. **One clean speaker anchor, no source badges.** The speaker name carries the character's ink color and localized role when a speaker turn begins; consecutive entries by the same speaker suppress the repeated header. No top-right source or entry-type marginalia labels are drawn.
+4. **Uniform ruled paper.** `NotebookPaper.rule_y_positions()` draws pale blue horizontal rules from the torn top edge to the torn bottom edge phase-locked to the active body text baseline.
+5. **Options are text, not buttons.** Flat, left aligned, numbered, one per line; hover raises the line and draws a 2 px margin mark. They keep `mouse_filter = MOUSE_FILTER_STOP` and `focus_mode = FOCUS_NONE` so a left click selects exactly one option and never leaks to the world, and the 1–9 keys go through the same `choice_selected(index)` signal. Everything else in the band is `MOUSE_FILTER_IGNORE` and the panel root is `MOUSE_FILTER_STOP`.
+6. **Top-pinned portraits.** The protagonist, Q and N have approved portraits (`assets/ui/portraits/`) placed strictly inside `PortraitHeader` at the top of the notebook column so a portrait never covers stream text, active prose, or options. B and inner voices collapse `PortraitHeader`.
+7. The panel is measured, not tuned: `_settle_layout()` runs in two passes, first applying the width the text will wrap at, then measuring what that produced. `tests/dialogue_layout_test.gd` and `tests/dialogue_portrait_contract_test.gd` assert layout bounds, full-height rules, and portrait separation across resolutions and text sizes.
 
 The panel's public surface is unchanged by any of this: `advance_requested`,
 `choice_selected(index)`, `backlog_requested`, `show_line`, `set_choices`,
-`refresh_static_text`, `redraw_current_line`. Presentation changes; the controller and
-the runtime do not.
+`refresh_static_text`, `redraw_current_line`, plus `set_active_stream_entry`.
 
 ### History by identity (`scripts/dialogue/dialogue_history.gd`)
 
 `BacklogPanel` stores **descriptors**, not screen rows: identity, the conversation or
-inspection it came from, the speaker, the narrative source, and the last rendered text
+inspection it came from, the speaker, and the last rendered text
 as a fallback. Rows are rebuilt from descriptors by a resolver the controller supplies
 (`_render_entry`), which recomposes a conversation line with
 `DialogueRuntime.compose_line()` — the same static function the live runtime uses — or

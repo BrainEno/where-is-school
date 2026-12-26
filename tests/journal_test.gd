@@ -31,14 +31,6 @@ const PAUSE_MENU_SCENE := "res://scenes/ui/pause_menu.tscn"
 const GAME_UI_SCENE := "res://scenes/ui/game_ui.tscn"
 const WINDOW_SIZE := Vector2i(1600, 900)
 
-# Pin the authored dark-ground contrast independently of the implementation in Palette.
-const EXPECTED_SOURCE_ACCENTS := {
-	NarrativeEntry.Source.OBSERVED: Color(0.776, 0.733, 0.643, 1.0),
-	NarrativeEntry.Source.REPORTED: Color(0.561, 0.663, 0.710, 1.0),
-	NarrativeEntry.Source.RECALLED: Color(0.604, 0.639, 0.592, 1.0),
-	NarrativeEntry.Source.IMAGINED: Color(0.82, 0.553, 0.349, 1.0),
-}
-
 var _failures: Array[String] = []
 var _narrative: Node = null
 var _loc: Node = null
@@ -125,12 +117,6 @@ func _check_catalog() -> void:
 			if found.is_empty():
 				_failures.append("A: %s records '%s' but the catalog does not know it." % [locale, entry_id])
 				continue
-			var source := int(expected[entry_id])
-			_expect(int(found["source"]) == source,
-				"A: '%s' is %s in the %s content but %s in the catalog." % [
-					entry_id, NarrativeEntry.source_to_id(source), locale,
-					NarrativeEntry.source_to_id(int(found["source"])),
-				])
 			_expect(not String(found["text"]).strip_edges().is_empty(),
 				"A: '%s' has no words in %s." % [entry_id, locale])
 			var place_key := _catalog.place_key_for(StringName(entry_id))
@@ -148,20 +134,19 @@ func _check_catalog() -> void:
 			"A: the set square is not filed under the classroom.")
 		_expect(String(zh["origin"]) == JournalCatalog.ORIGIN_INSPECTION,
 			"A: the set square's entry does not come from its inspection.")
-	# A recall is always a recollection, whatever the inspection itself is.
+	# A recall stays indexed under its own entry id.
 	var recall := _catalog.lookup(&"recall_set_square_placed", "zh-CN")
-	_expect(not recall.is_empty() and int(recall["source"]) == NarrativeEntry.Source.RECALLED,
-		"A: the set square's recall is not indexed as recalled.")
-	# The prologue is the classroom; Q's account is reported, and his.
-	var dialogue_reported := 0
+	_expect(not recall.is_empty(),
+		"A: the set square's recall is not indexed.")
+	# Dialogue entries attributed to NPCs stay indexed with their speaker id.
+	var dialogue_attributed := 0
 	for entry_id: StringName in _catalog.get_entry_ids("zh-CN"):
 		var found := _catalog.lookup(entry_id, "zh-CN")
 		if String(found["origin"]) == JournalCatalog.ORIGIN_DIALOGUE \
-				and int(found["source"]) == NarrativeEntry.Source.REPORTED:
-			dialogue_reported += 1
-			_expect(StringName(found["speaker_id"]) != &"protagonist",
-				"A: reported entry '%s' is attributed to the protagonist." % entry_id)
-	_expect(dialogue_reported >= 1, "A: no reported entry came from a conversation.")
+				and not String(found["speaker_id"]).is_empty() \
+				and StringName(found["speaker_id"]) != &"protagonist":
+			dialogue_attributed += 1
+	_expect(dialogue_attributed >= 1, "A: no attributed entry came from a conversation.")
 	_expect(JournalCatalog.place_key_for_chapter("prologue") == "place.classroom",
 		"A: the prologue is not filed under the classroom.")
 	_expect(JournalCatalog.place_key_for_chapter("inner_voice") == JournalCatalog.ELSEWHERE_KEY,
@@ -170,7 +155,7 @@ func _check_catalog() -> void:
 		"A: an unknown chapter did not fall back to 'elsewhere'.")
 
 	# Words for what the content no longer knows: the stored ones.
-	var orphan := NarrativeEntry.new(&"removed_line", NarrativeEntry.Source.OBSERVED, &"protagonist", "Kept words.")
+	var orphan := NarrativeEntry.new(&"removed_line", &"protagonist", "Kept words.")
 	_expect(_catalog.text_for(orphan, "en") == "Kept words.",
 		"A: an entry the content does not know lost its stored words.")
 	_expect(_catalog.place_key_for(&"removed_line") == JournalCatalog.ELSEWHERE_KEY,
@@ -200,12 +185,10 @@ func _scan_content(locale: String) -> Dictionary:
 				continue
 			var record: Variant = (item as Dictionary).get("record", null)
 			if record is Dictionary:
-				found[String((record as Dictionary)["entry_id"])] = NarrativeEntry.source_from_id(
-					String((record as Dictionary).get("source", "observed"))
-				)
+				found[String((record as Dictionary)["entry_id"])] = true
 			var recall: Variant = (item as Dictionary).get("recall", null)
 			if recall is Dictionary:
-				found[String((recall as Dictionary)["entry_id"])] = NarrativeEntry.Source.RECALLED
+				found[String((recall as Dictionary)["entry_id"])] = true
 	return found
 
 
@@ -213,7 +196,7 @@ func _walk(node: Variant, found: Dictionary, _inside: bool) -> void:
 	if node is Dictionary:
 		var data: Dictionary = node
 		if String(data.get("type", "")) == "record" and data.has("entry_id"):
-			found[String(data["entry_id"])] = NarrativeEntry.source_from_id(String(data.get("source", "")))
+			found[String(data["entry_id"])] = true
 		for value: Variant in data.values():
 			_walk(value, found, true)
 	elif node is Array:
@@ -233,10 +216,10 @@ func _read_json(path: String) -> Variant:
 func _check_page() -> void:
 	Harness.stage = "B. page"
 	var entries: Array[NarrativeEntry] = [
-		NarrativeEntry.new(&"saw_set_square", NarrativeEntry.Source.OBSERVED, &"protagonist", "stored a"),
-		NarrativeEntry.new(&"removed_line", NarrativeEntry.Source.IMAGINED, &"protagonist", "stored b"),
-		NarrativeEntry.new(&"heard_from_q", NarrativeEntry.Source.REPORTED, &"q", "stored c"),
-		NarrativeEntry.new(&"recall_set_square_placed", NarrativeEntry.Source.RECALLED, &"protagonist", "stored d"),
+		NarrativeEntry.new(&"saw_set_square", &"protagonist", "stored a"),
+		NarrativeEntry.new(&"removed_line", &"protagonist", "stored b"),
+		NarrativeEntry.new(&"heard_from_q", &"q", "stored c"),
+		NarrativeEntry.new(&"recall_set_square_placed", &"protagonist", "stored d"),
 	]
 	var read := {&"saw_set_square": true}
 	var page := JournalPage.compose(entries, _catalog, "en", JournalPage.ALL, read, null)
@@ -244,9 +227,7 @@ func _check_page() -> void:
 		"B: the page shows %s of %s entries." % [page["shown"], page["total"]])
 	_expect(int(page["unread"]) == 3, "B: %d unread, expected 3." % int(page["unread"]))
 	var counts: Dictionary = page["counts"]
-	for source: int in JournalPage.SOURCES:
-		_expect(int(counts[source]) == 1, "B: %d entries counted as %s." % [
-			int(counts[source]), NarrativeEntry.source_to_id(source)])
+	_expect(int(counts[JournalPage.ALL]) == 4, "B: expected 4 total counted entries, got %d." % int(counts[JournalPage.ALL]))
 	_expect(JournalPage.row_ids(page) == [&"saw_set_square", &"recall_set_square_placed",
 			&"removed_line", &"heard_from_q"],
 		"B: rows are not grouped by place in learning order: %s." % str(JournalPage.row_ids(page)))
@@ -270,18 +251,16 @@ func _check_page() -> void:
 	_expect(said == L10n.t("journal.said_by", {"name": L10n.t("name.q")}),
 		"B: Q's account is attributed as '%s'." % said)
 
-	var reported := JournalPage.compose(entries, _catalog, "en", NarrativeEntry.Source.REPORTED, read)
-	_expect(JournalPage.row_ids(reported) == [&"heard_from_q"],
-		"B: the reported filter shows %s." % str(JournalPage.row_ids(reported)))
-	_expect(int(reported["total"]) == 4 and int((reported["counts"] as Dictionary)[JournalPage.ALL]) == 4,
+	var compare_page := JournalPage.compose(entries, _catalog, "en", JournalPage.COMPARE, read)
+	_expect(int(compare_page["total"]) == 4 and int((compare_page["counts"] as Dictionary)[JournalPage.ALL]) == 4,
 		"B: filtering changed the counts.")
 
-	_expect(JournalPage.step_filter(JournalPage.ALL, 1) == NarrativeEntry.Source.OBSERVED,
-		"B: the kind after All is not Seen.")
+	_expect(JournalPage.step_filter(JournalPage.ALL, 1) == JournalPage.COMPARE,
+		"B: the tab after All is not Compare.")
 	_expect(JournalPage.step_filter(JournalPage.ALL, -1) == JournalPage.STEREOTYPES,
 		"B: the tabs do not wrap backwards to Stereotypes.")
-	_expect(JournalPage.step_filter(NarrativeEntry.Source.IMAGINED, 1) == JournalPage.COMPARE,
-		"B: Compare is not adjacent to Imagined.")
+	_expect(JournalPage.step_filter(JournalPage.COMPARE, 1) == JournalPage.STEREOTYPES,
+		"B: Stereotypes is not after Compare.")
 	_expect(JournalPage.step_filter(JournalPage.STEREOTYPES, 1) == JournalPage.ALL,
 		"B: the tabs do not wrap forwards to All.")
 	for filter: int in JournalPage.filter_order():
@@ -310,8 +289,14 @@ func _rows_by_id(page: Dictionary) -> Dictionary:
 func _check_panel() -> void:
 	Harness.stage = "C. panel"
 	_narrative.clear()
-	var observed := _ids_of(NarrativeEntry.Source.OBSERVED)
-	var reported := _ids_of(NarrativeEntry.Source.REPORTED)
+	var all_ids := _catalog.get_entry_ids("zh-CN")
+	var observed: Array[StringName] = []
+	var reported: Array[StringName] = []
+	for eid: StringName in all_ids:
+		if StringName(_catalog.lookup(eid, "zh-CN")["speaker_id"]) == &"protagonist":
+			observed.append(eid)
+		else:
+			reported.append(eid)
 	if observed.size() < 6 or reported.is_empty():
 		_failures.append("C: the content has too few entries to exercise the notebook.")
 		return
@@ -359,11 +344,8 @@ func _check_panel() -> void:
 	_expect(menu.is_open() and journal.is_open(), "C: the notebook key did not open the notebook.")
 	_expect(paused, "C: the world kept running behind the notebook.")
 	_expect(journal.get_title_text() == L10n.t("journal.title"), "C: the notebook has no title.")
-	for source: int in EXPECTED_SOURCE_ACCENTS:
-		var filter_button := journal.get_filter_button(source)
-		var accent: Color = EXPECTED_SOURCE_ACCENTS[source]
-		_expect(filter_button != null and filter_button.get_theme_color(&"font_color").is_equal_approx(accent),
-			"C: the notebook filter has the wrong dark-ground accent for source %d." % source)
+	_expect(JournalPage.filter_order() == [JournalPage.ALL, JournalPage.COMPARE, JournalPage.STEREOTYPES],
+		"C: filter order kept removed source tabs.")
 	var expected_ids: Array[StringName] = [observed[0], observed[1]]
 	expected_ids.append_array(fresh)
 	_expect(_same_members(journal.get_row_ids(), expected_ids),
@@ -404,28 +386,22 @@ func _check_panel() -> void:
 	_set_locale("zh-CN")
 	await _frames(2)
 
-	# The kinds from the keyboard: Right, Enter picks Seen.
+	# Tabs from the keyboard: Right, Enter picks Compare.
 	if not journal.get_filter_button(JournalPage.ALL).has_focus():
 		_failures.append("C: after the language switch the focus is on %s, not All." % [
 			root.gui_get_focus_owner()])
 		journal.focus_filter(JournalPage.ALL)
 	await _key(KEY_RIGHT)
-	_expect(journal.get_filter_button(NarrativeEntry.Source.OBSERVED).has_focus(),
-		"C: Right went to %s, not Seen." % [root.gui_get_focus_owner()])
+	_expect(journal.get_filter_button(JournalPage.COMPARE).has_focus(),
+		"C: Right went to %s, not Compare." % [root.gui_get_focus_owner()])
 	await _key(KEY_ENTER)
 	await _frames(1)
-	_expect(journal.get_filter() == NarrativeEntry.Source.OBSERVED,
-		"C: Right, Enter picked filter %d, not Seen." % journal.get_filter())
-	for entry_id: StringName in journal.get_row_ids():
-		_expect(int(_catalog.lookup(entry_id, "zh-CN")["source"]) == NarrativeEntry.Source.OBSERVED,
-			"C: '%s' is under Seen but is not an observation." % entry_id)
-	_expect(journal.get_caveat_text() == L10n.t("journal.caveat.observed"),
-		"C: the caveat does not follow the filter.")
-	journal.set_filter(NarrativeEntry.Source.IMAGINED)
-	await _frames(1)
-	if int(journal.get_page()["shown"]) == 0:
-		_expect(journal.get_empty_text() == L10n.t("journal.empty_filter"),
-			"C: an empty kind does not say so.")
+	_expect(journal.get_filter() == JournalPage.COMPARE,
+		"C: Right, Enter picked filter %d, not Compare." % journal.get_filter())
+	_expect(journal.get_caveat_text() == L10n.t("journal.caveat.compare"),
+		"C: the caveat does not follow Compare.")
+	_expect(journal.get_empty_text() == L10n.t("journal.empty_compare"),
+		"C: empty Compare does not say so.")
 	# Down scrolls the page instead of leaving the row of kinds.
 	journal.set_filter(JournalPage.ALL)
 	await _frames(2)
@@ -649,16 +625,12 @@ func _check_hud() -> void:
 	var ids := _catalog.get_entry_ids("zh-CN")
 	_record(ids[0])
 	await _frames(1)
-	var source := int(_catalog.lookup(ids[0], "zh-CN")["source"])
 	var text := hud.get_noted_text()
-	_expect(text.contains(L10n.t(NarrativeEntry.badge_key_for(source))),
-		"D: the noted line '%s' does not name the kind." % text)
 	_expect(text.contains(InputHint.action_key(hud, &"journal")),
 		"D: the noted line '%s' does not name the notebook key." % text)
 	_set_locale("en")
 	await _frames(1)
 	_expect(hud.get_noted_text() == L10n.t("hud.noted", {
-			"badge": L10n.t(NarrativeEntry.badge_key_for(source)),
 			"key": InputHint.action_key(hud, &"journal"),
 		}),
 		"D: the noted line did not follow the language switch: '%s'." % hud.get_noted_text())
@@ -679,11 +651,9 @@ func _check_hud() -> void:
 	_narrative.clear()
 	await _frames(1)
 	_expect(hud.get_noted_text().is_empty(), "D: clearing the log left the noted line up.")
-	for kind: int in EXPECTED_SOURCE_ACCENTS:
-		hud.show_noted(kind)
-		var accent: Color = EXPECTED_SOURCE_ACCENTS[kind]
-		_expect(label != null and label.get_theme_color(&"font_color").is_equal_approx(accent),
-			"D: the noted line has the wrong dark-ground accent for source %d." % kind)
+	hud.show_noted()
+	_expect(label != null and label.get_theme_color(&"font_color").is_equal_approx(Palette.ACCENT),
+		"D: the noted line did not use Palette.ACCENT.")
 	hud.clear_noted()
 	ui.queue_free()
 	await _frames(1)
@@ -745,7 +715,7 @@ func _check_comparison_page() -> void:
 			for entry_id: StringName in expected:
 				var row: Dictionary = rows.get(entry_id, {})
 				var authored := _catalog.lookup(entry_id, locale)
-				_expect(row.get("text") == authored.get("text") and row.get("source") == authored.get("source")
+				_expect(row.get("text") == authored.get("text")
 					and row.get("speaker_id") == authored.get("speaker_id")
 					and row.get("place_key") == _catalog.place_key_for(entry_id),
 					"F: '%s' lost its text or provenance in %s." % [entry_id, locale])
@@ -763,8 +733,7 @@ func _check_comparison_panel(menu: PauseMenu, journal: JournalPanel) -> void:
 	var story_before: Dictionary = game_state.call("get_snapshot")
 	await _key(KEY_N)
 	await _frames(2)
-	await _key(KEY_LEFT)
-	await _key(KEY_LEFT)
+	await _key(KEY_RIGHT)
 	var compare := journal.get_filter_button(JournalPage.COMPARE)
 	_expect(compare != null and compare.has_focus(), "F: Left from All did not reach Compare.")
 	await _key(KEY_ENTER)
@@ -788,11 +757,10 @@ func _check_comparison_panel(menu: PauseMenu, journal: JournalPanel) -> void:
 		_expect(question != null and question.text == L10n.t("journal.comparison.duty_sheets.question"),
 			"F: the question was not rendered in %s." % locale)
 		var headers := journal.get_row_headers()
-		_expect(headers.size() == 2 and headers[0].contains(L10n.t("badge.observed"))
-			and headers[1].contains(L10n.t("badge.observed"))
+		_expect(headers.size() == 2
 			and headers[0].contains(L10n.t(_catalog.place_key_for(&"saw_staff_office_rota")))
 			and headers[1].contains(L10n.t(_catalog.place_key_for(&"pg_rota_read"))),
-			"F: the drawn rows lost their source, speaker or place in %s." % locale)
+			"F: the drawn rows lost their place in %s." % locale)
 		_expect(compare.text == L10n.t("journal.filter_count", {"label": L10n.t("journal.filter.compare"), "count": 1}),
 			"F: the drawn tab does not count the complete pair in %s." % locale)
 		var settings := root.get_node(^"Settings")
@@ -813,12 +781,10 @@ func _check_comparison_panel(menu: PauseMenu, journal: JournalPanel) -> void:
 	_expect(await Harness.wait_until(func() -> bool:
 		return journal.get_row_ids() == expected and journal.get_unread_count() == 0, 2.0),
 		"F: restoring existing knowledge did not rebuild the same pair as read.")
-	await _pad(JOY_BUTTON_DPAD_RIGHT)
-	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_DPAD_LEFT)
 	await _pad(JOY_BUTTON_A)
 	_expect(journal.get_filter() == JournalPage.ALL, "F: the controller could not go back to All.")
-	await _pad(JOY_BUTTON_DPAD_LEFT)
-	await _pad(JOY_BUTTON_DPAD_LEFT)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	await _pad(JOY_BUTTON_A)
 	_expect(journal.get_filter() == JournalPage.COMPARE and journal.get_row_ids() == expected,
 		"F: D-pad and A did not select the comparison.")
@@ -829,24 +795,16 @@ func _check_comparison_panel(menu: PauseMenu, journal: JournalPanel) -> void:
 
 func _stored_entry(entry_id: StringName) -> NarrativeEntry:
 	var descriptor := _catalog.lookup(entry_id, "en")
-	return NarrativeEntry.new(entry_id, int(descriptor["source"]), descriptor["speaker_id"], "old words")
+	return NarrativeEntry.new(entry_id, descriptor["speaker_id"], "old words")
 
 
 # --- Helpers ----------------------------------------------------------------------------
 
 
-func _ids_of(source: int) -> Array[StringName]:
-	var out: Array[StringName] = []
-	for entry_id: StringName in _catalog.get_entry_ids("zh-CN"):
-		if int(_catalog.lookup(entry_id, "zh-CN")["source"]) == source:
-			out.append(entry_id)
-	return out
-
-
 func _record(entry_id: StringName) -> void:
 	var found := _catalog.lookup(entry_id, L10n.current)
 	_narrative.call(
-		"record", entry_id, int(found["source"]), StringName(found["speaker_id"]),
+		"record", entry_id, StringName(found["speaker_id"]),
 		String(found["text"])
 	)
 

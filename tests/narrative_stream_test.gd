@@ -34,7 +34,6 @@ func _test_stream_classification_and_snapshot() -> void:
 		"node_id": &"n1",
 		"speaker_id": &"",
 		"text": "The corridor smells of wet chalk.",
-		"source": NarrativeEntry.Source.OBSERVED,
 	})
 	_assert(int(e1["entry_type"]) == NarrativeStream.EntryType.NARRATION, "empty speaker -> NARRATION")
 	_assert(int(e1["narrative_sequence"]) == 0, "first sequence == 0")
@@ -142,6 +141,48 @@ func _test_stream_view_scroll_and_renderer() -> void:
 	stream.restore_snapshot([{"entry_id": "restored_1", "entry_type": "narration", "content": "Loaded from save.", "narrative_sequence": 42}])
 	await process_frame
 	_assert(view.get_rendered_count() == 1, "stream_restored rebuilds NarrativeStreamView automatically")
+
+	# Verify active entry exclusion hides the tail without dropping it from the stream,
+	# and consecutive turns by the same speaker suppress repeated headers and have zero marginalia tags.
+	stream.clear()
+	var q1 := stream.append_entry({
+		"entry_id": "q_1",
+		"entry_type": NarrativeStream.EntryType.DIALOGUE,
+		"speaker_id": "q",
+		"speaker_display_name": "Q",
+		"content": "First line from Q.",
+	})
+	var q2 := stream.append_entry({
+		"entry_id": "q_2",
+		"entry_type": NarrativeStream.EntryType.DIALOGUE,
+		"speaker_id": "q",
+		"speaker_display_name": "Q",
+		"content": "Second line from Q.",
+	})
+	view.set_excluded_entry_id("q_2")
+	await process_frame
+	_assert(view.get_rendered_count() == 2, "excluded entry remains in stream cache")
+	_assert(view.get_visible_rendered_count() == 1, "excluded active entry is hidden from stream history")
+	_assert(String(view.get_last_visible_entry().get("entry_id", "")) == "q_1", "last visible entry skips excluded active line")
+	_assert(NarrativeEntryRenderer.continues_speaker(q1, q2), "same consecutive speaker detected")
+	view.set_excluded_entry_id("")
+	await process_frame
+	var q2_node := view.find_child("q_2", true, false) as Control
+	_assert(q2_node != null and q2_node.find_children("*", "HBoxContainer", true, false).is_empty(),
+		"consecutive line from same speaker suppresses repeated speaker header")
+	var obs_node := NarrativeEntryRenderer.build_entry_control({
+		"entry_id": "obs_1",
+		"entry_type": NarrativeStream.EntryType.OBSERVATION,
+		"speaker_id": "protagonist",
+		"speaker_display_name": "YOU",
+		"content": "A dusty desk.",
+	}, 18, 15, 12, true)
+	var obs_labels := obs_node.find_children("*", "Label", true, false)
+	for lbl in obs_labels:
+		var lt := (lbl as Label).text
+		_assert(lt != "OBSERVATION" and lt != "观察" and lt != "NARRATION" and lt != "旁白",
+			"prose entry must not render top-right marginalia label: %s" % lt)
+	obs_node.free()
 
 	host.queue_free()
 	await process_frame
