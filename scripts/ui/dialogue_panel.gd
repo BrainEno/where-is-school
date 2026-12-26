@@ -150,8 +150,6 @@ func _make_band_clickable() -> void:
 
 
 func _set_transparent_to_mouse(node: Node) -> void:
-	if node == _stream_view or (node is ScrollContainer) or (node is VScrollBar):
-		return
 	var control := node as Control
 	if control != null and not (control is Button):
 		control.mouse_filter = Control.MOUSE_FILTER_IGNORE

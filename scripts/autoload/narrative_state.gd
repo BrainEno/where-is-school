@@ -91,8 +91,6 @@ func to_snapshot() -> Dictionary:
 	var snap := {"entries": serialized}
 	if not _stereotypes.is_empty():
 		snap["stereotypes"] = get_stereotypes_snapshot()
-	if not _stream.is_empty():
-		snap["stream"] = _stream.to_snapshot()
 	return snap
 
 

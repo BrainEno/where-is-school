@@ -64,7 +64,7 @@ func _run() -> void:
 	dbg.queue_free()
 	await process_frame
 	if _failures.is_empty():
-		print("narrative_debug_test: PASS")
+		print("PASS: narrative_debug_test")
 		quit(0)
 	else:
 		print("narrative_debug_test: FAIL (%d)" % _failures.size())

@@ -20,7 +20,7 @@ func _run() -> void:
 	_test_save_compatibility_and_corruption()
 	await _test_stream_view_scroll_and_renderer()
 	if _failures.is_empty():
-		print("narrative_stream_test: PASS")
+		print("PASS: narrative_stream_test")
 		quit(0)
 	else:
 		print("narrative_stream_test: FAIL (%d)" % _failures.size())

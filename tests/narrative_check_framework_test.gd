@@ -24,7 +24,7 @@ func _run() -> void:
 	await _test_debug_override_cleanup_on_exit()
 	CheckResolver.clear_global_overrides()
 	if _failures.is_empty():
-		print("narrative_check_framework_test: PASS")
+		print("PASS: narrative_check_framework_test")
 		quit(0)
 	else:
 		print("narrative_check_framework_test: FAIL (%d)" % _failures.size())

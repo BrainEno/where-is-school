@@ -49,7 +49,7 @@ static func _build_prose_entry(
 	var outer := PanelContainer.new()
 	outer.name = String(entry.get("entry_id", "NarrativeEntry"))
 	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	outer.mouse_filter = Control.MOUSE_FILTER_PASS
+	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var accent := _resolve_entry_accent(entry, entry_type)
 	var style := StyleBoxFlat.new()
@@ -157,7 +157,7 @@ static func _build_check_card(
 	var card := PanelContainer.new()
 	card.name = String(entry.get("entry_id", "SkillCheckEntry"))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Palette.STREAM_CARD_TINT
