@@ -86,7 +86,7 @@ Profile 只描述「画面应该是什么样」，控制器只写自己负责的
 | `DialoguePanelInput` | [`scripts/ui/dialogue_panel_input.gd`](../scripts/ui/dialogue_panel_input.gd) | Keyboard, mouse, wheel, and touch input dispatch for `DialoguePanel`; delegates intents back to the panel. |
 | `DialoguePanelLayout` | [`scripts/ui/dialogue_panel_layout.gd`](../scripts/ui/dialogue_panel_layout.gd) | Responsive reading-band sizing, viewport breakpoints, and notebook rule alignment for `DialoguePanel`. |
 | `DialoguePanelStyle` | [`scripts/ui/dialogue_panel_style.gd`](../scripts/ui/dialogue_panel_style.gd) | Theme, font, and ink/paper style builders for `DialoguePanel` referencing `Palette` and `DialoguePanel` tokens. |
-| `DialoguePortraitView` | [`scripts/ui/dialogue_portrait_view.gd`](../scripts/ui/dialogue_portrait_view.gd) | Optional speaker identity portrait loading, sizing, and fallback handling inside the top `PortraitHeader` of the right notebook column. |
+| `DialoguePortraitView` | [`scripts/ui/dialogue_portrait_view.gd`](../scripts/ui/dialogue_portrait_view.gd) | Optional speaker identity portrait loading, outer-left edge placement aligned to the active speaker group, crossfade, and fallback handling beside the right notebook sheet. |
 | `EndCard` | [`scripts/ui/end_card.gd`](../scripts/ui/end_card.gd) | Present the slice boundary and restart/title actions; delegate lifecycle changes to Session. |
 | `FadeLayer` | [`scripts/ui/fade_layer.gd`](../scripts/ui/fade_layer.gd) | Presentation-only full-screen fades for beats and location transitions. |
 | `GameHud` | [`scripts/ui/hud.gd`](../scripts/ui/hud.gd) | Localized objective, interaction hint and notebook notices; thin presentation of director-owned state. |

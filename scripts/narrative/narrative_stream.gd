@@ -114,8 +114,15 @@ static func classify_line(line: Dictionary, abilities: InnerAbilities = null) ->
 		return EntryType.OBSERVATION
 	if speaker_id == &"" or speaker_id == &"narrator" or speaker_id == &"narration":
 		return EntryType.NARRATION
-	if speaker_id == &"protagonist" or speaker_id == &"self" or bool(line.get("subjective", false)):
+	if bool(line.get("subjective", false)):
 		return EntryType.INNER_MONOLOGUE
+	if speaker_id == &"protagonist" or speaker_id == &"self":
+		var trimmed := String(line.get("text", "")).strip_edges()
+		if trimmed.length() >= 2 and (
+			(trimmed.begins_with("（") and trimmed.ends_with("）"))
+			or (trimmed.begins_with("(") and trimmed.ends_with(")"))
+		):
+			return EntryType.NARRATION
 	return EntryType.DIALOGUE
 
 
@@ -198,8 +205,8 @@ func append_entry(data: Dictionary) -> Dictionary:
 	return entry.duplicate(true)
 
 
-## Appends a composed runtime/inspection line into the stream.
-func append_from_line(
+## Normalizes a composed runtime/inspection line into a NarrativeStream entry payload.
+static func build_entry_from_line(
 	line: Dictionary,
 	descriptor: Dictionary = {},
 	abilities: InnerAbilities = null
@@ -241,7 +248,7 @@ func append_from_line(
 		if not voice_name.is_empty():
 			speaker_display = voice_name
 
-	return append_entry({
+	return {
 		"identity": identity,
 		"entry_type": entry_type,
 		"speaker_id": speaker_id,
@@ -254,7 +261,16 @@ func append_from_line(
 		"subjective": bool(line.get("subjective", false)),
 		"source_event_id": source_event,
 		"metadata": metadata,
-	})
+	}
+
+
+## Appends a composed runtime/inspection line into the stream.
+func append_from_line(
+	line: Dictionary,
+	descriptor: Dictionary = {},
+	abilities: InnerAbilities = null
+) -> Dictionary:
+	return append_entry(build_entry_from_line(line, descriptor, abilities))
 
 
 ## Appends a skill check resolution card (dice, ability, difficulty, modifiers, verdict).

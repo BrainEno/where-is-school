@@ -19,7 +19,15 @@ on:
       - ".github/workflows/dialogue-identity-capture.yml"
       - "scenes/ui/dialogue_panel.tscn"
       - "scripts/ui/dialogue_panel.gd"
+      - "scripts/ui/dialogue_panel_input.gd"
+      - "scripts/ui/dialogue_panel_layout.gd"
+      - "scripts/ui/dialogue_panel_style.gd"
+      - "scripts/ui/dialogue_portrait_view.gd"
+      - "scripts/ui/narrative_entry_renderer.gd"
+      - "scripts/ui/narrative_stream_view.gd"
+      - "scripts/ui/notebook_paper.gd"
       - "scripts/narrative/character_profile.gd"
+      - "scripts/narrative/narrative_stream.gd"
       - "data/characters/**"
       - "assets/ui/portraits/**"
   workflow_dispatch:
@@ -46,6 +54,12 @@ jobs:
             frames: "id-q-1280x720-full id-q-1600x900-full id-q-1920x1080-full"
           - group: extra
             frames: "id-long-name-1600x900-en id-q-1280x720-largest"
+          - group: stream-a
+            frames: "stream-q-consecutive-1600x900-zh stream-q-protagonist-turn-1600x900-zh stream-narration-contrast-1600x900-zh stream-classroom-inspections-1600x900-zh"
+          - group: stream-b
+            frames: "stream-multi-speaker-1600x900-zh stream-inner-voice-1600x900-zh stream-long-scroll-1600x900-zh stream-scrolled-history-1600x900-zh"
+          - group: stream-c
+            frames: "stream-choices-1600x900-zh stream-en-1280x720 stream-largest-1280x720-zh"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 

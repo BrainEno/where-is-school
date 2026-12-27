@@ -677,38 +677,33 @@ The dialogue is a **persistent right-side notebook reading column** inspired by 
 ```
 DialoguePanel (Control, right-side notebook column, mouse passes through)
 └── Wash            vertical ink gradient under the sheet
-└── Paper           NotebookPaper: torn sheet, full-height uniform pale-blue rules,
+└── Paper           NotebookPaper: torn sheet, full-height uniform subtle blue rules,
 │                   red left margin, set-square wedge on the top-left corner
 └── Frame           PanelContainer, transparent ground (paper shows through)
 │   └── Content     VBox
-│       ├── PortraitHeader  Control (visible when speaker has portrait)
-│       │   └── PortraitRule  1 px bottom divider under portrait area
-│       ├── NarrativeStreamView (inserted at index 1 in code, bottom-aligned history,
-│       │   active line excluded so it never duplicates BodyLabel)
-│       ├── StreamDivider   1 px hairline separating history from active line
-│       ├── HeaderRow       SpeakerLabel (24, tracked) · RoleLabel (14, muted) · Spacer
-│       │                   (hidden when continuing the same speaker or narration)
-│       ├── TitleLabel      18, only for titled entries / recollections
-│       ├── BodyLabel       RichTextLabel, 25, line separation 6, the active line
+│       ├── NarrativeStreamView (inserted at index 0 in code, single bottom-aligned
+│       │   rolling timeline holding both history and the active line once)
 │       ├── ChoiceRule      1 px rule separating prose from options
 │       ├── ChoicesContainer
 │       └── HintLabel       13, right aligned
-└── Portrait        TextureRect pinned strictly inside PortraitHeader at top-left
+└── Portrait        TextureRect anchored on the outer-left edge of the sheet, aligned
+                    to the active speaker group's first entry
 ```
 
 Rules the layout keeps, and why:
 
-1. **The column stays on the right side.** Desktop width is 36–50% of the viewport (460–680 px scaled by text size) and height runs up to 88% (92% with large text) so the left 3D scene remains the focus. A long active paragraph scrolls inside the body instead of overflowing.
-2. **Type is fixed.** 25 px body, 22 px options, 24 px speaker name at every resolution (scaled only by Settings text size). The panel adapts to the text; the text never shrinks to fit the panel.
-3. **One clean speaker anchor, no source badges.** The speaker name carries the character's ink color and localized role when a speaker turn begins; consecutive entries by the same speaker suppress the repeated header. No top-right source or entry-type marginalia labels are drawn.
-4. **Uniform ruled paper.** `NotebookPaper.rule_y_positions()` draws pale blue horizontal rules from the torn top edge to the torn bottom edge phase-locked to the active body text baseline.
+1. **The column stays on the right side and scales with content.** Desktop width is 36–50% of the viewport (460–680 px scaled by text size) with content-driven height up to 86% (93.5% with large text) so the left 3D scene remains the focus. On mobile preview, width spans the safe area and max height is capped at 56% (72% at largest text) so characters stay framed above the band.
+2. **Type is fixed and unified.** 25 px body across all three narrative categories (dialogue, narration/observation, inner voice/monologue), 22 px options, and 18 px speaker name at every resolution (scaled only by Settings text size). The panel adapts to the text; the text never shrinks to fit the panel.
+3. **Semantic speaker grouping, three visual categories, no source badges.** Consecutive entries from the same speaker display one speaker heading (without stacking role text beside the name) even when metadata `title` is present. Dialogue renders flush-left with crisp ink; narration/observation uses indentation, a subtle 2 px left rule, warm faded ink, and no `"你"` header; consciousness voices/subjective monologue use a 3 px accent rule and faint warm wash. No inspection ownership titles (`你的...`) or source badges are drawn.
+4. **Uniform ruled paper.** `NotebookPaper.rule_y_positions()` draws subtle pale blue horizontal rules from the torn top edge to the torn bottom edge phase-locked to the active body text baseline.
 5. **Options are text, not buttons.** Flat, left aligned, numbered, one per line; hover raises the line and draws a 2 px margin mark. They keep `mouse_filter = MOUSE_FILTER_STOP` and `focus_mode = FOCUS_NONE` so a left click selects exactly one option and never leaks to the world, and the 1–9 keys go through the same `choice_selected(index)` signal. Everything else in the band is `MOUSE_FILTER_IGNORE` and the panel root is `MOUSE_FILTER_STOP`.
-6. **Top-pinned portraits.** The protagonist, Q and N have approved portraits (`assets/ui/portraits/`) placed strictly inside `PortraitHeader` at the top of the notebook column so a portrait never covers stream text, active prose, or options. B and inner voices collapse `PortraitHeader`.
-7. The panel is measured, not tuned: `_settle_layout()` runs in two passes, first applying the width the text will wrap at, then measuring what that produced. `tests/dialogue_layout_test.gd` and `tests/dialogue_portrait_contract_test.gd` assert layout bounds, full-height rules, and portrait separation across resolutions and text sizes.
+6. **Outer-left portraits.** The protagonist, Q and N have approved portraits (`assets/ui/portraits/`) anchored outside the left edge of the right notebook sheet aligned with the active speaker group's first entry. They never overlap text, steal zero horizontal or vertical space from the band, never take clicks, crossfade on speaker switch, and disappear cleanly for narration, observations, inner voices, speakers without portraits (B, anonymous classmate), or narrow/mobile viewports.
+7. The panel is measured, not tuned: `_settle_layout()` runs in two passes, first applying the width the text will wrap at, then measuring the unified stream content height explicitly. `tests/dialogue_layout_test.gd`, `tests/dialogue_portrait_contract_test.gd`, and `tests/narrative_stream_test.gd` assert layout bounds, full-height rules, three-category styling, speaker grouping, title suppression, and outer-left portrait isolation across resolutions and text sizes.
 
-The panel's public surface is unchanged by any of this: `advance_requested`,
-`choice_selected(index)`, `backlog_requested`, `show_line`, `set_choices`,
-`refresh_static_text`, `redraw_current_line`, plus `set_active_stream_entry`.
+The panel's public surface remains `advance_requested`, `choice_selected(index)`,
+`backlog_requested`, `show_line`, `set_choices`, `refresh_static_text`,
+`redraw_current_line`, `set_active_stream_entry`, `get_body_label`, `get_title_text`,
+and `get_stream_scroll`.
 
 ### History by identity (`scripts/dialogue/dialogue_history.gd`)
 

@@ -235,7 +235,8 @@ func _run_cases(size: Vector2i, samples: Dictionary, prefix: String) -> void:
 	var voice_line := _line(prose_en, "scrutiny", "Scrutiny", "", true)
 	await _show(voice_line)
 	_measure("%s inner voice" % tag, layout_size, true)
-	if _panel.get_node("Frame/Content/HeaderRow/SpeakerLabel").get_theme_color("font_color") \
+	var voice_speaker := _panel.get_stream_view().get_active_speaker_label()
+	if voice_speaker == null or voice_speaker.get_theme_color("font_color") \
 			== Color(0.898, 0.871, 0.804, 1.0):
 		_failures.append("%s inner voice: the subjective tint was not applied." % tag)
 	_expect_portrait("%s inner voice" % tag, false)
@@ -303,20 +304,27 @@ func _check_portrait_resources_are_warm() -> void:
 
 
 func _check_divider_accent() -> void:
-	var divider := _panel.get_node("%StreamDivider") as ColorRect
-	var portrait_rule := _panel.get_node("%PortraitRule") as ColorRect
-	if _panel.get_node_or_null("Frame/Content/HeaderRow/SourceBadge") != null:
-		_failures.append("SourceBadge must be removed from dialogue_panel.tscn.")
-	if _panel.get_node_or_null("Frame/Content/HeaderRow/PortraitSlot") != null:
-		_failures.append("PortraitSlot must be removed from dialogue_panel.tscn.")
+	var choice_rule := _panel.get_node("%ChoiceRule") as ColorRect
+	for removed in [
+		"Frame/Content/HeaderRow/SourceBadge",
+		"Frame/Content/HeaderRow/PortraitSlot",
+		"%PortraitHeader",
+		"%PortraitRule",
+		"%StreamDivider",
+		"Frame/Content/HeaderRow",
+		"%TitleLabel",
+		"%BodyLabel",
+	]:
+		if _panel.get_node_or_null(removed) != null:
+			_failures.append("Split node '%s' must be removed from dialogue_panel.tscn." % removed)
 	_panel.show_line(_line("Normal line.", "", "Probe", "", false))
-	var normal_tint := Color(Palette.STREAM_DIVIDER.r, Palette.STREAM_DIVIDER.g, Palette.STREAM_DIVIDER.b, 0.45)
-	if not divider.color.is_equal_approx(normal_tint) or not portrait_rule.color.is_equal_approx(normal_tint):
-		_failures.append("Normal lines did not apply neutral divider tint.")
+	var normal_tint := Color(Palette.STREAM_DIVIDER.r, Palette.STREAM_DIVIDER.g, Palette.STREAM_DIVIDER.b, 0.35)
+	if not choice_rule.color.is_equal_approx(normal_tint):
+		_failures.append("Normal lines did not apply neutral choice rule tint.")
 	_panel.show_line(_line("Subjective line.", "", "Probe", "", true))
-	var subj_tint := Color(DialoguePanel.SUBJECTIVE_TINT.r, DialoguePanel.SUBJECTIVE_TINT.g, DialoguePanel.SUBJECTIVE_TINT.b, 0.45)
-	if not divider.color.is_equal_approx(subj_tint) or not portrait_rule.color.is_equal_approx(subj_tint):
-		_failures.append("Subjective lines did not apply subjective divider tint.")
+	var subj_tint := Color(DialoguePanel.SUBJECTIVE_TINT.r, DialoguePanel.SUBJECTIVE_TINT.g, DialoguePanel.SUBJECTIVE_TINT.b, 0.35)
+	if not choice_rule.color.is_equal_approx(subj_tint):
+		_failures.append("Subjective lines did not apply subjective choice rule tint.")
 	_panel.close()
 
 
@@ -428,65 +436,45 @@ func _measure(label: String, size: Vector2i, expect_body_fits: bool) -> void:
 	if body_rect.size.y < 20.0:
 		_failures.append("%s: the body was squeezed to %.0f px." % [label, body_rect.size.y])
 
-	for path in [
-		"Frame/Content/HeaderRow/SpeakerLabel",
-		"Frame/Content/HeaderRow/RoleLabel",
-		"Frame/Content/TitleLabel",
-		"Frame/Content/HintLabel",
-	]:
-		var node := _panel.get_node_or_null(path) as Control
-		if node == null or not node.visible:
-			continue
-		var node_rect := node.get_global_rect()
+	var hint_node := _panel.get_node_or_null("Frame/Content/HintLabel") as Control
+	if hint_node != null and hint_node.visible:
+		var node_rect := hint_node.get_global_rect()
 		if node_rect.size.x <= 0.0 or node_rect.size.y <= 0.0:
-			_failures.append("%s: %s has no size." % [label, path])
-			continue
-		if node_rect.position.x < rect.position.x - 0.5 or node_rect.end.x > rect.end.x + 0.5:
-			_failures.append(
-				"%s: %s spills out of the band horizontally (%s)." % [label, path, node_rect]
-			)
-		if node_rect.end.y > rect.end.y + 0.5:
-			_failures.append("%s: %s hangs below the band (%s)." % [label, path, node_rect])
-	# The name and the role are one identity: the role follows the name, it does not float
-	# off into the middle of the row.
-	var speaker_label := _panel.get_node("Frame/Content/HeaderRow/SpeakerLabel") as Control
-	var role_label := _panel.get_node("Frame/Content/HeaderRow/RoleLabel") as Control
-	if role_label.visible and speaker_label.visible:
-		var role_gap := role_label.get_global_rect().position.x - speaker_label.get_global_rect().end.x
-		if role_gap < -0.5 or role_gap > 24.0:
-			_failures.append("%s: the role is %.0f px from the name." % [label, role_gap])
+			_failures.append("%s: HintLabel has no size." % label)
+		elif node_rect.position.x < rect.position.x - 0.5 or node_rect.end.x > rect.end.x + 0.5:
+			_failures.append("%s: HintLabel spills out of the band horizontally (%s)." % [label, node_rect])
+		elif node_rect.end.y > rect.end.y + 0.5:
+			_failures.append("%s: HintLabel hangs below the band (%s)." % [label, node_rect])
+	var active_speaker := _panel.get_stream_view().get_active_speaker_label()
+	if active_speaker != null and active_speaker.visible:
+		var sp_rect := active_speaker.get_global_rect()
+		if sp_rect.position.x < rect.position.x - 0.5 or sp_rect.end.x > rect.end.x + 0.5:
+			_failures.append("%s: EntrySpeaker spills out horizontally (%s)." % [label, sp_rect])
+		if sp_rect.end.y > rect.end.y + 0.5:
+			_failures.append("%s: EntrySpeaker hangs below the band (%s)." % [label, sp_rect])
 	_measure_portrait(label, rect, body_rect, viewport)
 
 
-## The identity portrait, when the line has one: small, on the text column at the start of
-## the name row, beside the name, inside the band (rising at most into its wash) and clear
-## of every word and option.
-func _measure_portrait(label: String, band: Rect2, body_rect: Rect2, viewport: Vector2) -> void:
+## The identity portrait, when shown: small, anchored on the outer-left edge of the
+## right-side notebook sheet, clear of every word, stream entry, and option.
+func _measure_portrait(label: String, band: Rect2, _body_rect: Rect2, viewport: Vector2) -> void:
 	var report := _panel.get_portrait_report()
 	if not bool(report["visible"]):
 		return
 	var rect: Rect2 = report["rect"]
-	var header_rect := (_panel.get_node("%PortraitHeader") as Control).get_global_rect()
-	if absf(rect.position.x - body_rect.position.x) > 0.5 or absf(rect.position.y - header_rect.position.y) > 0.5:
+	if rect.end.x > band.position.x + 0.5:
 		_failures.append(
-			"%s: the portrait %s is not pinned at the top of PortraitHeader %s." % [label, rect, header_rect]
+			"%s: outer-left portrait %s intrudes into band %s." % [label, rect, band]
 		)
-	if rect.end.y > header_rect.end.y + 0.5:
-		_failures.append("%s: the portrait %s extends below PortraitHeader %s." % [label, rect, header_rect])
-	if rect.position.y < band.position.y - 0.5 or rect.end.x > band.end.x + 0.5 \
+	if rect.position.x < -0.5 or rect.position.y < band.position.y - 0.5 \
 			or rect.end.y > band.end.y + 0.5:
-		_failures.append("%s: the portrait %s leaves the band." % [label, rect])
-	if rect.size.y > viewport.y * 0.2 + 0.5 or rect.size.x > viewport.x * 0.1 + 0.5:
+		_failures.append("%s: outer-left portrait %s leaves vertical band or viewport bounds %s." % [label, rect, band])
+	if rect.size.y > viewport.y * 0.22 + 0.5 or rect.size.x > viewport.x * 0.11 + 0.5:
 		_failures.append("%s: the portrait %s is not a small identity portrait." % [label, rect])
-	var texts: Array[Control] = []
-	for path in [
-		"Frame/Content/HeaderRow/SpeakerLabel",
-		"Frame/Content/HeaderRow/RoleLabel",
-		"Frame/Content/TitleLabel",
-		"Frame/Content/BodyLabel",
-		"Frame/Content/HintLabel",
-	]:
-		texts.append(_panel.get_node(path) as Control)
+	var texts: Array[Control] = [_panel.get_node("Frame/Content/HintLabel") as Control]
+	var active_node := _panel.get_stream_view().get_active_node()
+	if active_node != null:
+		texts.append(active_node)
 	for button in _panel.get_choice_buttons():
 		texts.append(button)
 	for node in texts:
@@ -494,21 +482,13 @@ func _measure_portrait(label: String, band: Rect2, body_rect: Rect2, viewport: V
 			_failures.append("%s: the portrait %s overlaps %s." % [label, rect, node.name])
 
 
-## Whether the line on screen has a portrait, and with it a slot in the name row.
+## Whether the line on screen shows an outer-left portrait.
 func _expect_portrait(label: String, expected: bool) -> void:
 	var shown := bool(_panel.get_portrait_report()["visible"])
-	var header := _panel.get_node("%PortraitHeader") as Control
-	if shown != expected or header.visible != expected:
+	if shown != expected:
 		_failures.append(
-			"%s: portrait shown %s, header shown %s, expected %s."
-			% [label, shown, header.visible, expected]
+			"%s: portrait shown %s, expected %s." % [label, shown, expected]
 		)
-	if expected:
-		return
-	var speaker := _panel.get_node("Frame/Content/HeaderRow/SpeakerLabel") as Control
-	var body := _panel.get_body_label()
-	if absf(speaker.get_global_rect().position.x - body.get_global_rect().position.x) > 0.5:
-		_failures.append("%s: without a portrait the name is off the text column." % label)
 
 
 func _measure_options(label: String, size: Vector2i) -> void:

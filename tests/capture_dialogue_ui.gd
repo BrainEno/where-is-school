@@ -115,6 +115,7 @@ func _run() -> void:
 			await _frames(1)
 			waited += 1
 		if _dialogue.has_pending_choices():
+			await _wait_for_reveal()
 			await _frames(4)
 			await _shot("ui-choices-1600x900-zh.png", Vector2i(1600, 900))
 		else:
@@ -126,9 +127,11 @@ func _run() -> void:
 	if not _dialogue.present_inspection(&"classroom_set_square"):
 		_failures.append("The set square inspection could not be presented.")
 	else:
+		await _wait_for_reveal()
 		await _frames(4)
 		await _shot("ui-inspection-1600x900-zh.png", Vector2i(1600, 900))
 		_dialogue.advance_presentation()
+		await _wait_for_reveal()
 		await _frames(4)
 		await _shot("ui-recall-1600x900-zh.png", Vector2i(1600, 900))
 		await _settle(30.0)
@@ -228,6 +231,13 @@ func _shot(name: String, size: Vector2i) -> void:
 		_failures.append(
 			"%s is %dx%d, not %dx%d." % [name, image.get_width(), image.get_height(), size.x, size.y]
 		)
+
+
+func _wait_for_reveal() -> void:
+	var waited := 0
+	while _ui.dialogue_panel.is_revealing() and waited < 600:
+		await _frames(1)
+		waited += 1
 
 
 func _wait_for_line(timeout_seconds: float) -> bool:

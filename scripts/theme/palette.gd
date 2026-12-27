@@ -83,4 +83,8 @@ const STREAM_CARD_TINT := Color(0.84, 0.79, 0.69, 0.52)
 const STREAM_CHOICE_LOCKED := Color(0.46, 0.43, 0.41, 0.76)
 const STREAM_NEW_PILL_BG := Color(0.18, 0.14, 0.16, 0.92)
 const STREAM_SYSTEM_INK := Color(0.38, 0.31, 0.24, 0.90)
+const STREAM_NARRATION_INK := Color(0.31, 0.27, 0.23, 0.94)
+const STREAM_NARRATION_HISTORY_INK := Color(0.41, 0.37, 0.33, 0.80)
+const STREAM_NARRATION_RULE := Color(0.56, 0.50, 0.43, 0.48)
+const STREAM_VOICE_BG := Color(0.86, 0.81, 0.72, 0.40)
 

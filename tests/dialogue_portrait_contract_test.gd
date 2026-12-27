@@ -268,17 +268,14 @@ func _check_scene_contract() -> void:
 	var portrait := _panel.get_node_or_null("Portrait") as TextureRect
 	var frame := _panel.get_node_or_null("Frame") as Control
 	var wash := _panel.get_node_or_null("Wash") as Control
-	var header := _panel.get_node_or_null("%PortraitHeader") as Control
-	var speaker := _panel.get_node_or_null("Frame/Content/HeaderRow/SpeakerLabel") as Control
-	if portrait == null or frame == null or wash == null or header == null or speaker == null:
-		_failures.append("The dialogue panel has no Portrait / Frame / Wash / PortraitHeader node.")
+	if portrait == null or frame == null or wash == null:
+		_failures.append("The dialogue panel has no Portrait / Frame / Wash node.")
 		return
+	for removed in ["%PortraitHeader", "%PortraitRule", "%StreamDivider", "Frame/Content/HeaderRow", "%TitleLabel", "%BodyLabel"]:
+		if _panel.get_node_or_null(removed) != null:
+			_failures.append("Split node '%s' must be removed from dialogue_panel.tscn." % removed)
 	if portrait.get_index() < wash.get_index() or portrait.get_index() < frame.get_index():
 		_failures.append("The portrait is drawn under the band's ink instead of over it.")
-	if header.get_index() != 0:
-		_failures.append("PortraitHeader is not the top item in Frame/Content.")
-	if header.visible or header.mouse_filter != Control.MOUSE_FILTER_IGNORE:
-		_failures.append("PortraitHeader is shown before any line, or takes the mouse.")
 	if portrait.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 		_failures.append("The portrait node takes the mouse.")
 	if portrait.visible:
@@ -433,13 +430,11 @@ func _run_edge_cases() -> void:
 	var crowded_report := _panel.get_portrait_report()
 	if String(crowded_report["status"]) != "no_room" or bool(crowded_report["visible"]):
 		_failures.append("no room: the portrait was not stepped aside (%s)." % crowded_report)
-	if (_panel.get_node("%PortraitHeader") as Control).visible:
-		_failures.append("no room: PortraitHeader stayed visible.")
 	_compare("no room", baseline, _snapshot())
 	_panel.portrait_min_width = min_width
 
 	# A narrow viewport: the band keeps its minimum width, and the portrait either fits
-	# beside the name or steps aside; it never squeezes the text.
+	# beside the band or steps aside; it never squeezes the text.
 	await _resize(Vector2i(760, 720))
 	var narrow := _line(prose, PLAIN_ID, PLAIN_NAME)
 	narrow["portrait_profile"] = _profile(_tall_texture, CharacterProfile.PortraitSide.LEFT)
@@ -459,9 +454,7 @@ func _run_edge_cases() -> void:
 	L10n.set_locale("en")
 
 
-## The portrait never takes a click. It sits in the band, so a click on it is a click on
-## the band and continues once; the part that rises above the band into the wash is
-## outside the band, so a click there does nothing at all.
+## The portrait sits outside the band's left edge and never takes a click or advances dialogue.
 func _run_click_case() -> void:
 	var prose := String(_samples["en"])
 	var line := _line(prose, PLAIN_ID, PLAIN_NAME)
@@ -475,30 +468,19 @@ func _run_click_case() -> void:
 		_failures.append("click case: the portrait takes the mouse.")
 	var portrait_rect: Rect2 = report["rect"]
 	var band: Rect2 = _panel.get_layout_report()["panel_rect"]
-	var inside := Vector2(portrait_rect.get_center().x, portrait_rect.end.y - 4.0)
-	if not band.has_point(inside):
-		_failures.append("click case: the portrait's foot %s is not inside the band %s." % [inside, band])
+	if portrait_rect.end.x > band.position.x + TOLERANCE:
+		_failures.append("click case: outer-left portrait %s enters band %s." % [portrait_rect, band])
 		return
 	_advance_count = 0
-	await _click_at(inside)
+	await _click_at(portrait_rect.get_center())
 	var hovered := root.gui_get_hovered_control()
-	if hovered != null and (hovered.name == "Portrait" or hovered.name == "PortraitHeader"):
+	if hovered != null and hovered.name == "Portrait":
 		_failures.append("click case: the portrait is the hovered control.")
-	if _advance_count != 1:
+	if _advance_count != 0:
 		_failures.append(
-			"click case: clicking the portrait in the band advanced %d time(s), expected 1."
+			"click case: clicking the outer-left portrait advanced %d time(s), expected 0."
 			% _advance_count
 		)
-	# Back to a line that has not been continued, then the part above the band, if any.
-	await _show(line, [])
-	portrait_rect = _panel.get_portrait_report()["rect"]
-	band = _panel.get_layout_report()["panel_rect"]
-	if portrait_rect.position.y < band.position.y - 4.0:
-		var above := Vector2(portrait_rect.get_center().x, portrait_rect.position.y + 2.0)
-		_advance_count = 0
-		await _click_at(above)
-		if _advance_count != 0:
-			_failures.append("click case: a click above the band, on the portrait, advanced.")
 	var body := _panel.get_body_label()
 	_advance_count = 0
 	await _click_at(body.get_global_rect().get_center())
@@ -552,7 +534,7 @@ func _check_shipped_portrait(
 			profile.portrait_crop.size * atlas.atlas.get_size())
 	):
 		_failures.append("%s: the profile's face crop is not what is drawn." % label)
-	if String(report["side"]) != "top" or String(report["speaker_id"]) != String(speaker_id):
+	if String(report["side"]) != "left" or String(report["speaker_id"]) != String(speaker_id):
 		_failures.append(
 			"%s: drawn on side '%s' for '%s'." % [label, report["side"], report["speaker_id"]]
 		)
@@ -627,42 +609,18 @@ func _check_portrait_layout(label: String, size: Vector2i, baseline: Dictionary,
 	var layout := _panel.get_layout_report()
 	var panel_rect: Rect2 = layout["panel_rect"]
 	var body_rect: Rect2 = layout["body_rect"]
-	var header_rect := (_panel.get_node("%PortraitHeader") as Control).get_global_rect()
-	var speaker_node := _panel.get_node("Frame/Content/HeaderRow/SpeakerLabel") as Control
-	var speaker := speaker_node.get_global_rect()
-	# Dedicated top PortraitHeader inside the notebook column: the portrait never overhangs
-	# upward out of the band or downward into stream entries / text rows.
-	if absf(rect.position.x - body_rect.position.x) > TOLERANCE:
-		_failures.append(
-			"%s: the portrait %s is off the text column (body %s)." % [label, rect, body_rect]
-		)
-	if absf(rect.position.y - header_rect.position.y) > TOLERANCE:
-		_failures.append("%s: the portrait %s is not pinned to PortraitHeader top %s." % [label, rect, header_rect])
-	if rect.end.y > header_rect.end.y + TOLERANCE:
-		_failures.append("%s: the portrait %s extends below PortraitHeader %s." % [label, rect, header_rect])
-	if rect.position.y < panel_rect.position.y - TOLERANCE or rect.end.x > panel_rect.end.x + TOLERANCE \
-			or rect.end.y > panel_rect.end.y + TOLERANCE:
-		_failures.append("%s: the portrait %s leaves the band %s." % [label, rect, panel_rect])
-	if rect.size.y > viewport.y * 0.2 + TOLERANCE or rect.size.x > viewport.x * 0.1 + TOLERANCE:
+	if rect.end.x > panel_rect.position.x + TOLERANCE:
+		_failures.append("%s: outer-left portrait %s intrudes into band %s." % [label, rect, panel_rect])
+	if rect.position.y < panel_rect.position.y - TOLERANCE or rect.end.y > panel_rect.end.y + TOLERANCE:
+		_failures.append("%s: outer-left portrait %s leaves band vertical span %s." % [label, rect, panel_rect])
+	if rect.size.y > viewport.y * 0.22 + TOLERANCE or rect.size.x > viewport.x * 0.11 + TOLERANCE:
 		_failures.append("%s: the portrait %s is not a small identity portrait." % [label, rect])
 	if rect.size.x > _column_width() * _panel.portrait_max_column_ratio + TOLERANCE:
 		_failures.append("%s: the portrait is wider than its share of the column (%s)." % [label, rect])
-	if speaker.position.y < header_rect.end.y - TOLERANCE:
-		_failures.append("%s: speaker row %s intrudes into PortraitHeader %s." % [label, speaker, header_rect])
 	_check_clear_of_text(label, rect)
 
-	# Width, text column X, and bottom anchor remain stable while PortraitHeader occupies the top.
-	var actual := _snapshot()
-	if absf((actual["panel"] as Rect2).size.x - (baseline["panel"] as Rect2).size.x) > TOLERANCE:
-		_failures.append("%s: panel width moved with a portrait." % label)
-	if absf((actual["panel"] as Rect2).end.y - (baseline["panel"] as Rect2).end.y) > TOLERANCE:
-		_failures.append("%s: panel bottom anchor moved with a portrait." % label)
-	if absf((actual["body"] as Rect2).position.x - (baseline["body"] as Rect2).position.x) > TOLERANCE:
-		_failures.append("%s: body left column moved with a portrait." % label)
-	var base_choices: Array = baseline["choices"]
-	var choices: Array = actual["choices"]
-	if base_choices.size() != choices.size():
-		_failures.append("%s: the options changed with a portrait." % label)
+	# Outer-left portrait steals zero horizontal or vertical pixels from the notebook band.
+	_compare(label, baseline, _snapshot())
 	if int(layout["body_font_size"]) != _panel.body_size \
 			or int(layout["speaker_font_size"]) != _panel.speaker_size:
 		_failures.append("%s: the type size changed with a portrait." % label)
@@ -671,9 +629,6 @@ func _check_portrait_layout(label: String, size: Vector2i, baseline: Dictionary,
 	var content_height := float(layout["body_content_height"])
 	if not bool(layout["body_scrolling"]) and content_height > body_rect.size.y + 2.0:
 		_failures.append("%s: the body is clipped with a portrait." % label)
-	# Top PortraitHeader intentionally occupies vertical space; stacked choices may fall back to scrolling.
-	if choices.is_empty() and bool(layout["body_scrolling"]) and not bool(baseline["scrolling"]):
-		_failures.append("%s: a portrait made a paragraph that fitted scroll." % label)
 
 
 ## Width of the band's text column (the band less the frame's side padding).
@@ -687,8 +642,7 @@ func _column_width() -> float:
 
 
 ## A change of speaker changes the portrait in the same frame as the name: no frame shows
-## the new name beside the old face. Lines with no portrait (B, narration with no
-## speaker) leave no slot, so the name, or the sentence, starts on the text column.
+## the new name beside the old face. Lines with no portrait (B, narration) show none.
 func _run_speaker_switch_case() -> void:
 	await _resize(Vector2i(1600, 900))
 	L10n.set_locale("zh-CN")
@@ -703,25 +657,19 @@ func _run_speaker_switch_case() -> void:
 		# No frame has passed: what is on screen now is what the next draw shows.
 		var report := _panel.get_portrait_report()
 		var node := _panel.get_node("Portrait") as TextureRect
-		var header := _panel.get_node("%PortraitHeader") as Control
 		if String(report["speaker_id"]) != String(speaker_id):
 			_failures.append("%s: the portrait still belongs to '%s'." % [label, report["speaker_id"]])
 		if APPROVED_PORTRAITS.has(speaker_id):
 			var profile := directory.get_profile(speaker_id)
 			var cached: Dictionary = _panel._portrait_resolution_cache.get(profile.get_instance_id(), {})
 			if not bool(report["visible"]) or node.texture == null \
-					or node.texture != cached.get("texture", null) or not header.visible:
+					or node.texture != cached.get("texture", null):
 				_failures.append("%s: the new face is not shown with the new name (%s)." % [label, report])
-		elif bool(report["visible"]) or node.texture != null or header.visible:
-			_failures.append("%s: a line without a portrait still shows one or its header." % label)
+		elif bool(report["visible"]) or node.texture != null:
+			_failures.append("%s: a line without a portrait still shows one." % label)
 		await process_frame
 		await process_frame
 		await process_frame
-		if not APPROVED_PORTRAITS.has(speaker_id):
-			var speaker := (_panel.get_node("Frame/Content/HeaderRow/SpeakerLabel") as Control)
-			var body := _panel.get_body_label().get_global_rect()
-			if absf(speaker.get_global_rect().position.x - body.position.x) > TOLERANCE:
-				_failures.append("%s: the name does not start on the text column." % label)
 	_panel.close()
 	await process_frame
 	var closed := _panel.get_portrait_report()
@@ -731,22 +679,14 @@ func _run_speaker_switch_case() -> void:
 	L10n.set_locale("en")
 
 
-## The portrait may sit under the band's padding, never under a word or an option.
+## The portrait must never overlap any word, stream entry, or option.
 func _check_clear_of_text(label: String, rect: Rect2) -> void:
-	for path in [
-		"Frame/Content/HeaderRow/SpeakerLabel",
-		"Frame/Content/HeaderRow/RoleLabel",
-		"Frame/Content/TitleLabel",
-		"Frame/Content/BodyLabel",
-		"Frame/Content/HintLabel",
-	]:
-		var node := _panel.get_node_or_null(path) as Control
-		if node == null or not node.is_visible_in_tree():
-			continue
-		if rect.intersects(node.get_global_rect()):
-			_failures.append(
-				"%s: the portrait %s overlaps %s %s." % [label, rect, path, node.get_global_rect()]
-			)
+	var frame := _panel.get_node_or_null("Frame") as Control
+	if frame != null and frame.is_visible_in_tree() and rect.intersects(frame.get_global_rect()):
+		_failures.append("%s: the portrait %s overlaps Frame %s." % [label, rect, frame.get_global_rect()])
+	var hint := _panel.get_node_or_null("Frame/Content/HintLabel") as Control
+	if hint != null and hint.is_visible_in_tree() and rect.intersects(hint.get_global_rect()):
+		_failures.append("%s: the portrait %s overlaps HintLabel %s." % [label, rect, hint.get_global_rect()])
 	for button in _panel.get_choice_buttons():
 		if rect.intersects(button.get_global_rect()):
 			_failures.append(
@@ -760,12 +700,13 @@ func _snapshot() -> Dictionary:
 	var choices: Array[Rect2] = []
 	for button in _panel.get_choice_buttons():
 		choices.append(button.get_global_rect())
+	var sp := _panel.get_stream_view().get_active_speaker_label()
 	return {
 		"panel": layout["panel_rect"],
 		"body": layout["body_rect"],
 		"frame": (_panel.get_node("Frame") as Control).get_global_rect(),
 		"wash": (_panel.get_node("Wash") as Control).get_global_rect(),
-		"speaker": (_panel.get_node("Frame/Content/HeaderRow/SpeakerLabel") as Control).get_global_rect(),
+		"speaker": sp.get_global_rect() if sp != null else Rect2(),
 		"hint": (_panel.get_node("Frame/Content/HintLabel") as Control).get_global_rect(),
 		"scrolling": bool(layout["body_scrolling"]),
 		"choices": choices,

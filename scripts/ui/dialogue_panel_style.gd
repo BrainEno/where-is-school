@@ -6,17 +6,15 @@ extends RefCounted
 
 static func apply_type(panel: DialoguePanel) -> void:
 	var serif := dialogue_font(panel)
-	panel._speaker_label.add_theme_font_size_override("font_size", panel.speaker_size)
-	panel._speaker_label.add_theme_font_override("font", tracked_font(serif, 3))
-	panel._speaker_label.uppercase = true
-	panel._speaker_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	panel._speaker_label.size_flags_horizontal = Control.SIZE_FILL
-	panel._role_label.add_theme_font_size_override("font_size", panel.role_size)
-	panel._title_label.add_theme_font_size_override("font_size", panel.title_size)
-	panel._title_label.add_theme_font_override("font", serif)
 	panel._hint_label.add_theme_font_size_override("font_size", panel.hint_size)
-	panel._body_label.add_theme_font_size_override("normal_font_size", panel.body_size)
-	panel._body_label.add_theme_font_override("normal_font", serif)
+	if panel._stream_view != null:
+		panel._stream_view.set_body_font(serif)
+		panel._stream_view.set_type_sizes(
+			panel.body_size,
+			panel.speaker_size,
+			maxi(panel.hint_size, 11),
+			panel.title_size
+		)
 
 
 static func dialogue_font(panel: DialoguePanel) -> Font:
@@ -83,11 +81,15 @@ static func speaker_text(line: Dictionary) -> String:
 
 static func role_text(line: Dictionary) -> String:
 	var speaker_id := String(line.get("speaker_id", ""))
-	if speaker_id.is_empty():
-		return String(line.get("speaker_role", ""))
-	if L10n.has_key("role.%s" % speaker_id):
-		return L10n.t("role.%s" % speaker_id)
-	return String(line.get("speaker_role", ""))
+	var role := ""
+	if not speaker_id.is_empty() and L10n.has_key("role.%s" % speaker_id):
+		role = L10n.t("role.%s" % speaker_id)
+	else:
+		role = String(line.get("speaker_role", ""))
+	var name_text := speaker_text(line).strip_edges().to_lower()
+	if not role.is_empty() and role.strip_edges().to_lower() == name_text:
+		return ""
+	return role
 
 
 static func speaker_color(line: Dictionary) -> Color:
@@ -111,11 +113,8 @@ static func accent_for(line: Dictionary) -> Color:
 
 
 static func apply_accent(panel: DialoguePanel, accent: Color) -> void:
-	var rule_color := Color(accent.r, accent.g, accent.b, 0.45)
-	if panel._stream_divider != null:
-		panel._stream_divider.color = rule_color
-	if panel._portrait_rule != null:
-		panel._portrait_rule.color = rule_color
+	if panel._choice_rule != null:
+		panel._choice_rule.color = Color(accent.r, accent.g, accent.b, 0.35)
 	var style := StyleBoxFlat.new()
 	style.bg_color = DialoguePanel.INK
 	style.content_margin_left = 36.0
@@ -124,7 +123,6 @@ static func apply_accent(panel: DialoguePanel, accent: Color) -> void:
 	style.content_margin_bottom = 10.0
 	panel._frame.add_theme_stylebox_override("panel", style)
 	panel._wash.modulate = Color(1.0, 1.0, 1.0, 0.9)
-	panel._body_label.add_theme_color_override("default_color", DialoguePanel.BODY_INK)
 
 
 static func build_mode_bar(panel: DialoguePanel) -> void:

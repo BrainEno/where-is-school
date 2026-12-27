@@ -94,8 +94,6 @@ static func present_line(ctrl: DialogueController, line: Dictionary, republished
 	var stream_entry := stream.append_from_line(line, descriptor, ctrl._abilities)
 	if ctrl._panel.has_method("set_active_stream_entry"):
 		ctrl._panel.set_active_stream_entry(String(stream_entry.get("entry_id", "")))
-	elif ctrl._panel.has_method("append_stream_entry"):
-		ctrl._panel.append_stream_entry(stream_entry)
 	ctrl._panel.show_line(line)
 	ctrl._commit_read_if_shown()
 	if ctrl._backlog != null:
@@ -118,12 +116,14 @@ static func publish_again(ctrl: DialogueController, line: Dictionary) -> void:
 		var role := String(line.get("speaker_role", ""))
 		if not speaker_id.is_empty() and L10n.has_key("role.%s" % speaker_id):
 			role = L10n.t("role.%s" % speaker_id)
-		stream.update_last_by_identity(identity, {
+		var matched_tail := stream.update_last_by_identity(identity, {
 			"content": String(line.get("text", "")),
 			"title": String(line.get("title", "")),
 			"speaker_display_name": String(line.get("speaker_name", "")),
 			"speaker_role": role,
 		})
+		if not matched_tail and ctrl._panel.has_method("set_active_stream_entry"):
+			ctrl._panel.set_active_stream_entry("")
 	ctrl._pending_read = {
 		"identity": identity,
 		"locale": L10n.current,
