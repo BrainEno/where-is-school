@@ -368,7 +368,7 @@ jobs:
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.godot-version', 'project.godot', 'assets/**', 'scenes/**', '**/*.import') }}
+          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Import assets, audit sidecars and run smoke checks
         shell: bash
@@ -408,7 +408,7 @@ jobs:
         uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.godot-version', 'project.godot', 'assets/**', 'scenes/**', '**/*.import') }}
+          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Report the engine noise the checks left behind
         if: always()
@@ -433,7 +433,7 @@ jobs:
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.godot-version', 'project.godot', 'assets/**', 'scenes/**', '**/*.import') }}
+          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run narrative & dialogue checks
         shell: bash
@@ -442,7 +442,7 @@ jobs:
           mkdir -p ci-logs
           source tools/ci_run_check.sh
           if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
-            run_check import_fallback 420 godot --headless --path . --import || true
+            run_check import 420 godot --headless --path . --import || true
           fi
           run_check narrative_state 180 godot --headless --path . --script res://tests/narrative_state_test.gd || status=1
           run_check journal 240 godot --headless --resolution 1600x900 --path . --script res://tests/journal_test.gd || status=1
@@ -515,7 +515,7 @@ jobs:
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.godot-version', 'project.godot', 'assets/**', 'scenes/**', '**/*.import') }}
+          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run character & animation checks
         shell: bash
@@ -524,7 +524,7 @@ jobs:
           mkdir -p ci-logs
           source tools/ci_run_check.sh
           if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
-            run_check import_fallback 420 godot --headless --path . --import || true
+            run_check import 420 godot --headless --path . --import || true
           fi
           run_check face_states 420 godot --headless --path . --script res://tests/face_states_test.gd || status=1
           run_check doorway_watch 240 godot --headless --path . --script res://tests/doorway_watch_test.gd || status=1
@@ -568,7 +568,7 @@ jobs:
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.godot-version', 'project.godot', 'assets/**', 'scenes/**', '**/*.import') }}
+          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run gameplay, camera & interaction checks
         shell: bash
@@ -577,7 +577,7 @@ jobs:
           mkdir -p ci-logs
           source tools/ci_run_check.sh
           if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
-            run_check import_fallback 420 godot --headless --path . --import || true
+            run_check import 420 godot --headless --path . --import || true
           fi
           run_check camera_rig 240 godot --headless --path . --script res://tests/camera_rig_test.gd || status=1
           run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
@@ -638,7 +638,7 @@ jobs:
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.godot-version', 'project.godot', 'assets/**', 'scenes/**', '**/*.import') }}
+          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run rendering, audio & ui checks
         shell: bash
@@ -647,7 +647,7 @@ jobs:
           mkdir -p ci-logs
           source tools/ci_run_check.sh
           if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
-            run_check import_fallback 420 godot --headless --path . --import || true
+            run_check import 420 godot --headless --path . --import || true
           fi
           run_check title_menu_interaction 240 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=mouse || status=1
           run_check title_menu_keys 240 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=keys || status=1
@@ -707,7 +707,7 @@ jobs:
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.godot-version', 'project.godot', 'assets/**', 'scenes/**', '**/*.import') }}
+          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run assets, world & pressure checks
         shell: bash
@@ -716,7 +716,7 @@ jobs:
           mkdir -p ci-logs
           source tools/ci_run_check.sh
           if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
-            run_check import_fallback 420 godot --headless --path . --import || true
+            run_check import 420 godot --headless --path . --import || true
           fi
           run_check content_integrity 180 godot --headless --path . --script res://tests/content_integrity_test.gd || status=1
           run_check model_import 300 godot --headless --path . --script res://tests/model_import_test.gd || status=1
