@@ -240,11 +240,60 @@ func _capture_stream_scenarios(
 
 	await _resize(STANDARD)
 	L10n.set_locale("zh-CN")
+	var fixed_rects: Dictionary = {}
+
+	# 0a-0b. First open with a single short line at 1600x900 and 1280x720 -> full fixed canvas.
+	stream.clear()
+	await _present_stream_line(stream, _line(q_zh[0], "q"))
+	fixed_rects["open_1600"] = _panel.get_layout_report()["panel_rect"]
+	await _shot("stream-open-short-1600x900-zh", false)
+	await _resize(RESOLUTIONS[0])
+	await _frames(4)
+	await _shot("stream-open-short-1280x720-zh", false)
+	await _resize(STANDARD)
+
+	# 0c-0d. Progressive character reveal on the same long passage (early & mid frames).
+	var saved_instant := _panel.instant_reveal
+	var saved_cps := _panel.characters_per_second
+	_panel.instant_reveal = false
+	_panel.characters_per_second = 20.0
+	stream.clear()
+	var rev_line := _line(prose_zh, "q")
+	var rev_entry := stream.append_from_line(rev_line)
+	_panel.set_active_stream_entry(String(rev_entry.get("entry_id", "")))
+	_panel.show_line(rev_line)
+	var rev_body := _panel.get_body_label()
+	var rev_total := rev_body.get_total_character_count() if rev_body != null else 0
+	var early_goal := maxi(16, int(roundf(float(rev_total) * 0.25)))
+	var waited_early := 0
+	while rev_body != null and _panel.is_revealing() and rev_body.visible_characters < early_goal and waited_early < 180:
+		await _frames(1)
+		waited_early += 1
+	var vis_early := rev_body.visible_characters if rev_body != null else 0
+	if vis_early <= 0 or vis_early >= rev_total:
+		_failures.append("stream-reveal-early did not show partial text (%d/%d)." % [vis_early, rev_total])
+	print("REVEAL_CHECK early=%d/%d state=%d" % [vis_early, rev_total, _panel.get_reveal_state()])
+	await _shot("stream-reveal-early-1600x900-zh", true)
+	var mid_goal := mini(rev_total - 16, maxi(vis_early + 24, int(roundf(float(rev_total) * 0.65))))
+	var waited_mid := 0
+	while rev_body != null and _panel.is_revealing() and rev_body.visible_characters < mid_goal and waited_mid < 240:
+		await _frames(1)
+		waited_mid += 1
+	var vis_mid := rev_body.visible_characters if rev_body != null else 0
+	if vis_mid <= vis_early or vis_mid >= rev_total:
+		_failures.append("stream-reveal-mid did not advance cleanly (%d -> %d / %d)." % [vis_early, vis_mid, rev_total])
+	print("REVEAL_CHECK mid=%d/%d state=%d" % [vis_mid, rev_total, _panel.get_reveal_state()])
+	await _shot("stream-reveal-mid-1600x900-zh", true)
+	_panel.complete_reveal()
+	_panel.instant_reveal = saved_instant
+	_panel.characters_per_second = saved_cps
+	await _frames(3)
 
 	# 1. Consecutive Q lines -> single Q heading, outer-left portrait.
 	stream.clear()
 	for i in mini(3, q_zh.size()):
 		await _present_stream_line(stream, _line(q_zh[i], "q"))
+	fixed_rects["consecutive_1600"] = _panel.get_layout_report()["panel_rect"]
 	await _shot("stream-q-consecutive-1600x900-zh", true)
 
 	# 2. Alternating Q / protagonist spoken dialogue.
@@ -305,6 +354,7 @@ func _capture_stream_scenarios(
 		if not n_zh.is_empty():
 			await _present_stream_line(stream, _line(n_zh[0], "n"))
 	await _frames(4)
+	fixed_rects["long_1600"] = _panel.get_layout_report()["panel_rect"]
 	await _shot("stream-long-scroll-1600x900-zh", true)
 
 	# 8. Player scrolled up into history + new entry arrives -> unread pill visible.
@@ -314,7 +364,9 @@ func _capture_stream_scenarios(
 	await _frames(4)
 	await _shot("stream-scrolled-history-1600x900-zh", true)
 	view.jump_to_bottom()
-	await _frames(2)
+	view.finish_animations()
+	await _frames(4)
+	await _shot("stream-return-bottom-1600x900-zh", true)
 
 	# 9. Active timeline + choices pinned cleanly below stream.
 	stream.clear()
@@ -323,8 +375,16 @@ func _capture_stream_scenarios(
 	await _present_stream_line(stream, _line(String(choice_node["text"]), String(choice_node["speaker"])))
 	_panel.set_choices(choice_node["choices"])
 	await _frames(6)
+	fixed_rects["choices_1600"] = _panel.get_layout_report()["panel_rect"]
 	await _shot("stream-choices-1600x900-zh", true)
 	_panel.set_choices([])
+
+	var ref_rect: Rect2 = fixed_rects["open_1600"]
+	for key: String in fixed_rects.keys():
+		var rect: Rect2 = fixed_rects[key]
+		if rect.position.distance_to(ref_rect.position) > 0.5 or rect.size.distance_to(ref_rect.size) > 0.5:
+			_failures.append("Fixed canvas rect drifted on %s: %s vs open %s." % [key, rect, ref_rect])
+	print("FIXED_CANVAS_CHECK open=%s long=%s choices=%s" % [ref_rect, fixed_rects["long_1600"], fixed_rects["choices_1600"]])
 
 	# 10. English multi-category timeline at 1280x720.
 	await _resize(RESOLUTIONS[0])

@@ -7,10 +7,15 @@ const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 
 
 static func show_line(panel: DialoguePanel, line: Dictionary, keep_state: bool = false) -> void:
-	var was_complete := not panel._revealing
+	var prev_body := panel.get_body_label()
+	var prev_total := panel._reveal_total_chars if panel._reveal_total_chars > 0 else (prev_body.get_total_character_count() if prev_body != null else 0)
+	var prev_ratio := clampf(panel._reveal_progress / maxf(float(prev_total), 1.0), 0.0, 1.0) if prev_total > 0 else 0.0
+	var was_complete := not panel.is_revealing()
 	panel._line = line
+	panel._reveal_entry_type = NarrativeStream.classify_line(line)
 	panel.show()
 	panel._move_to_front()
+	var canvas := DialoguePanelLayout.apply_canvas_geometry(panel)
 	panel.line_shown.emit()
 
 	panel._accent = panel._accent_for(line)
@@ -31,10 +36,12 @@ static func show_line(panel: DialoguePanel, line: Dictionary, keep_state: bool =
 		panel._stream_view.visible = true
 
 	panel._resolve_portrait(line)
-	var safe := MobileLayout.safe_rect(panel)
-	if panel._preview_bounds.has_area():
+	var safe: Rect2 = canvas["safe"] if not canvas.is_empty() else MobileLayout.safe_rect(panel)
+	if canvas.is_empty() and panel._preview_bounds.has_area():
 		safe = safe.intersection(panel._preview_bounds)
-	panel._place_portrait(panel._plan_portrait(maxf(panel.size.x, 460.0), panel.offset_left, safe))
+	var plan_w: float = canvas["width"] if not canvas.is_empty() else maxf(panel.size.x, 460.0)
+	var plan_l: float = canvas["left"] if not canvas.is_empty() else panel.offset_left
+	panel._place_portrait(panel._plan_portrait(plan_w, plan_l, safe))
 
 	var body := panel.get_body_label()
 	if body != null and MobileLayout.enabled:
@@ -47,26 +54,139 @@ static func show_line(panel: DialoguePanel, line: Dictionary, keep_state: bool =
 			scroll.get_v_scroll_bar().value = 0.0
 			scroll.scroll_vertical = 0
 	panel.set_choices([])
-	if body != null:
-		if keep_state and was_complete:
-			body.visible_characters = -1
-			panel._reveal_progress = float(body.text.length())
-			panel._revealing = false
-		elif panel.instant_reveal:
-			body.visible_characters = -1
-			panel._reveal_progress = float(body.text.length())
-			panel._revealing = false
-		else:
-			body.visible_characters = 0
-			panel._reveal_progress = 0.0
-			panel._revealing = body.text.length() > 0
-	else:
+	panel._reveal_pause = 0.0
+	panel._reveal_enter_timer = 0.0
+	var total := body.get_total_character_count() if body != null else 0
+	panel._reveal_total_chars = total
+	if body == null or total <= 0:
 		panel._reveal_progress = 0.0
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
 		panel._revealing = false
+	elif (keep_state and was_complete) or panel.instant_reveal:
+		body.visible_characters = -1
+		panel._reveal_progress = float(total)
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+		panel._revealing = false
+	elif keep_state and not was_complete:
+		var mapped := clampi(int(roundf(prev_ratio * float(total))), 1, maxi(total - 1, 1))
+		body.visible_characters = mapped
+		panel._reveal_progress = float(mapped)
+		panel._reveal_state = DialoguePanel.RevealState.REVEALING
+		panel._revealing = true
+	else:
+		body.visible_characters = 0
+		panel._reveal_progress = 0.0
+		panel._revealing = true
+		if DisplayServer.get_name() != "headless" and panel.characters_per_second > 0.0:
+			panel._reveal_state = DialoguePanel.RevealState.ENTERING
+			panel._reveal_enter_timer = 0.08
+		else:
+			panel._reveal_state = DialoguePanel.RevealState.REVEALING
 
 	panel.refresh_static_text()
 	panel._update_hint_visibility()
 	panel._queue_fit()
+
+
+static func reveal_speed_multiplier(entry_type: int, char_count: int) -> float:
+	var length_t := clampf((float(char_count) - 24.0) / 96.0, 0.0, 1.0)
+	match entry_type:
+		NarrativeStream.EntryType.NARRATION, NarrativeStream.EntryType.OBSERVATION:
+			return lerpf(0.86, 1.04, length_t)
+		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE, NarrativeStream.EntryType.INNER_MONOLOGUE:
+			return lerpf(0.94, 1.08, length_t)
+		_:
+			if char_count <= 18:
+				return 1.10
+			return lerpf(1.0, 1.18, length_t)
+
+
+static func punctuation_pause(ch: String) -> float:
+	if ch in ["。", "！", "？", ".", "!", "?"]:
+		return 0.075
+	if ch in ["…", "—"]:
+		return 0.055
+	if ch in ["，", "、", "；", "：", ",", ";", ":"]:
+		return 0.030
+	return 0.0
+
+
+static func tick_reveal(panel: DialoguePanel, delta: float) -> void:
+	if not panel.is_revealing() or panel._edit_line.is_valid():
+		return
+	var body := panel.get_body_label()
+	if body == null:
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+		panel._revealing = false
+		return
+	var total := body.get_total_character_count()
+	if total <= 0:
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+		panel._revealing = false
+		return
+	if panel._reveal_state == DialoguePanel.RevealState.ENTERING:
+		panel._reveal_enter_timer = maxf(0.0, panel._reveal_enter_timer - delta)
+		if panel._reveal_enter_timer <= 0.0:
+			panel._reveal_state = DialoguePanel.RevealState.REVEALING
+	if panel.characters_per_second <= 0.0:
+		return
+	var fast := not MobileLayout.enabled and Input.is_action_pressed("dialogue_advance")
+	var direction := panel.skip_multiplier if fast else 1.0
+	if fast:
+		panel._reveal_pause = 0.0
+	elif panel._reveal_pause > 0.0:
+		panel._reveal_pause = maxf(0.0, panel._reveal_pause - delta)
+		if panel._reveal_pause > 0.0:
+			return
+	var prev_shown := maxi(body.visible_characters, 0)
+	var enter_ramp := 0.72 if panel._reveal_state == DialoguePanel.RevealState.ENTERING else 1.0
+	var rate := panel.characters_per_second * reveal_speed_multiplier(panel._reveal_entry_type, total) * enter_ramp * direction
+	panel._reveal_progress += rate * delta
+	var next_shown := mini(int(panel._reveal_progress), total)
+	if next_shown > prev_shown:
+		body.visible_characters = next_shown
+		if not fast and next_shown < total:
+			var parsed := body.get_parsed_text()
+			if next_shown - 1 < parsed.length():
+				var pause := punctuation_pause(parsed.substr(next_shown - 1, 1))
+				if pause > 0.0:
+					panel._reveal_pause = pause
+					panel._reveal_progress = float(next_shown)
+	if body.visible_characters >= total:
+		body.visible_characters = -1
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+		panel._revealing = false
+		panel._reveal_pause = 0.0
+
+
+static func complete_reveal(panel: DialoguePanel) -> void:
+	if panel._stream_view != null:
+		panel._stream_view.finish_animations()
+	DialoguePortraitView.finish_portrait_animation(panel)
+	panel._reveal_pause = 0.0
+	panel._reveal_enter_timer = 0.0
+	if not panel.is_revealing():
+		return
+	var body := panel.get_body_label()
+	if body != null:
+		body.visible_characters = -1
+		panel._reveal_progress = float(body.get_total_character_count())
+	panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+	panel._revealing = false
+
+
+static func request_advance(panel: DialoguePanel) -> void:
+	if panel._edit_line.is_valid() or panel.has_choices():
+		return
+	if panel.is_revealing():
+		complete_reveal(panel)
+		return
+	if panel._reveal_state == DialoguePanel.RevealState.TRANSITIONING:
+		return
+	panel._reveal_state = DialoguePanel.RevealState.TRANSITIONING
+	panel.advance_requested.emit()
+	if panel._reveal_state == DialoguePanel.RevealState.TRANSITIONING:
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
 
 
 static func set_author_controls(
@@ -128,6 +248,9 @@ static func handle_gui_input(panel: DialoguePanel, event: InputEvent) -> void:
 	if panel._edit_line.is_valid():
 		if mouse.double_click:
 			panel._edit_line.call()
+		return
+	if panel._stream_view != null and panel._stream_view.is_user_scrolled_up():
+		panel._stream_view.jump_to_bottom()
 		return
 	if not panel.has_choices():
 		panel._request_advance()
@@ -319,6 +442,7 @@ static func replace_body_text(panel: DialoguePanel, text: String) -> bool:
 	panel._line["text"] = text
 	body.text = text
 	body.visible_characters = -1
-	panel._reveal_progress = float(text.length())
+	panel._reveal_progress = float(body.get_total_character_count())
+	panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
 	panel._revealing = false
 	return true

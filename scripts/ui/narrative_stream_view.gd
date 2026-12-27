@@ -10,9 +10,12 @@ extends Control
 signal scroll_changed
 
 const BOTTOM_THRESHOLD_PX := 28.0
-const ENTRY_SLIDE_PX := 10.0
-const ENTRY_ANIM_SEC := 0.18
-const SCROLL_ANIM_SEC := 0.22
+const ENTRY_SLIDE_MIN := 12.0
+const ENTRY_SLIDE_MAX := 22.0
+const ENTRY_ANIM_MIN := 0.20
+const ENTRY_ANIM_MAX := 0.28
+const SCROLL_ANIM_MIN := 0.20
+const SCROLL_ANIM_MAX := 0.38
 
 var _stream: NarrativeStream = null
 var _scroll: ScrollContainer = null
@@ -29,6 +32,7 @@ var _ephemeral_entry: Dictionary = {}
 var _hide_empty_placeholder: bool = false
 var _user_scrolled_up: bool = false
 var _programmatic_scroll: bool = false
+var _pending_animated_scroll: bool = false
 var _body_size: int = 24
 var _speaker_size: int = 18
 var _title_size: int = 18
@@ -59,6 +63,7 @@ func _build_ui() -> void:
 	if vbar != null:
 		vbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbar.value_changed.connect(_on_scroll_value_changed)
+		vbar.changed.connect(_on_vbar_changed)
 	if hbar != null:
 		hbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_scroll)
@@ -68,7 +73,7 @@ func _build_ui() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.alignment = BoxContainer.ALIGNMENT_END
-	_list.add_theme_constant_override(&"separation", 6)
+	_list.add_theme_constant_override(&"separation", 4)
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list.sort_children.connect(func() -> void: scroll_changed.emit())
 	_scroll.add_child(_list)
@@ -212,6 +217,7 @@ func activate_entry(entry_id: String) -> void:
 	if not entry_id.is_empty() and _node_by_id.has(entry_id):
 		NarrativeEntryRenderer.set_current_emphasis(_node_by_id[entry_id] as Control, true)
 	if not entry_id.is_empty() and not _user_scrolled_up:
+		_pending_animated_scroll = true
 		call_deferred(&"_scroll_to_bottom", true)
 
 func show_ephemeral_entry(entry: Dictionary) -> void:
@@ -246,77 +252,52 @@ func clear_ephemeral_entry() -> void:
 
 func is_ephemeral() -> bool:
 	return _ephemeral_node != null and is_instance_valid(_ephemeral_node)
-
 func _kill_ephemeral_node() -> void:
 	if _ephemeral_node != null and is_instance_valid(_ephemeral_node):
 		if _ephemeral_node.get_parent() == _list:
 			_list.remove_child(_ephemeral_node)
 		_ephemeral_node.queue_free()
 	_ephemeral_node = null
-
-func has_visible_entries() -> bool:
-	return get_visible_rendered_count() > 0
-
+func has_visible_entries() -> bool: return get_visible_rendered_count() > 0
 func get_visible_rendered_count() -> int:
-	if is_ephemeral():
-		return 1
+	if is_ephemeral(): return 1
 	var count := 0
 	for node in _rendered_nodes:
-		if is_instance_valid(node) and node.visible:
-			count += 1
+		if is_instance_valid(node) and node.visible: count += 1
 	return count
-
 func get_last_visible_entry() -> Dictionary:
-	if is_ephemeral():
-		return _ephemeral_entry
-	return _entries_cache[_entries_cache.size() - 1] if not _entries_cache.is_empty() else {}
-
+	return _ephemeral_entry if is_ephemeral() else (_entries_cache[-1] if not _entries_cache.is_empty() else {})
 func get_active_node() -> Control:
-	if is_ephemeral():
-		return _ephemeral_node
-	if not _active_entry_id.is_empty() and _node_by_id.has(_active_entry_id):
-		var node := _node_by_id[_active_entry_id] as Control
-		if is_instance_valid(node):
-			return node
+	if is_ephemeral(): return _ephemeral_node
+	if not _active_entry_id.is_empty() and _node_by_id.has(_active_entry_id) and is_instance_valid(_node_by_id[_active_entry_id]):
+		return _node_by_id[_active_entry_id] as Control
 	return _last_visible_node()
-
 func get_active_body_label() -> RichTextLabel:
-	var node := get_active_node()
-	return node.find_child("EntryBody", true, false) as RichTextLabel if node != null else null
-
+	var n := get_active_node()
+	return n.find_child("EntryBody", true, false) as RichTextLabel if n != null else null
 func get_active_speaker_label() -> Label:
-	var node := get_active_node()
-	return node.find_child("EntrySpeaker", true, false) as Label if node != null else null
-
+	var n := get_active_node()
+	return n.find_child("EntrySpeaker", true, false) as Label if n != null else null
 func get_active_group_speaker_label() -> Label:
-	var head := _active_speaker_group_node()
-	return head.find_child("EntrySpeaker", true, false) as Label if head != null else null
-
+	var h := _active_speaker_group_node()
+	return h.find_child("EntrySpeaker", true, false) as Label if h != null else null
 func get_active_title_label() -> Label:
-	var node := get_active_node()
-	return node.find_child("EntryTitle", true, false) as Label if node != null else null
-
+	var n := get_active_node()
+	return n.find_child("EntryTitle", true, false) as Label if n != null else null
 func get_active_speaker_group_top_y() -> float:
-	var head := _active_speaker_group_node()
-	return head.global_position.y if head != null and is_instance_valid(head) else NAN
-
+	var h := _active_speaker_group_node()
+	return h.global_position.y if h != null and is_instance_valid(h) else NAN
 func _active_speaker_group_node() -> Control:
-	if is_ephemeral():
-		return _ephemeral_node
+	if is_ephemeral(): return _ephemeral_node
 	var idx := _active_entry_index()
-	if idx < 0:
-		return _last_visible_node()
+	if idx < 0: return _last_visible_node()
 	while idx > 0 and NarrativeEntryRenderer.continues_speaker(_entries_cache[idx - 1], _entries_cache[idx]):
 		idx -= 1
-	if idx < _rendered_nodes.size() and is_instance_valid(_rendered_nodes[idx]):
-		return _rendered_nodes[idx]
-	return _last_visible_node()
-
+	return _rendered_nodes[idx] if idx < _rendered_nodes.size() and is_instance_valid(_rendered_nodes[idx]) else _last_visible_node()
 func _active_entry_index() -> int:
 	if not _active_entry_id.is_empty():
 		for i in range(_entries_cache.size() - 1, -1, -1):
-			if String(_entries_cache[i].get("entry_id", "")) == _active_entry_id:
-				return i
+			if String(_entries_cache[i].get("entry_id", "")) == _active_entry_id: return i
 	return _entries_cache.size() - 1
 
 func get_content_height() -> float:
@@ -374,6 +355,7 @@ func append_entry(entry: Dictionary) -> void:
 	if _user_scrolled_up:
 		_new_pill.visible = true
 	else:
+		_pending_animated_scroll = true
 		call_deferred(&"_scroll_to_bottom", true)
 
 func rebuild_from_stream() -> void:
@@ -484,6 +466,7 @@ func get_scroll_container() -> ScrollContainer:
 	return _scroll
 
 func finish_animations() -> void:
+	_pending_animated_scroll = false
 	_cancel_scroll_tween()
 	for tw in _entry_tweens:
 		if tw != null and tw.is_valid():
@@ -495,8 +478,7 @@ func finish_animations() -> void:
 		var inner := node.find_child("EntryInner", false, false) as Control
 		if inner != null:
 			inner.modulate.a = 1.0
-			var panel := node as PanelContainer
-			var style := panel.get_theme_stylebox(&"panel") as StyleBoxFlat if panel != null else null
+			var style := (node as PanelContainer).get_theme_stylebox(&"panel") as StyleBoxFlat if node is PanelContainer else null
 			if style != null:
 				inner.position.y = style.content_margin_top
 		else:
@@ -510,24 +492,31 @@ func _should_animate() -> bool:
 func _animate_new_node(node: Control) -> void:
 	if not _should_animate() or node == null or not is_instance_valid(node):
 		return
+	for i in range(_entry_tweens.size() - 1, -1, -1):
+		if _entry_tweens[i] == null or not _entry_tweens[i].is_valid():
+			_entry_tweens.remove_at(i)
+	var body := node.find_child("EntryBody", true, false) as RichTextLabel
+	var chars := body.get_total_character_count() if body != null else 24
+	var et := int(node.get_meta(&"entry_type", NarrativeStream.EntryType.DIALOGUE))
+	var is_calm := et in [NarrativeStream.EntryType.NARRATION, NarrativeStream.EntryType.OBSERVATION]
+	var t_len := clampf(float(chars) / 140.0, 0.0, 1.0)
+	var slide := lerpf(18.0 if is_calm else ENTRY_SLIDE_MIN, ENTRY_SLIDE_MAX, t_len)
+	var dur := lerpf(0.26 if is_calm else ENTRY_ANIM_MIN, ENTRY_ANIM_MAX, t_len)
 	var inner := node.find_child("EntryInner", false, false) as Control
-	var panel := node as PanelContainer
-	var style := panel.get_theme_stylebox(&"panel") as StyleBoxFlat if panel != null else null
+	var style := (node as PanelContainer).get_theme_stylebox(&"panel") as StyleBoxFlat if node is PanelContainer else null
 	if inner == null or style == null:
 		node.modulate.a = 0.0
-		var fade_tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		fade_tw.tween_property(node, "modulate:a", 1.0, ENTRY_ANIM_SEC)
+		var fade_tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		fade_tw.tween_property(node, "modulate:a", 1.0, dur)
 		_entry_tweens.append(fade_tw)
 		return
 	var base_y := style.content_margin_top
 	inner.modulate.a = 0.0
-	inner.position.y = base_y + ENTRY_SLIDE_PX
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(inner, "modulate:a", 1.0, ENTRY_ANIM_SEC)
-	tw.tween_method(func(offset: float) -> void:
-		if is_instance_valid(inner):
-			inner.position.y = base_y + offset,
-		ENTRY_SLIDE_PX, 0.0, ENTRY_ANIM_SEC)
+	inner.position.y = base_y + slide
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(inner, "modulate:a", 1.0, dur)
+	tw.tween_method(func(off: float) -> void:
+		if is_instance_valid(inner): inner.position.y = base_y + off, slide, 0.0, dur)
 	_entry_tweens.append(tw)
 
 func _cancel_scroll_tween() -> void:
@@ -546,21 +535,37 @@ func _apply_scroll(val: float, programmatic: bool) -> void:
 	scroll_changed.emit()
 
 func _scroll_to_bottom(animated: bool = false) -> void:
+	_pending_animated_scroll = false
 	var vbar := _scroll.get_v_scroll_bar() if _scroll != null else null
 	if vbar == null:
 		return
+	var start_val := vbar.value
 	_cancel_scroll_tween()
 	var max_scroll := maxf(0.0, vbar.max_value - vbar.page)
-	if animated and _should_animate() and absf(max_scroll - vbar.value) > 2.0:
+	var delta_px := absf(max_scroll - start_val)
+	if animated and _should_animate() and delta_px > 2.0:
+		var dur := clampf(0.18 + delta_px / 900.0, SCROLL_ANIM_MIN, SCROLL_ANIM_MAX)
 		_scroll_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_scroll_tween.tween_method(func(v: float) -> void:
-			if not _user_scrolled_up:
-				_apply_scroll(v, true)
-			else:
-				_cancel_scroll_tween(),
-			vbar.value, max_scroll, SCROLL_ANIM_SEC)
+		_scroll_tween.tween_method(func(t: float) -> void:
+			if _user_scrolled_up:
+				_cancel_scroll_tween()
+				return
+			var live_max := maxf(0.0, vbar.max_value - vbar.page)
+			_apply_scroll(lerpf(start_val, ceilf(live_max), t), true), 0.0, 1.0, dur)
 		return
 	_apply_scroll(ceilf(max_scroll), true)
+
+func _on_vbar_changed() -> void:
+	if _user_scrolled_up or is_ephemeral() or _pending_animated_scroll:
+		return
+	if _scroll_tween != null and _scroll_tween.is_valid():
+		return
+	var vbar := _scroll.get_v_scroll_bar() if _scroll != null else null
+	if vbar == null:
+		return
+	var max_scroll := maxf(0.0, vbar.max_value - vbar.page)
+	if max_scroll - vbar.value > 0.5:
+		_apply_scroll(ceilf(max_scroll), true)
 
 func _restore_scroll(value: int) -> void:
 	var vbar := _scroll.get_v_scroll_bar() if _scroll != null else null

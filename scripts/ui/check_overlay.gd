@@ -47,19 +47,39 @@ func _ready() -> void:
 	if settings != null:
 		settings.connect("setting_changed", _on_setting_changed)
 	set_text_scale(UiTextScale.current(self))
-	if MobileLayout.enabled:
-		MobileLayout.watch(self, _fit_mobile)
-		_fit_mobile()
+	MobileLayout.watch(self, _fit_layout)
+	_fit_layout()
 
 
-func _fit_mobile() -> void:
-	MobileLayout.inset(self)
+func _fit_layout() -> void:
+	if _panel == null or _detail == null:
+		return
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if MobileLayout.enabled:
+		MobileLayout.inset(self)
+		var safe := MobileLayout.safe_rect(self)
+		var mobile_w := minf(560.0, maxf(safe.size.x - 32.0, 120.0))
+		_panel.anchor_left = 0.5
+		_panel.anchor_right = 0.5
+		_panel.offset_left = -mobile_w * 0.5
+		_panel.offset_right = mobile_w * 0.5
+		_panel.offset_top = 18.0
+		_panel.offset_bottom = 18.0
+		return
+	var viewport_size := get_viewport_rect().size
+	var max_w := clampf(viewport_size.x * 0.42, 360.0, 540.0)
+	_panel.anchor_left = 0.0
+	_panel.anchor_right = 0.0
+	_panel.offset_left = 36.0
+	_panel.offset_right = 36.0 + max_w
+	_panel.offset_top = 64.0
+	_panel.offset_bottom = 64.0
 
 
 ## The player's text size. The panel is a container, so it grows around larger type.
 func set_text_scale(factor: float) -> void:
 	UiTextScale.apply(self, factor)
+	_fit_layout()
 
 
 func _on_setting_changed(key: StringName) -> void:
@@ -78,6 +98,7 @@ func present(ability_id: StringName, ability_name: String, result: Dictionary) -
 	_ability_name = ability_name
 	_result = result.duplicate(true)
 	_render()
+	_fit_layout()
 	show()
 
 

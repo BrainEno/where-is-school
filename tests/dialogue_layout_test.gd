@@ -352,41 +352,46 @@ func _check_notebook_rules() -> void:
 
 
 func _check_line_change_does_not_flash(prose: String) -> void:
-	root.size = Vector2i(1600, 900)
-	await process_frame
-	await _show(_line("A short line.", "q", "Q", "role.q", false))
-	var initial_height := _panel.get_global_rect().size.y
-	var long_text := ""
-	for index in 2:
-		long_text += prose
-		if index < 1:
-			long_text += "\n"
-	_panel.show_line(_line(long_text, "q", "Q", "role.q", false))
-	_panel.complete_reveal()
-	var observed_heights: Array[float] = [_panel.get_global_rect().size.y]
-	for _frame in 3:
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]:
+		root.size = size
 		await process_frame
-		observed_heights.append(_panel.get_global_rect().size.y)
-	var final_height: float = observed_heights[observed_heights.size() - 1]
-	if final_height <= initial_height + 24.0:
-		_failures.append(
-			"The line-change probe did not produce a taller final band (%.0f -> %.0f px)."
-			% [initial_height, final_height]
-		)
-	for frame_index in observed_heights.size() - 1:
-		var height := observed_heights[frame_index]
-		if height > maxf(initial_height, final_height) + 2.0:
-			var message := (
-				"The dialogue band flashed to %.0f px on frame %d before settling at %.0f px "
-				% [height, frame_index, final_height]
-				+ "(previous line %.0f px)." % initial_height
+		await process_frame
+		await _show(_line("A short line.", "q", "Q", "role.q", false))
+		var base_rect := _panel.get_global_rect()
+		if base_rect.size.y < float(size.y) * 0.78:
+			_failures.append(
+				"%dx%d: first short line shrank the fixed canvas to %.0f / %d px."
+				% [size.x, size.y, base_rect.size.y, size.y]
 			)
-			_failures.append(message)
-			break
-	if not _panel.is_visible_in_tree():
-		_failures.append("The dialogue panel became hidden while changing lines.")
-	_panel.close()
-	await process_frame
+		var samples_to_check: Array[Dictionary] = [
+			{"label": "medium", "text": prose, "choices": []},
+			{"label": "long", "text": "%s\n%s\n%s" % [prose, prose, prose], "choices": []},
+			{
+				"label": "choices",
+				"text": prose,
+				"choices": [{"text": "One"}, {"text": "Two"}, {"text": "Three"}, {"text": "Four"}],
+			},
+			{"label": "cleared", "text": "Short again.", "choices": []},
+		]
+		for case_item: Dictionary in samples_to_check:
+			_panel.show_line(_line(String(case_item["text"]), "q", "Q", "role.q", false))
+			_panel.complete_reveal()
+			if not (case_item["choices"] as Array).is_empty():
+				_panel.set_choices(case_item["choices"])
+			for frame_index in 4:
+				var cur := _panel.get_global_rect()
+				if cur.position.distance_to(base_rect.position) > 0.5 or cur.size.distance_to(base_rect.size) > 0.5:
+					_failures.append(
+						"%dx%d (%s frame %d): fixed canvas moved from %s to %s."
+						% [size.x, size.y, String(case_item["label"]), frame_index, base_rect, cur]
+					)
+					break
+				await process_frame
+		if not _panel.is_visible_in_tree():
+			_failures.append("The dialogue panel became hidden while changing lines.")
+		_panel.set_choices([])
+		_panel.close()
+		await process_frame
 
 
 func _measure(label: String, size: Vector2i, expect_body_fits: bool) -> void:
@@ -570,18 +575,26 @@ func _check_overlay(size: Vector2i) -> void:
 	)
 	await process_frame
 	await process_frame
+	_panel.show_line(_line("A line on the fixed canvas.", "q", "Q", "role.q", false))
+	_panel.complete_reveal()
+	await process_frame
+	await process_frame
+	await process_frame
 	var band := _panel.get_global_rect()
 	var frame := overlay.get_node_or_null("%Panel") as Control
 	var overlay_rect := frame.get_global_rect() if frame != null else Rect2(Vector2.ZERO, Vector2.ZERO)
 	if overlay_rect.size.x > 0.0:
 		if overlay_rect.position.y < -0.5 or overlay_rect.end.y > float(size.y) + 0.5:
 			_failures.append("The check overlay does not fit vertically: %s." % overlay_rect)
-		if band.size.y > 0.0 and overlay_rect.end.y > band.position.y:
-			_failures.append("The check overlay overlaps the dialogue band.")
+		if overlay_rect.position.x < -0.5 or overlay_rect.end.x > float(size.x) + 0.5:
+			_failures.append("The check overlay does not fit horizontally: %s." % overlay_rect)
+		if band.size.y > 0.0 and overlay_rect.intersects(band):
+			_failures.append("The check overlay %s overlaps the fixed dialogue canvas %s." % [overlay_rect, band])
 	else:
 		# Present() only paints when it is inside a sized container; if the scene has no
 		# visible frame here the layout claim is vacuous, so say so instead of passing.
 		_failures.append("The check overlay produced no measurable frame.")
+	_panel.close()
 	overlay.queue_free()
 	await process_frame
 
