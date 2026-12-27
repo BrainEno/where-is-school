@@ -29,6 +29,7 @@ const UI_VISUAL_MANIFEST_PATH := "res://tools/ui_visual_manifest.json"
 ## Fallback list mirroring `tools/ui_visual_manifest.json` in exact order.
 const UI_FINGERPRINT_FILES: Array[String] = [
 	"scenes/ui/dialogue_panel.tscn",
+	"scenes/ui/check_overlay.tscn",
 	"scripts/ui/dialogue_panel.gd",
 	"scripts/ui/dialogue_panel_layout.gd",
 	"scripts/ui/dialogue_panel_style.gd",
@@ -38,6 +39,8 @@ const UI_FINGERPRINT_FILES: Array[String] = [
 	"scripts/ui/dialogue_portrait_view.gd",
 	"scripts/ui/narrative_entry_renderer.gd",
 	"scripts/ui/narrative_stream_view.gd",
+	"scripts/ui/check_overlay.gd",
+	"scripts/ui/notebook_paper.gd",
 	"scripts/theme/palette.gd",
 ]
 const JPEG_QUALITY_ENV := "WIS_EVIDENCE_JPEG_QUALITY"

@@ -3,6 +3,7 @@
   "description": "Single source of truth for files that visually define the dialogue and narrative reading UI. Consumed by tools/screenshot_evidence.py and tests/evidence_contract.gd to compute ui_fingerprint.",
   "dialogue_ui_files": [
     "scenes/ui/dialogue_panel.tscn",
+    "scenes/ui/check_overlay.tscn",
     "scripts/ui/dialogue_panel.gd",
     "scripts/ui/dialogue_panel_layout.gd",
     "scripts/ui/dialogue_panel_style.gd",
@@ -12,6 +13,8 @@
     "scripts/ui/dialogue_portrait_view.gd",
     "scripts/ui/narrative_entry_renderer.gd",
     "scripts/ui/narrative_stream_view.gd",
+    "scripts/ui/check_overlay.gd",
+    "scripts/ui/notebook_paper.gd",
     "scripts/theme/palette.gd"
   ]
 }
