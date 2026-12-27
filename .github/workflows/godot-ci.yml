@@ -80,7 +80,7 @@ jobs:
           python3 -m venv /tmp/qbuild
           /tmp/qbuild/bin/pip install --quiet numpy==2.2.6 Pillow==11.3.0
           # Full Q GLB rebuild check is owned exclusively by test-tooling.yml (avoiding duplicate rebuilds).
-                    /tmp/qbuild/bin/python tests/q_model_prepare_test.py
+          /tmp/qbuild/bin/python tests/q_model_prepare_test.py
           python3 art/characters/build_character_looks.py --check
 
       - name: Check the Q rig migration and legacy motion
@@ -367,8 +367,10 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot
-          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Import assets, audit sidecars and run smoke checks
         shell: bash
@@ -407,8 +409,10 @@ jobs:
         if: steps.import-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot
-          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Report the engine noise the checks left behind
         if: always()
@@ -432,8 +436,10 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot
-          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run narrative & dialogue checks
         shell: bash
@@ -514,8 +520,10 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot
-          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run character & animation checks
         shell: bash
@@ -542,6 +550,7 @@ jobs:
           run_check companion_obstacle 300 godot --headless --path . --script res://tests/companion_obstacle_test.gd || status=1
           run_check companion_avoidance 300 godot --headless --path . --script res://tests/companion_avoidance_test.gd || status=1
           run_check companion_stairs 300 godot --headless --path . --script res://tests/companion_stairs_test.gd || status=1
+          run_check corridor_art 270 godot --headless --path . --script res://tests/corridor_art_test.gd || status=1
           run_check_summary
 
       - name: Report the engine noise the checks left behind
@@ -567,8 +576,10 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot
-          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run gameplay, camera & interaction checks
         shell: bash
@@ -601,7 +612,6 @@ jobs:
           run_check step_up 420 godot --headless --path . --script res://tests/step_up_test.gd || status=1
           run_check navigation 420 godot --headless --path . --script res://tests/navigation_test.gd || status=1
           run_check location_transition 420 godot --headless --path . --script res://tests/location_transition_test.gd || status=1
-          run_check location_exit_matrix 600 godot --headless --path . --script res://tests/location_exit_matrix_test.gd || status=1
           run_check navigation_sync_stress 600 godot --headless --path . --script res://tests/navigation_sync_stress_test.gd || status=1
           run_check automatic_interaction 420 godot --headless --path . --script res://tests/automatic_interaction_test.gd || status=1
           run_check pointer_target_switch 300 godot --headless --resolution 1600x900 --path . --script res://tests/pointer_target_switch_test.gd || status=1
@@ -612,6 +622,8 @@ jobs:
           run_check interaction_cue 180 godot --headless --path . --script res://tests/interaction_cue_test.gd || status=1
           run_check interaction_outline_content 420 godot --headless --path . --script res://tests/interaction_outline_content_test.gd || status=1
           run_check interaction_audio 180 godot --headless --path . --script res://tests/interaction_audio_test.gd || status=1
+          run_check prologue_art 300 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/prologue_art_test.gd || status=1
+          run_check school_room_tour 370 godot --headless --path . --script res://tests/school_expansion_test.gd -- --room-tour || status=1
           run_check_summary
 
       - name: Report the engine noise the checks left behind
@@ -637,8 +649,10 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot
-          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run rendering, audio & ui checks
         shell: bash
@@ -681,6 +695,7 @@ jobs:
           run_check hud_layout_1440 180 godot --headless --resolution 2560x1440 --path . --script res://tests/hud_layout_test.gd || status=1
           run_check hud_layout_4k 240 godot --headless --resolution 3840x2160 --path . --script res://tests/hud_layout_test.gd || status=1
           run_check world_audio 180 godot --headless --path . --script res://tests/world_audio_test.gd || status=1
+          run_check school_rooms 240 godot --headless --resolution 1600x900 --path . --script res://tests/school_rooms_test.gd || status=1
           run_check_summary
 
       - name: Report the engine noise the checks left behind
@@ -706,8 +721,10 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot
-          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run assets, world & pressure checks
         shell: bash
@@ -726,23 +743,20 @@ jobs:
           run_check clock_reading 180 godot --headless --path . --script res://tests/clock_reading_test.gd || status=1
           run_check laboratory_visual_slice 300 godot --headless --path . --script res://tests/laboratory_visual_slice_test.gd || status=1
           run_check classroom_anomaly 300 godot --headless --path . --script res://tests/classroom_anomaly_test.gd || status=1
-          run_check prologue_art 300 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/prologue_art_test.gd || status=1
           run_check playground_art_slice 480 godot --headless --path . --script res://tests/playground_art_slice_test.gd || status=1
           run_check location_art 540 godot --headless --path . --script res://tests/location_art_test.gd || status=1
           run_check prop_asset 180 godot --headless --path . --script res://tests/prop_asset_test.gd || status=1
           run_check prop_placement 300 godot --headless --path . --script res://tests/prop_placement_test.gd || status=1
           run_check corridor_props 300 godot --headless --path . --script res://tests/corridor_props_test.gd || status=1
-          run_check corridor_art 270 godot --headless --path . --script res://tests/corridor_art_test.gd || status=1
           run_check dream_annex 160 godot --headless --path . --script res://tests/dream_annex_test.gd || status=1
           run_check ticket_counter 100 godot --headless --path . --script res://tests/ticket_counter_test.gd || status=1
           run_check ticket_counter_touch 100 godot --headless --path . --script res://tests/ticket_counter_test.gd -- --mobile-preview || status=1
           run_check wall_graffiti 75 godot --headless --path . --script res://tests/wall_graffiti_test.gd || status=1
           run_check wall_graffiti_touch 75 godot --headless --path . --script res://tests/wall_graffiti_test.gd -- --mobile-preview || status=1
-          run_check school_rooms 240 godot --headless --resolution 1600x900 --path . --script res://tests/school_rooms_test.gd || status=1
           run_check school_expansion 370 godot --headless --path . --script res://tests/school_expansion_test.gd || status=1
-          run_check school_room_tour 370 godot --headless --path . --script res://tests/school_expansion_test.gd -- --room-tour || status=1
           run_check school_spatial_architecture 60 godot --headless --path . --script res://tests/school_spatial_architecture_test.gd || status=1
           run_check school_facilities 160 godot --headless --resolution 1600x900 --path . --script res://tests/school_facilities_test.gd || status=1
+          run_check location_exit_matrix 600 godot --headless --path . --script res://tests/location_exit_matrix_test.gd || status=1
           run_check_summary
 
       - name: Report the engine noise the checks left behind

@@ -20,13 +20,13 @@
 
 原单体 `validate` Job 串行执行 32 个步骤和 151 条 `run_check` 命令，单次耗时 33–38 分钟。重构后拆分为 7 个职责清晰的 Job，保留 100% 既有测试注册与 `tools/ci_run_check.sh` 严格判定（任何 `Parse Error`、`SCRIPT ERROR` 或缺失 `PASS:` 均失败）：
 
-1. **`import-and-smoke`**（前置门禁，~4 min）：执行静态与资产契约检查、Godot `--import`、`.import` 侧车审计、`smoke_test.gd`、`tests/run_offline_diagnostics.sh`，并将 `.godot/imported` 写入 `actions/cache/save`。
-2. **五个并行域测试分片**（`needs: [import-and-smoke]`，各自通过 `actions/cache/restore` 复用 `.godot/imported`，缓存未命中时自动回退执行 `--import`）：
+1. **`import-and-smoke`**（前置门禁，~2.5 min）：执行静态与资产契约检查、Godot `--import`、`.import` 侧车审计、`smoke_test.gd`、`tests/run_offline_diagnostics.sh`，并将 `.godot` 与重写后的 `**/*.import` 侧车一并写入 `actions/cache/save`（避免下游分片出现 `.import` 与 `.godot/imported/*` 哈希漂移）。
+2. **五个并行域测试分片**（`needs: [import-and-smoke]`，各自通过 `actions/cache/restore` 复用 `.godot` + `**/*.import`，缓存未命中时自动回退执行 `--import`；按实测耗时均衡分片，将单分片峰值从 ~11.5 min 压降至 ~7.5 min）：
    - `tests-narrative-dialogue`（45 项）：叙事流、检定框架、对白运行时/校验/双语一致、序章流程、存档、日志、编辑器。
-   - `tests-character-animation`（16 项）：角色骨骼动画、运行时动画、主角/Q 模型、重定向、同伴路径与视线。
-   - `tests-gameplay-interaction`（33 项）：相机轨道与切换、遮挡淡出、导航与出口矩阵、交互提示与高亮、自由活动。
-   - `tests-rendering-ui`（32 项）：表现主义渲染框架、着色器状态、标题/设置/HUD 多分辨率布局、字体与音频。
-   - `tests-assets-world`（25 项 + 2 项压测）：模型与道具导入放置、教室/实验室/操场/走廊切片、空间建筑检查、内容加载与房间压测。
+   - `tests-character-animation`（17 项）：角色骨骼动画、运行时动画、主角/Q 模型、重定向、同伴路径与视线，以及负载均衡迁入的 `corridor_art`。
+   - `tests-gameplay-interaction`（34 项）：相机轨道与切换、遮挡淡出、导航、交互提示与高亮、自由活动，以及负载均衡迁入的 `prologue_art` 与 `school_room_tour`。
+   - `tests-rendering-ui`（33 项）：表现主义渲染框架、着色器状态、标题/设置/HUD 多分辨率布局、字体与音频，以及负载均衡迁入的 `school_rooms`。
+   - `tests-assets-world`（22 项 + 2 项压测）：模型与道具导入放置、教室/实验室/操场/走廊切片、空间建筑检查、负载均衡迁入的 `location_exit_matrix`，以及内容加载与房间压测。
 3. **`display-input`**（独立并行，~3 min）：Xvfb 下显示模式、分辨率与输入设备回归。
 
 ## 3. `prepare_q.py --check` 单一权威与语义级 GLB 比对
@@ -39,7 +39,7 @@
 ## 4. 视觉证据管线与 UI 依赖清单单一事实源
 
 - **只读交付原则**：所有截图与视觉证据工作流均采用 `permissions: contents: read`，禁止自动向 PR 分支 `git commit` / `git push` 二进制截图（已重构 `exploration-capture.yml` 改为 Artifact 上传 + `GITHUB_STEP_SUMMARY` 哈希表）。
-- **UI 视觉依赖单一事实源**：`tools/ui_visual_manifest.json` 统一声明决定对话与叙事阅读界面视觉外观的 11 个文件（`dialogue_panel.tscn`、模块化 `dialogue_panel_*.gd`、`dialogue_choice_view.gd`、`dialogue_mode_bar.gd`、`dialogue_portrait_view.gd`、`narrative_entry_renderer.gd`、`narrative_stream_view.gd`、`scripts/theme/palette.gd`）。
+- **UI 视觉依赖单一事实源**：`tools/ui_visual_manifest.json` 统一声明决定对话与叙事阅读界面视觉外观的 14 个文件（`dialogue_panel.tscn`、`check_overlay.tscn`、模块化 `dialogue_panel_*.gd`、`dialogue_choice_view.gd`、`dialogue_mode_bar.gd`、`dialogue_portrait_view.gd`、`narrative_entry_renderer.gd`、`narrative_stream_view.gd`、`check_overlay.gd`、`notebook_paper.gd`、`scripts/theme/palette.gd`）。
 - `tools/screenshot_evidence.py` 与 `tests/evidence_contract.gd` 共同读取该清单计算 `ui_fingerprint`；`tests/screenshot_evidence_test.py` 自动验证清单文件存在性、Python/GDScript 一致性、修改任一对话/叙事 UI 模块必使指纹失效，以及修改无关文档/工具不误触发失效。
 
 ## 5. 并发、超时与 Artifact 留存策略
