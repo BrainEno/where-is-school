@@ -44,6 +44,6 @@
 
 ## 5. 并发、超时与 Artifact 留存策略
 
-- **全仓 Concurrency 覆盖（34/34）**：所有 PR 预览与测试工作流使用 `group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` 且 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`；`main` push、手动 dispatch 与 `v*` 标签发布（`release.yml`、`build-android.yml`、`build-ios.yml`）永不自动取消。
+- **全仓 Concurrency 覆盖（32/34；2 个手动/可复用移动端构建契约豁免）**：所有 PR 预览与测试工作流及 `release.yml` 均配置 `concurrency`，PR 路径使用 `group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` 且 `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`；`main` push、手动 dispatch 与 `v*` 标签发布永不自动取消；`build-android.yml` 与 `build-ios.yml` 按 `tests/mobile_tools_test.py` 契约保持无 `concurrency` 以便并发手动/reusable 构建互不阻塞。
 - **Artifact 留存**：非发布类截图、日志与取证 Artifact 统一设置 `retention-days: 14`，发布包保持默认策略。
 - **动作安全钉死**：全部外部 Action 仍由 `tools/check_workflow_action_pins.py` 强制 40 位 commit SHA 钉死，引擎版本唯一来源为 `.godot-version`。
