@@ -367,8 +367,8 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: .godot
+          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Import assets, audit sidecars and run smoke checks
         shell: bash
@@ -407,8 +407,8 @@ jobs:
         if: steps.import-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: .godot
+          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Report the engine noise the checks left behind
         if: always()
@@ -432,8 +432,8 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: .godot
+          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run narrative & dialogue checks
         shell: bash
@@ -514,8 +514,8 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: .godot
+          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run character & animation checks
         shell: bash
@@ -567,8 +567,8 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: .godot
+          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run gameplay, camera & interaction checks
         shell: bash
@@ -637,8 +637,8 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: .godot
+          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run rendering, audio & ui checks
         shell: bash
@@ -706,8 +706,8 @@ jobs:
         id: import-cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
-          path: .godot/imported
-          key: godot-imported-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: .godot
+          key: godot-project-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
 
       - name: Run assets, world & pressure checks
         shell: bash
