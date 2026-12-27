@@ -36,6 +36,9 @@ SCRIPTS = frozenset(AUTHOR_DIR + name + ".gd" for name in (
     # The paused form's toolbar and body builder (#395 follow-up): preloaded by
     # live_editor, so a pack without it would carry an editor with no controls.
     "live_editor_chrome",
+    # Choice add/delete/reorder patch helpers: preloaded by draft_store, so a pack
+    # without it fails iOS story editor verification and breaks draft loading.
+    "choice_patch_ops",
 ))
 PACK_PATHS = frozenset("res://" + path.removesuffix(".gd") + suffix for path in SCRIPTS
                        for suffix in (".gd", ".gdc", ".gd.remap"))
