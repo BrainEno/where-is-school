@@ -729,9 +729,12 @@ func _frame_lectern_motion(variant: String) -> Image:
 		_failures.append("N did not enter talk from the lesson's first visible line.")
 		return null
 	await _wait(0.45)
+	# Hide the right-side narrative panel while sampling N's 3D lectern talk poses so
+	# the opaque reading column does not cover N's screen box (dialogue UI is covered
+	# separately by _frame_dialogue_n).
+	_set_ui(false)
 	var sheet := await _motion_strip("lesson_" + variant, ["n"], "talk", [0.0, 0.31, 0.51, 0.86], Vector2i(200, 214))
 	await _quiet(30.0)
-	_set_ui(false)
 	return sheet
 
 
