@@ -18,24 +18,26 @@ on:
       - "tests/capture_dialogue_identity.gd"
       - ".github/workflows/dialogue-identity-capture.yml"
       - "scenes/ui/dialogue_panel.tscn"
-      - "scripts/ui/dialogue_panel.gd"
-      - "scripts/ui/dialogue_panel_input.gd"
-      - "scripts/ui/dialogue_panel_layout.gd"
-      - "scripts/ui/dialogue_panel_style.gd"
-      - "scripts/ui/dialogue_portrait_view.gd"
-      - "scripts/ui/narrative_entry_renderer.gd"
-      - "scripts/ui/narrative_stream_view.gd"
+      - "scenes/ui/check_overlay.tscn"
+      - "scripts/ui/dialogue_*.gd"
+      - "scripts/ui/narrative_*.gd"
       - "scripts/ui/notebook_paper.gd"
       - "scripts/ui/check_overlay.gd"
-      - "scenes/ui/check_overlay.tscn"
+      - "scripts/theme/palette.gd"
       - "scripts/narrative/character_profile.gd"
       - "scripts/narrative/narrative_stream.gd"
       - "data/characters/**"
       - "assets/ui/portraits/**"
+      - "assets/fonts/**"
+      - "tools/ui_visual_manifest.json"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   capture:
@@ -150,6 +152,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 14
           name: dialogue-identity-${{ matrix.group }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/frames/
