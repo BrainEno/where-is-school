@@ -433,7 +433,7 @@ func _pause_navigation() -> void:
 	_check.expect(touch_menu.icon != null and _return_button().icon != null and use.icon != null,
 		"The HUD buttons lost their phone glyphs")
 	_settings.call("set_input_device", &"touch")
-	_ui.hud.show_noted(0)
+	_ui.hud.show_noted()
 	_check.expect(not _ui.hud.get_noted_text().contains("["), "Touch notebook notice exposes a keyboard shortcut")
 	var before := _nav.get_world_click_event_count()
 	await _tap_control(touch_menu)
@@ -484,13 +484,13 @@ func _reading() -> void:
 	await _tap_control(next_line)
 	_check.expect(not panel.is_revealing() and continued[0] == 0, "First Continue did not only finish the reveal")
 	_check.expect(panel.get_body_text() == line, "Continue replaced the fixture before it could be scrolled")
-	var body := panel.get_body_label()
-	var content_height := body.get_content_height()
-	_check.expect(body.scroll_active and float(content_height) > body.size.y,
+	var scroll := panel.get_stream_scroll()
+	var content_height := panel.get_stream_view().get_content_height()
+	_check.expect(panel.is_body_scrolling() and content_height > scroll.size.y,
 		"Long paragraph was not given a scrollable body: text=%s height=%s size=%s band=%s" % [
-			body.text.length(), content_height, body.size, panel.size])
-	var start := body.get_global_rect().get_center()
-	var bar := body.get_v_scroll_bar()
+			panel.get_body_text().length(), content_height, scroll.size, panel.size])
+	var start := scroll.get_global_rect().get_center()
+	var bar := scroll.get_v_scroll_bar()
 	var origin := bar.value
 	_touch(start, true)
 	var capture := int(panel.get("_body_touch"))
@@ -500,7 +500,7 @@ func _reading() -> void:
 	await process_frame
 	_check.expect(bar.value > origin and continued[0] == 0,
 		"Dragging long dialogue did not just scroll: active=%s finger=%s position=%s->%s->%s range=%s advance=%s" % [
-			body.scroll_active, capture, origin, changed, bar.value, bar.max_value - bar.page, continued[0]])
+			panel.is_body_scrolling(), capture, origin, changed, bar.value, bar.max_value - bar.page, continued[0]])
 	await _tap_control(next_line)
 	_check.expect(continued[0] == 1, "One tap did not continue exactly once")
 	await _tap_control(footer.get_node(^"Log") as Button)
@@ -548,8 +548,8 @@ func _large_reading() -> void:
 			"Large reading layout did not settle")
 		var button := panel.find_child("TouchReading", true, false).get_node(^"Continue") as Button
 		_check_target(button, "Largest %s Continue" % sample[1])
-		var body := panel.get_body_label()
-		_check.expect(body.get_content_height() <= body.size.y + 1.0 or body.scroll_active,
+		var scroll := panel.get_stream_scroll()
+		_check.expect(panel.get_stream_view().get_content_height() <= scroll.size.y + 2.0 or panel.is_body_scrolling(),
 			"Large %s reading body clipped without scroll" % sample[1])
 		panel.close()
 
@@ -570,7 +570,7 @@ func _compare_touch() -> void:
 	for pair: Dictionary in pairs:
 		for id: StringName in [pair["left"], pair["right"]]:
 			var note := catalog.lookup(id, "en")
-			narrative.record(id, int(note["source"]), StringName(note["speaker_id"]), String(note["text"]))
+			narrative.record(id, StringName(note["speaker_id"]), String(note["text"]))
 	for metrics: Array in SCREENS:
 		await _set_screen(metrics)
 		for locale: String in L10n.locales:

@@ -18,14 +18,26 @@ on:
       - "tests/capture_dialogue_identity.gd"
       - ".github/workflows/dialogue-identity-capture.yml"
       - "scenes/ui/dialogue_panel.tscn"
-      - "scripts/ui/dialogue_panel.gd"
+      - "scenes/ui/check_overlay.tscn"
+      - "scripts/ui/dialogue_*.gd"
+      - "scripts/ui/narrative_*.gd"
+      - "scripts/ui/notebook_paper.gd"
+      - "scripts/ui/check_overlay.gd"
+      - "scripts/theme/palette.gd"
       - "scripts/narrative/character_profile.gd"
+      - "scripts/narrative/narrative_stream.gd"
       - "data/characters/**"
       - "assets/ui/portraits/**"
+      - "assets/fonts/**"
+      - "tools/ui_visual_manifest.json"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   capture:
@@ -46,6 +58,14 @@ jobs:
             frames: "id-q-1280x720-full id-q-1600x900-full id-q-1920x1080-full"
           - group: extra
             frames: "id-long-name-1600x900-en id-q-1280x720-largest"
+          - group: stream-a
+            frames: "stream-q-consecutive-1600x900-zh stream-q-protagonist-turn-1600x900-zh stream-narration-contrast-1600x900-zh stream-classroom-inspections-1600x900-zh"
+          - group: stream-b
+            frames: "stream-multi-speaker-1600x900-zh stream-inner-voice-1600x900-zh stream-long-scroll-1600x900-zh stream-scrolled-history-1600x900-zh"
+          - group: stream-c
+            frames: "stream-choices-1600x900-zh stream-en-1280x720 stream-largest-1280x720-zh stream-return-bottom-1600x900-zh"
+          - group: stream-d
+            frames: "stream-open-short-1600x900-zh stream-open-short-1280x720-zh stream-reveal-early-1600x900-zh stream-reveal-mid-1600x900-zh"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
@@ -132,6 +152,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 14
           name: dialogue-identity-${{ matrix.group }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/frames/

@@ -4,7 +4,6 @@
   "chapter": "street",
   "conversations": {
     "street_arrival": {
-      "default_source": "observed",
       "subjective": false,
       "start": "s_1",
       "nodes": [
@@ -25,7 +24,6 @@
             {
               "type": "record",
               "entry_id": "street_outside",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "Out of school. Looking back, I can’t tell which windows belong to the classroom."
             }
@@ -45,7 +43,6 @@
       ]
     },
     "street_wall": {
-      "default_source": "observed",
       "subjective": false,
       "start": "w_1",
       "nodes": [
@@ -72,7 +69,6 @@
             {
               "type": "record",
               "entry_id": "street_camera",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The school camera is aimed at the grass, not the door."
             }
@@ -89,7 +85,6 @@
           "speaker": "protagonist",
           "text": "You left the tab on the glass side. Follow the wall to the glass. Decide which floor it is when you get to the door.",
           "next": "w_tab_stair",
-          "source": "recalled",
           "conditions": {
             "requires": {
               "corridor_directory_tab": "glass"
@@ -101,7 +96,6 @@
           "speaker": "protagonist",
           "text": "You left the tab on the stair side. These steps outside aren’t the ones. That mark is only any use once you’ve gone in.",
           "next": null,
-          "source": "recalled",
           "conditions": {
             "requires": {
               "corridor_directory_tab": "stair"
@@ -111,7 +105,6 @@
       ]
     },
     "street_notice": {
-      "default_source": "observed",
       "subjective": false,
       "start": "n_1",
       "nodes": [
@@ -128,7 +121,6 @@
             {
               "type": "record",
               "entry_id": "street_lost_cat",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "Two lost-cat notices layered on the pole. The parts of the photos you can see don’t match."
             }

@@ -382,27 +382,58 @@ def image_readers() -> None:
 
 
 def fingerprint_matches_the_game() -> None:
+    manifest_data = json.loads((REPO / "tools" / "ui_visual_manifest.json").read_text(encoding="utf-8"))
+    manifest_files = tuple(manifest_data["dialogue_ui_files"])
+    expect(manifest_files == evidence.UI_FINGERPRINT_FILES, "Python UI_FINGERPRINT_FILES does not match ui_visual_manifest.json")
+    for rel in manifest_files:
+        expect((REPO / rel).is_file(), f"ui_visual_manifest.json references missing repo file: {rel}")
+
     source = (REPO / "tests" / "evidence_contract.gd").read_text(encoding="utf-8")
     block = re.search(r"UI_FINGERPRINT_FILES: Array\[String\] = \[(.*?)\]", source, re.S)
     listed = tuple(re.findall(r'"([^"]+)"', block.group(1))) if block else ()
     expect(listed == evidence.UI_FINGERPRINT_FILES, f"the GDScript and Python band file lists differ: {listed}")
+    expect('UI_VISUAL_MANIFEST_PATH := "res://tools/ui_visual_manifest.json"' in source, "GDScript must read ui_visual_manifest.json")
     expect("%s\\n%s\\n" in source and ".sha256_text().substr(0, 16)" in source, "the GDScript fingerprint format changed")
+
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        (root / "scenes/ui").mkdir(parents=True)
-        (root / "scenes/ui/dialogue_panel.tscn").write_bytes(b"scene")
-        (root / "scripts/theme").mkdir(parents=True)
-        palette = root / "scripts/theme/palette.gd"
-        palette.write_bytes(b"palette")
-        joined = (
-            "scenes/ui/dialogue_panel.tscn\n" + hashlib.sha256(b"scene").hexdigest() + "\n"
-            "scripts/ui/dialogue_panel.gd\nmissing\n"
-            "scripts/theme/palette.gd\n" + hashlib.sha256(b"palette").hexdigest() + "\n"
-        )
+        for rel in manifest_files:
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(f"body:{rel}".encode("utf-8"))
+        # Also test missing-file contribution
+        (root / "scripts/ui/dialogue_panel.gd").unlink()
+        joined = ""
+        for rel in manifest_files:
+            p = root / rel
+            digest = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "missing"
+            joined += f"{rel}\n{digest}\n"
         expected = hashlib.sha256(joined.encode()).hexdigest()[:16]
         expect(evidence.ui_fingerprint(root) == expected, "the fingerprint is not path, digest, newline, hashed again")
-        palette.write_bytes(b"new source ink")
-        expect(evidence.ui_fingerprint(root) != expected, "changing a source ink must stale reading-band evidence")
+
+        # Editing modular dialogue / narrative UI files or palette MUST invalidate fingerprint
+        for target in (
+            "scripts/theme/palette.gd",
+            "scripts/ui/narrative_stream_view.gd",
+            "scripts/ui/narrative_entry_renderer.gd",
+            "scripts/ui/dialogue_panel_style.gd",
+            "scripts/ui/dialogue_portrait_view.gd",
+        ):
+            before = evidence.ui_fingerprint(root)
+            (root / target).write_bytes(b"modified visual style")
+            after = evidence.ui_fingerprint(root)
+            expect(after != before, f"changing {target} must invalidate ui_fingerprint")
+
+        # Editing unrelated files MUST NOT invalidate fingerprint
+        before_unrelated = evidence.ui_fingerprint(root)
+        (root / "docs").mkdir(parents=True, exist_ok=True)
+        (root / "docs/README.md").write_text("# unrelated doc edit\n", encoding="utf-8")
+        (root / "tools").mkdir(parents=True, exist_ok=True)
+        (root / "tools/unrelated.py").write_text("# unrelated tool\n", encoding="utf-8")
+        expect(
+            evidence.ui_fingerprint(root) == before_unrelated,
+            "changing unrelated docs/tools must not invalidate ui_fingerprint",
+        )
 
 
 # --- the relay -----------------------------------------------------------------------

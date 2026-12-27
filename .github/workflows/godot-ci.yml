@@ -13,15 +13,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  validate:
-    name: Import, smoke test, and gameplay tests
+  import-and-smoke:
+    name: Static contracts, import & smoke
     # Pin to Ubuntu 24.04 (CPython 3.12), matching test-tooling.yml and
     # tools/requirements.txt so numpy==2.2.6 installs from wheels and avoids
     # Python 3.14 temporary-elision bugs in build_q_upgrade.py.
     runs-on: ubuntu-24.04
     # Individual checks still have their own timeouts; leave room for the full suite.
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -75,7 +79,7 @@ jobs:
           # tools/requirements.txt rather than any preinstalled wheel.
           python3 -m venv /tmp/qbuild
           /tmp/qbuild/bin/pip install --quiet numpy==2.2.6 Pillow==11.3.0
-          /tmp/qbuild/bin/python tools/prepare_q.py --check
+          # Full Q GLB rebuild check is owned exclusively by test-tooling.yml (avoiding duplicate rebuilds).
           /tmp/qbuild/bin/python tests/q_model_prepare_test.py
           python3 art/characters/build_character_looks.py --check
 
@@ -359,38 +363,24 @@ jobs:
           # scene edit left either report stale or any static judgment red (#470).
           python3 tools/location_exit_matrix.py --check
 
-      - name: Import and run headless checks
+      - name: Restore imported Godot cache
+        id: import-cache
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+
+      - name: Import assets, audit sidecars and run smoke checks
         shell: bash
         run: |
           set -uo pipefail
           mkdir -p ci-logs
-
-          # The verdict for a single check lives in `tools/ci_run_check.sh`, so it can be
-          # tested without an engine (`tests/run_check_test.sh`, run a few steps up). It
-          # fails a check whose log carries a Parse Error or an unhandled SCRIPT ERROR even
-          # when the process exited 0: a runtime error inside a coroutine can leave the
-          # harness's `PASS:` line in the log and still let the engine exit cleanly, which
-          # is how a red test used to be reported green.
           source tools/ci_run_check.sh
-
-          # The import has to be *blocking*. `--editor --quit` returns after one frame,
-          # while the first filesystem scan is still running on its worker thread, so
-          # `.godot/imported/` stays empty. That was harmless while no `.import` sidecar
-          # was tracked: an asset without a sidecar is loaded from the source file by its
-          # own loader. With the sidecars committed it stops being harmless, because a
-          # sidecar makes the engine resolve the path through `.godot/imported/...` and
-          # never fall back to the source — so the font, the GLBs and the WAVs all
-          # became "non-existent" for the tests further down. `--import` is the engine's
-          # own "import, then quit" mode and it waits for the queue to drain.
-          # Its exit code is not the verdict: the project theme is loaded at start-up,
-          # before the font it points at has been imported, so a first-pass error there
-          # is expected. The audit right after is the verdict.
-          run_check import 420 godot --headless --path . --import || true
-
-          # Every committed `.import` names the file Godot must produce for it. A sidecar
-          # whose file is missing is exactly the state described above, and it is silent:
-          # the import log looks fine and the failure only shows up later, in whatever
-          # test happens to load that asset, pointing at the asset instead of the import.
+          if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
+            run_check import 420 godot --headless --path . --import || true
+          fi
           echo "=== import audit: every committed .import must have its imported file"
           missing=0
           while IFS= read -r sidecar; do
@@ -412,153 +402,83 @@ jobs:
             echo "IMPORT_AUDIT=success"
           fi
           run_check smoke 180 godot --headless --path . --script res://tests/smoke_test.gd || status=1
-          # Separate processes and an isolated XDG profile, through the actual settings UI.
           bash tests/run_offline_diagnostics.sh || status=1
-          # One camera, one field of view, and a faded wall that comes back. The fader
-          # half of this is the regression for the occluder bug in #58.
-          run_check camera_rig 240 godot --headless --path . --script res://tests/camera_rig_test.gd || status=1
-          # A doorway changes the room. The framed point and the focus layers belong
-          # to the room they were taken in, so they must not follow the player into
-          # the next one.
-          run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
-          # The rest of "a shot belongs to the room it was taken in": the doorway also
-          # unwinds the roll, one roll has one owner (a settle tween cannot keep writing
-          # it), and superseding a glide releases the call awaiting it instead of leaving
-          # a beat suspended with the player's lock still held.
-          run_check camera_continuity 300 godot --headless --path . --script res://tests/camera_continuity_test.gd || status=1
-          # The same contract in the orders a real player produces: both ways over a
-          # door, a shot still gliding, an unreleased frame point, three transitions
-          # fired with no wait, the entry walk, and a room swap under a live outline.
-          run_check camera_transition_sequence 420 godot --headless --path . --script res://tests/camera_transition_sequence_test.gd || status=1
-          # The outline's half of "nothing from the old room survives the new one": a cue
-          # must let go of the overlay on the frame its room leaves, or `_far_plane()` reads
-          # a detached mesh's transform (#475).
-          run_check outline_swap 300 godot --headless --path . --script res://tests/outline_swap_test.gd || status=1
-          # What every connection's arrival heading reads like through the shipped
-          # camera. The table in `docs/ARRIVAL_DIRECTION.md` is written from the
-          # scenes; this re-derives it with the engine, and it fails if its own
-          # arithmetic disagrees with the doorway headings the tests already pin.
-          run_check arrival_direction 240 godot --headless --path . --script res://tools/arrival_direction_audit.gd || status=1
-          # The property that report assumes: every arrival faces into its room and away
-          # from the door it came through, on all 51 connections, re-derived in the engine.
-          run_check arrival_heading 240 godot --headless --path . --script res://tests/arrival_heading_test.gd || status=1
+          run_check_summary
+
+      - name: Save imported Godot cache for parallel test jobs
+        if: steps.import-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+
+      - name: Report the engine noise the checks left behind
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/engine_noise_report.py ci-logs --github --summary "${GITHUB_STEP_SUMMARY}" \
+            | grep '^::' || true
+
+  tests-narrative-dialogue:
+    name: Narrative & dialogue checks
+    needs: [import-and-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: ./.github/actions/setup-godot
+
+      - name: Restore imported Godot cache
+        id: import-cache
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+
+      - name: Run narrative & dialogue checks
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ci-logs
+          source tools/ci_run_check.sh
+          if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
+            run_check import 420 godot --headless --path . --import || true
+          fi
           run_check narrative_state 180 godot --headless --path . --script res://tests/narrative_state_test.gd || status=1
-          # The notebook (journal): every recorded entry indexed in both languages, the log
-          # filed and filtered in reading order, opened from its key and the pause menu,
-          # re-worded on a language switch, "new" tracked without saving, the HUD's note.
           run_check journal 240 godot --headless --resolution 1600x900 --path . --script res://tests/journal_test.gd || status=1
-          # The save file: what it refuses, and that a refused file changes nothing. No
-          # scene here, so it is the fast place to look when saving breaks.
           run_check save_validation 180 godot --headless --path . --script res://tests/save_validation_test.gd || status=1
-          # A real run is saved, the scene is freed, and a second main.tscn has to come
-          # back in the same room, on the same marker, with the same knowledge and dice.
           run_check save_roundtrip 300 godot --headless --path . --script res://tests/save_roundtrip_test.gd || status=1
           run_check save_boundary_semantics 300 godot --headless --path . --script res://tests/save_boundary_semantics_test.gd || status=1
           run_check gameplay_loop_recap 300 godot --headless --path . --script res://tests/gameplay_loop_recap_test.gd || status=1
           run_check content 180 godot --headless --path . --script res://tests/dialogue_content_test.gd || status=1
           run_check dialogue_runtime 180 godot --headless --path . --script res://tests/dialogue_runtime_test.gd || status=1
-          # A conversation can finish inside the call that started it; the director must
-          # not then wait for a signal that was already sent. This check hangs (and the
-          # watchdog fails it) if that regresses, which is the point of it.
           run_check dialogue_sync_finish 180 godot --headless --path . --script res://tests/dialogue_sync_finish_test.gd || status=1
           run_check dialogue_validation 180 godot --headless --path . --script res://tests/dialogue_validation_test.gd || status=1
           run_check dialogue_parity 180 godot --headless --path . --script res://tests/dialogue_parity_test.gd || status=1
           run_check i18n 120 godot --headless --path . --script res://tests/i18n_test.gd || status=1
           run_check language_switch 480 godot --headless --path . --script res://tests/language_switch_test.gd || status=1
           run_check opening_flow 520 godot --headless --path . --script res://tests/opening_flow_test.gd || status=1
-          # Play both languages through the prop/choice gates, roll call and continued save.
           run_check prologue_dialogue_paths 180 godot --headless --path . --script res://tests/prologue_dialogue_paths_test.gd || status=1
           run_check dialogue_closeups 150 godot --headless --path . --script res://tests/dialogue_closeups_test.gd || status=1
-          # #387: face states compose in one writer, the eyeballs lead the head inside
-          # NpcGaze, and CharacterFaceDirector drives a real QTalk conversation -
-          # insert attention, gaze release, the authored grin, and the settle.
-          run_check face_states 420 godot --headless --path . --script res://tests/face_states_test.gd || status=1
-          # The prologue is a list of flag-gated steps, so it can be started from the
-          # middle. This feeds it four snapshots and refuses a replay of a beat that is
-          # already behind it.
           run_check opening_resume 300 godot --headless --path . --script res://tests/opening_resume_test.gd || status=1
-          # Issue #171: B is heard about from Q before anything presents her - the imagined
-          # expected_b scene waits for Q's finished first conversation, and a room's B actor
-          # stays hidden until an explicit entrance, across repeat talks, reloads and re-entry.
           run_check b_reveal_timing 360 godot --headless --path . --script res://tests/b_reveal_timing_test.gd || status=1
-          # The imagined lesson: teacher B's model, distorted, and the Munch screen filter, on
-          # only while expected_b is on screen (docs/IMAGINED_LESSON.md).
           run_check imagined_lesson 200 godot --headless --path . --script res://tests/imagined_lesson_test.gd || status=1
           run_check prologue_rhizome_state 120 godot --headless --path . --script res://tests/prologue_rhizome_state_test.gd || status=1
           run_check journal_stereotypes 120 godot --headless --path . --script res://tests/journal_stereotypes_test.gd || status=1
           run_check bully_encounter 120 godot --headless --path . --script res://tests/bully_encounter_test.gd || status=1
           run_check name_identity_flow 120 godot --headless --path . --script res://tests/name_identity_flow_test.gd || status=1
           run_check terminal_update_cascade 120 godot --headless --path . --script res://tests/terminal_update_cascade_test.gd || status=1
-          # The dazed look after a hurt landing: a static paste-up of the world that starts at
-          # the roof contact and fades over about four minutes of play (docs/CONCUSSION_VIEW.md).
-          run_check concussion_view 200 godot --headless --path . --script res://tests/concussion_view_test.gd || status=1
-          # Issue #174: the blocked classroom door turns its watcher (Q, and only Q) to look at
-          # the player in the same frame as the text, follows them in the doorway, and lets go.
-          run_check doorway_watch 240 godot --headless --path . --script res://tests/doorway_watch_test.gd || status=1
-          # Issue #166: N, once the story has walked her in, stays at the lectern through her
-          # conversation, a pause, leaving and re-entering the room and a continued save.
-          run_check n_presence 300 godot --headless --path . --script res://tests/n_presence_test.gd || status=1
-          # N's arrival as one event (NEntryEvent): gated on Q's conversation, delayed by
-          # story time with no bag action anywhere, exactly once, and never started inside
-          # an open dialogue or inspection.
-          run_check n_entry 300 godot --headless --path . --script res://tests/n_entry_test.gd || status=1
-          # The prologue's interaction points: the new/changed points deliver their effect,
-          # every prompt follows target, dialogue, distance and story state, and repeats
-          # stay short.
-          run_check interactions 320 godot --headless --path . --script res://tests/interactions_test.gd || status=1
-          # Q, once the opening has walked him to QOpeningTalk, is still there (with q_talk on
-          # him) when the classroom is built again: re-entry and a continued save.
-          run_check q_presence 300 godot --headless --path . --script res://tests/q_presence_test.gd || status=1
-          # Imported-Q isolation pipeline (29-bone rig): real binder, native and
-          # canonical actions, morph animations and legacy-gesture retarget, all
-          # asserted inside the scene (QTEST_FAILED + non-zero quit on any miss).
-          run_check q_new_imported 300 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . res://scenes/dev/q_new_test/q_test.tscn || status=1
-          # Issue #186: the first line on screen is the authored start of the opening in both
-          # languages, and every current frame of it in docs/screenshots/MANIFEST.json shows
-          # that sentence - rewrite the line and this fails until the frames are recaptured.
           run_check opening_line_evidence 240 godot --headless --path . --script res://tests/opening_line_evidence_test.gd || status=1
-          # The prologue's waits are story time: the pause menu pauses the tree, and a beat
-          # must not time itself out (or start its conversation) behind it.
           run_check story_pause_timing 180 godot --headless --path . --script res://tests/story_pause_timing_test.gd || status=1
-          # Save and quit from the pause menu saves only where a save can describe everything,
-          # asks instead of leaving anywhere else, and Continue puts the body back where it
-          # stood; a new game from the title leaves no leftover of the old run to recover.
           run_check save_quit 300 godot --headless --path . --script res://tests/save_quit_test.gd || status=1
-          # Synthetic pointer events need a real GUI viewport; run this standalone test under Xvfb.
-          # The title menu, by real mouse, key and pad input (#121): the mouse and key/pad parts
-          # at the design size, and the clicks again at 1280x720 and 1920x1080 in Chinese at the
-          # largest text size.
-          run_check title_menu_interaction 240 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=mouse || status=1
-          run_check title_menu_keys 240 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=keys || status=1
-          run_check title_menu_720 240 xvfb-run -a --server-args="-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=matrix || status=1
-          run_check title_menu_1080 240 xvfb-run -a --server-args="-screen 0 1920x1080x24" godot --resolution 1920x1080 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=matrix || status=1
-          # A new game that fails from the pause menu, the end card or the title is shown once, localised, with working focus (#146).
-          run_check new_game_failure_ui 300 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/new_game_failure_ui_test.gd || status=1
-          # The settings themselves (#105, #106): every preference survives a restart without
-          # touching `[display] locale`, damaged files and rule-breaking bindings fall back,
-          # rebinding refuses what it must, a capture never traps or leaks input, the three
-          # volume dials stay independent, and the screen is reachable by keyboard and pad.
-          # It also holds the file's path and language keys to the one place they are written
-          # (`SettingsStore`, #215), so `Settings` and `Loc` cannot start writing two files.
-          run_check settings_regression 300 godot --headless --path . --script res://tests/settings_regression_test.gd || status=1
-          # Auto, skip and the read log: what was read is remembered by identity, language
-          # and text; skip stops at unread text and at choices; auto never picks an option.
           run_check dialogue_playback 300 godot --headless --path . --script res://tests/dialogue_playback_test.gd || status=1
-          # The shipped CJK fonts, after the import that produces them: the theme resolves
-          # its font and both files carry the Chinese glyphs the player reads. The first
-          # import pass's theme error is the import racing itself (see `run_check import`);
-          # this is the runtime verdict that the finished project loads its own fonts.
-          run_check theme_cjk_font 120 godot --headless --path . --script res://tests/theme_cjk_font_test.gd || status=1
-          # Reading progress: every presentable line once, in any language, against the text on
-          # screen now; a line is read once shown whole; a new game keeps the log; the notebook.
           run_check reading_progress 360 godot --headless --resolution 1600x900 --path . --script res://tests/reading_progress_test.gd || status=1
-          # Every room on disk is described by data/story/locations.json, every door
-          # points at a described room, and every key exists in both languages.
-          run_check location_catalog 180 godot --headless --path . --script res://tests/location_catalog_test.gd || status=1
-          # TRANS-001: every exit lands on a spawn that declares its arrival heading
-          # (metadata/entry_facing or a non-identity rotation); a failure names the
-          # source exit, the target spawn, its current config and the marker to fix.
-          run_check entry_facing 180 godot --headless --path . --script res://tests/entry_facing_test.gd || status=1
           run_check check_resolver 120 godot --headless --path . --script res://tests/check_resolver_test.gd || status=1
           run_check inner_abilities 120 godot --headless --path . --script res://tests/inner_abilities_test.gd || status=1
           run_check dialogue_check 180 godot --headless --path . --script res://tests/dialogue_check_test.gd || status=1
@@ -566,263 +486,283 @@ jobs:
           run_check narrative_check_framework 120 godot --headless --path . --script res://tests/narrative_check_framework_test.gd || status=1
           run_check narrative_debug 120 godot --headless --path . --script res://tests/narrative_debug_test.gd || status=1
           run_check narrative_editor_preview 120 godot --headless --path . --script res://tests/narrative_editor_preview_test.gd || status=1
-          # The duty-sheet loop end to end: office look -> situational +1 -> notebook
-          # comparison -> recorded attempt -> flags+entries restore (issue #382).
           run_check duty_sheets_loop 240 godot --headless --path . --script res://tests/duty_sheets_loop_test.gd || status=1
           run_check multi_voice 180 godot --headless --path . --script res://tests/multi_voice_test.gd || status=1
-          run_check content_integrity 180 godot --headless --path . --script res://tests/content_integrity_test.gd || status=1
-          run_check model_import 300 godot --headless --path . --script res://tests/model_import_test.gd || status=1
-          # The four production assets the two samples grew into: the Poly Haven desk and
-          # stationery, and the two characters. Same measurement, and the three places they
-          # deviate from the pipeline contract are pinned instead of relaxed.
-          run_check imported_assets 300 godot --headless --path . --script res://tests/imported_assets_test.gd || status=1
-          # The same four assets, *placed*: all twelve student desks and the stationery on the
-          # player's own desk, the player's model, and both of Q's (the classroom one and
-          # the companion the director spawns). It fails on a graybox left behind, a second
-          # collider on a desk, a model that hovers, or a character that faces backwards.
-          run_check imported_placement 300 godot --headless --path . --script res://tests/imported_placement_test.gd || status=1
-          # Classroom visual acceptance: layout, collisions, material ownership, navigation, and real-camera visibility.
-          run_check classroom_visual_slice 240 godot --headless --path . --script res://tests/classroom_visual_slice_test.gd || status=1
-          # #173: the reader that says what time the classroom clock shows in a frame, on
-          # frames it draws itself (every way of failing), and on the clock's own nodes.
-          run_check clock_reading 180 godot --headless --path . --script res://tests/clock_reading_test.gd || status=1
-          # Laboratory visual slice (#163): five working zones around a running drum, every cable
-          # from a real machine to the room behind the partition, and all of it reachable from the
-          # entrance without a prop in the way. The room is not registered in the story catalogue
-          # and this test asserts that it stays that way until the owner wires it in.
-          run_check laboratory_visual_slice 300 godot --headless --path . --script res://tests/laboratory_visual_slice_test.gd || status=1
-          # The biology classroom's anomalies: the curtained window that opens on nothing and drops the
-          # player into the yard, and the rear door that puts an unsupported staircase in the room.
-          run_check classroom_anomaly 300 godot --headless --path . --script res://tests/classroom_anomaly_test.gd || status=1
-          # Round 21: the step through the open cut, chosen from across the room with a chair on the
-          # straight line to the lip, walks round the desks instead of silently doing nothing.
-          run_check classroom_curtain_route 180 godot --headless --path . --script res://tests/classroom_curtain_route_test.gd || status=1
-          # Getting off the container roof while the resident watches (round 8): the choice, the
-          # jump behind the north leaf searched for or stopped, and the yard tap's water.
-          run_check roof_way_down 300 godot --headless --path . --script res://tests/roof_way_down_test.gd || status=1
-          # The prologue's art migration in the real game: the classroom's concrete and paper
-          # shaders compiled for real (Xvfb), nothing in the game naming the experiment, the
-          # cut open floor to wall top with the blank sheet in it, the paper anomaly local and
-          # removable and driven by the curtain, and the camera focus on important moments.
-          run_check prologue_art 300 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/prologue_art_test.gd || status=1
-          run_check playground_art_slice 480 godot --headless --path . --script res://tests/playground_art_slice_test.gd || status=1
-          # The stage pass contract (#472): nothing to walk into, spawns and exits intact,
-          # navigation bakes and every spawn reaches every exit, own materials and small
-          # textures, the distance stays distant, the camera sight lines stay clear, and
-          # the tone map is readable. Registered here so every PR pays it, not only the
-          # path-triggered capture workflow.
-          run_check location_art 540 godot --headless --path . --script res://tests/location_art_test.gd || status=1
-          # This lab is isolated from the shipping scene; still compile and assert its actual resources in CI.
-          run_check painterly_rendering 240 godot --headless --path . --script res://tests/painterly_rendering_test.gd || status=1
-          # Expressionist rendering framework (docs/rendering/): the five profiles and three
-          # quality tiers load with legal values, the character hooks exist without changing
-          # the base shader, capability answers match the rendering method, and profile
-          # blending is exact at both ends.
-          run_check rendering_framework 180 godot --headless --path . --script res://tests/rendering_framework_test.gd || status=1
-          # Runtime switching on a synthetic room: every profile really writes the Environment
-          # and lights, a single module can be turned off without touching the others, the
-          # quality tier budget reaches the Environment, and restore_baseline returns all nine
-          # sampled fields to the values they had at bind time.
-          run_check rendering_switch 180 godot --headless --path . --script res://tests/rendering_switch_test.gd || status=1
-          # The narrative bridge on a fake clock: smooth monotonic transitions, interruption
-          # from the current picture, pulses that reach exactly zero, restore to baseline, and
-          # no story symbol anywhere in the bridge or the manager.
-          run_check rendering_narrative 180 godot --headless --path . --script res://tests/rendering_narrative_test.gd || status=1
-          # Every shipped room can be bound, switched and restored under the framework, and the
-          # four character looks resolve to ShaderMaterials in the parts the material system
-          # classifies them into.
-          run_check rendering_scene 420 godot --headless --path . --script res://tests/rendering_scene_test.gd || status=1
-          # The shader's parameters themselves, not the manager's report: five named sequences
-          # (Dreamlike -> Normal, Pressure -> Memory, Full -> Lite -> Full, all modules off
-          # then on, an interrupted transition) must leave every uniform at the value the
-          # current profile asks for. Also checks the code's uniform list against the
-          # declarations in artistic_composite.gdshaderinc, because a uniform missing from
-          # the list is a uniform that never gets reset.
-          run_check rendering_shader_state 180 godot --headless --path . --script res://tests/rendering_shader_state_test.gd || status=1
-          # The real main.tscn lifecycle, not a room built by the test: the manager boots
-          # before the first room exists, then LocationHost loads two rooms in turn. At every
-          # step the bound WorldEnvironment must be the current room's, the old room's fields
-          # must be restored, the new room must inherit the profile and the quality tier, and
-          # the camera must still be CameraRig/Camera3D.
-          run_check rendering_main_lifecycle 300 godot --headless --path . --script res://tests/rendering_main_lifecycle_test.gd || status=1
-          # The room tracker on its own: finding a host by capability rather than by class
-          # name, connecting once, and turning freed nodes into null instead of handing an
-          # invalid instance to a typed variable (which is a script error, not a warning).
-          run_check rendering_room_tracker 120 godot --headless --path . --script res://tests/rendering_room_tracker_test.gd || status=1
-          # The editor panel's data layer (addons/expressionist_rendering/): the five profiles,
-          # three tiers, character presets and this machine's capability table come from the
-          # real resources, not from a copy typed into the panel. The panel's own pixels are
-          # photographed by rendering-showcase-capture.yml (group=editor).
-          run_check rendering_editor_model 120 godot --headless --path . --script res://tests/rendering_editor_model_test.gd || status=1
-          # The standalone visual experiments lab (scenes/dev/visual_experiments/, never
-          # exported): under a real renderer so its four shaders are parsed; the lab's
-          # structure, the corridor loop, the medium switch and its teardown; and that
-          # nothing in the game refers to it.
-          run_check visual_experiments 300 xvfb-run -a --server-args="-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-driver opengl3 --path . --script res://tests/visual_experiments_test.gd || status=1
-          # The biology classroom art experiment (scenes/dev/visual_experiments/biology_classroom/,
-          # never exported): its shaders under a real renderer, isolation, the high lectern and
-          # set, walking and collision, the registers, the door, Q walking (never jumping, never
-          # through the doorway), the curtain's paper and the fall, the bell and N.
-          run_check biology_classroom_experiment 360 xvfb-run -a --server-args="-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-driver opengl3 --path . --script res://tests/biology_classroom_experiment_test.gd || status=1
-          run_check prop_asset 180 godot --headless --path . --script res://tests/prop_asset_test.gd || status=1
-          run_check prop_placement 300 godot --headless --path . --script res://tests/prop_placement_test.gd || status=1
-          # The corridor's three library models (#90): wrapper, wall/parapet contact,
-          # working face towards the walkway, anchors and routes with the colliders baked in.
-          run_check corridor_props 300 godot --headless --path . --script res://tests/corridor_props_test.gd || status=1
-          # The walkway that does not end (docs/CORRIDOR_ART.md): depth fog the colour of the
-          # clear colour, the walkway carried on past the yard door north of every sight
-          # line, the end wall's picture gone but its collider kept, the door's opening clear.
-          run_check corridor_art 270 godot --headless --path . --script res://tests/corridor_art_test.gd || status=1
-          # The exam-dream dressing: draws, never acts, opens the stable yard, moves nothing.
-          run_check dream_annex 160 godot --headless --path . --script res://tests/dream_annex_test.gd || status=1
-          run_check ticket_counter 100 godot --headless --path . --script res://tests/ticket_counter_test.gd || status=1
-          run_check ticket_counter_touch 100 godot --headless --path . --script res://tests/ticket_counter_test.gd -- --mobile-preview || status=1
-          run_check wall_graffiti 75 godot --headless --path . --script res://tests/wall_graffiti_test.gd || status=1
-          run_check wall_graffiti_touch 75 godot --headless --path . --script res://tests/wall_graffiti_test.gd -- --mobile-preview || status=1
-          run_check school_rooms 240 godot --headless --resolution 1600x900 --path . --script res://tests/school_rooms_test.gd || status=1
-          run_check school_expansion 370 godot --headless --path . --script res://tests/school_expansion_test.gd || status=1
-          run_check school_room_tour 370 godot --headless --path . --script res://tests/school_expansion_test.gd -- --room-tour || status=1
-          run_check school_spatial_architecture 60 godot --headless --path . --script res://tests/school_spatial_architecture_test.gd || status=1
-          run_check school_facilities 160 godot --headless --resolution 1600x900 --path . --script res://tests/school_facilities_test.gd || status=1
-          run_check fall_recovery 80 godot --headless --path . --script res://tests/fall_recovery_test.gd || status=1
-          run_check occluder_seam 30 godot --headless --path . --script res://tests/occluder_seam_test.gd || status=1
-          # Every camera occluder in every location and prop scene: collider root, walls
-          # under the group, materials each shipping renderer can fade (#471).
-          run_check camera_occluder_audit 180 godot --headless --path . --script res://tests/camera_occluder_audit_test.gd || status=1
-          # The four clips in `CharacterAnimation`, on both rigged characters: every track
-          # has to point at a bone that exists on that rig, every clip has to actually move
-          # the bone it is about, and the loop has to come back to where it started. The two
-          # rigs name their bones differently, which is the thing being checked.
-          run_check character_animation 240 godot --headless --path . --script res://tests/character_animation_test.gd || status=1
-          # The same clips in the shipping game: main.tscn's player (keys and clicks), the
-          # classroom Q and the following Q, measured off their skeletons.
-          run_check runtime_character_animation 300 godot --headless --path . --script res://tests/runtime_character_animation_test.gd || status=1
-          # The protagonist model (PR #118): its import, skeleton and skinning, the bone
-          # mapping (positional sides, which joints animate), every clip's limbs measured on
-          # all three rigs, the player scene, the former protagonist seated in the classroom
-          # as a plain student, and Q binding exactly as before.
-          run_check protagonist_model 240 godot --headless --path . --script res://tests/protagonist_model_test.gd || status=1
-          # The approved replacement Q: imported skin/morph/material paths, native hands,
-          # reset-complete cross-state tracks and the real dialogue presentation.
-          run_check q_model 240 godot --headless --resolution 1600x900 --path . --script res://tests/q_model_test.gd || status=1
-          # Synthetic rigs exercise semantic mapping and rest-relative playback without
-          # importing third-party motion or keeping a committed bake in the tree.
-          run_check animation_retarget 45 godot --headless --path . --script res://tests/animation_retarget_test.gd || status=1
-          run_check playground_flow 420 godot --headless --path . --script res://tests/playground_flow_test.gd || status=1
-          run_check free_period 180 godot --headless --path . --script res://tests/free_period_test.gd || status=1
-          run_check subjective_isolation 180 godot --headless --path . --script res://tests/subjective_isolation_test.gd || status=1
-          run_check companion_route 300 godot --headless --path . --script res://tests/companion_route_test.gd || status=1
-          run_check companion_obstacle 300 godot --headless --path . --script res://tests/companion_obstacle_test.gd || status=1
-          run_check companion_avoidance 300 godot --headless --path . --script res://tests/companion_avoidance_test.gd || status=1
-          run_check interaction_hover 240 godot --headless --path . --script res://tests/interaction_hover_test.gd || status=1
-          # The kerb: what the bake does to the step numbers it is given, whether the
-          # street's pavement is a walkable surface or an island, and whether the body
-          # still steps only what it says it steps.
-          run_check step_up 420 godot --headless --path . --script res://tests/step_up_test.gd || status=1
-          # Q on the same stairs as the player: the porch, the street stair and the residence
-          # stair, walked up and down, with Q on the floor at every stop and never sunk into a
-          # landing (the navigation mesh promises those steps; the body has to take them).
-          run_check companion_stairs 300 godot --headless --path . --script res://tests/companion_stairs_test.gd || status=1
-          run_check navigation 420 godot --headless --path . --script res://tests/navigation_test.gd || status=1
-          run_check location_transition 420 godot --headless --path . --script res://tests/location_transition_test.gd || status=1
-          # Issue #470's runtime half: every shipped exit resolves its outline in the
-          # engine, lights under facing and the pointer from its own doorway, and the
-          # non-milestone ones travel home through the single activation intent path
-          # (the first one fired twice in a frame, to pin the double-trigger guard).
-          run_check location_exit_matrix 600 godot --headless --path . --script res://tests/location_exit_matrix_test.gd || status=1
-          # Ten rounds of switching between all six locations, measuring the navigation
-          # map after every single switch: the frames it took to synchronize, the map's
-          # iteration id either side, the regions on the map, and the offset of the spawn
-          # and of every exit from the room's own mesh. The flakes this file exists for
-          # were all about *when* a query is asked.
-          run_check navigation_sync_stress 600 godot --headless --path . --script res://tests/navigation_sync_stress_test.gd || status=1
-          run_check automatic_interaction 420 godot --headless --path . --script res://tests/automatic_interaction_test.gd || status=1
           run_check dialogue_pointer 300 godot --headless --resolution 1600x900 --path . --script res://tests/dialogue_pointer_test.gd || status=1
           run_check dialogue_layout 240 godot --headless --resolution 1600x900 --path . --script res://tests/dialogue_layout_test.gd || status=1
-          # This exercises the portrait interface contract with flat textures generated by
-          # the test itself; it deliberately adds no placeholder or production character art.
           run_check dialogue_portrait_contract 480 godot --headless --resolution 1600x900 --path . --script res://tests/dialogue_portrait_contract_test.gd || status=1
-          run_check minimap_coordinate_hud 180 godot --headless --path . --script res://tests/minimap_coordinate_hud_test.gd || status=1
-          run_check nameplate 180 godot --headless --path . --script res://tests/nameplate_test.gd || status=1
-          run_check street_prompt 180 godot --headless --path . --script res://tests/street_prompt_test.gd || status=1
-          run_check pointer_target_switch 300 godot --headless --resolution 1600x900 --path . --script res://tests/pointer_target_switch_test.gd || status=1
-          # The ground mark lives as long as its walk: it fades on arrival and is gone after a
-          # movement key, a newer click, a click where the character stands, an object's
-          # automatic interaction, a control lock and a location change.
-          run_check destination_cue_lifecycle 360 godot --headless --resolution 1600x900 --path . --script res://tests/destination_cue_lifecycle_test.gd || status=1
-          run_check interaction_occlusion 300 godot --headless --resolution 1600x900 --path . --script res://tests/interaction_occlusion_test.gd || status=1
-          run_check interaction_visibility_sweep 300 godot --headless --path . --script res://tests/interaction_visibility_sweep_test.gd || status=1
-          # Compiles the window capture script. No test loads it — only the capture
-          # workflow does — so until now a parse error in it reached CI only as a capture
-          # run that quietly produced nothing and read a stale log instead. `--check-only`
-          # fails on the same errors the real run would, in a few seconds and without a
-          # display.
-          run_check capture_script 120 godot --headless --path . --check-only --script res://tests/capture_playthrough.gd || status=1
-          # The two cues the mouse draws: the ground mark (a small ring that lands, echoes
-          # once and holds; a refusal that contracts) and the outline traced around the
-          # object itself, its hand-over, its fallback, and the pick boxes under it.
-          run_check interaction_cue 180 godot --headless --path . --script res://tests/interaction_cue_test.gd || status=1
-          # The outline on shipped content: every interactable in the six locations and
-          # the companion resolves meshes to trace and is pointable where they are drawn,
-          # the overlay sits under the UI, and nothing authored uses its mask layer.
-          run_check interaction_outline_content 420 godot --headless --path . --script res://tests/interaction_outline_content_test.gd || status=1
-          # The same cues, in the ears: the four synthesised buffers, their levels, the
-          # hover rate limit, and that the drawing code asks for the sound that matches.
-          run_check interaction_audio 180 godot --headless --path . --script res://tests/interaction_audio_test.gd || status=1
-          # The retained guitar WAV import and Music's single-player/bus/cleanup contract;
-          # the score test checks the new MP3s, selection and end-card playback.
-          run_check music 240 godot --headless --path . --script res://tests/music_test.gd || status=1
-          run_check score 240 godot --headless --path . --script res://tests/score_test.gd || status=1
-          # The window the game opens in, and the one F11 has to come back to.
-          run_check display_mode 180 godot --headless --path . --script res://tests/display_mode_test.gd || status=1
-          # UI logical canvas and device-aware prompts, including synthetic input events.
-          run_check display_resolution 120 godot --headless --path . --script res://tests/display_resolution_test.gd || status=1
-          run_check input_device 90 godot --headless --path . --script res://tests/input_device_test.gd || status=1
-          # The HUD is measured at every supported size; dialogue_layout measures the
-          # reading surface at the same five sizes.
-          run_check hud_layout_720 180 godot --headless --resolution 1280x720 --path . --script res://tests/hud_layout_test.gd || status=1
-          run_check hud_layout_900 180 godot --headless --resolution 1600x900 --path . --script res://tests/hud_layout_test.gd || status=1
-          run_check hud_layout_1080 180 godot --headless --resolution 1920x1080 --path . --script res://tests/hud_layout_test.gd || status=1
-          run_check hud_layout_1440 180 godot --headless --resolution 2560x1440 --path . --script res://tests/hud_layout_test.gd || status=1
-          run_check hud_layout_4k 240 godot --headless --resolution 3840x2160 --path . --script res://tests/hud_layout_test.gd || status=1
-          # The editor tool's data layer, driven headlessly against a user:// copy of the
-          # real chapters: load, locate, edit, save, fail to save, and prove the files come
-          # back byte-identical when nothing changed.
           run_check narrative_editor 300 godot --headless --path . --script res://tests/narrative_editor_test.gd || status=1
-          # The strict field types and the per-field translation exception in the inner
-          # voice registry.
           run_check ability_validation 180 godot --headless --path . --script res://tests/ability_validation_test.gd || status=1
-          # Standardised JSON loading, formatting and locale parity.
           run_check json_table 120 godot --headless --path . --script res://tests/json_table_test.gd || status=1
-          # Dialogue and inspection voice performance director.
           run_check voice_director 120 godot --headless --path . --script res://tests/voice_director_test.gd || status=1
-          # The sounds the world makes when it is touched - footsteps, chairs, paper, pickups,
-          # doors - as distinct from the pointer's feedback above: five buffers, their levels,
-          # their own rate limits, the SFX bus they must own, and that something asks for each.
-          run_check world_audio 180 godot --headless --path . --script res://tests/world_audio_test.gd || status=1
-
           run_check_summary
 
       - name: Report the engine noise the checks left behind
         if: always()
         shell: bash
         run: |
-          # What the verdict rule above does not cover: the engine's own `ERROR:` and
-          # `WARNING:` lines. They no longer decide a check - an unhandled `SCRIPT ERROR`
-          # does, and it fails the check - but "is the run clean?" is a question the next
-          # person will ask about this branch, and the answer should not need a log
-          # download. One notice per check that produced any, plus a total, so the number
-          # is in the run's annotations rather than in a file nobody reads.
-          #
-          # An `ERROR:` line is not automatically a bug: a test that checks how the game
-          # refuses something makes the engine print one on purpose. The line is reported,
-          # with the check it came from, and the judgement is left to a reader.
-          #
-          # One notice per check used to be printed here, but a runner keeps about ten
-          # notices from a step, so most checks never reached the annotations (#67).
-          # `tools/engine_noise_report.py` packs one line per noisy check - counts, the
-          # bucket each line falls in, the leak count - into a few numbered notices, and
-          # writes the full table (with the `at:` locations) to the step summary.
+          python3 tools/engine_noise_report.py ci-logs --github --summary "${GITHUB_STEP_SUMMARY}" \
+            | grep '^::' || true
+
+
+  tests-character-animation:
+    name: Character & animation checks
+    needs: [import-and-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: ./.github/actions/setup-godot
+
+      - name: Restore imported Godot cache
+        id: import-cache
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+
+      - name: Run character & animation checks
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ci-logs
+          source tools/ci_run_check.sh
+          if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
+            run_check import 420 godot --headless --path . --import || true
+          fi
+          run_check face_states 420 godot --headless --path . --script res://tests/face_states_test.gd || status=1
+          run_check doorway_watch 240 godot --headless --path . --script res://tests/doorway_watch_test.gd || status=1
+          run_check n_presence 300 godot --headless --path . --script res://tests/n_presence_test.gd || status=1
+          run_check n_entry 300 godot --headless --path . --script res://tests/n_entry_test.gd || status=1
+          run_check q_presence 300 godot --headless --path . --script res://tests/q_presence_test.gd || status=1
+          run_check q_new_imported 300 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . res://scenes/dev/q_new_test/q_test.tscn || status=1
+          run_check fall_recovery 80 godot --headless --path . --script res://tests/fall_recovery_test.gd || status=1
+          run_check character_animation 240 godot --headless --path . --script res://tests/character_animation_test.gd || status=1
+          run_check runtime_character_animation 300 godot --headless --path . --script res://tests/runtime_character_animation_test.gd || status=1
+          run_check protagonist_model 240 godot --headless --path . --script res://tests/protagonist_model_test.gd || status=1
+          run_check q_model 240 godot --headless --resolution 1600x900 --path . --script res://tests/q_model_test.gd || status=1
+          run_check animation_retarget 45 godot --headless --path . --script res://tests/animation_retarget_test.gd || status=1
+          run_check companion_route 300 godot --headless --path . --script res://tests/companion_route_test.gd || status=1
+          run_check companion_obstacle 300 godot --headless --path . --script res://tests/companion_obstacle_test.gd || status=1
+          run_check companion_avoidance 300 godot --headless --path . --script res://tests/companion_avoidance_test.gd || status=1
+          run_check companion_stairs 300 godot --headless --path . --script res://tests/companion_stairs_test.gd || status=1
+          run_check corridor_art 270 godot --headless --path . --script res://tests/corridor_art_test.gd || status=1
+          run_check_summary
+
+      - name: Report the engine noise the checks left behind
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/engine_noise_report.py ci-logs --github --summary "${GITHUB_STEP_SUMMARY}" \
+            | grep '^::' || true
+
+
+  tests-gameplay-interaction:
+    name: Gameplay, camera & interaction checks
+    needs: [import-and-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: ./.github/actions/setup-godot
+
+      - name: Restore imported Godot cache
+        id: import-cache
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+
+      - name: Run gameplay, camera & interaction checks
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ci-logs
+          source tools/ci_run_check.sh
+          if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
+            run_check import 420 godot --headless --path . --import || true
+          fi
+          run_check camera_rig 240 godot --headless --path . --script res://tests/camera_rig_test.gd || status=1
+          run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
+          run_check camera_continuity 300 godot --headless --path . --script res://tests/camera_continuity_test.gd || status=1
+          run_check camera_transition_sequence 420 godot --headless --path . --script res://tests/camera_transition_sequence_test.gd || status=1
+          run_check outline_swap 300 godot --headless --path . --script res://tests/outline_swap_test.gd || status=1
+          run_check arrival_direction 240 godot --headless --path . --script res://tools/arrival_direction_audit.gd || status=1
+          run_check arrival_heading 240 godot --headless --path . --script res://tests/arrival_heading_test.gd || status=1
+          run_check concussion_view 200 godot --headless --path . --script res://tests/concussion_view_test.gd || status=1
+          run_check interactions 320 godot --headless --path . --script res://tests/interactions_test.gd || status=1
+          run_check location_catalog 180 godot --headless --path . --script res://tests/location_catalog_test.gd || status=1
+          run_check entry_facing 180 godot --headless --path . --script res://tests/entry_facing_test.gd || status=1
+          run_check classroom_curtain_route 180 godot --headless --path . --script res://tests/classroom_curtain_route_test.gd || status=1
+          run_check roof_way_down 300 godot --headless --path . --script res://tests/roof_way_down_test.gd || status=1
+          run_check occluder_seam 30 godot --headless --path . --script res://tests/occluder_seam_test.gd || status=1
+          run_check camera_occluder_audit 180 godot --headless --path . --script res://tests/camera_occluder_audit_test.gd || status=1
+          run_check playground_flow 420 godot --headless --path . --script res://tests/playground_flow_test.gd || status=1
+          run_check free_period 180 godot --headless --path . --script res://tests/free_period_test.gd || status=1
+          run_check subjective_isolation 180 godot --headless --path . --script res://tests/subjective_isolation_test.gd || status=1
+          run_check interaction_hover 240 godot --headless --path . --script res://tests/interaction_hover_test.gd || status=1
+          run_check step_up 420 godot --headless --path . --script res://tests/step_up_test.gd || status=1
+          run_check navigation 420 godot --headless --path . --script res://tests/navigation_test.gd || status=1
+          run_check location_transition 420 godot --headless --path . --script res://tests/location_transition_test.gd || status=1
+          run_check navigation_sync_stress 600 godot --headless --path . --script res://tests/navigation_sync_stress_test.gd || status=1
+          run_check automatic_interaction 420 godot --headless --path . --script res://tests/automatic_interaction_test.gd || status=1
+          run_check pointer_target_switch 300 godot --headless --resolution 1600x900 --path . --script res://tests/pointer_target_switch_test.gd || status=1
+          run_check destination_cue_lifecycle 360 godot --headless --resolution 1600x900 --path . --script res://tests/destination_cue_lifecycle_test.gd || status=1
+          run_check interaction_occlusion 300 godot --headless --resolution 1600x900 --path . --script res://tests/interaction_occlusion_test.gd || status=1
+          run_check interaction_visibility_sweep 300 godot --headless --path . --script res://tests/interaction_visibility_sweep_test.gd || status=1
+          run_check capture_script 120 godot --headless --path . --check-only --script res://tests/capture_playthrough.gd || status=1
+          run_check interaction_cue 180 godot --headless --path . --script res://tests/interaction_cue_test.gd || status=1
+          run_check interaction_outline_content 420 godot --headless --path . --script res://tests/interaction_outline_content_test.gd || status=1
+          run_check interaction_audio 180 godot --headless --path . --script res://tests/interaction_audio_test.gd || status=1
+          run_check prologue_art 300 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/prologue_art_test.gd || status=1
+          run_check school_room_tour 370 godot --headless --path . --script res://tests/school_expansion_test.gd -- --room-tour || status=1
+          run_check_summary
+
+      - name: Report the engine noise the checks left behind
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/engine_noise_report.py ci-logs --github --summary "${GITHUB_STEP_SUMMARY}" \
+            | grep '^::' || true
+
+
+  tests-rendering-ui:
+    name: Rendering, audio & UI checks
+    needs: [import-and-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: ./.github/actions/setup-godot
+
+      - name: Restore imported Godot cache
+        id: import-cache
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+
+      - name: Run rendering, audio & ui checks
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ci-logs
+          source tools/ci_run_check.sh
+          if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
+            run_check import 420 godot --headless --path . --import || true
+          fi
+          run_check title_menu_interaction 240 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=mouse || status=1
+          run_check title_menu_keys 240 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=keys || status=1
+          run_check title_menu_720 240 xvfb-run -a --server-args="-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=matrix || status=1
+          run_check title_menu_1080 240 xvfb-run -a --server-args="-screen 0 1920x1080x24" godot --resolution 1920x1080 --rendering-driver opengl3 --path . --script res://tests/title_menu_interaction_test.gd -- --part=matrix || status=1
+          run_check new_game_failure_ui 300 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --resolution 1600x900 --rendering-driver opengl3 --path . --script res://tests/new_game_failure_ui_test.gd || status=1
+          run_check settings_regression 300 godot --headless --path . --script res://tests/settings_regression_test.gd || status=1
+          run_check theme_cjk_font 120 godot --headless --path . --script res://tests/theme_cjk_font_test.gd || status=1
+          run_check painterly_rendering 240 godot --headless --path . --script res://tests/painterly_rendering_test.gd || status=1
+          run_check rendering_framework 180 godot --headless --path . --script res://tests/rendering_framework_test.gd || status=1
+          run_check rendering_switch 180 godot --headless --path . --script res://tests/rendering_switch_test.gd || status=1
+          run_check rendering_narrative 180 godot --headless --path . --script res://tests/rendering_narrative_test.gd || status=1
+          run_check rendering_scene 420 godot --headless --path . --script res://tests/rendering_scene_test.gd || status=1
+          run_check rendering_shader_state 180 godot --headless --path . --script res://tests/rendering_shader_state_test.gd || status=1
+          run_check rendering_main_lifecycle 300 godot --headless --path . --script res://tests/rendering_main_lifecycle_test.gd || status=1
+          run_check rendering_room_tracker 120 godot --headless --path . --script res://tests/rendering_room_tracker_test.gd || status=1
+          run_check rendering_editor_model 120 godot --headless --path . --script res://tests/rendering_editor_model_test.gd || status=1
+          run_check visual_experiments 300 xvfb-run -a --server-args="-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-driver opengl3 --path . --script res://tests/visual_experiments_test.gd || status=1
+          run_check biology_classroom_experiment 360 xvfb-run -a --server-args="-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-driver opengl3 --path . --script res://tests/biology_classroom_experiment_test.gd || status=1
+          run_check minimap_coordinate_hud 180 godot --headless --path . --script res://tests/minimap_coordinate_hud_test.gd || status=1
+          run_check nameplate 180 godot --headless --path . --script res://tests/nameplate_test.gd || status=1
+          run_check street_prompt 180 godot --headless --path . --script res://tests/street_prompt_test.gd || status=1
+          run_check music 240 godot --headless --path . --script res://tests/music_test.gd || status=1
+          run_check score 240 godot --headless --path . --script res://tests/score_test.gd || status=1
+          run_check display_mode 180 godot --headless --path . --script res://tests/display_mode_test.gd || status=1
+          run_check display_resolution 120 godot --headless --path . --script res://tests/display_resolution_test.gd || status=1
+          run_check input_device 90 godot --headless --path . --script res://tests/input_device_test.gd || status=1
+          run_check hud_layout_720 180 godot --headless --resolution 1280x720 --path . --script res://tests/hud_layout_test.gd || status=1
+          run_check hud_layout_900 180 godot --headless --resolution 1600x900 --path . --script res://tests/hud_layout_test.gd || status=1
+          run_check hud_layout_1080 180 godot --headless --resolution 1920x1080 --path . --script res://tests/hud_layout_test.gd || status=1
+          run_check hud_layout_1440 180 godot --headless --resolution 2560x1440 --path . --script res://tests/hud_layout_test.gd || status=1
+          run_check hud_layout_4k 240 godot --headless --resolution 3840x2160 --path . --script res://tests/hud_layout_test.gd || status=1
+          run_check world_audio 180 godot --headless --path . --script res://tests/world_audio_test.gd || status=1
+          run_check school_rooms 240 godot --headless --resolution 1600x900 --path . --script res://tests/school_rooms_test.gd || status=1
+          run_check_summary
+
+      - name: Report the engine noise the checks left behind
+        if: always()
+        shell: bash
+        run: |
+          python3 tools/engine_noise_report.py ci-logs --github --summary "${GITHUB_STEP_SUMMARY}" \
+            | grep '^::' || true
+
+
+  tests-assets-world:
+    name: Assets, world & pressure checks
+    needs: [import-and-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: ./.github/actions/setup-godot
+
+      - name: Restore imported Godot cache
+        id: import-cache
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: |
+            .godot
+            **/*.import
+          key: godot-project-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+
+      - name: Run assets, world & pressure checks
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ci-logs
+          source tools/ci_run_check.sh
+          if [ "${{ steps.import-cache.outputs.cache-hit }}" != "true" ]; then
+            run_check import 420 godot --headless --path . --import || true
+          fi
+          run_check content_integrity 180 godot --headless --path . --script res://tests/content_integrity_test.gd || status=1
+          run_check model_import 300 godot --headless --path . --script res://tests/model_import_test.gd || status=1
+          run_check imported_assets 300 godot --headless --path . --script res://tests/imported_assets_test.gd || status=1
+          run_check imported_placement 300 godot --headless --path . --script res://tests/imported_placement_test.gd || status=1
+          run_check classroom_visual_slice 240 godot --headless --path . --script res://tests/classroom_visual_slice_test.gd || status=1
+          run_check clock_reading 180 godot --headless --path . --script res://tests/clock_reading_test.gd || status=1
+          run_check laboratory_visual_slice 300 godot --headless --path . --script res://tests/laboratory_visual_slice_test.gd || status=1
+          run_check classroom_anomaly 300 godot --headless --path . --script res://tests/classroom_anomaly_test.gd || status=1
+          run_check playground_art_slice 480 godot --headless --path . --script res://tests/playground_art_slice_test.gd || status=1
+          run_check location_art 540 godot --headless --path . --script res://tests/location_art_test.gd || status=1
+          run_check prop_asset 180 godot --headless --path . --script res://tests/prop_asset_test.gd || status=1
+          run_check prop_placement 300 godot --headless --path . --script res://tests/prop_placement_test.gd || status=1
+          run_check corridor_props 300 godot --headless --path . --script res://tests/corridor_props_test.gd || status=1
+          run_check dream_annex 160 godot --headless --path . --script res://tests/dream_annex_test.gd || status=1
+          run_check ticket_counter 100 godot --headless --path . --script res://tests/ticket_counter_test.gd || status=1
+          run_check ticket_counter_touch 100 godot --headless --path . --script res://tests/ticket_counter_test.gd -- --mobile-preview || status=1
+          run_check wall_graffiti 75 godot --headless --path . --script res://tests/wall_graffiti_test.gd || status=1
+          run_check wall_graffiti_touch 75 godot --headless --path . --script res://tests/wall_graffiti_test.gd -- --mobile-preview || status=1
+          run_check school_expansion 370 godot --headless --path . --script res://tests/school_expansion_test.gd || status=1
+          run_check school_spatial_architecture 60 godot --headless --path . --script res://tests/school_spatial_architecture_test.gd || status=1
+          run_check school_facilities 160 godot --headless --resolution 1600x900 --path . --script res://tests/school_facilities_test.gd || status=1
+          run_check location_exit_matrix 600 godot --headless --path . --script res://tests/location_exit_matrix_test.gd || status=1
+          run_check_summary
+
+      - name: Report the engine noise the checks left behind
+        if: always()
+        shell: bash
+        run: |
           python3 tools/engine_noise_report.py ci-logs --github --summary "${GITHUB_STEP_SUMMARY}" \
             | grep '^::' || true
 
@@ -873,6 +813,7 @@ jobs:
           echo "measured: ${codes}"
           echo "::notice title=measurement step::exit codes ${codes}; status ${status}"
           exit "${status}"
+
 
   display-input:
     name: Display scaling and input device tests

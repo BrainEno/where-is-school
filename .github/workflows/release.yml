@@ -74,8 +74,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: release-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The engine version is not written in this file, or in any other workflow: it is written
 # once in `.godot-version`, and `./.github/actions/setup-godot` is the only thing that reads

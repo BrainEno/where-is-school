@@ -51,6 +51,7 @@ def _sample_glb(
 ) -> bytes:
     verts = np.array([[vert_x, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], dtype="<f4").tobytes()
     indices = np.array([index0, 1, 2], dtype="<u2").tobytes()
+    # Align each view to 4 bytes
     pad_idx = b"\x00" * ((4 - len(indices) % 4) % 4)
     blob = verts + indices + pad_idx + tex_bytes
     doc = {

@@ -4,7 +4,6 @@
   "chapter": "school_annexes",
   "conversations": {
     "align_archive": {
-      "default_source": "observed",
       "subjective": false,
       "start": "start",
       "nodes": [
@@ -122,7 +121,6 @@
       ]
     },
     "align_plan_room": {
-      "default_source": "observed",
       "subjective": false,
       "start": "start",
       "nodes": [
@@ -240,7 +238,6 @@
       ]
     },
     "align_projection_room": {
-      "default_source": "observed",
       "subjective": false,
       "start": "start",
       "nodes": [
@@ -358,7 +355,6 @@
       ]
     },
     "align_computer_room": {
-      "default_source": "observed",
       "subjective": false,
       "start": "start",
       "nodes": [
@@ -476,7 +472,6 @@
       ]
     },
     "align_vacant_office": {
-      "default_source": "observed",
       "subjective": false,
       "start": "start",
       "nodes": [
@@ -594,7 +589,6 @@
       ]
     },
     "align_principal_office": {
-      "default_source": "observed",
       "subjective": false,
       "start": "start",
       "nodes": [

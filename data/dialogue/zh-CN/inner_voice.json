@@ -4,7 +4,6 @@
   "chapter": "inner_voice",
   "conversations": {
     "voice_notice": {
-      "default_source": "observed",
       "subjective": false,
       "start": "vn_1",
       "nodes": [
@@ -41,7 +40,6 @@
       ]
     },
     "voice_arrival": {
-      "default_source": "observed",
       "subjective": false,
       "start": "va_1",
       "nodes": [
@@ -78,7 +76,6 @@
       ]
     },
     "voice_hoop": {
-      "default_source": "observed",
       "subjective": false,
       "start": "vh_1",
       "nodes": [

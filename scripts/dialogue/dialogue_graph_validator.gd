@@ -9,7 +9,6 @@ static func validate_conversation(
 	conversation: DialogueGraph.Conversation,
 	path: String,
 	errors: Array[String],
-	factual_sources: Array[String],
 	imagination_abilities: Array[StringName],
 ) -> void:
 	var label := "%s: conversation '%s'" % [path, conversation.conversation_id]
@@ -62,7 +61,7 @@ static func validate_conversation(
 		if node.ends_here and not node.choices.is_empty():
 			errors.append("%s: a node with choices must not also end the conversation." % node_label)
 		if conversation.subjective:
-			_validate_subjective_node(node, node_label, errors, factual_sources, imagination_abilities)
+			_validate_subjective_node(node, node_label, errors, imagination_abilities)
 
 	_check_last_node_terminates(conversation, label, errors)
 	_validate_no_linear_cycle(conversation, label, errors)
@@ -86,7 +85,6 @@ static func _validate_subjective_node(
 	node: DialogueGraph.DialogueNode,
 	node_label: String,
 	errors: Array[String],
-	factual_sources: Array[String],
 	imagination_abilities: Array[StringName],
 ) -> void:
 	for effect: Dictionary in node.effects:
@@ -98,11 +96,6 @@ static func _validate_subjective_node(
 			)
 		elif type_name == "set_objective":
 			errors.append("%s: subjective conversations cannot change the objective." % node_label)
-		elif type_name == "record" and String(effect.get("source", "")) in factual_sources:
-			errors.append(
-				"%s: subjective conversations cannot record '%s' knowledge (entry '%s')."
-				% [node_label, String(effect.get("source", "")), String(effect.get("entry_id", ""))]
-			)
 	if not node.check.is_empty() and not (StringName(String(node.check.get("ability", ""))) in imagination_abilities):
 		errors.append(
 			(
@@ -123,11 +116,6 @@ static func _validate_subjective_node(
 				errors.append(
 					"%s: choice '%s' belongs to a subjective conversation and cannot change story state."
 					% [node_label, choice.choice_id]
-				)
-			elif type_name == "record" and String(effect.get("source", "")) in factual_sources:
-				errors.append(
-					"%s: choice '%s' cannot record '%s' knowledge inside a subjective conversation."
-					% [node_label, choice.choice_id, String(effect.get("source", ""))]
 				)
 
 

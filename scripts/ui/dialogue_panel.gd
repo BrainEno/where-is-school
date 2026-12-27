@@ -1,8 +1,8 @@
 class_name DialoguePanel
 extends Control
 ## View for dialogue and inspection text. Owns presentation only: a torn notebook
-## reading band at the lower left with serif body typography, optional identity portrait,
-## choice list, and playback mode indicators.
+## reading band on the right with a single continuous scrolling narrative timeline,
+## outer-left identity portrait, choice list, and playback mode indicators.
 ## Layout, portrait planning, choice/touch-footer views, and typography/accent styling are
 ## delegated to `DialoguePanelLayout`, `DialoguePortraitView`, `DialogueChoiceView`, and
 ## `DialoguePanelStyle`.
@@ -34,9 +34,8 @@ var preview_only := false
 @export_range(0.35, 0.85, 0.01) var max_height_ratio: float = 0.62
 
 @export_category("Type")
-@export var speaker_size: int = 24
+@export var speaker_size: int = 18
 @export var role_size: int = 14
-@export var badge_size: int = 12
 @export var title_size: int = 18
 @export var body_size: int = 25
 @export var choice_size: int = 22
@@ -50,22 +49,14 @@ var preview_only := false
 @export_range(0.0, 0.5, 0.01) var portrait_inner_fade: float = 0.14
 @export_range(0.0, 0.5, 0.01) var portrait_top_fade: float = 0.1
 
-@onready var _speaker_label: Label = %SpeakerLabel
-@onready var _role_label: Label = %RoleLabel
-@onready var _badge_label: Label = %SourceBadge
-@onready var _title_label: Label = %TitleLabel
-@onready var _body_label: RichTextLabel = %BodyLabel
 @onready var _choices_container: VBoxContainer = %ChoicesContainer
 @onready var _hint_label: Label = %HintLabel
 @onready var _frame: PanelContainer = %Frame
-@onready var _source_rule: ColorRect = %SourceRule
 @onready var _choice_rule: ColorRect = %ChoiceRule
 @onready var _wash: TextureRect = %Wash
 @onready var _paper: NotebookPaper = %Paper
 @onready var _portrait: TextureRect = %Portrait
-@onready var _portrait_slot: Control = %PortraitSlot
 @onready var _content: VBoxContainer = $Frame/Content
-@onready var _header_row: HBoxContainer = $Frame/Content/HeaderRow
 
 ## The inner voices' name: a rust ink, warmer than any speaker's.
 const SUBJECTIVE_TINT := Color(0.62, 0.27, 0.13, 1.0)
@@ -86,11 +77,24 @@ const CHOICE_SEEN := Color(0.58, 0.44, 0.4, 1.0)
 ## How long the hint says why skip stopped before it goes back to naming the inputs.
 const PLAYBACK_NOTICE_SECONDS := 2.6
 ## The serif the sentence, the name, the title and the options are set in. Everything else
-## in the panel (role, source label, hint) stays in the project's Sans.
+## in the panel (hint) stays in the project's Sans.
 const DIALOGUE_FONT: FontFile = preload("res://assets/fonts/NotoSerifSC-Regular.otf")
 
+enum RevealState {
+	IDLE,
+	ENTERING,
+	REVEALING,
+	READY_TO_ADVANCE,
+	TRANSITIONING,
+}
+
 var _reveal_progress: float = 0.0
+var _reveal_total_chars: int = 0
 var _revealing: bool = false
+var _reveal_state: int = RevealState.IDLE
+var _reveal_pause: float = 0.0
+var _reveal_enter_timer: float = 0.0
+var _reveal_entry_type: int = NarrativeStream.EntryType.DIALOGUE
 var _choice_buttons: Array[Button] = []
 var _choice_rows: Array[Control] = []
 var _shown_choices: Array = []
@@ -114,6 +118,10 @@ var _portrait_profile: CharacterProfile = null
 var _portrait_status: String = "none"
 var _portrait_message: String = ""
 var _portrait_speaker: String = ""
+var _portrait_shown_speaker: String = ""
+var _portrait_tween: Tween = null
+var _portrait_ghost: TextureRect = null
+var _portrait_ghost_tween: Tween = null
 var _portrait_source_size: Vector2 = Vector2.ZERO
 var _portrait_warned: Dictionary = {}
 var _portrait_resolution_cache: Dictionary = {}
@@ -133,6 +141,7 @@ var _playback_notice_until_msec := 0
 var _mode_bar: DialogueModeBar = null
 var _stream_view: NarrativeStreamView = null
 var _narrative_stream: NarrativeStream = null
+var _active_stream_entry_id: String = ""
 var _touch_footer: HBoxContainer
 var _touch_page: Label
 var _touch_buttons: Dictionary[StringName, Button] = {}
@@ -161,14 +170,21 @@ func bind_narrative_stream(stream: NarrativeStream) -> void:
 	_narrative_stream = stream
 	if _stream_view != null:
 		_stream_view.bind_stream(stream)
-		_stream_view.visible = stream != null and not stream.is_empty()
+		if not _active_stream_entry_id.is_empty():
+			_stream_view.activate_entry(_active_stream_entry_id)
 		_queue_fit()
+
+
+func set_active_stream_entry(entry_id: String) -> void:
+	_active_stream_entry_id = entry_id
+	if _stream_view != null:
+		_stream_view.activate_entry(entry_id)
+	_queue_fit()
 
 
 func append_stream_entry(entry: Dictionary) -> void:
 	if _stream_view == null:
 		return
-	_stream_view.visible = true
 	_stream_view.append_entry(entry)
 	_queue_fit()
 
@@ -177,12 +193,21 @@ func rebuild_stream() -> void:
 	if _stream_view == null:
 		return
 	_stream_view.rebuild_from_stream()
-	_stream_view.visible = _narrative_stream != null and not _narrative_stream.is_empty()
+	if not _active_stream_entry_id.is_empty():
+		_stream_view.activate_entry(_active_stream_entry_id)
 	_queue_fit()
 
 
 func get_stream_view() -> NarrativeStreamView:
 	return _stream_view
+
+
+func get_stream_scroll() -> ScrollContainer:
+	return _stream_view.get_scroll_container() if _stream_view != null else null
+
+
+func _on_stream_scroll_changed() -> void:
+	DialoguePortraitView.reposition_portrait(self)
 
 
 func _apply_type() -> void:
@@ -197,7 +222,7 @@ func _remember_base_type() -> void:
 	if not _base_type.is_empty():
 		return
 	_base_type = {
-		"speaker": speaker_size, "role": role_size, "badge": badge_size,
+		"speaker": speaker_size, "role": role_size,
 		"title": title_size, "body": body_size, "choice": choice_size, "hint": hint_size,
 	}
 
@@ -267,6 +292,8 @@ func set_author_controls(edit_line: Callable = Callable(), edit_choice: Callable
 
 func update_author_body(text: String) -> void:
 	if _edit_line.is_valid() and _replace_body_text(text):
+		if _narrative_stream != null and not _active_stream_entry_id.is_empty():
+			_narrative_stream.update_entry_content(_active_stream_entry_id, text)
 		_queue_fit()
 
 
@@ -287,28 +314,37 @@ func close() -> void:
 	_body_touch = -1
 	_line = {}
 	_revealing = false
+	_reveal_state = RevealState.IDLE
+	_reveal_pause = 0.0
+	_reveal_enter_timer = 0.0
+	_active_stream_entry_id = ""
+	if _stream_view != null:
+		_stream_view.reset_on_close()
 	set_choices([])
 	_clear_portrait()
 
 
-## Text of the source badge currently shown, for the language switch and tests.
-func get_speaker_badge_text() -> String:
-	return _badge_label.text if _badge_label != null else ""
-
-
 func get_speaker_text() -> String:
-	return _speaker_label.text if _speaker_label != null else ""
+	return _speaker_text(_line) if not _line.is_empty() else ""
+
+
+func get_title_text() -> String:
+	if _stream_view == null:
+		return ""
+	var title := _stream_view.get_active_title_label()
+	return title.text if title != null else ""
+
+
+func get_reveal_state() -> int:
+	return _reveal_state
 
 
 func is_revealing() -> bool:
-	return _revealing
+	return _reveal_state == RevealState.ENTERING or _reveal_state == RevealState.REVEALING
 
 
 func complete_reveal() -> void:
-	if not _revealing:
-		return
-	_body_label.visible_characters = _body_label.text.length()
-	_revealing = false
+	DialoguePanelInput.complete_reveal(self)
 
 
 func has_choices() -> bool:
@@ -351,15 +387,16 @@ func _move_choice_cursor(step: int) -> void:
 
 
 func get_body_label() -> RichTextLabel:
-	return _body_label
+	return _stream_view.get_active_body_label() if _stream_view != null else null
 
 
 func get_body_text() -> String:
-	return _body_label.text if _body_label != null else ""
+	var body := get_body_label()
+	return body.text if body != null else String(_line.get("text", ""))
 
 
 func is_body_scrolling() -> bool:
-	return _body_label != null and _body_label.scroll_active
+	return _stream_view != null and _stream_view.is_scrolling()
 
 
 ## Re-resolves every string the panel owns. Called on language switches and
@@ -375,9 +412,6 @@ func refresh_static_text() -> void:
 		_stream_view.refresh_static_text()
 	if _line.is_empty():
 		return
-	_badge_label.text = _badge_text(_line)
-	_role_label.text = _role_text(_line)
-	_speaker_label.text = _speaker_text(_line)
 	_choice_rule.visible = has_choices()
 	_queue_fit()
 
@@ -406,21 +440,14 @@ func _process(delta: float) -> void:
 	if _layout_dirty and visible:
 		_settle_layout()
 	elif visible and _preview_scroll >= 0.0:
-		# The containers resize after layout, not during it. Reapply the old
-		# offset once the scrollbar knows its new range and page height.
-		_body_label.get_content_height()
-		_body_label.get_v_scroll_bar().value = _preview_scroll
+		var scroll := get_stream_scroll()
+		if scroll != null:
+			scroll.get_v_scroll_bar().value = _preview_scroll
+			scroll.scroll_vertical = int(roundf(_preview_scroll))
 		_preview_scroll = -1.0
 	if not _revealing or _edit_line.is_valid():
 		return
-	var direction := 1.0
-	if not MobileLayout.enabled and Input.is_action_pressed("dialogue_advance"):
-		direction = skip_multiplier
-	_reveal_progress += characters_per_second * direction * delta
-	var total := _body_label.text.length()
-	_body_label.visible_characters = mini(int(_reveal_progress), total)
-	if _body_label.visible_characters >= total:
-		_revealing = false
+	DialoguePanelInput.tick_reveal(self, delta)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -439,12 +466,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## One definition of "continue": finish the line if it is still typing, otherwise ask
 ## for the next one. The click and the key both go through it so they cannot drift.
 func _request_advance() -> void:
-	if _edit_line.is_valid() or has_choices():
-		return
-	if _revealing:
-		complete_reveal()
-		return
-	advance_requested.emit()
+	DialoguePanelInput.request_advance(self)
 
 
 func _on_choice_button_pressed(index: int) -> void:
@@ -467,6 +489,9 @@ func _queue_fit() -> void:
 
 
 func settle_now() -> void:
+	if _stream_view != null:
+		_stream_view.finish_animations()
+	DialoguePortraitView.finish_portrait_animation(self)
 	if not _layout_dirty or not visible:
 		return
 	_settle_layout()
@@ -545,13 +570,12 @@ func _settle_layout() -> void: DialoguePanelLayout.settle_layout(self)
 func get_layout_report() -> Dictionary: return DialoguePanelLayout.get_layout_report(self)
 func get_portrait_report() -> Dictionary: return DialoguePortraitView.get_portrait_report(self)
 func _resolve_portrait(line: Dictionary) -> void: DialoguePortraitView.resolve_portrait(self, line)
-func _plan_portrait(band_width: float) -> Dictionary: return DialoguePortraitView.plan_portrait(self, band_width)
-func _fit_speaker_width(band_width: float) -> void: DialoguePortraitView.fit_speaker_width(self, band_width)
+func _plan_portrait(band_width: float, band_left: float, safe: Rect2) -> Dictionary:
+	return DialoguePortraitView.plan_portrait(self, band_width, band_left, safe)
 func _place_portrait(plan: Dictionary) -> void: DialoguePortraitView.place_portrait(self, plan)
 func _clear_portrait() -> void: DialoguePortraitView.clear_portrait(self)
 func _speaker_text(line: Dictionary) -> String: return DialoguePanelStyle.speaker_text(line)
 func _role_text(line: Dictionary) -> String: return DialoguePanelStyle.role_text(line)
-func _badge_text(line: Dictionary) -> String: return DialoguePanelStyle.badge_text(line)
 func _speaker_color(line: Dictionary) -> Color: return DialoguePanelStyle.speaker_color(line)
 static func _ink_for(accent: Color) -> Color: return DialoguePanelStyle.ink_for(accent)
 func _accent_for(line: Dictionary) -> Color: return DialoguePanelStyle.accent_for(line)

@@ -259,12 +259,10 @@ func _fill_row(row: Node, line: Dictionary) -> void:
 		return
 
 	var speaker := String(line.get("speaker_name", ""))
-	var badge_key := String(line.get("badge", ""))
-	var badge := L10n.t(badge_key) if not badge_key.is_empty() else ""
 	var title := String(line.get("title", ""))
 	if not title.is_empty():
 		speaker = title
-	header.text = "%s  ·  %s" % [speaker, badge] if not badge.is_empty() else speaker
+	header.text = speaker
 	header.add_theme_color_override("font_color", line.get("accent_color", Color.WHITE))
 	body.text = String(line.get("text", ""))
 
