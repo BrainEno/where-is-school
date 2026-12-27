@@ -14,9 +14,8 @@ extends Control
 ## body's own line pitch (`set_rules`), so the sentence sits on them as handwriting would.
 ##
 ## It never takes a click (the band itself does, see `DialoguePanel._make_band_clickable`).
-## The set square lies over the band's top-left corner, its long leg down the sheet's left
-## edge and its short leg along the top, overhanging both edges. The portrait sits over its
-## top end; the rest stays in the strip the text column never uses, left of the red margin.
+## The set square lies along the band's top-left torn edge, overhanging the top tear
+## while keeping the outer-left portrait lane and mobile left edge completely clear.
 
 const PAPER := Palette.NOTEBOOK_PAPER
 ## The sheet's lower edge, a shade darker where the paper curls a little away from the light.
@@ -39,10 +38,10 @@ const SHADOW_OFFSET := Vector2(5.0, 7.0)
 ## Where the first rule is drawn and the distance between rules (the body's line pitch).
 @export var rule_top: float = 64.0
 @export var rule_pitch: float = 38.0
-## The set square: the two legs of its right angle, and where that corner sits relative to
-## the band's top-left corner (negative: past it, over the edge of the sheet).
-@export var wedge_legs: Vector2 = Vector2(74.0, 150.0)
-@export var wedge_corner: Vector2 = Vector2(-34.0, -30.0)
+## The set square lies along the band's top-left torn edge, overhanging the top tear while
+## keeping the outer-left portrait lane and mobile left edge clear.
+@export var wedge_legs: Vector2 = Vector2(146.0, 36.0)
+@export var wedge_corner: Vector2 = Vector2(2.0, -30.0)
 @export var tear_seed: int = 5
 
 
@@ -134,7 +133,7 @@ func _draw() -> void:
 	draw_colored_polygon(foot, Color(PAPER_FOOT, 0.55))
 	# Pale blue rules at the body's line pitch, running uniformly from top to bottom.
 	for y in rule_y_positions():
-		draw_line(Vector2(6.0, y), Vector2(width - 6.0, y), RULE, 1.0)
+		draw_line(Vector2(6.0, y), Vector2(width - 6.0, y), Color(RULE, 0.36), 1.0)
 	# The red margin line, top to bottom.
 	draw_line(
 		Vector2(margin_x, TEAR_DEPTH * 2.5), Vector2(margin_x, height - TEAR_DEPTH * 2.5), MARGIN, 1.5

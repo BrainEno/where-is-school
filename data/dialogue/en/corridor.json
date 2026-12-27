@@ -11,13 +11,19 @@
           "id": "cs_1",
           "speaker": "protagonist",
           "text": "The speaker is on. Up close, that isn’t just a hum.",
-          "next": "cs_2"
+          "next": "cs_2",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "cs_2",
           "speaker": "protagonist",
           "text": "Someone starts to say something. A few more voices come in over the top.",
-          "next": "cs_q_q"
+          "next": "cs_q_q",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "cs_q_q",
@@ -34,7 +40,10 @@
           "id": "cs_3",
           "speaker": "protagonist",
           "text": "It cuts out. You’d been waiting for a surname.",
-          "next": null
+          "next": null,
+          "tags": [
+            "narration"
+          ]
         }
       ]
     },
@@ -46,13 +55,19 @@
           "id": "ct_1",
           "speaker": "protagonist",
           "text": "The trolley’s parked square. One caster’s still turned out.",
-          "next": "ct_2"
+          "next": "ct_2",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "ct_2",
           "speaker": "protagonist",
           "text": "There’s barely room to open the cupboard even without the trolley. This is where it gets parked.",
-          "next": "ct_q_q"
+          "next": "ct_q_q",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "ct_q_q",
@@ -69,7 +84,10 @@
           "id": "ct_3",
           "speaker": "protagonist",
           "text": "A row of white exercise-book edges in the cupboard. You’d have to pull one out to find a name.",
-          "next": null
+          "next": null,
+          "tags": [
+            "narration"
+          ]
         }
       ]
     },

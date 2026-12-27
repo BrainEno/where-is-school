@@ -1,7 +1,11 @@
 class_name DialoguePortraitView
 extends RefCounted
-## Identity portrait resolution, layout planning, placement, and diagnostics
-## for DialoguePanel.
+## Identity portrait resolution, outer-left placement, speaker-switch crossfade,
+## and diagnostics for DialoguePanel.
+
+const PORTRAIT_GAP_PX := 8.0
+const PORTRAIT_PAD_Y := 12.0
+const PORTRAIT_FADE_SEC := 0.16
 
 
 static func warm_portrait_resources(panel: DialoguePanel) -> void:
@@ -28,6 +32,10 @@ static func resolve_portrait(panel: DialoguePanel, line: Dictionary) -> void:
 	panel._portrait_source_size = Vector2.ZERO
 	panel._portrait_speaker = String(line.get("speaker_id", ""))
 
+	var entry_type := NarrativeStream.classify_line(line)
+	if entry_type != NarrativeStream.EntryType.DIALOGUE:
+		return
+
 	var profile := portrait_profile_for(line)
 	if profile == null:
 		return
@@ -52,78 +60,109 @@ static func portrait_profile_for(line: Dictionary) -> CharacterProfile:
 	return CharacterDirectory.load_cached().get_profile(speaker_id)
 
 
-static func plan_portrait(panel: DialoguePanel, band_width: float) -> Dictionary:
+static func plan_portrait(
+	panel: DialoguePanel,
+	band_width: float,
+	band_left: float,
+	safe_rect: Rect2
+) -> Dictionary:
 	if panel._portrait_texture == null or panel._portrait_profile == null:
 		return {}
 	var texture_size := panel._portrait_texture.get_size()
 	if texture_size.x < 1.0 or texture_size.y < 1.0:
 		return {}
+	var available_left := band_left - safe_rect.position.x - PORTRAIT_GAP_PX
+	if panel._touch_footer != null:
+		available_left = 0.0
+	if available_left < panel.portrait_min_width:
+		_mark_no_room(panel, available_left, band_width)
+		return {}
 	var style := panel._frame.get_theme_stylebox(&"panel")
 	var column_left := style.get_margin(SIDE_LEFT) if style != null else 0.0
-	var column_top := style.get_margin(SIDE_TOP) if style != null else 0.0
-	var column := band_width - column_left - (style.get_margin(SIDE_RIGHT) if style != null else 0.0)
+	var column_right := style.get_margin(SIDE_RIGHT) if style != null else 0.0
+	var column := maxf(band_width - column_left - column_right, 1.0)
 	var viewport_size := panel.get_viewport_rect().size
-	var target_height := clampf(viewport_size.y * 0.095, 60.0, 144.0)
+	var target_height := clampf(viewport_size.y * 0.125, 76.0, 168.0)
 	var width := target_height * texture_size.x / texture_size.y
-	var max_width := minf(column * panel.portrait_max_column_ratio, viewport_size.x * 0.095)
+	var max_width := minf(
+		column * panel.portrait_max_column_ratio,
+		minf(viewport_size.x * 0.10, available_left)
+	)
 	if width > max_width:
 		target_height *= max_width / width
 		width = max_width
 	if width < panel.portrait_min_width:
-		if panel._portrait_status != "no_room":
-			panel._portrait_status = "no_room"
-			panel._portrait_message = (
-				"Character '%s': only %.0f px of the %.0f px band are left for the portrait; it is not shown."
-				% [String(panel._portrait_profile.character_id), maxf(width, 0.0), band_width]
-			)
-			warn_portrait(panel, panel._portrait_message)
+		_mark_no_room(panel, width, band_width)
 		return {}
 	if panel._portrait_status == "no_room":
 		panel._portrait_status = "ok"
 		panel._portrait_message = ""
-	return {"rect": Rect2(column_left, column_top, width, target_height)}
+	var x := -width - PORTRAIT_GAP_PX
+	var y := _aligned_y(panel, target_height)
+	return {"rect": Rect2(x, y, width, target_height)}
 
 
-static func fit_speaker_width(panel: DialoguePanel, band_width: float) -> void:
-	var font := panel._speaker_label.get_theme_font(&"font")
-	var text := panel._speaker_label.text.to_upper()
-	var natural := 0.0
-	if font != null and not text.is_empty():
-		natural = ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, panel.speaker_size).x)
-		natural += 2.0
-	var style := panel._frame.get_theme_stylebox(&"panel")
-	var room := band_width
-	if style != null:
-		room -= style.get_margin(SIDE_LEFT) + style.get_margin(SIDE_RIGHT)
-	var gap := float(panel._header_row.get_theme_constant(&"separation"))
-	for child in panel._header_row.get_children():
-		var control := child as Control
-		if control != null and control != panel._speaker_label and control.visible:
-			room -= control.get_combined_minimum_size().x + gap
-	panel._speaker_label.custom_minimum_size.x = clampf(natural, 0.0, maxf(floorf(room) - 2.0, 0.0))
+static func _mark_no_room(panel: DialoguePanel, available: float, band_width: float) -> void:
+	if panel._portrait_status != "no_room":
+		panel._portrait_status = "no_room"
+		panel._portrait_message = (
+			"Character '%s': only %.0f px beside the %.0f px band are left for the portrait; it is not shown."
+			% [String(panel._portrait_profile.character_id), maxf(available, 0.0), band_width]
+		)
+		warn_portrait(panel, panel._portrait_message)
+
+
+static func _aligned_y(panel: DialoguePanel, portrait_height: float) -> float:
+	var max_y := maxf(PORTRAIT_PAD_Y, panel.size.y - portrait_height - PORTRAIT_PAD_Y)
+	if panel._stream_view == null:
+		return PORTRAIT_PAD_Y
+	var group_top_global := panel._stream_view.get_active_speaker_group_top_y()
+	if is_nan(group_top_global):
+		return PORTRAIT_PAD_Y
+	var local_y := group_top_global - panel.global_position.y
+	return clampf(local_y, PORTRAIT_PAD_Y, max_y)
+
+
+static func reposition_portrait(panel: DialoguePanel) -> void:
+	if panel._portrait == null or not panel._portrait.visible:
+		return
+	panel._portrait.position.y = _aligned_y(panel, panel._portrait.size.y)
 
 
 static func place_portrait(panel: DialoguePanel, plan: Dictionary) -> void:
 	if plan.is_empty():
+		_kill_portrait_tween(panel)
 		panel._portrait.visible = false
 		panel._portrait.texture = null
-		if panel._portrait_header != null:
-			panel._portrait_header.visible = false
-			panel._portrait_header.custom_minimum_size = Vector2.ZERO
+		panel._portrait.modulate.a = 1.0
+		panel._portrait_shown_speaker = ""
 		return
 	var rect: Rect2 = plan["rect"]
+	var switching := panel._portrait_shown_speaker != panel._portrait_speaker
 	panel._portrait.texture = panel._portrait_texture
 	panel._portrait.position = rect.position
 	panel._portrait.size = rect.size
-	if panel._portrait_header != null:
-		panel._portrait_header.custom_minimum_size = Vector2(0.0, ceilf(rect.size.y) + 4.0)
-		panel._portrait_header.visible = true
 	var fade := panel._portrait.material as ShaderMaterial
 	if fade != null:
-		fade.set_shader_parameter("fade_left", 0.0)
-		fade.set_shader_parameter("fade_right", panel.portrait_inner_fade)
+		fade.set_shader_parameter("fade_left", panel.portrait_inner_fade)
+		fade.set_shader_parameter("fade_right", 0.0)
 		fade.set_shader_parameter("fade_top", panel.portrait_top_fade)
 	panel._portrait.visible = true
+	if switching:
+		panel._portrait_shown_speaker = panel._portrait_speaker
+		_kill_portrait_tween(panel)
+		if DisplayServer.get_name() != "headless" and not panel.instant_reveal and panel.is_inside_tree():
+			panel._portrait.modulate.a = 0.35
+			panel._portrait_tween = panel.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			panel._portrait_tween.tween_property(panel._portrait, "modulate:a", 1.0, PORTRAIT_FADE_SEC)
+		else:
+			panel._portrait.modulate.a = 1.0
+
+
+static func _kill_portrait_tween(panel: DialoguePanel) -> void:
+	if panel._portrait_tween != null and panel._portrait_tween.is_valid():
+		panel._portrait_tween.kill()
+	panel._portrait_tween = null
 
 
 static func clear_portrait(panel: DialoguePanel) -> void:
@@ -145,8 +184,7 @@ static func get_portrait_report(panel: DialoguePanel) -> Dictionary:
 		"speaker_id": panel._portrait_speaker,
 		"visible": shown,
 		"rect": panel._portrait.get_global_rect() if shown else Rect2(),
-		"header_rect": panel._portrait_header.get_global_rect() if shown and panel._portrait_header != null else Rect2(),
-		"side": "top" if shown else "",
+		"side": "left" if shown else "",
 		"slot_width": panel._portrait.size.x if shown else 0.0,
 		"source_size": panel._portrait_source_size,
 		"mouse_filter": panel._portrait.mouse_filter if panel._portrait != null else -1,

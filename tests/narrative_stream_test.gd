@@ -142,14 +142,15 @@ func _test_stream_view_scroll_and_renderer() -> void:
 	await process_frame
 	_assert(view.get_rendered_count() == 1, "stream_restored rebuilds NarrativeStreamView automatically")
 
-	# Verify active entry exclusion hides the tail without dropping it from the stream,
-	# and consecutive turns by the same speaker suppress repeated headers and have zero marginalia tags.
+	# Verify unified single timeline (no exclusion/duplication), semantic speaker grouping,
+	# inspection/ownership title suppression, role deduplication, and three visual categories.
 	stream.clear()
 	var q1 := stream.append_entry({
 		"entry_id": "q_1",
 		"entry_type": NarrativeStream.EntryType.DIALOGUE,
 		"speaker_id": "q",
 		"speaker_display_name": "Q",
+		"speaker_role": "同学",
 		"content": "First line from Q.",
 	})
 	var q2 := stream.append_entry({
@@ -157,32 +158,120 @@ func _test_stream_view_scroll_and_renderer() -> void:
 		"entry_type": NarrativeStream.EntryType.DIALOGUE,
 		"speaker_id": "q",
 		"speaker_display_name": "Q",
+		"speaker_role": "同学",
+		"title": "Ignored Metadata Title",
 		"content": "Second line from Q.",
 	})
-	view.set_excluded_entry_id("q_2")
+	var nar_mid := stream.append_entry({
+		"entry_id": "nar_mid",
+		"entry_type": NarrativeStream.EntryType.NARRATION,
+		"speaker_id": "protagonist",
+		"speaker_display_name": "你",
+		"content": "He leans back.",
+	})
+	var q3 := stream.append_entry({
+		"entry_id": "q_3",
+		"entry_type": NarrativeStream.EntryType.DIALOGUE,
+		"speaker_id": "q",
+		"speaker_display_name": "Q",
+		"content": "Third line after narration.",
+	})
+	var voice_e := stream.append_entry({
+		"entry_id": "v_1",
+		"entry_type": NarrativeStream.EntryType.CONSCIOUSNESS_VOICE,
+		"speaker_id": "voice_scrutiny",
+		"speaker_display_name": "SCRUTINY",
+		"content": "Look at the chalk dust on the sleeve.",
+	})
+	var stu_e := stream.append_entry({
+		"entry_id": "stu_1",
+		"entry_type": NarrativeStream.EntryType.DIALOGUE,
+		"speaker_id": "student",
+		"speaker_display_name": "同学",
+		"speaker_role": "同学",
+		"content": "I'm memorizing this line.",
+	})
+	view.set_type_sizes(22, 16, 12, 17)
 	await process_frame
-	_assert(view.get_rendered_count() == 2, "excluded entry remains in stream cache")
-	_assert(view.get_visible_rendered_count() == 1, "excluded active entry is hidden from stream history")
-	_assert(String(view.get_last_visible_entry().get("entry_id", "")) == "q_1", "last visible entry skips excluded active line")
-	_assert(NarrativeEntryRenderer.continues_speaker(q1, q2), "same consecutive speaker detected")
-	view.set_excluded_entry_id("")
-	await process_frame
-	var q2_node := view.find_child("q_2", true, false) as Control
-	_assert(q2_node != null and q2_node.find_children("*", "HBoxContainer", true, false).is_empty(),
-		"consecutive line from same speaker suppresses repeated speaker header")
+	_assert(view.get_rendered_count() == stream.size(), "every stream entry renders exactly once")
+	_assert(NarrativeEntryRenderer.continues_speaker(q1, q2), "same consecutive speaker groups even with non-empty title")
+	_assert(not NarrativeEntryRenderer.continues_speaker(q2, nar_mid), "narration breaks speaker grouping")
+	_assert(not NarrativeEntryRenderer.continues_speaker(nar_mid, q3), "narration before speaker restores header")
+	_assert(not NarrativeEntryRenderer.continues_speaker(q3, stu_e), "different speaker restores header")
+
+	var q1_node := view.find_child("q_1", true, false) as PanelContainer
+	var q2_node := view.find_child("q_2", true, false) as PanelContainer
+	var q3_node := view.find_child("q_3", true, false) as PanelContainer
+	var nar_node := view.find_child("nar_mid", true, false) as PanelContainer
+	var voice_node := view.find_child("v_1", true, false) as PanelContainer
+	var stu_node := view.find_child("stu_1", true, false) as PanelContainer
+	_assert(q1_node != null and q1_node.find_child("EntrySpeaker", true, false) != null, "first Q turn shows speaker header")
+	_assert(q2_node != null and q2_node.find_child("EntrySpeaker", true, false) == null, "consecutive Q turn suppresses repeated speaker header even with title")
+	_assert(q3_node != null and q3_node.find_child("EntrySpeaker", true, false) != null, "Q after narration shows speaker header again")
+	_assert(nar_node != null and nar_node.find_child("EntrySpeaker", true, false) == null, "narration suppresses protagonist '你' speaker header")
+	_assert(stu_node != null and stu_node.find_children("*", "Label", true, false).size() == 1, "dialogue renders only speaker name without stacked role label")
+	_assert(DialoguePanelStyle.role_text({"speaker_id": "student", "speaker_name": "同学", "speaker_role": "同学"}).is_empty(),
+		"DialoguePanelStyle.role_text suppresses identical name/role")
+
+	# Three visual categories share unified body_size with distinct box geometry/palette.
+	var q_body := q1_node.find_child("EntryBody", true, false) as RichTextLabel
+	var n_body := nar_node.find_child("EntryBody", true, false) as RichTextLabel
+	var v_body := voice_node.find_child("EntryBody", true, false) as RichTextLabel
+	_assert(q_body.get_theme_font_size(&"normal_font_size") == 22, "dialogue uses unified body size")
+	_assert(n_body.get_theme_font_size(&"normal_font_size") == 22, "narration uses unified body size")
+	_assert(v_body.get_theme_font_size(&"normal_font_size") == 22, "consciousness voice uses unified body size")
+	var q_style := q1_node.get_theme_stylebox(&"panel") as StyleBoxFlat
+	var n_style := nar_node.get_theme_stylebox(&"panel") as StyleBoxFlat
+	var v_style := voice_node.get_theme_stylebox(&"panel") as StyleBoxFlat
+	_assert(q_style.border_width_left == 0 and n_style.border_width_left == 2 and v_style.border_width_left == 3,
+		"three categories have distinct left rules (0 / 2 / 3)")
+	_assert(n_style.content_margin_left > q_style.content_margin_left, "narration is indented relative to dialogue")
+	_assert(v_style.bg_color.a > 0.05 and q_style.bg_color.a == 0.0 and n_style.bg_color.a == 0.0,
+		"voice entry carries translucent wash while dialogue/narration remain transparent")
+	NarrativeEntryRenderer.set_current_emphasis(nar_node, true)
+	_assert(n_body.get_theme_color(&"default_color").is_equal_approx(Palette.STREAM_NARRATION_INK),
+		"narration active emphasis preserves narration ink")
+	NarrativeEntryRenderer.set_current_emphasis(nar_node, false)
+	_assert(n_body.get_theme_color(&"default_color").is_equal_approx(Palette.STREAM_NARRATION_HISTORY_INK),
+		"narration history emphasis preserves narration history ink")
+
+	# Title suppression rules: inspections, ownership titles, duplicates suppressed; story cards kept.
+	_assert(not NarrativeEntryRenderer.should_display_title({
+		"entry_type": NarrativeStream.EntryType.OBSERVATION, "title": "你的桌子", "content": "桌面上有划痕。",
+		"metadata": {"inspection_id": "classroom_desk"},
+	}), "observation inspection suppresses title")
+	_assert(not NarrativeEntryRenderer.should_display_title({
+		"entry_type": NarrativeStream.EntryType.NARRATION, "title": "你的书包", "content": "拉链开了一半。",
+	}), "ownership title suppressed")
+	_assert(not NarrativeEntryRenderer.should_display_title({
+		"entry_type": NarrativeStream.EntryType.NARRATION, "title": "你", "content": "你看着黑板。",
+	}), "pronoun title suppressed")
+	_assert(NarrativeEntryRenderer.should_display_title({
+		"entry_type": NarrativeStream.EntryType.DIALOGUE, "title": "Archive Index", "content": "Three names remain.",
+		"speaker_display_name": "Clerk",
+	}, {"title": "Other Title"}), "meaningful non-inspection story/card title preserved")
+	_assert(not NarrativeEntryRenderer.should_display_title({
+		"entry_type": NarrativeStream.EntryType.DIALOGUE, "title": "Archive Index", "content": "Second line.",
+		"speaker_display_name": "Clerk",
+	}, {"title": "Archive Index"}), "consecutive duplicate title suppressed")
+
 	var obs_node := NarrativeEntryRenderer.build_entry_control({
 		"entry_id": "obs_1",
 		"entry_type": NarrativeStream.EntryType.OBSERVATION,
 		"speaker_id": "protagonist",
-		"speaker_display_name": "YOU",
+		"speaker_display_name": "你",
+		"title": "你的桌子",
 		"content": "A dusty desk.",
-	}, 18, 15, 12, true)
+		"metadata": {"inspection_id": "classroom_desk"},
+	}, 22, 16, 12, true)
 	var obs_labels := obs_node.find_children("*", "Label", true, false)
-	for lbl in obs_labels:
-		var lt := (lbl as Label).text
-		_assert(lt != "OBSERVATION" and lt != "观察" and lt != "NARRATION" and lt != "旁白",
-			"prose entry must not render top-right marginalia label: %s" % lt)
+	_assert(obs_labels.is_empty(), "observation entry renders zero header/title/badge labels")
 	obs_node.free()
+
+	view.scroll_up_for_test(0)
+	view.reset_on_close()
+	_assert(not view.is_user_scrolled_up() and not view.has_unread_pill(), "reset_on_close clears scroll-up and unread pill")
+	_assert(voice_e["entry_type"] == NarrativeStream.EntryType.CONSCIOUSNESS_VOICE, "voice entry stays classified")
 
 	host.queue_free()
 	await process_frame

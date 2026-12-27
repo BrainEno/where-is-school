@@ -11,13 +11,19 @@
           "id": "cs_1",
           "speaker": "protagonist",
           "text": "喇叭在响。凑近一点，才知道不是电流声。",
-          "next": "cs_2"
+          "next": "cs_2",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "cs_2",
           "speaker": "protagonist",
           "text": "里头有人开了口。还没听清，就又有几个人叠了上来。",
-          "next": "cs_q_q"
+          "next": "cs_q_q",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "cs_q_q",
@@ -34,7 +40,10 @@
           "id": "cs_3",
           "speaker": "protagonist",
           "text": "声音一断，你才发觉自己等的是一个姓。",
-          "next": null
+          "next": null,
+          "tags": [
+            "narration"
+          ]
         }
       ]
     },
@@ -46,13 +55,19 @@
           "id": "ct_1",
           "speaker": "protagonist",
           "text": "车停得很正。一只轮子倒斜着，像是刚才有人想把它推出去。",
-          "next": "ct_2"
+          "next": "ct_2",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "ct_2",
           "speaker": "protagonist",
           "text": "车从这儿挪开，柜门也只够开一半。可总有人把它停在这儿。",
-          "next": "ct_q_q"
+          "next": "ct_q_q",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "ct_q_q",
@@ -69,7 +84,10 @@
           "id": "ct_3",
           "speaker": "protagonist",
           "text": "柜子里的本子露着一排白边。哪本是谁的，得抽出来才知道。",
-          "next": null
+          "next": null,
+          "tags": [
+            "narration"
+          ]
         }
       ]
     },

@@ -48,4 +48,50 @@ static func line(
 	}
 	if not node.entry_type.is_empty():
 		composed["entry_type"] = node.entry_type
+	elif (speaker_id == &"protagonist" or speaker_id == &"self") and not _has_entry_type_tag(node.tags):
+		if conversation.subjective:
+			composed["entry_type"] = "inner_monologue"
+		elif _is_solo_narration_conversation(conversation, abilities) or _is_stage_direction(node.text):
+			composed["entry_type"] = "narration"
+		else:
+			composed["entry_type"] = "dialogue"
 	return composed
+
+
+static func _has_entry_type_tag(tags: PackedStringArray) -> bool:
+	for tag in tags:
+		var lower := tag.to_lower()
+		if lower in [
+			"narration", "narrator", "inner_monologue", "monologue",
+			"observation", "inspection", "system", "system_event",
+			"dialogue", "spoken",
+		]:
+			return true
+	return false
+
+
+static func _is_solo_narration_conversation(
+	conversation: DialogueGraph.Conversation,
+	abilities: InnerAbilities
+) -> bool:
+	for node_variant: Variant in conversation.nodes.values():
+		var conv_node := node_variant as DialogueGraph.DialogueNode
+		if conv_node == null:
+			continue
+		var sid := conv_node.speaker_id
+		if sid in [&"", &"narrator", &"narration", &"protagonist", &"self"]:
+			continue
+		if abilities != null and abilities.get_ability_for_speaker(sid) != null:
+			continue
+		if String(sid).begins_with("voice_"):
+			continue
+		return false
+	return true
+
+
+static func _is_stage_direction(text: String) -> bool:
+	var trimmed := text.strip_edges()
+	if trimmed.length() < 2:
+		return false
+	return (trimmed.begins_with("（") and trimmed.ends_with("）")) \
+		or (trimmed.begins_with("(") and trimmed.ends_with(")"))

@@ -51,6 +51,8 @@ static func author_go_back(c: DialogueController) -> String:
 	var descriptor := c._descriptor(c._current_line)
 	c._history.update_last(descriptor)
 	c._remember_line(c._current_line, String(descriptor.get("identity", "")))
+	if c._panel.has_method("set_active_stream_entry"):
+		c._panel.set_active_stream_entry("")
 	c._panel.show_line(c._current_line, true)
 	c._current_choices = c._describe_choices(c._runtime.get_current_choices())
 	c._panel.set_choices(c._current_choices)

@@ -198,7 +198,7 @@ func _render_stream() -> void:
 		var is_last := (i == entries.size() - 1) and _sim_mode == "none"
 		var suppress := NarrativeEntryRenderer.continues_speaker(prev_entry, curr_entry)
 		var ctrl := NarrativeEntryRenderer.build_entry_control(
-			curr_entry, 16, 14, 11, is_last, suppress
+			curr_entry, 16, 14, 11, is_last, suppress, prev_entry
 		)
 		_stream_list.add_child(ctrl)
 		prev_entry = curr_entry

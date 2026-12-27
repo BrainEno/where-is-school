@@ -264,7 +264,7 @@ func _archive(reply: String, with_q: bool) -> bool:
 	var found: NarrativeEntry = _knowledge.get_entry(QUEST.VERIFIED)
 	_check.expect(_body() == REVEAL and found != null,
 		"The matched original does not display the selected name as an observation.")
-	var font := (_panel.get_node(^"%BodyLabel") as RichTextLabel).get_theme_font(&"normal_font")
+	var font := _panel.get_body_label().get_theme_font(&"normal_font")
 	_check.expect(font.has_char(REVEAL.unicode_at(2)), "The reveal font is missing its preview-only glyph.")
 	_pick(0)
 	await _unmount()
@@ -409,7 +409,7 @@ func _card(key: StringName, drain_inspection: bool = false, reveal_ok: bool = fa
 		if drain_inspection and _dialogue.get_mode() == DialogueController.Mode.INSPECTION:
 			_dialogue.advance_presentation()
 		return _panel.is_visible_in_tree() and _panel.has_choices() \
-			and (_panel.get_node(^"%TitleLabel") as Label).text == title, 4.0)
+			and _panel.get_title_text() == title, 4.0)
 	return _check.expect(visible and (reveal_ok or REVEAL not in _body()),
 		"Card '%s' missing or revealed the name too early (%s)." % [key, Harness.stage])
 
@@ -426,4 +426,4 @@ func _choice_count() -> int:
 
 
 func _body() -> String:
-	return (_panel.get_node(^"%BodyLabel") as RichTextLabel).text
+	return _panel.get_body_text()

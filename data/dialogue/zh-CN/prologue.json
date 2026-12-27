@@ -208,6 +208,9 @@
               "flag": "denied_exam_memory",
               "value": true
             }
+          ],
+          "tags": [
+            "narration"
           ]
         },
         {
@@ -266,7 +269,10 @@
           "id": "p_ecosystem_question",
           "speaker": "protagonist",
           "text": "你看到Q捧着一本书在摇头晃脑地默念着什么，但是你怀疑像他那样把书晃来晃去，连书上的字都看不清楚，更不用说记住什么了。你突然意识到Q是不是只是想跟你展示他带了课本。",
-          "next": "q_ecosystem"
+          "next": "q_ecosystem",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "q_ecosystem",
@@ -390,7 +396,10 @@
           "id": "qs_call",
           "speaker": "protagonist",
           "text": "你还是没找到生物书。你喊了Q一声。",
-          "next": "q_studying_1"
+          "next": "q_studying_1",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "q_studying_1",
@@ -408,7 +417,10 @@
           "id": "qw_call",
           "speaker": "protagonist",
           "text": "Q把课本立起来挡着脸，自己却扭头看你。",
-          "next": "qw_1"
+          "next": "qw_1",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "qw_1",
@@ -420,7 +432,10 @@
           "id": "qw_2",
           "speaker": "protagonist",
           "text": "你没应声。反正应不应，他都说得下去。",
-          "next": "qw_3"
+          "next": "qw_3",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "qw_3",
@@ -1469,7 +1484,10 @@
           "id": "p_attendance",
           "speaker": "protagonist",
           "text": "她照着名单念了几个名字。有两声「到」，没人站起来。她又念了几个名字，教室里一直没有声音。",
-          "next": "n_6"
+          "next": "n_6",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "n_6",
@@ -1672,6 +1690,9 @@
               "text": "（没有回头，继续走。）",
               "next": "qt_silent"
             }
+          ],
+          "tags": [
+            "narration"
           ]
         },
         {
@@ -1755,6 +1776,9 @@
               "text": "（点点头，继续走。）",
               "next": "qta_nod"
             }
+          ],
+          "tags": [
+            "narration"
           ]
         },
         {
@@ -2174,7 +2198,10 @@
           "id": "st_let_be",
           "speaker": "protagonist",
           "text": "他低下头，从断掉的地方接着背。",
-          "next": null
+          "next": null,
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_1",
@@ -2186,7 +2213,10 @@
           "id": "st_2",
           "speaker": "protagonist",
           "text": "他说话时不看你，看的是桌面。手一直放在桌沿上，像在按住什么东西，不让它动。",
-          "next": "st_3"
+          "next": "st_3",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_3",
@@ -2198,7 +2228,10 @@
           "id": "st_4",
           "speaker": "protagonist",
           "text": "你顺着他的视线看过去。",
-          "next": "st_5"
+          "next": "st_5",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_5",
@@ -2226,6 +2259,9 @@
               "text": "（不说话，等他自己说）",
               "next": "st_wait"
             }
+          ],
+          "tags": [
+            "narration"
           ]
         },
         {
@@ -2238,7 +2274,10 @@
           "id": "st_m2",
           "speaker": "protagonist",
           "text": "他说「一模一样」的时候，语气是平的，像在念一句背熟了的话。",
-          "next": "st_end"
+          "next": "st_end",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_quiet",
@@ -2250,7 +2289,10 @@
           "id": "st_q2",
           "speaker": "protagonist",
           "text": "停了一下，他又补了一句。",
-          "next": "st_q3"
+          "next": "st_q3",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_q3",
@@ -2268,7 +2310,10 @@
           "id": "st_w2",
           "speaker": "protagonist",
           "text": "他把手从桌沿上拿开。桌上什么都没有，连一层灰也没有——那张桌子干净得像刚刚擦过。",
-          "next": "st_end"
+          "next": "st_end",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_end",
@@ -2299,7 +2344,10 @@
           "id": "sta_2",
           "speaker": "protagonist",
           "text": "他往旁边挪了半格，腾出半张凳子。",
-          "next": "sta_3"
+          "next": "sta_3",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "sta_3",
@@ -2311,7 +2359,10 @@
           "id": "sta_4",
           "speaker": "protagonist",
           "text": "你不记得自己应过。【待修改】",
-          "next": "sta_5"
+          "next": "sta_5",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "sta_5",

@@ -208,6 +208,9 @@
               "flag": "denied_exam_memory",
               "value": true
             }
+          ],
+          "tags": [
+            "narration"
           ]
         },
         {
@@ -266,7 +269,10 @@
           "id": "p_ecosystem_question",
           "speaker": "protagonist",
           "text": "You watch Q holding a book, rocking his head as he mouths something. But with the book swinging around like that, you doubt he can even read the words, let alone remember any of them. It suddenly occurs to you that maybe Q just wants to show you he brought his textbook.",
-          "next": "q_ecosystem"
+          "next": "q_ecosystem",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "q_ecosystem",
@@ -390,7 +396,10 @@
           "id": "qs_call",
           "speaker": "protagonist",
           "text": "You still haven't found your biology book. You call Q's name.",
-          "next": "q_studying_1"
+          "next": "q_studying_1",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "q_studying_1",
@@ -408,7 +417,10 @@
           "id": "qw_call",
           "speaker": "protagonist",
           "text": "Q props his textbook up like a wall, then twists around to you.",
-          "next": "qw_1"
+          "next": "qw_1",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "qw_1",
@@ -420,7 +432,10 @@
           "id": "qw_2",
           "speaker": "protagonist",
           "text": "You don't answer. He never needed you to.",
-          "next": "qw_3"
+          "next": "qw_3",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "qw_3",
@@ -1469,7 +1484,10 @@
           "id": "p_attendance",
           "speaker": "protagonist",
           "text": "She reads a few names off the list. Two voices say 'here'. Nobody stands up. She reads a few more names, and the room stays silent.",
-          "next": "n_6"
+          "next": "n_6",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "n_6",
@@ -1672,6 +1690,9 @@
               "text": "(You don't look back. You keep walking.)",
               "next": "qt_silent"
             }
+          ],
+          "tags": [
+            "narration"
           ]
         },
         {
@@ -1755,6 +1776,9 @@
               "text": "(You nod and keep walking.)",
               "next": "qta_nod"
             }
+          ],
+          "tags": [
+            "narration"
           ]
         },
         {
@@ -2174,7 +2198,10 @@
           "id": "st_let_be",
           "speaker": "protagonist",
           "text": "He lowers his head and picks up where he left off.",
-          "next": null
+          "next": null,
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_1",
@@ -2186,7 +2213,10 @@
           "id": "st_2",
           "speaker": "protagonist",
           "text": "He does not look at you while he says it. He looks at the desk. Both hands stay on the edge of it, as if holding something down.",
-          "next": "st_3"
+          "next": "st_3",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_3",
@@ -2198,7 +2228,10 @@
           "id": "st_4",
           "speaker": "protagonist",
           "text": "You follow where he is looking.",
-          "next": "st_5"
+          "next": "st_5",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_5",
@@ -2226,6 +2259,9 @@
               "text": "(Say nothing. Let him get there.)",
               "next": "st_wait"
             }
+          ],
+          "tags": [
+            "narration"
           ]
         },
         {
@@ -2238,7 +2274,10 @@
           "id": "st_m2",
           "speaker": "protagonist",
           "text": "He says exactly the same in a flat voice, like a line he has said often enough to stop hearing.",
-          "next": "st_end"
+          "next": "st_end",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_quiet",
@@ -2250,7 +2289,10 @@
           "id": "st_q2",
           "speaker": "protagonist",
           "text": "He stops, then adds one more thing.",
-          "next": "st_q3"
+          "next": "st_q3",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_q3",
@@ -2268,7 +2310,10 @@
           "id": "st_w2",
           "speaker": "protagonist",
           "text": "He takes his hands off the edge of the desk. There is nothing on it, not even a film of dust - the surface is as clean as if it had just been wiped.",
-          "next": "st_end"
+          "next": "st_end",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "st_end",
@@ -2299,7 +2344,10 @@
           "id": "sta_2",
           "speaker": "protagonist",
           "text": "He shifts half a seat over, making room for half a bench. Whether it's an invitation or a habit, you can't tell.",
-          "next": "sta_3"
+          "next": "sta_3",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "sta_3",
@@ -2311,7 +2359,10 @@
           "id": "sta_4",
           "speaker": "protagonist",
           "text": "You don't remember answering.【待修改】",
-          "next": "sta_5"
+          "next": "sta_5",
+          "tags": [
+            "narration"
+          ]
         },
         {
           "id": "sta_5",

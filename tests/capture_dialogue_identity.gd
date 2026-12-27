@@ -133,6 +133,9 @@ func _run() -> void:
 		await _shot("id-q-1280x720-largest", true)
 		settings.call("reset_to_defaults")
 
+	# 13-23. Unified scrolling narrative timeline visual acceptance scenarios.
+	await _capture_stream_scenarios(zh_lines, en_lines, prose_zh, prose_en, settings)
+
 	_panel.close()
 	await _resize(STANDARD)
 	_finish(_failures)
@@ -210,7 +213,207 @@ func _collect_longest(node: Variant, best: Dictionary) -> void:
 			_collect_longest(item, best)
 
 
-func _line(text: String, speaker_id: String) -> Dictionary:
+# --- stream visual acceptance -----------------------------------------------
+
+
+func _capture_stream_scenarios(
+	zh_lines: Array[Dictionary],
+	en_lines: Array[Dictionary],
+	prose_zh: String,
+	prose_en: String,
+	settings: Node
+) -> void:
+	var orig_stream := _dialogue.get_narrative_stream()
+	var stream := NarrativeStream.new()
+	_panel.bind_narrative_stream(stream)
+	var view := _panel.get_stream_view()
+	var q_zh := _lines_by(zh_lines, "q", 4)
+	var p_zh := _lines_by(zh_lines, "protagonist", 3)
+	var n_zh := _lines_by(zh_lines, "n", 2)
+	var b_zh := _lines_by(zh_lines, "b", 1)
+	var stu_zh := _lines_by(zh_lines, "student", 1)
+	var q_en := _lines_by(en_lines, "q", 2)
+	var p_en := _lines_by(en_lines, "protagonist", 1)
+	var insp_zh := _inspection_entries("res://data/inspections/zh-CN/classroom.json")
+	var voice_zh := _longest_text("res://data/dialogue/zh-CN/inner_voice.json")
+	var voice_en := _longest_text("res://data/dialogue/en/inner_voice.json")
+
+	await _resize(STANDARD)
+	L10n.set_locale("zh-CN")
+
+	# 1. Consecutive Q lines -> single Q heading, outer-left portrait.
+	stream.clear()
+	for i in mini(3, q_zh.size()):
+		await _present_stream_line(stream, _line(q_zh[i], "q"))
+	await _shot("stream-q-consecutive-1600x900-zh", true)
+
+	# 2. Alternating Q / protagonist spoken dialogue.
+	stream.clear()
+	await _present_stream_line(stream, _line(q_zh[0], "q"))
+	await _present_stream_line(stream, _line(_spoken_sample(p_zh, "……这人是谁？我这是在哪儿？"), "protagonist"))
+	await _present_stream_line(stream, _line(q_zh[mini(1, q_zh.size() - 1)], "q"))
+	await _shot("stream-q-protagonist-turn-1600x900-zh", true)
+
+	# 3. Consecutive narration + dialogue contrast at unified body_size.
+	stream.clear()
+	await _present_stream_line(stream, _line(prose_zh, "protagonist", PackedStringArray(["narration"])))
+	await _present_stream_line(stream, _line(_spoken_sample(zh_lines_tagged(zh_lines, "narration"), prose_zh), ""))
+	await _present_stream_line(stream, _line(q_zh[0], "q"))
+	await _shot("stream-narration-contrast-1600x900-zh", true)
+
+	# 4. Classroom desk/schoolbag/multi-round inspections -> zero ownership titles or "你".
+	stream.clear()
+	for item: Dictionary in insp_zh:
+		var iline := _line(String(item["text"]), "protagonist")
+		iline["inspection_id"] = String(item["id"])
+		iline["title"] = String(item["title"])
+		await _present_stream_line(stream, iline)
+	if not insp_zh.is_empty():
+		var rep: Dictionary = insp_zh[0]
+		var rline := _line(String(rep.get("repeat_text", rep["text"])), "protagonist")
+		rline["inspection_id"] = String(rep["id"])
+		rline["variant"] = "repeat"
+		rline["title"] = String(rep["title"])
+		await _present_stream_line(stream, rline)
+	await _shot("stream-classroom-inspections-1600x900-zh", true)
+
+	# 5. Multi-speaker: Q -> anonymous student (no 同学 同学) -> b (no portrait) -> n (portrait).
+	stream.clear()
+	await _present_stream_line(stream, _line(q_zh[0], "q"))
+	if not stu_zh.is_empty():
+		await _present_stream_line(stream, _line(stu_zh[0], "student"))
+	if not b_zh.is_empty():
+		await _present_stream_line(stream, _line(b_zh[0], "b"))
+	if not n_zh.is_empty():
+		await _present_stream_line(stream, _line(n_zh[0], "n"))
+	await _shot("stream-multi-speaker-1600x900-zh", true)
+
+	# 6. All three visual categories together: narration, dialogue, inner voice.
+	stream.clear()
+	await _present_stream_line(stream, _line(prose_zh.substr(0, mini(60, prose_zh.length())), ""))
+	await _present_stream_line(stream, _line(q_zh[0], "q"))
+	var vline := _line(voice_zh.substr(0, mini(72, voice_zh.length())), "voice_scrutiny")
+	vline["speaker_name"] = L10n.t("ability.scrutiny.name") if L10n.has_key("ability.scrutiny.name") else "细察"
+	await _present_stream_line(stream, vline)
+	await _shot("stream-inner-voice-1600x900-zh", true)
+
+	# 7. Long multi-turn scroll resting naturally at bottom.
+	stream.clear()
+	for round_idx in 3:
+		await _present_stream_line(stream, _line(prose_zh, ""))
+		await _present_stream_line(stream, _line(q_zh[round_idx % q_zh.size()], "q"))
+		if not n_zh.is_empty():
+			await _present_stream_line(stream, _line(n_zh[0], "n"))
+	await _frames(4)
+	await _shot("stream-long-scroll-1600x900-zh", true)
+
+	# 8. Player scrolled up into history + new entry arrives -> unread pill visible.
+	view.scroll_up_for_test(0)
+	await _frames(3)
+	await _present_stream_line(stream, _line(q_zh[mini(2, q_zh.size() - 1)], "q"))
+	await _frames(4)
+	await _shot("stream-scrolled-history-1600x900-zh", true)
+	view.jump_to_bottom()
+	await _frames(2)
+
+	# 9. Active timeline + choices pinned cleanly below stream.
+	stream.clear()
+	await _present_stream_line(stream, _line(prose_zh.substr(0, mini(56, prose_zh.length())), ""))
+	var choice_node := _richest_choice(zh_lines)
+	await _present_stream_line(stream, _line(String(choice_node["text"]), String(choice_node["speaker"])))
+	_panel.set_choices(choice_node["choices"])
+	await _frames(6)
+	await _shot("stream-choices-1600x900-zh", true)
+	_panel.set_choices([])
+
+	# 10. English multi-category timeline at 1280x720.
+	await _resize(RESOLUTIONS[0])
+	L10n.set_locale("en")
+	stream.clear()
+	await _present_stream_line(stream, _line(prose_en.substr(0, mini(140, prose_en.length())), ""))
+	if not q_en.is_empty():
+		await _present_stream_line(stream, _line(q_en[0], "q"))
+	if not p_en.is_empty():
+		await _present_stream_line(stream, _line(p_en[0], "protagonist"))
+	var vline_en := _line(voice_en.substr(0, mini(120, voice_en.length())), "voice_scrutiny")
+	vline_en["speaker_name"] = "SCRUTINY"
+	await _present_stream_line(stream, vline_en)
+	await _shot("stream-en-1280x720", false)
+
+	# 11. Largest text size at 1280x720 (zh-CN).
+	if settings != null:
+		L10n.set_locale("zh-CN")
+		settings.call("set_text_size", &"largest")
+		await _frames(3)
+		stream.clear()
+		await _present_stream_line(stream, _line(prose_zh.substr(0, mini(42, prose_zh.length())), ""))
+		await _present_stream_line(stream, _line(q_zh[0], "q"))
+		await _shot("stream-largest-1280x720-zh", false)
+		settings.call("reset_to_defaults")
+		await _frames(3)
+	stream.clear()
+	_panel.set_active_stream_entry("")
+	_panel.bind_narrative_stream(orig_stream)
+
+
+func _present_stream_line(stream: NarrativeStream, line: Dictionary) -> void:
+	var entry := stream.append_from_line(line)
+	_panel.set_active_stream_entry(String(entry.get("entry_id", "")))
+	_panel.show_line(line)
+	_panel.complete_reveal()
+	await _frames(4)
+
+
+func _lines_by(lines: Array[Dictionary], speaker: String, limit: int) -> Array[String]:
+	var out: Array[String] = []
+	for entry in lines:
+		var text := String(entry["text"]).strip_edges()
+		if String(entry["speaker"]) == speaker and text.length() >= 8 and not text.begins_with("（") and not text.begins_with("("):
+			out.append(text)
+			if out.size() >= limit:
+				break
+	return out
+
+
+func zh_lines_tagged(lines: Array[Dictionary], _tag: String) -> Array[String]:
+	var out: Array[String] = []
+	for entry in lines:
+		var text := String(entry["text"]).strip_edges()
+		if String(entry["speaker"]) == "protagonist" and (text.begins_with("（") or text.begins_with("(")):
+			out.append(text)
+	return out
+
+
+func _spoken_sample(items: Array[String], fallback: String) -> String:
+	return items[0] if not items.is_empty() else fallback
+
+
+func _inspection_entries(path: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return out
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if not (parsed is Dictionary):
+		return out
+	var dict := parsed as Dictionary
+	for key in ["desk", "schoolbag", "set_square", "timetable"]:
+		for item_key: Variant in dict.keys():
+			if key in String(item_key) and dict[item_key] is Dictionary:
+				var item := dict[item_key] as Dictionary
+				out.append({
+					"id": String(item_key),
+					"title": String(item.get("title", "")),
+					"text": String(item.get("text", "")),
+					"repeat_text": String(item.get("repeat_text", item.get("text", ""))),
+				})
+				break
+		if out.size() >= 3:
+			break
+	return out
+
+
+func _line(text: String, speaker_id: String, tags: PackedStringArray = PackedStringArray()) -> Dictionary:
 	var profile := CharacterDirectory.load_cached().get_profile(StringName(speaker_id))
 	var accent := profile.accent_color if profile != null else Color(0.776, 0.733, 0.643, 1.0)
 	return {
@@ -223,7 +426,7 @@ func _line(text: String, speaker_id: String) -> Dictionary:
 		"title": "",
 		"text": text,
 		"subjective": false,
-		"tags": PackedStringArray(),
+		"tags": tags,
 	}
 
 
