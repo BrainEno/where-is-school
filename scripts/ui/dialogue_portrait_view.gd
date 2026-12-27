@@ -129,8 +129,60 @@ static func reposition_portrait(panel: DialoguePanel) -> void:
 	panel._portrait.position.y = _aligned_y(panel, panel._portrait.size.y)
 
 
+static func _ensure_ghost(panel: DialoguePanel) -> TextureRect:
+	if panel._portrait_ghost != null and is_instance_valid(panel._portrait_ghost):
+		return panel._portrait_ghost
+	var ghost := TextureRect.new()
+	ghost.name = "PortraitGhost"
+	ghost.visible = false
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	if panel._portrait != null and panel._portrait.material != null:
+		ghost.material = panel._portrait.material.duplicate()
+	panel.add_child(ghost)
+	if panel._portrait != null:
+		panel.move_child(ghost, panel._portrait.get_index())
+	panel._portrait_ghost = ghost
+	return ghost
+
+
+static func _fade_out_ghost(panel: DialoguePanel) -> void:
+	if panel._portrait == null or not panel._portrait.visible or panel._portrait.texture == null:
+		return
+	var ghost := _ensure_ghost(panel)
+	_kill_ghost_tween(panel)
+	ghost.texture = panel._portrait.texture
+	ghost.position = panel._portrait.position
+	ghost.size = panel._portrait.size
+	ghost.modulate.a = panel._portrait.modulate.a
+	var src_fade := panel._portrait.material as ShaderMaterial
+	var dst_fade := ghost.material as ShaderMaterial
+	if src_fade != null and dst_fade != null:
+		dst_fade.set_shader_parameter("fade_left", src_fade.get_shader_parameter("fade_left"))
+		dst_fade.set_shader_parameter("fade_right", src_fade.get_shader_parameter("fade_right"))
+		dst_fade.set_shader_parameter("fade_top", src_fade.get_shader_parameter("fade_top"))
+	ghost.visible = true
+	panel._portrait_ghost_tween = panel.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	panel._portrait_ghost_tween.tween_property(ghost, "modulate:a", 0.0, 0.14)
+	panel._portrait_ghost_tween.tween_callback(func() -> void:
+		if is_instance_valid(ghost):
+			ghost.visible = false
+			ghost.texture = null
+			ghost.modulate.a = 1.0)
+
+
 static func place_portrait(panel: DialoguePanel, plan: Dictionary) -> void:
+	var animate := DisplayServer.get_name() != "headless" and not panel.instant_reveal and panel.is_inside_tree()
 	if plan.is_empty():
+		if animate and panel._portrait.visible and panel._portrait.texture != null:
+			_fade_out_ghost(panel)
+		else:
+			_kill_ghost_tween(panel)
+			if panel._portrait_ghost != null and is_instance_valid(panel._portrait_ghost):
+				panel._portrait_ghost.visible = false
+				panel._portrait_ghost.texture = null
 		_kill_portrait_tween(panel)
 		panel._portrait.visible = false
 		panel._portrait.texture = null
@@ -138,9 +190,11 @@ static func place_portrait(panel: DialoguePanel, plan: Dictionary) -> void:
 		panel._portrait_shown_speaker = ""
 		return
 	var rect: Rect2 = plan["rect"]
-	var switching := panel._portrait_shown_speaker != panel._portrait_speaker
+	var had_portrait := panel._portrait.visible and panel._portrait.texture != null and not panel._portrait_shown_speaker.is_empty()
+	var switching := panel._portrait_shown_speaker != panel._portrait_speaker or not panel._portrait.visible
+	if switching and animate and had_portrait:
+		_fade_out_ghost(panel)
 	panel._portrait.texture = panel._portrait_texture
-	panel._portrait.position = rect.position
 	panel._portrait.size = rect.size
 	var fade := panel._portrait.material as ShaderMaterial
 	if fade != null:
@@ -151,18 +205,44 @@ static func place_portrait(panel: DialoguePanel, plan: Dictionary) -> void:
 	if switching:
 		panel._portrait_shown_speaker = panel._portrait_speaker
 		_kill_portrait_tween(panel)
-		if DisplayServer.get_name() != "headless" and not panel.instant_reveal and panel.is_inside_tree():
-			panel._portrait.modulate.a = 0.35
-			panel._portrait_tween = panel.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			panel._portrait_tween.tween_property(panel._portrait, "modulate:a", 1.0, PORTRAIT_FADE_SEC)
+		if animate:
+			panel._portrait.modulate.a = 0.0
+			panel._portrait.position = Vector2(rect.position.x, rect.position.y + 6.0)
+			panel._portrait_tween = panel.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			var delay := 0.04 if had_portrait else 0.0
+			panel._portrait_tween.tween_property(panel._portrait, "modulate:a", 1.0, 0.22).set_delay(delay)
+			panel._portrait_tween.tween_property(panel._portrait, "position:y", rect.position.y, 0.22).set_delay(delay)
 		else:
+			panel._portrait.position = rect.position
 			panel._portrait.modulate.a = 1.0
+	else:
+		panel._portrait.position.x = rect.position.x
+		if panel._portrait_tween == null or not panel._portrait_tween.is_valid():
+			panel._portrait.position.y = rect.position.y
+
+
+static func finish_portrait_animation(panel: DialoguePanel) -> void:
+	_kill_portrait_tween(panel)
+	_kill_ghost_tween(panel)
+	if panel._portrait_ghost != null and is_instance_valid(panel._portrait_ghost):
+		panel._portrait_ghost.visible = false
+		panel._portrait_ghost.texture = null
+		panel._portrait_ghost.modulate.a = 1.0
+	if panel._portrait != null and panel._portrait.visible:
+		panel._portrait.modulate.a = 1.0
+		panel._portrait.position.y = _aligned_y(panel, panel._portrait.size.y)
 
 
 static func _kill_portrait_tween(panel: DialoguePanel) -> void:
 	if panel._portrait_tween != null and panel._portrait_tween.is_valid():
 		panel._portrait_tween.kill()
 	panel._portrait_tween = null
+
+
+static func _kill_ghost_tween(panel: DialoguePanel) -> void:
+	if panel._portrait_ghost_tween != null and panel._portrait_ghost_tween.is_valid():
+		panel._portrait_ghost_tween.kill()
+	panel._portrait_ghost_tween = null
 
 
 static func clear_portrait(panel: DialoguePanel) -> void:
@@ -172,6 +252,7 @@ static func clear_portrait(panel: DialoguePanel) -> void:
 	panel._portrait_message = ""
 	panel._portrait_speaker = ""
 	panel._portrait_source_size = Vector2.ZERO
+	finish_portrait_animation(panel)
 	if panel._portrait != null:
 		place_portrait(panel, {})
 

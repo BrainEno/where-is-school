@@ -19,6 +19,7 @@ func _run() -> void:
 	_test_stream_classification_and_snapshot()
 	_test_save_compatibility_and_corruption()
 	await _test_stream_view_scroll_and_renderer()
+	await _test_reveal_state_and_fixed_canvas()
 	if _failures.is_empty():
 		print("PASS: narrative_stream_test")
 		quit(0)
@@ -274,6 +275,100 @@ func _test_stream_view_scroll_and_renderer() -> void:
 	_assert(voice_e["entry_type"] == NarrativeStream.EntryType.CONSCIOUSNESS_VOICE, "voice entry stays classified")
 
 	host.queue_free()
+	await process_frame
+
+
+func _test_reveal_state_and_fixed_canvas() -> void:
+	# 1. Category-specific reveal speed multipliers.
+	var nar_mul := DialoguePanelInput.reveal_speed_multiplier(NarrativeStream.EntryType.NARRATION, 40)
+	var voice_mul := DialoguePanelInput.reveal_speed_multiplier(NarrativeStream.EntryType.INNER_MONOLOGUE, 40)
+	var dlg_mul := DialoguePanelInput.reveal_speed_multiplier(NarrativeStream.EntryType.DIALOGUE, 40)
+	_assert(nar_mul < dlg_mul, "narration reveals slower than dialogue (%.2f vs %.2f)" % [nar_mul, dlg_mul])
+	_assert(voice_mul < dlg_mul, "inner monologue reveals slower than dialogue (%.2f vs %.2f)" % [voice_mul, dlg_mul])
+
+	# 2. vbar.changed bottom pinning follows when unlocked, never yanks when scrolled up.
+	var host := Control.new()
+	host.size = Vector2(520, 220)
+	root.add_child(host)
+	var stream := NarrativeStream.new()
+	var view := NarrativeStreamView.new()
+	view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	host.add_child(view)
+	view.bind_stream(stream)
+	for i in 10:
+		stream.append_entry({"entry_type": NarrativeStream.EntryType.DIALOGUE, "speaker_id": "q", "speaker_display_name": "Q", "content": "Line %d with enough text to wrap inside the column." % i})
+	await process_frame
+	await process_frame
+	view._on_vbar_changed()
+	var vbar := view.get_scroll_container().get_v_scroll_bar()
+	var max_s := maxf(0.0, vbar.max_value - vbar.page)
+	_assert(max_s - vbar.value <= 1.0, "vbar.changed pins follower to bottom (val=%.1f max=%.1f)" % [vbar.value, max_s])
+	view.scroll_up_for_test(0)
+	await process_frame
+	view._on_vbar_changed()
+	_assert(view.get_scroll_container().scroll_vertical <= 2, "vbar.changed preserves manual scroll-up position")
+	host.queue_free()
+	await process_frame
+
+	# 3. Real DialoguePanel: RevealState transitions, Unicode char count, mid-reveal locale switch,
+	#    and fixed outer canvas rect invariance across short / medium / long stream entries.
+	root.size = Vector2i(1600, 900)
+	await process_frame
+	var panel: DialoguePanel = (load("res://scenes/ui/dialogue_panel.tscn") as PackedScene).instantiate()
+	root.add_child(panel)
+	await process_frame
+	var advances := [0]
+	panel.advance_requested.connect(func() -> void: advances[0] += 1)
+	var pstream := NarrativeStream.new()
+	panel.bind_narrative_stream(pstream)
+	panel.instant_reveal = false
+	panel.characters_per_second = 40.0
+
+	var mixed_zh := "你盯着桌角那道裂痕，Wait — 这行字应该按字符而不是字节数显现。！"
+	var e_short := pstream.append_from_line({"speaker_id": &"q", "speaker_name": "Q", "text": mixed_zh})
+	panel.set_active_stream_entry(String(e_short["entry_id"]))
+	panel.show_line({"speaker_id": &"q", "speaker_name": "Q", "text": mixed_zh})
+	var rect_short := panel.get_global_rect()
+	_assert(rect_short.size.y >= 900.0 * 0.78, "first open uses full fixed canvas height (got %.1f)" % rect_short.size.y)
+	_assert(panel.is_revealing() and panel.get_reveal_state() == DialoguePanel.RevealState.REVEALING, "fresh line enters revealing state")
+
+	DialoguePanelInput.tick_reveal(panel, 0.40)
+	var body := panel.get_body_label()
+	_assert(body.get_total_character_count() == mixed_zh.length(), "total char count uses Unicode chars, not UTF-8 bytes")
+	_assert(body.visible_characters > 0 and body.visible_characters < mixed_zh.length(), "progressive tick reveals partial chars (%d/%d)" % [body.visible_characters, mixed_zh.length()])
+
+	# Mid-reveal keep_state redraw preserves approximate reveal ratio on new text.
+	var prev_ratio := float(body.visible_characters) / float(body.get_total_character_count())
+	var mixed_en := "You stare at the crack along the desk edge — this line should map progress proportionally."
+	pstream.update_entry_content(String(e_short["entry_id"]), mixed_en)
+	panel.show_line({"speaker_id": &"q", "speaker_name": "Q", "text": mixed_en}, true)
+	var mapped_body := panel.get_body_label()
+	var mapped_ratio := float(mapped_body.visible_characters) / float(mapped_body.get_total_character_count())
+	_assert(panel.is_revealing() and absf(mapped_ratio - prev_ratio) < 0.08,
+		"mid-reveal locale redraw preserves ratio (%.2f -> %.2f)" % [prev_ratio, mapped_ratio])
+
+	# First advance completes reveal without emitting advance_requested; second emits once.
+	panel._request_advance()
+	_assert(not panel.is_revealing() and panel.get_reveal_state() == DialoguePanel.RevealState.READY_TO_ADVANCE, "first advance completes reveal")
+	_assert(advances[0] == 0, "first advance does not skip the line")
+	panel._request_advance()
+	_assert(advances[0] == 1, "second advance emits advance_requested once")
+
+	# Long stream appends keep fixed outer panel rect identical.
+	var long_text := mixed_zh.repeat(12)
+	var e_long := pstream.append_from_line({"speaker_id": &"q", "speaker_name": "Q", "text": long_text})
+	panel.set_active_stream_entry(String(e_long["entry_id"]))
+	panel.show_line({"speaker_id": &"q", "speaker_name": "Q", "text": long_text})
+	panel.complete_reveal()
+	await process_frame
+	await process_frame
+	var rect_long := panel.get_global_rect()
+	_assert(rect_short.position.distance_to(rect_long.position) <= 0.5 and rect_short.size.distance_to(rect_long.size) <= 0.5,
+		"fixed canvas rect unchanged from short %s to long %s" % [rect_short, rect_long])
+
+	panel.close()
+	_assert(panel.get_reveal_state() == DialoguePanel.RevealState.IDLE, "close resets reveal state to IDLE")
+	panel.queue_free()
 	await process_frame
 
 

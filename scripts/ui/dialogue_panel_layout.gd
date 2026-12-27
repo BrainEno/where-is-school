@@ -6,38 +6,66 @@ extends RefCounted
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 
 
-static func settle_layout(panel: DialoguePanel) -> void:
+static func compute_canvas_rect(panel: DialoguePanel) -> Dictionary:
 	var viewport_size := panel.get_viewport_rect().size
 	if viewport_size.x <= 1.0 or viewport_size.y <= 1.0:
-		return
+		return {}
 	var safe := MobileLayout.safe_rect(panel)
 	if panel._preview_bounds.has_area():
 		safe = safe.intersection(panel._preview_bounds)
 	var margin := minf(safe.size.x * 0.022, 34.0)
 	var foot := 24.0 + viewport_size.y - safe.end.y if panel._preview_bounds.has_area() else 24.0
-	if panel._touch_footer != null:
-		margin = MobileLayout.EDGE
-		foot = viewport_size.y - safe.end.y + MobileLayout.EDGE
 	var grow := maxf(panel._text_scale, 1.0)
-	# Right-side literary reading column on desktop, leaving the left 3D world open.
 	var width_ratio := clampf(0.40 * grow, 0.36, 0.50)
 	var width := clampf(safe.size.x * width_ratio, 460.0, 680.0 * grow)
 	width = minf(width, safe.size.x - margin * 2.0)
-	var right := safe.end.x - margin
-	var left := maxf(safe.position.x + margin, right - width)
-	var height_ratio := minf(0.86 + maxf(grow - 1.0, 0.0) * 0.16, 0.935)
-	var max_height := safe.size.y * height_ratio
+	var left := maxf(safe.position.x + margin, safe.end.x - margin - width)
+	var height_ratio := minf(0.84 + maxf(grow - 1.0, 0.0) * 0.08, 0.89)
+	var max_canvas_h := maxf(safe.size.y - foot - 24.0, panel.min_height)
+	var height := clampf(safe.size.y * height_ratio, minf(max_canvas_h, 480.0), max_canvas_h)
 	if panel._touch_footer != null:
+		margin = MobileLayout.EDGE
+		foot = viewport_size.y - safe.end.y + MobileLayout.EDGE
 		width = safe.size.x - margin * 2.0
 		left = safe.position.x + margin
-		max_height = safe.size.y * (0.72 if panel._text_scale > 1.45 else 0.56)
+		if safe.size.y < 480.0:
+			height = minf(safe.size.y * 0.72, maxf(safe.size.y * 0.56, 268.0))
+		else:
+			height = safe.size.y * (0.68 if panel._text_scale > 1.45 else 0.56)
+	return {
+		"left": left,
+		"width": width,
+		"height": height,
+		"foot": foot,
+		"safe": safe,
+	}
+
+
+static func apply_canvas_geometry(panel: DialoguePanel) -> Dictionary:
+	var canvas := compute_canvas_rect(panel)
+	if canvas.is_empty():
+		return canvas
+	var left: float = canvas["left"]
+	var width: float = canvas["width"]
+	var height: float = canvas["height"]
+	var foot: float = canvas["foot"]
+	panel.offset_left = left
+	panel.offset_right = left + width
+	panel.offset_bottom = -foot
+	panel.offset_top = -foot - height
+	return canvas
+
+
+static func settle_layout(panel: DialoguePanel) -> void:
+	var canvas := apply_canvas_geometry(panel)
+	if canvas.is_empty():
+		return
+	var left: float = canvas["left"]
+	var width: float = canvas["width"]
+	var height: float = canvas["height"]
+	var safe: Rect2 = canvas["safe"]
 
 	if panel._layout_stage == 0:
-		var retained_height := clampf(panel.size.y, panel.min_height, max_height)
-		panel.offset_left = left
-		panel.offset_right = left + width
-		panel.offset_bottom = -foot
-		panel.offset_top = -foot - retained_height
 		var stage0_scroll := panel.get_stream_scroll()
 		if stage0_scroll != null:
 			stage0_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -54,18 +82,17 @@ static func settle_layout(panel: DialoguePanel) -> void:
 	var stream_h := panel._stream_view.get_content_height() if panel._stream_view != null else 0.0
 	var chrome_h := _chrome_height(panel)
 	var needed := chrome_h + stream_h
-	var scrolling := needed > max_height + 2.0
+	var body_floor := roundf(float(panel.body_size) * 2.2 + 24.0)
+	var scrolling := needed > height + 2.0
 	var stage1_scroll := panel.get_stream_scroll()
 	if stage1_scroll != null:
 		stage1_scroll.vertical_scroll_mode = (
 			ScrollContainer.SCROLL_MODE_AUTO if scrolling else ScrollContainer.SCROLL_MODE_SHOW_NEVER
 		)
-	var height := max_height if scrolling else clampf(needed, panel.min_height, max_height)
-	panel.offset_top = -foot - height
 	var was_windowed := panel._choice_window_count > 0
 	panel._choice_window_count = 0
-	if scrolling and not panel._choice_buttons.is_empty():
-		fit_choice_window(panel, needed, max_height, stream_h)
+	if not panel._choice_buttons.is_empty() and (scrolling or chrome_h + body_floor > height):
+		fit_choice_window(panel, needed, height, stream_h)
 	elif panel._stream_view != null:
 		panel._stream_view.custom_minimum_size = Vector2.ZERO
 	if panel._touch_footer == null and (was_windowed or panel._choice_window_count > 0):

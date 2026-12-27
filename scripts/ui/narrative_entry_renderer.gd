@@ -101,7 +101,7 @@ static func set_current_emphasis(node: Control, is_current: bool) -> void:
 		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE,
 		NarrativeStream.EntryType.INNER_MONOLOGUE,
 	]
-	node.modulate = Color(1.0, 1.0, 1.0, 1.0 if is_current else 0.86)
+	node.modulate = Color(1.0, 1.0, 1.0, 1.0 if is_current else 0.84)
 	var body := node.find_child("EntryBody", true, false) as RichTextLabel
 	if body != null:
 		if not is_current:
@@ -125,7 +125,7 @@ static func set_current_emphasis(node: Control, is_current: bool) -> void:
 			elif is_voice:
 				var accent: Color = node.get_meta(&"accent_color", Palette.RED_INK)
 				style.border_color = Color(accent, 0.85 if is_current else 0.45)
-				style.bg_color = Palette.STREAM_VOICE_BG if is_current else Color(Palette.STREAM_VOICE_BG, 0.24)
+				style.bg_color = Palette.STREAM_VOICE_BG if is_current else Color(Palette.STREAM_VOICE_BG, 0.16)
 
 
 static func _build_prose_entry(
@@ -148,6 +148,10 @@ static func _build_prose_entry(
 		NarrativeStream.EntryType.NARRATION,
 		NarrativeStream.EntryType.OBSERVATION,
 	]
+	var prev_is_narration := int(prev_entry.get("entry_type", -1)) in [
+		NarrativeStream.EntryType.NARRATION,
+		NarrativeStream.EntryType.OBSERVATION,
+	]
 	var is_voice := entry_type in [
 		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE,
 		NarrativeStream.EntryType.INNER_MONOLOGUE,
@@ -164,23 +168,23 @@ static func _build_prose_entry(
 		style.border_color = Color(Palette.STREAM_NARRATION_RULE, 0.65 if is_current else 0.38)
 		style.content_margin_left = 18.0
 		style.content_margin_right = 8.0
-		style.content_margin_top = 8.0
-		style.content_margin_bottom = 8.0
+		style.content_margin_top = 4.0 if prev_is_narration else 10.0
+		style.content_margin_bottom = 5.0
 	elif is_voice:
-		style.bg_color = Palette.STREAM_VOICE_BG if is_current else Color(Palette.STREAM_VOICE_BG, 0.24)
+		style.bg_color = Palette.STREAM_VOICE_BG if is_current else Color(Palette.STREAM_VOICE_BG, 0.16)
 		style.border_width_left = 3
 		style.border_color = Color(accent, 0.85 if is_current else 0.45)
 		style.content_margin_left = 14.0
 		style.content_margin_right = 10.0
-		style.content_margin_top = 8.0
-		style.content_margin_bottom = 8.0
+		style.content_margin_top = 6.0
+		style.content_margin_bottom = 6.0
 	else:
 		style.bg_color = Color(Palette.NOTEBOOK_PAPER, 0.0)
 		style.border_width_left = 0
 		style.content_margin_left = 4.0
 		style.content_margin_right = 8.0
-		style.content_margin_top = 3.0 if suppress_speaker_header else 8.0
-		style.content_margin_bottom = 5.0
+		style.content_margin_top = 1.0 if suppress_speaker_header else 11.0
+		style.content_margin_bottom = 3.0
 	outer.add_theme_stylebox_override(&"panel", style)
 
 	var vbox := VBoxContainer.new()

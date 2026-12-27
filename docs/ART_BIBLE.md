@@ -231,7 +231,7 @@ Possible treatments include:
 - portrait color fields that connect visually with the dialogue area;
 - text and portrait areas that overlap in composition without obstructing reading;
 - different portrait scale or placement according to character and scene;
-- layouts that give long passages more space when needed.
+- a fixed right-side reading canvas that stays open at full height from the first line, scrolling older passages smoothly upward as new text enters;
 
 Integrated does not mean cramped or chaotic. Maintain consistent layout rules and clear hierarchy while allowing controlled variation.
 

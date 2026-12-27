@@ -80,8 +80,21 @@ const PLAYBACK_NOTICE_SECONDS := 2.6
 ## in the panel (hint) stays in the project's Sans.
 const DIALOGUE_FONT: FontFile = preload("res://assets/fonts/NotoSerifSC-Regular.otf")
 
+enum RevealState {
+	IDLE,
+	ENTERING,
+	REVEALING,
+	READY_TO_ADVANCE,
+	TRANSITIONING,
+}
+
 var _reveal_progress: float = 0.0
+var _reveal_total_chars: int = 0
 var _revealing: bool = false
+var _reveal_state: int = RevealState.IDLE
+var _reveal_pause: float = 0.0
+var _reveal_enter_timer: float = 0.0
+var _reveal_entry_type: int = NarrativeStream.EntryType.DIALOGUE
 var _choice_buttons: Array[Button] = []
 var _choice_rows: Array[Control] = []
 var _shown_choices: Array = []
@@ -107,6 +120,8 @@ var _portrait_message: String = ""
 var _portrait_speaker: String = ""
 var _portrait_shown_speaker: String = ""
 var _portrait_tween: Tween = null
+var _portrait_ghost: TextureRect = null
+var _portrait_ghost_tween: Tween = null
 var _portrait_source_size: Vector2 = Vector2.ZERO
 var _portrait_warned: Dictionary = {}
 var _portrait_resolution_cache: Dictionary = {}
@@ -299,6 +314,9 @@ func close() -> void:
 	_body_touch = -1
 	_line = {}
 	_revealing = false
+	_reveal_state = RevealState.IDLE
+	_reveal_pause = 0.0
+	_reveal_enter_timer = 0.0
 	_active_stream_entry_id = ""
 	if _stream_view != null:
 		_stream_view.reset_on_close()
@@ -317,19 +335,16 @@ func get_title_text() -> String:
 	return title.text if title != null else ""
 
 
+func get_reveal_state() -> int:
+	return _reveal_state
+
+
 func is_revealing() -> bool:
-	return _revealing
+	return _reveal_state == RevealState.ENTERING or _reveal_state == RevealState.REVEALING
 
 
 func complete_reveal() -> void:
-	if _stream_view != null:
-		_stream_view.finish_animations()
-	if not _revealing:
-		return
-	var body := get_body_label()
-	if body != null:
-		body.visible_characters = body.text.length()
-	_revealing = false
+	DialoguePanelInput.complete_reveal(self)
 
 
 func has_choices() -> bool:
@@ -432,18 +447,7 @@ func _process(delta: float) -> void:
 		_preview_scroll = -1.0
 	if not _revealing or _edit_line.is_valid():
 		return
-	var body := get_body_label()
-	if body == null:
-		_revealing = false
-		return
-	var direction := 1.0
-	if not MobileLayout.enabled and Input.is_action_pressed("dialogue_advance"):
-		direction = skip_multiplier
-	_reveal_progress += characters_per_second * direction * delta
-	var total := body.text.length()
-	body.visible_characters = mini(int(_reveal_progress), total)
-	if body.visible_characters >= total:
-		_revealing = false
+	DialoguePanelInput.tick_reveal(self, delta)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -462,12 +466,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## One definition of "continue": finish the line if it is still typing, otherwise ask
 ## for the next one. The click and the key both go through it so they cannot drift.
 func _request_advance() -> void:
-	if _edit_line.is_valid() or has_choices():
-		return
-	if _revealing:
-		complete_reveal()
-		return
-	advance_requested.emit()
+	DialoguePanelInput.request_advance(self)
 
 
 func _on_choice_button_pressed(index: int) -> void:
@@ -492,6 +491,7 @@ func _queue_fit() -> void:
 func settle_now() -> void:
 	if _stream_view != null:
 		_stream_view.finish_animations()
+	DialoguePortraitView.finish_portrait_animation(self)
 	if not _layout_dirty or not visible:
 		return
 	_settle_layout()
