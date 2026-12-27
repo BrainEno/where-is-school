@@ -41,8 +41,8 @@
 | `authoring-ci.yml` | Narrative author build validation | Tier 2 | PR（故事编辑器/调试/语言补丁路径）/ `main` push | PR 取消 | `contents: read` | 14 天 | 作者实时编辑流程与 Windows/iOS 作者包构建 |
 | `mobile-tooling.yml` | Mobile build tooling validation | Tier 4 | PR（移动导出脚本与原生工程路径） | PR 取消 | `contents: read` | 默认 | Android/iOS 原生打包工具链校验 |
 | `release.yml` | Release build | Tier 4 | `v*` tag / PR（打包与内容路径）/ dispatch | 仅 PR 取消（tag 永不取消） | `contents: read`（发布 Job `write`） | 默认 | Windows / Linux / macOS 三平台导出与校验 |
-| `build-android.yml` | Build Android | Tier 4 | `workflow_dispatch` | 永不取消 | `contents: read` | 默认 | Android APK/AAB 构建 |
-| `build-ios.yml` | Build iOS | Tier 4 | `workflow_dispatch` | 永不取消 | `contents: read` | 默认 | iOS Xcode 归档与导出 |
+| `build-android.yml` | Build Android | Tier 4 | `workflow_dispatch` / `workflow_call` | 无（按契约豁免，永不取消） | `contents: read` | 14d | Android APK 构建与模拟器冒烟 |
+| `build-ios.yml` | Build iOS | Tier 4 | `workflow_dispatch` | 无（按契约豁免，永不取消） | `contents: read` | 14d | iOS Xcode 归档与导出 |
 
 ## 2. 变更类型到工作流的触发映射
 
