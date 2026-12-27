@@ -43,9 +43,7 @@ static func describe_effects(raw: Variant) -> String:
 			"set_objective":
 				parts.append("目标 → %s" % String(data.get("key", "")))
 			"record":
-				parts.append(
-					"记录 %s（%s）" % [String(data.get("entry_id", "")), String(data.get("source", ""))]
-				)
+				parts.append("记录 %s" % String(data.get("entry_id", "")))
 			"camera_focus":
 				parts.append("聚焦 → %s" % String(data.get("target", "")))
 			_:
@@ -76,10 +74,3 @@ static func entry_id(entry: Dictionary, key: String) -> String:
 	if not (block is Dictionary):
 		return "（无）"
 	return String((block as Dictionary).get("entry_id", "（无）"))
-
-
-static func record_source(entry: Dictionary) -> String:
-	var block: Variant = entry.get("record", null)
-	if not (block is Dictionary):
-		return "（无）"
-	return String((block as Dictionary).get("source", ""))

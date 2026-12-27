@@ -343,8 +343,8 @@ func _study(id: StringName, marker: StringName, success: bool, observation_stanc
 		return false
 	var log_id := StringName("saw_"+id+"_register")
 	var note := _knowledge.get_entry(log_id) as NarrativeEntry
-	_check.expect(note != null and note.source == NarrativeEntry.Source.OBSERVED
-		and _journal.place_key_for(log_id) == "place."+id, "%s lost its local observation in the journal." % id)
+	_check.expect(note != null
+		and _journal.place_key_for(log_id) == "place."+id, "%s lost its local note in the journal." % id)
 	if not await _close():
 		return false
 	if id == &"computer_room" or id == &"archive":

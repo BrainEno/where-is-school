@@ -151,12 +151,12 @@ func _branch(index: int) -> bool:
 		return false
 	_pick(0)
 	var q_entry: NarrativeEntry = _knowledge.get_entry(QUEST.Q_CLUE)
-	_check.expect(q_entry != null and q_entry.source == NarrativeEntry.Source.REPORTED
+	_check.expect(q_entry != null
 		and not q_target.can_interact(), "Q's clue is not a one-time report.")
 	if not await _read_board():
 		return false
 	var board_entry: NarrativeEntry = _knowledge.get_entry(QUEST.BOARD_CLUE)
-	_check.expect(board_entry != null and board_entry.source == NarrativeEntry.Source.OBSERVED
+	_check.expect(board_entry != null
 		and q_entry != null and board_entry.text == q_entry.text, "The board cannot corroborate the class/seat report.")
 	return await _archive(reply, true)
 
@@ -220,7 +220,7 @@ func _archive(reply: String, with_q: bool) -> bool:
 	if not await _card(&"class_title", true):
 		return false
 	var ledger: NarrativeEntry = _knowledge.get_entry(&"saw_archive_register")
-	_check.expect(ledger != null and ledger.source == NarrativeEntry.Source.OBSERVED,
+	_check.expect(ledger != null,
 		"The lookup did not use the existing misfiled index inspection.")
 	_pick(0)
 	_check.expect(not _state.has_flag(QUEST.CLASS_INDEXED) and _choice_count() == 4,
@@ -262,9 +262,9 @@ func _archive(reply: String, with_q: bool) -> bool:
 	if not await _card(&"reveal_title", false, true):
 		return false
 	var found: NarrativeEntry = _knowledge.get_entry(QUEST.VERIFIED)
-	_check.expect(_body() == REVEAL and found != null and found.source == NarrativeEntry.Source.OBSERVED,
+	_check.expect(_body() == REVEAL and found != null,
 		"The matched original does not display the selected name as an observation.")
-	var font := (_panel.get_node(^"%BodyLabel") as RichTextLabel).get_theme_font(&"normal_font")
+	var font := _panel.get_body_label().get_theme_font(&"normal_font")
 	_check.expect(font.has_char(REVEAL.unicode_at(2)), "The reveal font is missing its preview-only glyph.")
 	_pick(0)
 	await _unmount()
@@ -289,7 +289,7 @@ func _without_q(reply: String) -> bool:
 	if not await _read_board():
 		return false
 	var board_entry: NarrativeEntry = _knowledge.get_entry(QUEST.BOARD_CLUE)
-	_check.expect(board_entry != null and board_entry.source == NarrativeEntry.Source.OBSERVED
+	_check.expect(board_entry != null
 		and not _knowledge.has_entry(QUEST.Q_CLUE), "The solo lead required or fabricated a Q report.")
 	return await _archive(reply, false)
 
@@ -409,7 +409,7 @@ func _card(key: StringName, drain_inspection: bool = false, reveal_ok: bool = fa
 		if drain_inspection and _dialogue.get_mode() == DialogueController.Mode.INSPECTION:
 			_dialogue.advance_presentation()
 		return _panel.is_visible_in_tree() and _panel.has_choices() \
-			and (_panel.get_node(^"%TitleLabel") as Label).text == title, 4.0)
+			and _panel.get_title_text() == title, 4.0)
 	return _check.expect(visible and (reveal_ok or REVEAL not in _body()),
 		"Card '%s' missing or revealed the name too early (%s)." % [key, Harness.stage])
 
@@ -426,4 +426,4 @@ func _choice_count() -> int:
 
 
 func _body() -> String:
-	return (_panel.get_node(^"%BodyLabel") as RichTextLabel).text
+	return _panel.get_body_text()

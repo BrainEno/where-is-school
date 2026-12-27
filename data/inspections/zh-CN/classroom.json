@@ -5,12 +5,10 @@
     "title": "你的书包",
     "prompt": "翻翻书包里有什么",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "深蓝色帆布面料，有两根肩带，里面塞满了各个科目的课本，四五个练习本，一支没盖的钢笔，一张折了无数道的课表。就是没有生物课本。你又摸了侧袋，侧袋里有些碎屑。你又摸了摸内衬后面那道缝——东西一般都会掉在那儿。但那里不可能塞得下一本生物课本。",
     "repeat_text": "同一个书包，还是没有生物课本。从你上次看过以后，什么都没多什么都没少。",
     "record": {
       "entry_id": "bag_missing_textbook",
-      "source": "observed",
       "text": "你翻了一遍自己的书包。生物课本不在里面。"
     },
     "effects": [
@@ -29,7 +27,6 @@
     "title": "木头三角尺",
     "prompt": "看看三角尺",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "讲台上搁着一把有你小臂那么长的木三角尺。手握的地方漆磨白了。直角边裂过，用已经泛黄的胶带缠着。",
     "repeat_text": "还是那把缠过胶带的三角尺。锐角朝着教室。",
     "recall": {
@@ -38,7 +35,6 @@
     },
     "record": {
       "entry_id": "saw_set_square",
-      "source": "observed",
       "text": "生物教室的讲台上搁着一把裂过的木三角尺，裂缝处缠着胶带。"
     },
     "effects": [
@@ -53,12 +49,10 @@
     "title": "黑板",
     "prompt": "看黑板",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "黑板擦过，但是没擦干净。灰底下隐约能看见一些字：复习、重点知识，还有一些数学公式。粉笔槽里有很多截断粉笔，还有用了很多年的黑板擦。",
     "repeat_text": "复习重点知识，没擦干净的黑板，断粉笔头，板擦。",
     "record": {
       "entry_id": "saw_blackboard_revision",
-      "source": "observed",
       "text": "黑板擦过，但没擦干净。隐约能看见复习、重点知识，还有一些数学公式之类的内容。粉笔槽里有很多截断粉笔，还有用了很多年的黑板擦。"
     }
   },
@@ -66,12 +60,10 @@
     "title": "窗户",
     "prompt": "看向窗外",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "两格玻璃，玻璃上有泥点。外面的窗台有一层灰，还有很多白色的墙皮屑，看上去有点像粉笔灰。窗外的晚霞看上去有点像是傍晚了，也可能是早上，你不确定现在是几点。学校的地面多数都是水泥的，一种坚硬、单调的灰色。",
     "repeat_text": "还是那片水泥地，还是那种不该出现的橙色。",
     "record": {
       "entry_id": "saw_window_light",
-      "source": "observed",
       "text": "教室窗外的光看着像傍晚，可现在应该是早上，因为生物课一般在早上。"
     }
   },
@@ -79,7 +71,6 @@
     "title": "你的桌子",
     "prompt": "看你的桌子",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "有人在漆面上用圆规尖刻了很多东西，一些你不认识的名字，一堆几何图形，x和√之类的。桌腿上有很多张撕了一半没撕干净的贴纸，也可能是用指甲抠过，看起来很难全部撕掉了。",
     "repeat_text": "旧课桌，一堆莫名其妙的名字，一大堆乱七八糟的图形，一些丑陋的贴纸。",
     "recall": {
@@ -91,12 +82,10 @@
     "title": "讲台",
     "prompt": "看讲台",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "比学生的桌子高出很多，除了粉笔盒外上面没有放太多东西。当然了，还有一把三角尺。",
     "repeat_text": "讲台比课桌高出很多，给老师提供了很好的视野和掩护。",
     "record": {
       "entry_id": "saw_teacher_desk",
-      "source": "observed",
       "text": "讲台通常要比课桌高出很多，给老师提供了很好的视线和遮挡，遮挡了他们平时不想被人看到的部分，比如穿错的袜子或不合适的裤子之类的。"
     }
   },
@@ -104,12 +93,10 @@
     "title": "门边的课表",
     "prompt": "看课表",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "一张塑封的打印课表，右下角被折过，体育课被划掉了，改成了数学。生物在周四的第3节，后面的任课老师栏空着，这表示今天是周四。",
     "repeat_text": "生物课，周四第3节。",
     "record": {
       "entry_id": "saw_lined_out_name",
-      "source": "observed",
       "text": "教室的课表上写着周四第3节是生物，后面的任课老师栏空着。"
     }
   },
@@ -117,12 +104,10 @@
     "title": "挂钟",
     "prompt": "抬头看挂钟",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "前墙挂着一只圆钟。秒针在走，时针指着九点整。九点是第几节课，你说不准——你连自己睡了多久都说不准。没人抬头看它，它就走自己的。",
     "repeat_text": "钟还在走。九点还是九点。",
     "record": {
       "entry_id": "saw_clock_nine",
-      "source": "observed",
       "text": "教室前墙的挂钟指着九点，秒针在走。"
     }
   },
@@ -130,7 +115,6 @@
     "title": "空桌子",
     "prompt": "看看这张空桌",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "最后一排靠墙的位置空着。桌面比别处干净，椅背磨出的两道亮痕还在，桌角刻着一个姓氏，最后一笔拖得很长，像写到一半被人打断。",
     "repeat_text": "空位还是空的。没人回来。",
     "recall": {
@@ -139,7 +123,6 @@
     },
     "record": {
       "entry_id": "saw_empty_desk",
-      "source": "observed",
       "text": "教室最后一排靠墙有一张空桌，桌角刻着没写完的姓氏。"
     }
   },
@@ -147,12 +130,10 @@
     "title": "桌上的文具",
     "prompt": "看看桌上的文具",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "笔袋、两支没盖的笔、一把断了齿的尺，还有一小卷缠成八字的胶带。都是你的。笔袋拉链上缠着一根头发，颜色和你自己的不一样。你把它们推回原位，像这样就算收拾过了。",
     "repeat_text": "文具还在原处，像没人碰过。",
     "record": {
       "entry_id": "saw_stationery",
-      "source": "observed",
       "text": "你的桌上摆着笔袋、断尺和几支没盖的笔。"
     }
   },
@@ -160,7 +141,6 @@
     "title": "黑板",
     "prompt": "看黑板",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "黑板没擦。原来那些没擦干净的复习重点还在，边上多了一行新粉笔字：『自习：练习册从第一页开始』。字迹很轻，像写的人随时准备擦掉。粉笔槽里少了半截白粉笔。",
     "repeat_text": "那行自习还留在黑板上，轻得快看不清。"
   },
@@ -168,7 +148,6 @@
     "title": "讲台",
     "prompt": "看讲台",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "讲台比学生的桌子高出很多，粉笔盒开着。三角尺被推到一边，腾出一块干净的地方摊着练习册。代课老师就站在这张讲台后面——你看讲台的时候，她也在看你。【待修改】",
     "repeat_text": "她还站在讲台后面。练习册摊开着，谁也没催谁。"
   },
@@ -176,7 +155,6 @@
     "title": "教室门",
     "prompt": "试着推门出去",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "门其实没有关，更没有反锁。外面的走廊寂静无声，而你现在应该待在教室里，等待那节还没开始的生物课开始。感觉到有人在看你之后，你把手从门上拿开了。",
     "repeat_text": "走廊就在门外，直觉告诉你应该先上课。"
   },
@@ -184,7 +162,6 @@
     "title": "另一扇门",
     "prompt": "试试另一扇门",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "这扇门从来不会打开，除非使用特殊的手段。",
     "repeat_text": "这扇门从来不会打开，除非使用特殊的手段。"
   }

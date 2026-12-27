@@ -240,10 +240,8 @@ func _index_effects(
 		var data: Dictionary = effect
 		if String(data.get("type", "")) != "record":
 			continue
-		var source := NarrativeEntry.source_from_id(String(data.get("source", "")))
 		_add(locale, {
 			"entry_id": StringName(String(data.get("entry_id", ""))),
-			"source": source,
 			"speaker_id": StringName(String(data.get("speaker", "protagonist"))),
 			"text": String(data.get("text", "")).strip_edges(),
 			"chapter": chapter,
@@ -272,7 +270,6 @@ func _index_inspections(library: InspectionLibrary, locale: String, counter: int
 			if not String(inspection.record_entry_id).is_empty():
 				_add(locale, {
 					"entry_id": inspection.record_entry_id,
-					"source": inspection.record_source,
 					"speaker_id": inspection.speaker_id,
 					"text": inspection.record_text,
 					"chapter": inspection.chapter,
@@ -282,11 +279,8 @@ func _index_inspections(library: InspectionLibrary, locale: String, counter: int
 				})
 				counter += 1
 			if not String(inspection.recall_entry_id).is_empty():
-				# What the controller records for a recall: always RECALLED, the
-				# inspection's speaker, the recall line itself.
 				_add(locale, {
 					"entry_id": inspection.recall_entry_id,
-					"source": int(NarrativeEntry.Source.RECALLED),
 					"speaker_id": inspection.speaker_id,
 					"text": inspection.recall_text,
 					"chapter": inspection.chapter,
@@ -304,25 +298,7 @@ func _add(locale: String, descriptor: Dictionary) -> void:
 		return
 	var table: Dictionary = _index[locale]
 	if table.has(entry_id):
-		# Recorded from more than one place (two branches that reach the same fact). The
-		# first stays; a second that disagrees on the kind of knowledge is a content bug.
-		var first: Dictionary = table[entry_id]
-		if int(first["source"]) != int(descriptor["source"]):
-			_problems.append(
-				"%s: entry '%s' is recorded as %s in %s '%s' but as %s in %s '%s'." % [
-					locale, entry_id,
-					NarrativeEntry.source_to_id(int(first["source"])), first["origin"],
-					first["origin_id"],
-					NarrativeEntry.source_to_id(int(descriptor["source"])), descriptor["origin"],
-					descriptor["origin_id"],
-				]
-			)
 		return
-	if int(descriptor["source"]) < 0:
-		_problems.append(
-			"%s: entry '%s' in %s '%s' has no valid source."
-			% [locale, entry_id, descriptor["origin"], descriptor["origin_id"]]
-		)
 	if String(descriptor["text"]).is_empty():
 		_problems.append(
 			"%s: entry '%s' in %s '%s' has no text."
@@ -343,15 +319,3 @@ func _check_parity() -> void:
 		_problems.append_array(
 			LocaleParity.check_table_parity(reference, reference_table, locale, table)
 		)
-		for entry_id: Variant in reference_table.keys():
-			if not table.has(entry_id):
-				continue
-			var a := int((reference_table[entry_id] as Dictionary)["source"])
-			var b := int((table[entry_id] as Dictionary)["source"])
-			if a != b:
-				_problems.append(
-					"'%s' is %s in %s but %s in %s." % [
-						entry_id, NarrativeEntry.source_to_id(a), reference,
-						NarrativeEntry.source_to_id(b), locale,
-					]
-				)

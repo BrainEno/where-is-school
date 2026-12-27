@@ -225,8 +225,8 @@ func _continue_inside(id: StringName) -> bool:
 
 func _check_note(id: StringName, place: String) -> void:
 	var note := _knowledge.get_entry(id) as NarrativeEntry
-	_check.expect(note != null and note.source == NarrativeEntry.Source.OBSERVED,
-		"%s was not recorded as a direct observation." % id)
+	_check.expect(note != null,
+		"%s was not recorded." % id)
 	_check.expect(_journal.place_key_for(id) == place, "The journal lists %s at the wrong place." % id)
 
 
@@ -300,8 +300,7 @@ func _inspect(id: StringName, stance: Vector3, mouse: bool, variant: String, wor
 		"%s presented no inspection." % id):
 		return false
 	var line := _dialogue.get_current_line()
-	_check.expect(line.get("variant") == variant and String(line.get("text")).contains(words)
-		and line.get("source") == NarrativeEntry.Source.OBSERVED, "%s presented the wrong wording or kind." % id)
+	_check.expect(line.get("variant") == variant and String(line.get("text")).contains(words), "%s presented the wrong wording." % id)
 	var rig := _player.camera_rig
 	var target := _host.get_current().find_interactable(id)
 	if _check.expect(await Harness.wait_until(func() -> bool:

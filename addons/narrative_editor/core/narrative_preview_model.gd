@@ -110,7 +110,6 @@ static func preview_dialogue(
 		return out
 	var target_idx := clampi(up_to_index, 0, node_list.size() - 1)
 	var defaults := {
-		"default_source": String(conv.get("default_source", "observed")),
 		"subjective": bool(conv.get("subjective", false)),
 	}
 	var start_idx := maxi(0, target_idx - 3)
@@ -308,7 +307,6 @@ static func _build_preview_entry(
 	var speaker := String(node.get("speaker", ""))
 	var node_id := String(node.get("id", ""))
 	var text := _effective(docs, ["conversations", conversation_id, "nodes", node_index, "text"], locale, "")
-	var source := String(node.get("source", String(defaults.get("default_source", "observed"))))
 	var subjective := bool(defaults.get("subjective", false))
 	var line := {
 		"conversation_id": conversation_id,
@@ -316,7 +314,6 @@ static func _build_preview_entry(
 		"speaker_id": speaker,
 		"speaker": speaker,
 		"text": text,
-		"source": source,
 		"subjective": subjective,
 		"entry_type": String(node.get("entry_type", "")),
 	}

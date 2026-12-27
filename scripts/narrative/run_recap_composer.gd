@@ -25,17 +25,10 @@ static func compose(
 		var key := String(row.get("place_key", ""))
 		if not key.is_empty():
 			place_keys.append(key)
+	var total_entries := int(counts.get(JournalPage.ALL, entries.size()))
 	var check_stats := _count_checks(flags)
-	var observed := int(counts.get(NarrativeEntry.Source.OBSERVED, 0))
-	var reported := int(counts.get(NarrativeEntry.Source.REPORTED, 0))
-	var recalled := int(counts.get(NarrativeEntry.Source.RECALLED, 0))
-	var imagined := int(counts.get(NarrativeEntry.Source.IMAGINED, 0))
 	return {
-		"observed": observed,
-		"reported": reported,
-		"recalled": recalled,
-		"imagined": imagined,
-		"total_entries": observed + reported + recalled + imagined,
+		"total_entries": total_entries,
 		"place_keys": place_keys,
 		"checks_attempted": int(check_stats["attempted"]),
 		"checks_succeeded": int(check_stats["succeeded"]),
@@ -48,10 +41,7 @@ static func format_lines(recap: Dictionary) -> PackedStringArray:
 		return lines
 	lines.append(L10n.t("recap.heading"))
 	lines.append(L10n.t("recap.entries", {
-		"observed": int(recap.get("observed", 0)),
-		"reported": int(recap.get("reported", 0)),
-		"recalled": int(recap.get("recalled", 0)),
-		"imagined": int(recap.get("imagined", 0)),
+		"total": int(recap.get("total_entries", 0)),
 	}))
 	var place_keys: PackedStringArray = recap.get("place_keys", PackedStringArray())
 	var names: PackedStringArray = []

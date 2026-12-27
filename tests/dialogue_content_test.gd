@@ -116,8 +116,6 @@ func _inspect_conversations(library: DialogueLibrary) -> void:
 		var expected := library.get_conversation(&"expected_b")
 		if not expected.subjective:
 			_failures.append("'expected_b' must be marked subjective.")
-		if expected.default_source != NarrativeEntry.Source.IMAGINED:
-			_failures.append("'expected_b' must default to the 'imagined' source.")
 
 	# Each inspected narrative id must be unique across the content.
 	_check_unique_narrative_ids(library)
@@ -226,7 +224,7 @@ func _check_blocked_door_text(inspections: InspectionLibrary) -> void:
 				)
 		if named_character.search(door.text) != null:
 			_failures.append("%s: blocked-door text must leave the watcher unnamed." % locale)
-		if door.source != NarrativeEntry.Source.OBSERVED or not door.effects.is_empty() \
+		if not door.effects.is_empty() \
 				or not String(door.record_entry_id).is_empty() \
 				or not String(door.recall_entry_id).is_empty():
 			_failures.append("%s: blocked-door text changed source or adds state/knowledge." % locale)

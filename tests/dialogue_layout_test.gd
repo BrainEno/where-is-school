@@ -14,11 +14,10 @@ extends SceneTree
 ##   resolution;
 ## - every option, the name, the role, the source label, the title and the hint stay
 ##   inside the panel, with the options above the bottom edge at every size;
-## - a speaker's portrait (the protagonist, Q and N have one) is the small identity
-##   portrait of #167: on the text column at the start of the name row, beside the name,
-##   inside the band and its wash, clear of every word and option, at the standard and
-##   the largest text size; a line with no portrait (narration, the inner voice) has no
-##   slot, so the name and the sentence start on the same column.
+## - a speaker's portrait (the protagonist, Q and N have one) sits in its dedicated
+##   top PortraitHeader inside the notebook column, clear of every word, stream entry,
+##   and option, at the standard and largest text size; a line with no portrait collapses
+##   PortraitHeader so no empty band remains.
 ##
 ## The text it uses is read from the shipped content, so the sizes measured are the
 ## sizes the game really has to draw.
@@ -76,7 +75,8 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check_portrait_resources_are_warm()
-	_check_source_inks()
+	_check_divider_accent()
+	_check_notebook_rules()
 
 	# The longest paragraphs the shipped content actually has, in both languages. The object
 	# descriptions are "ordinary prose": they must fit without scrolling, and the inner voice
@@ -174,18 +174,14 @@ func _run_cases(size: Vector2i, samples: Dictionary, prefix: String) -> void:
 
 	# 1. A long English paragraph, seen.
 	L10n.set_locale("en")
-	await _show(
-		_line(prose_en, "protagonist", "You", "", NarrativeEntry.Source.OBSERVED, false)
-	)
+	await _show(_line(prose_en, "protagonist", "You", "", false))
 	_measure("%s long English prose" % tag, layout_size, true)
 	_expect_portrait("%s long English prose" % tag, true)
 
 	# 2. A long Chinese paragraph, heard. Chinese is the script's own language and the
 	#    one whose line lengths the layout has to survive.
 	L10n.set_locale("zh-CN")
-	await _show(
-		_line(prose_zh, "q", "Q", "role.q", NarrativeEntry.Source.REPORTED, false)
-	)
+	await _show(_line(prose_zh, "q", "Q", "role.q", false))
 	_measure("%s long Chinese prose" % tag, layout_size, true)
 	_expect_portrait("%s long Chinese prose" % tag, true)
 
@@ -198,22 +194,20 @@ func _run_cases(size: Vector2i, samples: Dictionary, prefix: String) -> void:
 		wall += prose_zh
 		if index < 15:
 			wall += "\n"
-	await _show(_line(wall, "protagonist", "You", "", NarrativeEntry.Source.OBSERVED, false))
+	await _show(_line(wall, "protagonist", "You", "", false))
 	_measure("%s over-long single paragraph" % tag, layout_size, false)
 	if not bool(_panel.get_layout_report()["body_scrolling"]):
 		_failures.append("%s: an over-long paragraph did not fall back to scrolling." % tag)
 
 	# 4. Three paragraphs of recollection, with a title.
 	var paragraphs := "%s\n\n%s\n\n%s" % [prose_zh, beat_zh, prose_zh]
-	var recall_line := _line(
-		paragraphs, "protagonist", "You", "", NarrativeEntry.Source.RECALLED, false
-	)
-	recall_line["title"] = L10n.t("badge.recalled")
+	var recall_line := _line(paragraphs, "protagonist", "You", "", false)
+	recall_line["title"] = "Recall Title"
 	await _show(recall_line)
 	_measure("%s multi-paragraph recollection" % tag, layout_size, false)
 
 	# 5. Four long options under a long line: the layout that breaks first.
-	var choice_line := _line(prose_zh, "n", "N", "role.n", NarrativeEntry.Source.REPORTED, false)
+	var choice_line := _line(prose_zh, "n", "N", "role.n", false)
 	await _show(choice_line)
 	var options: Array = []
 	for index in 4:
@@ -230,7 +224,7 @@ func _run_cases(size: Vector2i, samples: Dictionary, prefix: String) -> void:
 	# 6. A name and a role that are both too long, plus a title.
 	var long_name := "名字非常非常长的一个人物名称"
 	var long_role := "role.that.is.much.too.long.to.fit"
-	var long_line := _line(prose_zh, "q", long_name, "", NarrativeEntry.Source.OBSERVED, false)
+	var long_line := _line(prose_zh, "q", long_name, "", false)
 	long_line["speaker_role"] = long_role
 	long_line["title"] = "一个同样很长的标题，用来检查标题行会不会越过面板"
 	await _show(long_line)
@@ -238,12 +232,11 @@ func _run_cases(size: Vector2i, samples: Dictionary, prefix: String) -> void:
 	_expect_portrait("%s overlong name and role" % tag, true)
 
 	# 7. Consecutive inner voices: subjective, imagined, no role.
-	var voice_line := _line(
-		prose_en, "scrutiny", "Scrutiny", "", NarrativeEntry.Source.IMAGINED, true
-	)
+	var voice_line := _line(prose_en, "scrutiny", "Scrutiny", "", true)
 	await _show(voice_line)
 	_measure("%s inner voice" % tag, layout_size, true)
-	if _panel.get_node("Frame/Content/HeaderRow/SpeakerLabel").get_theme_color("font_color") \
+	var voice_speaker := _panel.get_stream_view().get_active_speaker_label()
+	if voice_speaker == null or voice_speaker.get_theme_color("font_color") \
 			== Color(0.898, 0.871, 0.804, 1.0):
 		_failures.append("%s inner voice: the subjective tint was not applied." % tag)
 	_expect_portrait("%s inner voice" % tag, false)
@@ -251,14 +244,14 @@ func _run_cases(size: Vector2i, samples: Dictionary, prefix: String) -> void:
 	# 7b. The longest inner voice and the longest spoken line in the prologue. Either may
 	# scroll at the small sizes; what is checked is that each scrolls exactly when it does
 	# not fit.
-	await _show(_line(voice_en, "scrutiny", "Scrutiny", "", NarrativeEntry.Source.IMAGINED, true))
+	await _show(_line(voice_en, "scrutiny", "Scrutiny", "", true))
 	_measure("%s longest inner voice" % tag, layout_size, false)
-	await _show(_line(beat_en, "q", "Q", "role.q", NarrativeEntry.Source.REPORTED, false))
+	await _show(_line(beat_en, "q", "Q", "role.q", false))
 	_measure("%s longest spoken line" % tag, layout_size, false)
 
 	# 8. Narration: no speaker at all, so no name and no portrait slot.
 	L10n.set_locale("zh-CN")
-	await _show(_line(prose_zh, "", "", "", NarrativeEntry.Source.OBSERVED, false))
+	await _show(_line(prose_zh, "", "", "", false))
 	_measure("%s narration" % tag, layout_size, true)
 	_expect_portrait("%s narration" % tag, false)
 
@@ -272,7 +265,6 @@ func _line(
 	speaker_id: String,
 	speaker_name: String,
 	role_key: String,
-	source_value: int,
 	subjective: bool
 ) -> Dictionary:
 	return {
@@ -284,8 +276,6 @@ func _line(
 		"accent_color": Color(0.776, 0.733, 0.643, 1.0),
 		"title": "",
 		"text": text,
-		"source": source_value,
-		"badge": NarrativeEntry.badge_key_for(source_value),
 		"subjective": subjective,
 		"tags": PackedStringArray(),
 	}
@@ -313,72 +303,95 @@ func _check_portrait_resources_are_warm() -> void:
 			)
 
 
-func _check_source_inks() -> void:
-	var rule := _panel.get_node("%SourceRule") as ColorRect
-	var badge := _panel.get_node("%SourceBadge") as Label
-	# Independent expectations: using the dark-ground accents here, or collapsing the
-	# four sources to one ink, must fail even when Palette still parses.
-	var probes := [
-		[NarrativeEntry.Source.OBSERVED, false, Color(0.42, 0.35, 0.29, 1.0)],
-		[NarrativeEntry.Source.REPORTED, false, Color(0.24, 0.37, 0.52, 1.0)],
-		[NarrativeEntry.Source.RECALLED, false, Color(0.32, 0.4, 0.34, 1.0)],
-		[NarrativeEntry.Source.IMAGINED, false, Color(0.64, 0.32, 0.15, 1.0)],
-		[-1, false, Color(0.36, 0.33, 0.35, 1.0)],
-		[NarrativeEntry.Source.IMAGINED, true, Color(0.62, 0.27, 0.13, 1.0)],
-	]
-	for probe: Array in probes:
-		var source := int(probe[0])
-		var subjective := bool(probe[1])
-		var ink: Color = probe[2]
-		_panel.show_line(_line("A source colour probe.", "", "Probe", "", source, subjective))
-		if not rule.color.is_equal_approx(Color(ink, 0.55)) \
-				or not badge.get_theme_color(&"font_color").is_equal_approx(Color(ink, 0.66)):
-			_failures.append("The reading band changed the rule/badge ink for source %d (subjective=%s)." % [
-				source, str(subjective),
-			])
-		if badge.text != L10n.t(NarrativeEntry.badge_key_for(source)):
-			_failures.append("The reading band lost the localized label for source %d." % source)
+func _check_divider_accent() -> void:
+	var choice_rule := _panel.get_node("%ChoiceRule") as ColorRect
+	for removed in [
+		"Frame/Content/HeaderRow/SourceBadge",
+		"Frame/Content/HeaderRow/PortraitSlot",
+		"%PortraitHeader",
+		"%PortraitRule",
+		"%StreamDivider",
+		"Frame/Content/HeaderRow",
+		"%TitleLabel",
+		"%BodyLabel",
+	]:
+		if _panel.get_node_or_null(removed) != null:
+			_failures.append("Split node '%s' must be removed from dialogue_panel.tscn." % removed)
+	_panel.show_line(_line("Normal line.", "", "Probe", "", false))
+	var normal_tint := Color(Palette.STREAM_DIVIDER.r, Palette.STREAM_DIVIDER.g, Palette.STREAM_DIVIDER.b, 0.35)
+	if not choice_rule.color.is_equal_approx(normal_tint):
+		_failures.append("Normal lines did not apply neutral choice rule tint.")
+	_panel.show_line(_line("Subjective line.", "", "Probe", "", true))
+	var subj_tint := Color(DialoguePanel.SUBJECTIVE_TINT.r, DialoguePanel.SUBJECTIVE_TINT.g, DialoguePanel.SUBJECTIVE_TINT.b, 0.35)
+	if not choice_rule.color.is_equal_approx(subj_tint):
+		_failures.append("Subjective lines did not apply subjective choice rule tint.")
 	_panel.close()
+
+
+func _check_notebook_rules() -> void:
+	var paper := _panel.get_node("%Paper") as NotebookPaper
+	if paper == null:
+		_failures.append("NotebookPaper node is missing.")
+		return
+	var saved_size := paper.size
+	paper.size = Vector2(560.0, 720.0)
+	paper.set_rules(420.0, 36.0)
+	var ys := paper.rule_y_positions()
+	paper.size = saved_size
+	if ys.is_empty():
+		_failures.append("NotebookPaper produced no blue rules.")
+		return
+	if ys[0] > NotebookPaper.TEAR_DEPTH * 3.0 + 36.5:
+		_failures.append("NotebookPaper left the upper sheet blank (first rule at %.1f)." % ys[0])
+	if ys[ys.size() - 1] < 720.0 - NotebookPaper.TEAR_DEPTH * 3.0 - 36.5:
+		_failures.append("NotebookPaper stopped ruling early (last rule at %.1f)." % ys[ys.size() - 1])
+	for i in range(1, ys.size()):
+		if not is_equal_approx(ys[i] - ys[i - 1], 36.0):
+			_failures.append("NotebookPaper rule spacing broke at index %d." % i)
+			break
 
 
 func _check_line_change_does_not_flash(prose: String) -> void:
-	root.size = Vector2i(1600, 900)
-	await process_frame
-	await _show(_line("A short line.", "q", "Q", "role.q", NarrativeEntry.Source.REPORTED, false))
-	var initial_height := _panel.get_global_rect().size.y
-	var long_text := ""
-	for index in 2:
-		long_text += prose
-		if index < 1:
-			long_text += "\n"
-	_panel.show_line(
-		_line(long_text, "q", "Q", "role.q", NarrativeEntry.Source.REPORTED, false)
-	)
-	_panel.complete_reveal()
-	var observed_heights: Array[float] = [_panel.get_global_rect().size.y]
-	for _frame in 3:
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]:
+		root.size = size
 		await process_frame
-		observed_heights.append(_panel.get_global_rect().size.y)
-	var final_height: float = observed_heights[observed_heights.size() - 1]
-	if final_height <= initial_height + 24.0:
-		_failures.append(
-			"The line-change probe did not produce a taller final band (%.0f -> %.0f px)."
-			% [initial_height, final_height]
-		)
-	for frame_index in observed_heights.size() - 1:
-		var height := observed_heights[frame_index]
-		if height > maxf(initial_height, final_height) + 2.0:
-			var message := (
-				"The dialogue band flashed to %.0f px on frame %d before settling at %.0f px "
-				% [height, frame_index, final_height]
-				+ "(previous line %.0f px)." % initial_height
+		await process_frame
+		await _show(_line("A short line.", "q", "Q", "role.q", false))
+		var base_rect := _panel.get_global_rect()
+		if base_rect.size.y < float(size.y) * 0.78:
+			_failures.append(
+				"%dx%d: first short line shrank the fixed canvas to %.0f / %d px."
+				% [size.x, size.y, base_rect.size.y, size.y]
 			)
-			_failures.append(message)
-			break
-	if not _panel.is_visible_in_tree():
-		_failures.append("The dialogue panel became hidden while changing lines.")
-	_panel.close()
-	await process_frame
+		var samples_to_check: Array[Dictionary] = [
+			{"label": "medium", "text": prose, "choices": []},
+			{"label": "long", "text": "%s\n%s\n%s" % [prose, prose, prose], "choices": []},
+			{
+				"label": "choices",
+				"text": prose,
+				"choices": [{"text": "One"}, {"text": "Two"}, {"text": "Three"}, {"text": "Four"}],
+			},
+			{"label": "cleared", "text": "Short again.", "choices": []},
+		]
+		for case_item: Dictionary in samples_to_check:
+			_panel.show_line(_line(String(case_item["text"]), "q", "Q", "role.q", false))
+			_panel.complete_reveal()
+			if not (case_item["choices"] as Array).is_empty():
+				_panel.set_choices(case_item["choices"])
+			for frame_index in 4:
+				var cur := _panel.get_global_rect()
+				if cur.position.distance_to(base_rect.position) > 0.5 or cur.size.distance_to(base_rect.size) > 0.5:
+					_failures.append(
+						"%dx%d (%s frame %d): fixed canvas moved from %s to %s."
+						% [size.x, size.y, String(case_item["label"]), frame_index, base_rect, cur]
+					)
+					break
+				await process_frame
+		if not _panel.is_visible_in_tree():
+			_failures.append("The dialogue panel became hidden while changing lines.")
+		_panel.set_choices([])
+		_panel.close()
+		await process_frame
 
 
 func _measure(label: String, size: Vector2i, expect_body_fits: bool) -> void:
@@ -428,70 +441,45 @@ func _measure(label: String, size: Vector2i, expect_body_fits: bool) -> void:
 	if body_rect.size.y < 20.0:
 		_failures.append("%s: the body was squeezed to %.0f px." % [label, body_rect.size.y])
 
-	for path in [
-		"Frame/Content/HeaderRow/SpeakerLabel",
-		"Frame/Content/HeaderRow/RoleLabel",
-		"Frame/Content/HeaderRow/SourceBadge",
-		"Frame/Content/TitleLabel",
-		"Frame/Content/HintLabel",
-	]:
-		var node := _panel.get_node_or_null(path) as Control
-		if node == null or not node.visible:
-			continue
-		var node_rect := node.get_global_rect()
+	var hint_node := _panel.get_node_or_null("Frame/Content/HintLabel") as Control
+	if hint_node != null and hint_node.visible:
+		var node_rect := hint_node.get_global_rect()
 		if node_rect.size.x <= 0.0 or node_rect.size.y <= 0.0:
-			_failures.append("%s: %s has no size." % [label, path])
-			continue
-		if node_rect.position.x < rect.position.x - 0.5 or node_rect.end.x > rect.end.x + 0.5:
-			_failures.append(
-				"%s: %s spills out of the band horizontally (%s)." % [label, path, node_rect]
-			)
-		if node_rect.end.y > rect.end.y + 0.5:
-			_failures.append("%s: %s hangs below the band (%s)." % [label, path, node_rect])
-	# The name and the role are one identity: the role follows the name, it does not float
-	# off into the middle of the row.
-	var speaker_label := _panel.get_node("Frame/Content/HeaderRow/SpeakerLabel") as Control
-	var role_label := _panel.get_node("Frame/Content/HeaderRow/RoleLabel") as Control
-	if role_label.visible and speaker_label.visible:
-		var role_gap := role_label.get_global_rect().position.x - speaker_label.get_global_rect().end.x
-		if role_gap < -0.5 or role_gap > 24.0:
-			_failures.append("%s: the role is %.0f px from the name." % [label, role_gap])
+			_failures.append("%s: HintLabel has no size." % label)
+		elif node_rect.position.x < rect.position.x - 0.5 or node_rect.end.x > rect.end.x + 0.5:
+			_failures.append("%s: HintLabel spills out of the band horizontally (%s)." % [label, node_rect])
+		elif node_rect.end.y > rect.end.y + 0.5:
+			_failures.append("%s: HintLabel hangs below the band (%s)." % [label, node_rect])
+	var active_speaker := _panel.get_stream_view().get_active_speaker_label()
+	if active_speaker != null and active_speaker.visible:
+		var sp_rect := active_speaker.get_global_rect()
+		if sp_rect.position.x < rect.position.x - 0.5 or sp_rect.end.x > rect.end.x + 0.5:
+			_failures.append("%s: EntrySpeaker spills out horizontally (%s)." % [label, sp_rect])
+		if sp_rect.end.y > rect.end.y + 0.5:
+			_failures.append("%s: EntrySpeaker hangs below the band (%s)." % [label, sp_rect])
 	_measure_portrait(label, rect, body_rect, viewport)
 
 
-## The identity portrait, when the line has one: small, on the text column at the start of
-## the name row, beside the name, inside the band (rising at most into its wash) and clear
-## of every word and option.
-func _measure_portrait(label: String, band: Rect2, body_rect: Rect2, viewport: Vector2) -> void:
+## The identity portrait, when shown: small, anchored on the outer-left edge of the
+## right-side notebook sheet, clear of every word, stream entry, and option.
+func _measure_portrait(label: String, band: Rect2, _body_rect: Rect2, viewport: Vector2) -> void:
 	var report := _panel.get_portrait_report()
 	if not bool(report["visible"]):
 		return
 	var rect: Rect2 = report["rect"]
-	var row := (_panel.get_node("Frame/Content/HeaderRow") as Control).get_global_rect()
-	var wash := (_panel.get_node("Wash") as Control).get_global_rect()
-	var speaker_node := _panel.get_node("Frame/Content/HeaderRow/SpeakerLabel") as Control
-	var speaker := speaker_node.get_global_rect()
-	if absf(rect.position.x - body_rect.position.x) > 0.5 or absf(rect.end.y - row.end.y) > 0.5:
+	if rect.end.x > band.position.x + 0.5:
 		_failures.append(
-			"%s: the portrait %s is not at the start of the name row %s." % [label, rect, row]
+			"%s: outer-left portrait %s intrudes into band %s." % [label, rect, band]
 		)
-	if speaker.position.x - rect.end.x < -0.5 or speaker.position.x - rect.end.x > 24.0:
-		_failures.append("%s: the name %s is not beside the portrait %s." % [label, speaker, rect])
-	if rect.position.y < wash.position.y - 0.5 or rect.end.x > band.end.x + 0.5 \
+	if rect.position.x < -0.5 or rect.position.y < band.position.y - 0.5 \
 			or rect.end.y > band.end.y + 0.5:
-		_failures.append("%s: the portrait %s leaves the band and its wash." % [label, rect])
-	if rect.size.y > viewport.y * 0.2 + 0.5 or rect.size.x > viewport.x * 0.1 + 0.5:
+		_failures.append("%s: outer-left portrait %s leaves vertical band or viewport bounds %s." % [label, rect, band])
+	if rect.size.y > viewport.y * 0.22 + 0.5 or rect.size.x > viewport.x * 0.11 + 0.5:
 		_failures.append("%s: the portrait %s is not a small identity portrait." % [label, rect])
-	var texts: Array[Control] = []
-	for path in [
-		"Frame/Content/HeaderRow/SpeakerLabel",
-		"Frame/Content/HeaderRow/RoleLabel",
-		"Frame/Content/HeaderRow/SourceBadge",
-		"Frame/Content/TitleLabel",
-		"Frame/Content/BodyLabel",
-		"Frame/Content/HintLabel",
-	]:
-		texts.append(_panel.get_node(path) as Control)
+	var texts: Array[Control] = [_panel.get_node("Frame/Content/HintLabel") as Control]
+	var active_node := _panel.get_stream_view().get_active_node()
+	if active_node != null:
+		texts.append(active_node)
 	for button in _panel.get_choice_buttons():
 		texts.append(button)
 	for node in texts:
@@ -499,21 +487,13 @@ func _measure_portrait(label: String, band: Rect2, body_rect: Rect2, viewport: V
 			_failures.append("%s: the portrait %s overlaps %s." % [label, rect, node.name])
 
 
-## Whether the line on screen has a portrait, and with it a slot in the name row.
+## Whether the line on screen shows an outer-left portrait.
 func _expect_portrait(label: String, expected: bool) -> void:
 	var shown := bool(_panel.get_portrait_report()["visible"])
-	var slot := _panel.get_node("Frame/Content/HeaderRow/PortraitSlot") as Control
-	if shown != expected or slot.visible != expected:
+	if shown != expected:
 		_failures.append(
-			"%s: portrait shown %s, slot shown %s, expected %s."
-			% [label, shown, slot.visible, expected]
+			"%s: portrait shown %s, expected %s." % [label, shown, expected]
 		)
-	if expected:
-		return
-	var speaker := _panel.get_node("Frame/Content/HeaderRow/SpeakerLabel") as Control
-	var body := _panel.get_body_label()
-	if absf(speaker.get_global_rect().position.x - body.get_global_rect().position.x) > 0.5:
-		_failures.append("%s: without a portrait the name is off the text column." % label)
 
 
 func _measure_options(label: String, size: Vector2i) -> void:
@@ -595,18 +575,26 @@ func _check_overlay(size: Vector2i) -> void:
 	)
 	await process_frame
 	await process_frame
+	_panel.show_line(_line("A line on the fixed canvas.", "q", "Q", "role.q", false))
+	_panel.complete_reveal()
+	await process_frame
+	await process_frame
+	await process_frame
 	var band := _panel.get_global_rect()
 	var frame := overlay.get_node_or_null("%Panel") as Control
 	var overlay_rect := frame.get_global_rect() if frame != null else Rect2(Vector2.ZERO, Vector2.ZERO)
 	if overlay_rect.size.x > 0.0:
 		if overlay_rect.position.y < -0.5 or overlay_rect.end.y > float(size.y) + 0.5:
 			_failures.append("The check overlay does not fit vertically: %s." % overlay_rect)
-		if band.size.y > 0.0 and overlay_rect.end.y > band.position.y:
-			_failures.append("The check overlay overlaps the dialogue band.")
+		if overlay_rect.position.x < -0.5 or overlay_rect.end.x > float(size.x) + 0.5:
+			_failures.append("The check overlay does not fit horizontally: %s." % overlay_rect)
+		if band.size.y > 0.0 and overlay_rect.intersects(band):
+			_failures.append("The check overlay %s overlaps the fixed dialogue canvas %s." % [overlay_rect, band])
 	else:
 		# Present() only paints when it is inside a sized container; if the scene has no
 		# visible frame here the layout claim is vacuous, so say so instead of passing.
 		_failures.append("The check overlay produced no measurable frame.")
+	_panel.close()
 	overlay.queue_free()
 	await process_frame
 
@@ -627,7 +615,7 @@ func _check_backlog(size: Vector2i, samples: Dictionary) -> void:
 	for locale: String in ["en", "zh-CN"]:
 		L10n.set_locale(locale)
 		var prose := String(samples["prose_zh" if locale == "zh-CN" else "prose_en"])
-		var line := _line(prose, "q", "Q", "role.q", NarrativeEntry.Source.REPORTED, false)
+		var line := _line(prose, "q", "Q", "role.q", false)
 		line["node_id"] = StringName("probe_%s" % locale)
 		backlog.add_entry(line)
 	backlog.open()

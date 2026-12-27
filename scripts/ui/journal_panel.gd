@@ -1,21 +1,15 @@
 class_name JournalPanel
 extends Control
-## The notebook: everything the protagonist has come to know this run, and how he knows
-## it.
+## The notebook: everything the protagonist has noted this run.
 ##
-## It reads `NarrativeState` - the log of observed, reported, recalled and imagined
-## entries the dialogue and inspections record - and never writes to it or to the story
-## flags. Each entry is drawn under the place it was learned in, with its kind of
-## knowledge as a coloured badge, the person it came from when it came from someone, and
-## a short caveat for the kind on show: something seen is not something understood, and
-## something heard only proves somebody said it. Above the entries, a route line names the
-## places this run has reached (`JournalRoute`, from flags the story already keeps), the
-## objective on screen, and how much of the game's text has been read across every run
-## (`ReadingProgress`, asked for through `set_progress_source`). That distinction is the game's (see
-## `docs/PRODUCT_BRIEF.md`); the notebook is where the player can read it back.
-## The Compare tab groups two related notes without changing their origin. Each card
-## preserves the badges, places and attributions, and asks a question without adding
-## an entry.
+## It reads `NarrativeState` - the log of entries the dialogue and inspections record -
+## and never writes to it or to the story flags. Each entry is drawn under the place it
+## was learned in, with the person it came from when it came from someone. Above the
+## entries, a route line names the places this run has reached (`JournalRoute`, from flags
+## the story already keeps), the objective on screen, and how much of the game's text has
+## been read across every run (`ReadingProgress`, asked for through `set_progress_source`).
+## The Compare tab groups two related notes side by side, preserving their places and
+## attributions, and asks a question without adding an entry.
 ##
 ## Rows are worded from their identity, not from the stored text: a `JournalCatalog`
 ## built from the loaded content gives the words for an `entry_id` in the language on
@@ -270,12 +264,12 @@ func get_section_titles() -> PackedStringArray:
 	return titles
 
 
-## The drawn header line of every row ("Seen · new"), in drawing order.
+## The drawn header line of every row ("Classroom · new"), in drawing order.
 func get_row_headers() -> PackedStringArray:
 	var headers := PackedStringArray()
 	for child: Node in _entry_rows():
 		var header := child.get_node_or_null(^"Text/Header") as Label
-		if header != null:
+		if header != null and header.visible:
 			headers.append(header.text)
 	return headers
 
@@ -349,13 +343,8 @@ func _rebuild() -> void:
 			"count": int(counts.get(int(filter), 0)),
 		})
 		button.set_pressed_no_signal(int(filter) == _filter)
-		if JournalPage.SOURCES.has(int(filter)):
-			button.add_theme_color_override(&"font_color", _source_color(int(filter)))
 	_caveat.text = L10n.t(JournalPage.caveat_key(_filter))
-	_caveat.add_theme_color_override(
-		&"font_color",
-		Color(_source_color(_filter), 0.85) if JournalPage.SOURCES.has(_filter) else MenuStyle.MUTED
-	)
+	_caveat.add_theme_color_override(&"font_color", MenuStyle.MUTED)
 
 	for child in _rows.get_children():
 		_rows.remove_child(child)
@@ -370,10 +359,10 @@ func _rebuild() -> void:
 	_scroll.visible = shown > 0 or MobileLayout.enabled
 	if _filter == JournalPage.COMPARE:
 		_empty.text = L10n.t("journal.empty_compare")
-	elif int(_page.get("total", 0)) == 0:
-		_empty.text = L10n.t("journal.empty")
+	elif _filter == JournalPage.STEREOTYPES:
+		_empty.text = L10n.t("journal.empty.stereotypes")
 	else:
-		_empty.text = L10n.t("journal.empty_filter")
+		_empty.text = L10n.t("journal.empty")
 	_refresh_hint()
 
 
@@ -439,10 +428,6 @@ func _scroll_to_first_new() -> void:
 
 func _entry_rows() -> Array[Node]:
 	return _rows.find_children("Row_*", "HBoxContainer", true, false)
-
-
-static func _source_color(source: int) -> Color:
-	return JournalEntryRenderer.source_color(source)
 
 
 static func _filter_slug(filter: int) -> String:

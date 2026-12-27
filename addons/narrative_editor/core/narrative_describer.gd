@@ -114,7 +114,6 @@ func node_entries(conversation_id: String) -> Array[Dictionary]:
 
 func conversation_defaults(conversation_id: String) -> Dictionary:
 	return {
-		"default_source": String(_conversation_value(conversation_id, "default_source", "observed")),
 		"subjective": bool(_conversation_value(conversation_id, "subjective", false)),
 		"start": String(_conversation_value(conversation_id, "start", "")),
 	}
@@ -133,14 +132,10 @@ func node_model(conversation_id: String, node_index: int) -> Dictionary:
 	var defaults := conversation_defaults(conversation_id)
 	var node_id := String(node.get("id", ""))
 	var speaker := String(node.get("speaker", ""))
-	var source := String(node.get("source", ""))
-	if source.is_empty():
-		source = "（跟随对话的默认值：%s）" % String(defaults["default_source"])
 	model["title"] = "%s / %s" % [conversation_id, node_id]
 	model["header"] = [
 		{"label": "节点 ID", "value": node_id},
 		{"label": "说话者", "value": speaker},
-		{"label": "叙述来源", "value": source},
 	]
 	model["fields"] = _node_fields(conversation_id, node_index)
 	model["structure_text"] = _describe_node(conversation_id, node_index, node, defaults)
@@ -158,7 +153,6 @@ func inspection_model(inspection_id: String) -> Dictionary:
 	model["header"] = [
 		{"label": "检视 ID", "value": inspection_id},
 		{"label": "说话者（只读）", "value": String(entry.get("speaker", "protagonist"))},
-		{"label": "叙述来源（只读）", "value": String(entry.get("source", ""))},
 	]
 	model["fields"] = _inspection_fields(inspection_id)
 	model["structure_text"] = _describe_inspection(entry)
@@ -364,13 +358,11 @@ func _describe_node(
 ) -> String:
 	var lines: Array[String] = []
 	lines.append("对话：%s" % conversation_id)
-	lines.append("默认叙述来源：%s" % String(defaults["default_source"]))
 	lines.append("主观想象对话：%s" % ("是" if bool(defaults["subjective"]) else "否"))
 	lines.append("对话起点：%s" % String(defaults["start"]))
 	lines.append("")
 	lines.append("节点：%s（文件里的第 %d 个）" % [String(node.get("id", "")), node_index + 1])
 	lines.append("说话者：%s" % String(node.get("speaker", "")))
-	lines.append("叙述来源：%s" % String(node.get("source", "（跟随默认值）")))
 	lines.append("下一节点：%s" % StructureText.describe_next(node))
 	lines.append("条件：%s" % StructureText.describe_conditions(node.get("conditions", null)))
 	lines.append("效果：%s" % StructureText.describe_effects(node.get("effects", [])))
@@ -407,10 +399,8 @@ func _describe_node(
 func _describe_inspection(entry: Dictionary) -> String:
 	var lines: Array[String] = []
 	lines.append("说话者：%s" % String(entry.get("speaker", "protagonist")))
-	lines.append("叙述来源：%s" % String(entry.get("source", "")))
 	lines.append("回忆条目 ID：%s" % StructureText.entry_id(entry, "recall"))
 	lines.append("记录条目 ID：%s" % StructureText.entry_id(entry, "record"))
-	lines.append("记录来源：%s" % StructureText.record_source(entry))
 	lines.append("效果（只读）：%s" % StructureText.describe_effects(entry.get("effects", [])))
 	return "\n".join(lines)
 
