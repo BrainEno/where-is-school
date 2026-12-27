@@ -12,9 +12,14 @@ const CLIPS := ["idle", "walk", "explain"]
 const MOTION_SHOTS := ["body", "walk", "demonstrate"]
 const MOTION_TITLES := ["站立待机", "短步行走", "抬手讲解"]
 
+const NATIVE_CLIPS := {
+	"idle": "TB_Idle_Breathing",
+	"walk": "TB_Walk",
+	"explain": "TB_Talk_Gesture",
+}
+
 @onready var teacher: Node3D = $TeacherB
 @onready var lead: CharacterVisualAnimation = $Protagonist
-@onready var look: CharacterLookApplier = $TeacherB/Look
 @onready var motion: AnimationPlayer = $TeacherB/Motion
 @onready var camera: Camera3D = $InspectionCamera
 @onready var game_camera: Camera3D = $GameCameraRig/Camera3D
@@ -52,12 +57,10 @@ func _ready() -> void:
 		push_error("Teacher B review needs exactly one imported Skeleton3D.")
 		return
 	skeleton = rigs[0]
-	motion.root_node = motion.get_path_to(skeleton)
+	_build_native_motion_library()
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(POSE_DATA))
-	if not parsed is Dictionary:
-		push_error("Teacher B review could not read its pose data.")
-		return
-	poses = parsed
+	if parsed is Dictionary:
+		poses = parsed
 	for i in CLIPS.size():
 		(buttons.get_child(i) as Button).pressed.connect(play_motion.bind(CLIPS[i]))
 	pause_button.pressed.connect(_toggle_pause)
@@ -66,24 +69,55 @@ func _ready() -> void:
 	play_motion("idle")
 
 
+func _build_native_motion_library() -> void:
+	motion.root_node = motion.get_path_to(skeleton)
+	var embedded: AnimationPlayer = null
+	for child in teacher.find_children("*", "AnimationPlayer", true, false):
+		if child != motion:
+			embedded = child as AnimationPlayer
+			break
+	if embedded == null:
+		push_error("Teacher B review could not find embedded GLB AnimationPlayer.")
+		return
+	embedded.stop()
+	embedded.active = false
+	var lib := AnimationLibrary.new()
+	for clip_name: String in CLIPS:
+		var src_name: String = NATIVE_CLIPS[clip_name]
+		if not embedded.has_animation(src_name):
+			push_error("Teacher B GLB missing embedded clip '%s'." % src_name)
+			continue
+		var dup := embedded.get_animation(src_name).duplicate(true) as Animation
+		dup.loop_mode = Animation.LOOP_LINEAR if clip_name == "idle" else Animation.LOOP_NONE
+		for t in dup.get_track_count():
+			var p := dup.track_get_path(t)
+			var sub := p.get_concatenated_subnames()
+			if not sub.is_empty():
+				dup.track_set_path(t, NodePath(".:" + sub))
+		lib.add_animation(StringName(clip_name), dup)
+	if motion.has_animation_library(&"teacher_b"):
+		motion.remove_animation_library(&"teacher_b")
+	motion.add_animation_library(&"teacher_b", lib)
+
+
 func apply_pose(pose: String) -> bool:
-	if skeleton == null or not poses.has(pose):
+	if skeleton == null:
 		return false
 	skeleton.reset_bone_poses()
-	var keys: Dictionary = poses[pose]
-	for bone_name: String in keys:
-		var bone := skeleton.find_bone(bone_name)
-		if bone < 0:
-			push_error("Teacher B review pose '%s': no '%s' bone." % [pose, bone_name])
-			return false
-		# X, then Y, then Z about the GLB's bind axes. Convert them to this
-		# joint's local rest basis, not the currently posed parent's axes.
-		var inverse := skeleton.get_bone_global_rest(bone).basis.inverse()
-		var offset := Quaternion.IDENTITY
-		for i in 3:
-			var axis: Vector3 = inverse * AXES[i]
-			offset = Quaternion(axis.normalized(), deg_to_rad(float(keys[bone_name][i]))) * offset
-		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_rest(bone).basis.get_rotation_quaternion() * offset)
+	if pose == "bind":
+		skeleton.force_update_all_bone_transforms()
+		return true
+	var clip_key := "explain" if pose == "demonstrate" else ("walk" if pose == "stride" else "")
+	var sample_t := 0.55 if pose == "demonstrate" else 0.35
+	var full_name := StringName("teacher_b/" + clip_key)
+	if clip_key.is_empty() or not motion.has_animation(full_name):
+		return false
+	var prev_mode := motion.callback_mode_process
+	motion.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	motion.play(full_name)
+	motion.seek(sample_t, true, true)
+	motion.stop()
+	motion.callback_mode_process = prev_mode
 	skeleton.force_update_all_bone_transforms()
 	return true
 
@@ -137,13 +171,13 @@ func _place_shot(next_shot: String, show_lead: bool = false) -> void:
 		lead_look.blinking = false
 	teacher.position = MARK
 	lead.position = MARK
-	# Native front axes differ; neither mesh is resized for its comparison.
+	# Both Teacher B and the protagonist face +Z natively.
 	var angle := -.28 if shot != "back" else PI + .28
 	if shot in ["stride", "walk"]:
 		angle = -1.12 if shot == "walk" else -.92
 	if shot == "game":
 		angle = .50
-	teacher.rotation.y = PI + angle + turn
+	teacher.rotation.y = angle + turn
 	lead.rotation.y = angle + turn
 	var target := MARK + Vector3(0, .878, 0)
 	var eye := Vector3(0, .51, 2.28)
@@ -226,8 +260,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			show_shot(shot, is_lead)
 		else:
 			_place_shot(shot)
-	elif key.keycode == KEY_M:
-		look.apply_treatment(CharacterLookApplier.Treatment.ORIGINAL if look.treatment == CharacterLookApplier.Treatment.PAINTED else CharacterLookApplier.Treatment.PAINTED)
 	elif key.keycode == KEY_SPACE:
 		_toggle_pause()
 	elif key.keycode == KEY_R:

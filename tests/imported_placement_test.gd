@@ -654,9 +654,9 @@ func _check_q(holder: Node3D) -> void:
 		_failures.append("The classroom's N is gone.")
 	else:
 		_check_authored_actor(
-			"The classroom N", classroom_n, N_CHARACTER, 0.0, N_HEIGHT, "N", Vector3.FORWARD
+			"The classroom N", classroom_n, N_CHARACTER, VISUAL_CORRECTION, N_HEIGHT, "N", Vector3.BACK
 		)
-		_check_actor_turn("The classroom N", classroom_n, Vector3.FORWARD)
+		_check_actor_turn("The classroom N", classroom_n, Vector3.BACK)
 		if classroom_n.visible:
 			_failures.append(
 				"The classroom N is visible when the scene loads; it is hidden until the "

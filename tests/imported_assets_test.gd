@@ -40,11 +40,6 @@ const CHARACTER_LOOKS := {
 		"look": "res://assets/characters/q/q_look.tres",
 		"motion": "res://assets/characters/q/q_motion.tres",
 	},
-	"teacher n": {
-		"look": "res://assets/characters/teacher_n/teacher_n_look.tres",
-		"motion": "res://assets/characters/teacher_n/teacher_n_motion.tres",
-		"two_sided": 0,
-	},
 	"former protagonist": {
 		"look": "res://assets/characters/classroom_student/student_look.tres",
 		"motion": "res://assets/characters/classroom_student/student_motion.tres",
@@ -53,13 +48,9 @@ const CHARACTER_LOOKS := {
 const PAINT_SHADER_PATH := "res://assets/shaders/characters/character_paint.gdshader"
 const PAINT_TWO_SIDED_SHADER_PATH := "res://assets/shaders/characters/character_paint_two_sided.gdshader"
 const PIGMENT_SHADER_PATH := "res://assets/shaders/painterly/character_pigment.gdshader"
-## Fine detail is deliberately restricted to cloth and hair on N/the seated student. The
-## shared shader must not silently restyle the protagonist/Q or put yarn on faces/eyes.
+## Fine detail is deliberately restricted to cloth and hair on the seated student. The
+## shared shader must not silently restyle the protagonist/Q/N or put yarn on faces/eyes.
 const FINE_DETAIL_PARTS := {
-	"teacher n": {
-		"m_st_cardigan": 1, "m_st_blouse": 2, "m_st_trousers": 2,
-		"m_st_hair": 3, "m_st_hairlight": 3,
-	},
 	"former protagonist": {
 		"wis_protagonist_cardigan": 1, "wis_protagonist_cardigan_light": 1,
 		"wis_protagonist_cardigan_shadow": 1, "wis_protagonist_shirt": 2,
@@ -165,19 +156,18 @@ const ASSETS: Array[Dictionary] = [
 		"name": "teacher n",
 		"file": "res://assets/models/teacher-n/teacher-n.glb",
 		"wrapper": "res://scenes/environment/characters/teacher_n.tscn",
-		# 0.62 m wide with the arms resting slightly out from the body; 1.654 m sole to crown.
-		"size": Vector3(0.6244, 1.6539, 0.3262),
-		"meshes": 18,
-		"surfaces": 28,
+		# 0.82 m wide at rest pose, 1.654 m sole to crown, 0.54 m deep.
+		"size": Vector3(0.8166, 1.6541, 0.5353),
+		"meshes": 1,
+		"surfaces": 1,
 		"model_base": 0.0,
 		"scaled_nodes": {},
 		"kind": "character",
 		"shape": "",
 		"anchor_height": 1.2,
-		# The only character exported the way docs/ASSET_PIPELINE.md §1 asks.
-		"faces": "-Z",
-		"note": "substitute teacher N, built by tools/prepare_teacher_n.py from the owner's "
-			+ "export: 16-joint skin, 17 flat-colour materials, no textures, four embedded loops",
+		"faces": "+Z",
+		"note": "substitute teacher N (textured PBR rig): 29 joints, 1 mesh, 1 textured material "
+			+ "(Material_0), 4 face morphs, 9 embedded clips",
 	},
 ]
 
@@ -339,27 +329,27 @@ func _check_scaled_nodes(label: String, instance: Node, asset: Dictionary) -> vo
 ## instead: the eyes have to be in front, or every placement in the repository is suddenly a
 ## guess. See docs/ASSET_PIPELINE.md §10. `faces` is "+Z" or "-Z".
 func _check_facing(label: String, meshes: Array[MeshInstance3D], faces: String, instance: Node = null) -> void:
-	if label == "protagonist":
-		# The textured model has one material for the whole body, so there is no iris
-		# surface to measure. Its facing is read off the fitted skeleton instead: the
-		# toe bone has to sit in front of the ankle bone (+Z), as the preparation fits it.
+	if label == "protagonist" or label == "teacher n":
+		# Textured single-material models have no separate iris surface to measure.
+		# Their facing is read off the fitted skeleton instead: the toe bone has to
+		# sit in front of the ankle bone (+Z).
 		var skeletons := instance.find_children("*", "Skeleton3D", true, false) if instance != null else []
 		if skeletons.is_empty():
-			_failures.append("The protagonist has no skeleton to measure facing from.")
+			_failures.append("%s has no skeleton to measure facing from." % label)
 			return
 		var skeleton := skeletons[0] as Skeleton3D
 		var toe_i := skeleton.find_bone(&"Toe_L")
 		var ankle_i := skeleton.find_bone(&"Foot_L")
 		if toe_i < 0 or ankle_i < 0:
-			_failures.append("The protagonist's fitted rig has no Toe_L/Foot_L to measure facing from.")
+			_failures.append("%s's fitted rig has no Toe_L/Foot_L to measure facing from." % label)
 			return
 		var toe_z := skeleton.get_bone_global_rest(toe_i).origin.z
 		var ankle_z := skeleton.get_bone_global_rest(ankle_i).origin.z
 		var toward_p := -1.0 if faces == "-Z" else 1.0
 		if toward_p * (toe_z - ankle_z) <= 0.0:
 			_failures.append(
-				"The protagonist's toes (z %.3f) are not in front of its ankle (z %.3f); it no longer faces %s."
-				% [toe_z, ankle_z, faces]
+				"%s's toes (z %.3f) are not in front of its ankle (z %.3f); it no longer faces %s."
+				% [label, toe_z, ankle_z, faces]
 			)
 		return
 	var toward := -1.0 if faces == "-Z" else 1.0
@@ -428,11 +418,10 @@ func _check_protagonist_textures(meshes: Array[MeshInstance3D]) -> void:
 		_failures.append("The protagonist imports %d material(s); the textured model has exactly one." % found)
 
 
-## N's seventeen materials stay seventeen: named as the owner named them, flat colour (no
-## texture), not metallic, with the roughness the preparation script gives the six it tunes.
-## Merging them, or a re-export that lost the base colours, fails here.
+## N's textured PBR replacement: one StandardMaterial3D (Material_0) with albedo and normal
+## textures and four facial blend shapes (Blink_L, Blink_R, Brow_Raise, Mouth_Open).
 func _check_teacher_n_materials(meshes: Array[MeshInstance3D]) -> void:
-	var found: Dictionary = {}
+	var found := 0
 	for mesh_instance: MeshInstance3D in meshes:
 		if mesh_instance.mesh == null:
 			continue
@@ -440,33 +429,27 @@ func _check_teacher_n_materials(meshes: Array[MeshInstance3D]) -> void:
 			var material := mesh_instance.get_active_material(surface_index)
 			if material == null:
 				continue
-			var material_name := material.resource_name.to_lower()
-			found[material_name] = true
+			found += 1
+			if material.resource_name.to_lower() != "material_0":
+				_failures.append(
+					"N's surface material is '%s', expected 'Material_0'."
+					% material.resource_name
+				)
 			var standard := material as StandardMaterial3D
 			if standard == null:
-				_failures.append("N's material '%s' did not import as a StandardMaterial3D." % material_name)
+				_failures.append("N's material did not import as a StandardMaterial3D.")
 				continue
-			if standard.albedo_color.is_equal_approx(Color.WHITE):
-				_failures.append("N's material '%s' imported white; its base colour is missing." % material_name)
-			if standard.albedo_texture != null:
-				_failures.append("N's material '%s' has a texture; the model is flat colour." % material_name)
-			if standard.metallic > 0.001:
-				_failures.append("N's material '%s' is metallic (%.2f)." % [material_name, standard.metallic])
-			if TEACHER_N_ROUGHNESS.has(material_name):
-				var expected := float(TEACHER_N_ROUGHNESS[material_name])
-				if absf(standard.roughness - expected) > 0.01:
-					_failures.append(
-						"N's material '%s' has roughness %.2f; tools/prepare_teacher_n.py sets %.2f."
-						% [material_name, standard.roughness, expected]
-					)
-	for expected_name: String in TEACHER_N_MATERIAL_NAMES:
-		if not found.has(expected_name):
-			_failures.append("N no longer imports the material '%s'." % expected_name)
-	if found.size() != TEACHER_N_MATERIAL_NAMES.size():
-		_failures.append(
-			"N imports %d material(s) %s; the model has %d."
-			% [found.size(), str(found.keys()), TEACHER_N_MATERIAL_NAMES.size()]
-		)
+			if standard.albedo_texture == null:
+				_failures.append("N's material has no albedo texture; its base colour map is missing.")
+			if standard.normal_texture == null:
+				_failures.append("N's material has no normal texture; its normal map is missing.")
+			if mesh_instance.mesh.get_blend_shape_count() != 4:
+				_failures.append(
+					"N's mesh has %d blend shapes; expected 4 facial morphs."
+					% mesh_instance.mesh.get_blend_shape_count()
+				)
+	if found != 1:
+		_failures.append("N imports %d material(s); the textured model has exactly one." % found)
 
 
 # --- the wrapper -------------------------------------------------------------
@@ -607,21 +590,22 @@ func _check_character_wrapper(
 	if CHARACTER_LOOKS.has(label):
 		_check_character_look(label, wrapper, asset)
 	elif label == "protagonist":
-		_check_textured_wrapper(wrapper)
+		_check_textured_wrapper(wrapper, "protagonist", "res://assets/characters/protagonist/protagonist_motion.tres")
+	elif label == "teacher n":
+		_check_textured_wrapper(wrapper, "teacher n", "res://assets/characters/teacher_n/teacher_n_motion.tres")
 
 
-## The textured protagonist's wrapper: it carries its motion profile and animation driver,
-## instances the GLB, and deliberately has no Look applier - the model's own textured
-## material is the shipped presentation, and the painted look resource that belonged to
-## the retired model is no longer applied to anything.
-func _check_textured_wrapper(wrapper: Node3D) -> void:
+## Textured character wrappers carry their motion profile and animation driver,
+## instance the GLB, and deliberately have no Look applier - the model's own textured
+## material is the shipped presentation.
+func _check_textured_wrapper(wrapper: Node3D, label: String, expected_motion: String) -> void:
 	var animator := wrapper as CharacterVisualAnimation
 	if animator == null:
-		_failures.append("The wrapper for protagonist is not driven by CharacterVisualAnimation.")
-	elif animator.motion_profile == null or animator.motion_profile.resource_path != "res://assets/characters/protagonist/protagonist_motion.tres":
-		_failures.append("The wrapper for protagonist does not carry its motion profile.")
+		_failures.append("The wrapper for %s is not driven by CharacterVisualAnimation." % label)
+	elif animator.motion_profile == null or animator.motion_profile.resource_path != expected_motion:
+		_failures.append("The wrapper for %s does not carry its motion profile." % label)
 	if wrapper.get_node_or_null(^"Look") != null:
-		_failures.append("The wrapper for protagonist carries a Look applier; the textured model ships none.")
+		_failures.append("The wrapper for %s carries a Look applier; the textured model ships none." % label)
 
 
 ## A character's painted look: the wrapper carries its motion profile and a

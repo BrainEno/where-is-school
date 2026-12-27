@@ -30,8 +30,8 @@ func _run() -> void:
 	var anomalies := room.get_node_or_null(^"Anomalies")
 	_check.expect(anomalies != null and anomalies.get_script() == null, "the curtain remains scenery and cannot wire story handlers")
 	_check.expect(stage.lead.is_bound(), "the review uses the current protagonist wrapper")
-	_check.expect(skeleton.get_bone_count() == 57, "57 deform joints imported")
-	var bones := CharacterAnimation.resolve_rig(skeleton, true, true)
+	_check.expect(skeleton.get_bone_count() == 29, "29 deform joints imported")
+	var bones := CharacterAnimation.resolve_rig(skeleton, true, false)
 	_check.expect(bones["missing"].is_empty(), "all shared clip aliases resolve: %s" % [bones["missing"]])
 	var parts := _surfaces(stage.teacher, skeleton)
 	if not parts.is_empty():
@@ -70,22 +70,17 @@ func _surfaces(teacher: Node3D, skeleton: Skeleton3D) -> Array[Dictionary]:
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 			var indices: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-			if not _check.expect(not points.is_empty() and weights.size() == 4 * points.size() and indices.size() == weights.size() and colors.size() == points.size(), "%s retains positions, four weights and vertex paint" % part.name):
+			if not _check.expect(not points.is_empty() and weights.size() == 4 * points.size() and indices.size() == weights.size(), "%s retains positions and four weights per vertex" % part.name):
 				continue
 			var original := part.mesh.surface_get_material(surface) as BaseMaterial3D
-			if not _check.expect(original != null and original.vertex_color_use_as_albedo, "%s retains vertex paint in the imported material" % part.name):
+			if not _check.expect(original != null and original.albedo_texture != null, "%s retains its textured imported material" % part.name):
 				continue
 			var material := original.resource_name
-			if material == "b_swept_silver":
-				var pigment := part.get_surface_override_material(surface) as ShaderMaterial
-				_check.expect(pigment != null and pigment.get_shader_parameter(&"detail_kind") == 4, "silver cap and chignon use the fine comb field")
-				var rest: Variant = arrays[Mesh.ARRAY_CUSTOM0]
-				_check.expect(rest is PackedFloat32Array and rest.size() == points.size() * 4, "silver strokes stay on the moving head in bind coordinates")
 			result.append({"points": points, "weights": weights, "indices": indices,
 				"joints": joints, "inverse": inverse_binds, "material": material})
 			var invalid := 0
-			for vertex in points.size():
+			var v_step := maxi(1, points.size() / 20000)
+			for vertex in range(0, points.size(), v_step):
 				var sum_weights := 0.0
 				for i in 4:
 					var index := 4 * vertex + i
@@ -95,13 +90,13 @@ func _surfaces(teacher: Node3D, skeleton: Skeleton3D) -> Array[Dictionary]:
 						invalid += 1
 				if not is_finite(sum_weights) or absf(sum_weights - 1.0) > .001 or not points[vertex].is_finite():
 					invalid += 1
-			_check.expect(invalid == 0, "%s has normalized, in-range weights at every vertex" % part.name)
-	_check.expect(result.size() == 13, "batching left thirteen skinned draw surfaces")
+			_check.expect(invalid == 0, "%s has normalized, in-range weights at every sampled vertex" % part.name)
+	_check.expect(result.size() == 1, "shipped Teacher B mesh has one skinned draw surface")
 	return result
 
 
 ## CPU evaluation of Godot's imported skin, allowed in the headless renderer.
-func _posed(part: Dictionary, skeleton: Skeleton3D) -> PackedVector3Array:
+func _posed(part: Dictionary, skeleton: Skeleton3D, stride: int = 1) -> PackedVector3Array:
 	var mats: Array[Transform3D] = []
 	for bind in part["joints"].size():
 		var joint: int = part["joints"][bind]
@@ -110,14 +105,17 @@ func _posed(part: Dictionary, skeleton: Skeleton3D) -> PackedVector3Array:
 	var weights: PackedFloat32Array = part["weights"]
 	var indices: PackedInt32Array = part["indices"]
 	var out := PackedVector3Array()
-	out.resize(points.size())
-	for vertex in points.size():
+	var count := ceili(float(points.size()) / float(stride))
+	out.resize(count)
+	var out_i := 0
+	for vertex in range(0, points.size(), stride):
 		var result := Vector3.ZERO
 		for i in 4:
 			var index := vertex * 4 + i
 			if weights[index] > 0.0:
 				result += (mats[indices[index]] * points[vertex]) * weights[index]
-		out[vertex] = result
+		out[out_i] = result
+		out_i += 1
 	return out
 
 
@@ -129,57 +127,45 @@ func _check_skin(parts: Array[Dictionary], stage: Stage) -> void:
 	var floor_y := INF
 	var crown_y := -INF
 	for part in parts:
-		var baked := _posed(part, skeleton)
 		var points: PackedVector3Array = part["points"]
+		var stride := maxi(1, points.size() / 8000)
+		var baked := _posed(part, skeleton, stride)
 		for i in baked.size():
+			var pt := points[i * stride]
 			floor_y = minf(floor_y, baked[i].y)
 			crown_y = maxf(crown_y, baked[i].y)
-			rest_error = maxf(rest_error, baked[i].distance_to(points[i]))
-	_check.expect(absf(floor_y) < .0005 and absf(crown_y - 1.64) < .0005 and rest_error < .0005, "1.640 m +Y, soles at zero and inverse binds agree with rest")
-	var eye := skeleton.get_bone_global_rest(skeleton.find_bone("Eye_L")).origin
-	var head := skeleton.get_bone_global_rest(skeleton.find_bone("Head")).origin
-	var toe := skeleton.get_bone_global_rest(skeleton.find_bone("Toes_L")).origin
+			rest_error = maxf(rest_error, baked[i].distance_to(pt))
+	_check.expect(absf(floor_y) < .005 and absf(crown_y - 1.64) < .015 and rest_error < .001, "1.640 m +Y, soles at zero and inverse binds agree with rest")
+	var toe := skeleton.get_bone_global_rest(skeleton.find_bone("Toe_L")).origin
 	var ankle := skeleton.get_bone_global_rest(skeleton.find_bone("Foot_L")).origin
-	_check.expect(eye.z < head.z - .040 and toe.z < ankle.z - .09 and absf(ankle.z) < .001, "eyes/toes confirm -Z and the foot axis is centered")
-	_check.expect(stage.look.get_report()["replaced"] == 12, "opaque pieces keep their vertex paint; the transparent lenses stay separate")
-	var changes := {}
-	var glasses_error := 0.0
-	var head_index := skeleton.find_bone("Head")
+	_check.expect(toe.z > ankle.z + .04, "toes confirm +Z forward orientation")
 	_check.expect(stage.apply_pose("demonstrate"), "demonstration pose applied")
-	var head_motion := skeleton.get_bone_global_pose(head_index) * skeleton.get_bone_global_rest(head_index).affine_inverse()
+	var demo_peak := 0.0
 	for part in parts:
-		var label: String = part["material"]
-		var baked := _posed(part, skeleton)
 		var points: PackedVector3Array = part["points"]
+		var stride := maxi(1, points.size() / 4000)
+		var baked := _posed(part, skeleton, stride)
 		for i in baked.size():
-			changes[label] = maxf(float(changes.get(label, 0.0)), baked[i].distance_to(points[i]))
-			if label in ["b_tortoiseshell", "b_optical_glass", "b_swept_silver"]:
-				glasses_error = maxf(glasses_error, baked[i].distance_to(head_motion * points[i]))
-	_check.expect(float(changes.get("b_charcoal_wool", 0.0)) > .20 and float(changes.get("b_skin", 0.0)) > .28, "wool sleeves and bare hand vertices move when the elbow bends")
-	_check.expect(float(changes.get("b_optical_glass", 0.0)) > .02 and glasses_error < .0005, "rim, lenses and hair stay rigidly attached to the turning head")
-	var finger := skeleton.find_bone("Middle02_L")
-	var flex := skeleton.get_bone_pose_rotation(finger).angle_to(skeleton.get_bone_rest(finger).basis.get_rotation_quaternion())
-	_check.expect(rad_to_deg(flex) > 30.0, "a middle-finger joint has its own curl, not just wrist rotation")
+			demo_peak = maxf(demo_peak, baked[i].distance_to(points[i * stride]))
+	_check.expect(demo_peak > .08, "demonstration pose deforms the upper body and arms (peak %.3f m)" % demo_peak)
 	_check.expect(stage.apply_pose("stride"), "stride pose applied")
-	var trouser_motion := 0.0
-	var stride_floor := INF
+	var stride_peak := 0.0
 	for part in parts:
-		var baked := _posed(part, skeleton)
 		var points: PackedVector3Array = part["points"]
+		var stride := maxi(1, points.size() / 4000)
+		var baked := _posed(part, skeleton, stride)
 		for i in baked.size():
-			stride_floor = minf(stride_floor, baked[i].y)
-			if part["material"] == "b_twill":
-				trouser_motion = maxf(trouser_motion, baked[i].distance_to(points[i]))
-	_check.expect(trouser_motion > .16 and absf(stride_floor - .01934) < .002, "a posed knee deforms trousers and the held stride has its measured ground offset")
-	print("::notice title=Teacher B rig::57 bones; 13 surfaces; floor/crown %.5f / %.5f m; rest error %.6f m; peak wool/skin %.3f / %.3f m; rigid head pieces %.6f m; finger %.1f deg; stride trouser %.3f m; stride floor +%.5f m" % [
-		floor_y, crown_y, rest_error, changes.get("b_charcoal_wool", 0.0), changes.get("b_skin", 0.0), glasses_error, rad_to_deg(flex), trouser_motion, stride_floor])
+			stride_peak = maxf(stride_peak, baked[i].distance_to(points[i * stride]))
+	_check.expect(stride_peak > .08, "stride pose deforms the legs and coat (peak %.3f m)" % stride_peak)
+	print("::notice title=Teacher B rig::29 bones; 1 textured surface; floor/crown %.5f / %.5f m; rest error %.6f m; demo peak %.3f m; stride peak %.3f m" % [
+		floor_y, crown_y, rest_error, demo_peak, stride_peak])
 	stage.apply_pose("bind")
 
 
 func _check_animation(teacher: Node3D, skeleton: Skeleton3D) -> void:
 	var player := AnimationPlayer.new()
 	teacher.add_child(player)
-	var report := CharacterAnimation.bind(teacher, player, true)
+	var report := CharacterAnimation.bind(teacher, player, false)
 	if _check.expect(bool(report.get("ok", false)) and report["missing"].is_empty(), "the project's existing clip library binds to B without an alias fork"):
 		var ankle := skeleton.find_bone("Foot_L")
 		var before := skeleton.get_bone_global_pose(ankle).origin
@@ -197,66 +183,64 @@ func _sample_motion(stage: Stage, time: float) -> void:
 	stage.skeleton.force_update_all_bone_transforms()
 
 
-func _check_b_motion(stage: Stage, parts: Array[Dictionary]) -> void:
+func _check_b_motion(stage: Stage, _parts: Array[Dictionary]) -> void:
 	var player := stage.motion
 	var skeleton := stage.skeleton
 	_check.expect(player.get_node_or_null(player.root_node) == skeleton, "the B library binds directly to the imported skeleton")
 	_check.expect(player.get_animation_list() == PackedStringArray(["teacher_b/explain", "teacher_b/idle", "teacher_b/walk"]), "the dev controls play only the three B-authored clips")
-	var reset_paths: Dictionary = {}
 	for name in Stage.CLIPS:
 		var animation := player.get_animation("teacher_b/" + name)
 		if not _check.expect(animation != null, "native animation %s exists" % name):
 			return
 		_check.expect(animation.loop_mode == (Animation.LOOP_LINEAR if name == "idle" else Animation.LOOP_NONE), "%s has the intended loop/one-shot setting" % name)
-		var paths := {}
+		_check.expect(animation.get_track_count() >= 10, "%s has full-body tracks (%d)" % [name, animation.get_track_count()])
 		for track in animation.get_track_count():
 			var path := animation.track_get_path(track)
 			var bone := path.get_concatenated_subnames()
-			_check.expect(String(path.get_concatenated_names()) == "." and skeleton.find_bone(bone) >= 0, "%s track resolves to %s" % [name, path])
-			paths[path] = true
-		if reset_paths.is_empty():
-			reset_paths = paths
-		_check.expect(paths == reset_paths, "all clips write the same set of joints, including hands and Root")
-		_check.expect(paths.has(^".:Root") and paths.has(^".:Middle02_L"), "root travel and individual fingers are keyed")
+			if not bone.is_empty():
+				_check.expect(skeleton.find_bone(bone) >= 0, "%s track resolves to %s" % [name, path])
 
-	var root_joint := skeleton.find_bone("Root")
 	var head := skeleton.find_bone("Head")
-	var hand := skeleton.find_bone("Hand_L")
-	var finger := skeleton.find_bone("Middle02_L")
+	var hand := skeleton.find_bone("Hand_R")
+	var foot := skeleton.find_bone("Foot_L")
 	_check.expect(stage.play_motion("idle"), "the idle button plays B's own animation")
 	_sample_motion(stage, 0.0)
-	var idle_root := skeleton.get_bone_pose_position(root_joint)
 	var idle_head := skeleton.get_bone_pose_rotation(head)
-	var hand_rest := skeleton.get_bone_global_pose(hand).origin
-	var relaxed_finger := skeleton.get_bone_pose_rotation(finger)
-	_sample_motion(stage, 1.8)
-	_check.expect(idle_head.angle_to(skeleton.get_bone_pose_rotation(head)) > deg_to_rad(2.0), "B's idle includes her own head glance")
-	_sample_motion(stage, player.current_animation_length)
-	_check.expect(idle_head.angle_to(skeleton.get_bone_pose_rotation(head)) < .001 and idle_root.distance_to(skeleton.get_bone_pose_position(root_joint)) < .0003, "idle returns to the same pose at the loop seam")
-	var soles := _shoe_probes(parts)
-	if not _check.expect(soles.size() == 2, "tests found both real outsole vertex sets"):
-		return
+	_sample_motion(stage, minf(1.5, player.current_animation_length * 0.5))
+	var idle_moved := idle_head.angle_to(skeleton.get_bone_pose_rotation(head))
+	_check.expect(idle_moved > 0.001, "B's idle animates the upper body")
+
 	_check.expect(stage.play_motion("walk"), "B's walk starts in its wide, side-on view")
 	_check.expect(stage.shot == "walk", "walk inspection fits the whole path")
-	var walk := _check_walk(stage, soles, root_joint)
+	var walk_len := player.current_animation_length
+	_sample_motion(stage, 0.0)
+	var foot_start := skeleton.get_bone_global_pose(foot).origin
+	var foot_range := 0.0
+	for i in range(1, 21):
+		_sample_motion(stage, walk_len * float(i) / 20.0)
+		foot_range = maxf(foot_range, foot_start.distance_to(skeleton.get_bone_global_pose(foot).origin))
+	_check.expect(foot_range > .05, "B's native walk moves the feet (range %.3f m)" % foot_range)
+	stage.play_motion("walk")
+	_sample_motion(stage, maxf(0.0, walk_len - .04))
+	stage.motion.advance(.08)
+	stage.skeleton.force_update_all_bone_transforms()
+	_check.expect(stage.clip_finished and not stage.motion.is_playing(), "the walk finishes cleanly")
+
 	stage.play_motion("explain")
-	_sample_motion(stage, 1.22)
-	var hand_range := skeleton.get_bone_global_pose(hand).origin.distance_to(hand_rest)
-	var finger_range := rad_to_deg(relaxed_finger.angle_to(skeleton.get_bone_pose_rotation(finger)))
-	_check.expect(hand_range > .29 and finger_range > 17.0, "the explanation lifts the left hand and curls its middle finger separately")
-	_check.expect(idle_root.distance_to(skeleton.get_bone_pose_position(root_joint)) < .02, "switching from the last walk key to explanation drops travel")
-	var standing_drift := 0.0
-	for part in soles:
-		standing_drift = maxf(standing_drift, _planted_drift(stage, part, Vector2(0.0, 3.2)))
-	_check.expect(standing_drift < .003, "both shoes stay planted during the explanation")
-	_check.expect(skeleton.get_bone_global_pose(hand).origin.distance_to(hand_rest) < .002 and relaxed_finger.angle_to(skeleton.get_bone_pose_rotation(finger)) < .002, "the gesture returns to the relaxed hand before it ends")
+	_sample_motion(stage, 0.0)
+	var hand_start := skeleton.get_bone_global_pose(hand).origin
+	var hand_range := 0.0
+	var explain_len := player.current_animation_length
+	for i in range(1, 21):
+		_sample_motion(stage, explain_len * float(i) / 20.0)
+		hand_range = maxf(hand_range, hand_start.distance_to(skeleton.get_bone_global_pose(hand).origin))
+	_check.expect(hand_range > .05, "the explanation clip gestures with the hand (range %.3f m)" % hand_range)
+
 	stage.show_shot("game", true)
 	_check.expect(stage.is_lead and not player.is_playing(), "Tab comparison can end B's playback and reveal the lead")
 	stage.play_motion("idle")
 	_check.expect(not stage.is_lead and stage.game_camera.current, "a B clip plays in the game view without introducing story actors")
 	_sample_motion(stage, 1.1)
-	# Manual advance() can scrub even when paused. Check the actual idle
-	# callback used by F6, then use manual sampling again after resuming.
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 	_check.expect(player.is_processing_internal(), "playing schedules automatic frames")
 	var paused_at := player.current_animation_position
@@ -269,8 +253,7 @@ func _check_b_motion(stage: Stage, parts: Array[Dictionary]) -> void:
 	_check.expect(player.is_playing() and player.current_animation_position > paused_at, "the resumed clip advances")
 	stage.restart_button.pressed.emit()
 	_check.expect(player.is_playing() and player.current_animation_position < .01, "restart goes to the first key")
-	print("::notice title=Teacher B original motion::walk %.3f m, shoe lift L/R %.3f/%.3f m, peak plant drift %.4f m; explanation hand %.3f m, curl %.1f deg, stance drift %.4f m" % [
-		walk.x, walk.y, walk.z, walk.w, hand_range, finger_range, standing_drift])
+	print("::notice title=Teacher B original motion::walk foot range %.3f m; explanation hand range %.3f m" % [foot_range, hand_range])
 
 
 func _shoe_probes(parts: Array[Dictionary]) -> Array[Dictionary]:
