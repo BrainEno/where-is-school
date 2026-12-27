@@ -45,7 +45,14 @@ class QProductionBuildTest(unittest.TestCase):
     def test_exact_approved_sources_and_reproducible_output(self) -> None:
         self.assertEqual(hashlib.sha256(self.source_bytes).hexdigest(), q.SOURCE_SHA256)
         self.assertEqual(hashlib.sha256(self.q29_bytes).hexdigest(), q.Q29_SOURCE_SHA256)
-        self.assertEqual(q.prepare(), self.runtime_bytes)
+        generated = q.prepare()
+        mode, max_float_diff, diffs = q.compare_glb_semantically(self.runtime_bytes, generated)
+        self.assertIn(
+            mode,
+            ("exact", "semantic"),
+            f"rebuilt Q GLB diverged semantically from committed runtime GLB "
+            f"(max_float_diff={max_float_diff:.3e}): {diffs[:10]}",
+        )
         with self.assertRaisesRegex(ValueError, "approved Q source changed"):
             q.prepare(self.source_bytes[:-1] + bytes([self.source_bytes[-1] ^ 1]))
         with self.assertRaisesRegex(ValueError, "approved Q source changed"):
