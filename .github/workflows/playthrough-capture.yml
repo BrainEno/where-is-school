@@ -56,22 +56,34 @@ on:
       - "tests/capture_dialogue_ui.gd"
       - "tests/capture_exit_views.gd"
       - "tests/capture_duty_sheets_views.gd"
-      - ".github/workflows/playthrough-capture.yml"
-      - ".github/actions/evidence-check/**"
-      - "scenes/**"
-      - "scripts/**"
-      - "data/**"
-      # Assets belong in this list: the font subset and the authored props change what a
-      # frame looks like without touching a scene or a script, and a round that swaps a
-      # model should produce the frames that show it (or prove it is out of shot).
-      - "assets/**"
-      - "project.godot"
-      - "addons/**"
       - "tests/capture_editor_dock.gd"
       - "tests/interaction_outline_occlusion_test.gd"
       - "tests/capture_n_presence.gd"
       - "tests/evidence_contract.gd"
       - "tools/dialogue_evidence_relay.py"
+      - "tools/ui_visual_manifest.json"
+      - ".github/workflows/playthrough-capture.yml"
+      - ".github/actions/evidence-check/**"
+      - "project.godot"
+      - "scenes/main/**"
+      - "scenes/ui/**"
+      - "scenes/locations/classroom/**"
+      - "scripts/autoload/**"
+      - "scripts/world/**"
+      - "scripts/dialogue/**"
+      - "scripts/narrative/**"
+      - "scripts/interaction/**"
+      - "scripts/ui/dialogue_*.gd"
+      - "scripts/ui/narrative_*.gd"
+      - "scripts/ui/game_ui.gd"
+      - "scripts/ui/game_session*.gd"
+      - "scripts/ui/hud.gd"
+      - "scripts/ui/title_screen.gd"
+      - "scripts/theme/**"
+      - "data/dialogue/**"
+      - "assets/fonts/**"
+      - "assets/ui/portraits/**"
+      - "addons/narrative_editor/**"
   workflow_dispatch:
     inputs:
       relay_dialogue_evidence:
@@ -81,6 +93,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   capture:
@@ -761,6 +777,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 14
           # The attempt number belongs in the name: a re-run must not look like the run
           # before it, and a name that repeats inside one run is a name that cannot be
           # resolved to one artifact. The id below is what the jobs downstream use.
@@ -1098,6 +1115,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 14
           name: dialogue-evidence-relay-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/frames/
