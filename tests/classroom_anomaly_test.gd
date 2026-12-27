@@ -1275,13 +1275,13 @@ func _check_cabin_papers(container: Node3D) -> void:
 	await _settle(20.0, "reading the papers")
 	if not _narrative.has_entry(&"saw_pg_cabin_papers"):
 		_failures.append("Reading the clipped paper did not leave its own observation.")
-	var observed: int = _narrative.count_for_source(NarrativeEntry.Source.OBSERVED)
+	var entry_count: int = _narrative.get_entries().size()
 	if not await Harness.wait_until(func() -> bool: return _interaction.get_current_target() == papers, 3.0):
 		_failures.append("Finished reading the paper but could not inspect it again.")
 		return
 	await _interact_key()
 	await _settle(20.0, "rereading the papers")
-	if _narrative.count_for_source(NarrativeEntry.Source.OBSERVED) != observed:
+	if _narrative.get_entries().size() != entry_count:
 		_failures.append("Rereading the clipped paper duplicated its observation.")
 
 

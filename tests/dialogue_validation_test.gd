@@ -54,7 +54,7 @@ func _run() -> void:
 
 
 func _graph(conversation_id: String, nodes: Array, extra: Dictionary = {}) -> Dictionary:
-	var conversation := {"default_source": "observed", "start": nodes[0]["id"], "nodes": nodes}
+	var conversation := {"start": nodes[0]["id"], "nodes": nodes}
 	conversation.merge(extra, true)
 	return {
 		"format_version": 2,
@@ -102,7 +102,7 @@ func _subjective_flag() -> Dictionary:
 	return _graph("imagined", [
 		{"id": "s1", "speaker": "b", "text": "Fixture imagined line.",
 		 "effects": [{"type": "set_flag", "flag": "fixture_flag", "value": true}], "next": null},
-	], {"subjective": true, "default_source": "imagined"})
+	], {"subjective": true})
 
 
 func _literal_objective() -> Dictionary:

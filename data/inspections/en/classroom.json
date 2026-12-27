@@ -5,12 +5,10 @@
     "title": "Your schoolbag",
     "prompt": "Search the schoolbag",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "Dark blue canvas, two shoulder straps, and the smell of pencil shavings. Two exercise books, a pen without a cap, a timetable folded twice. No biology textbook. You check the side pocket, then the gap behind the lining, which is where things usually end up. Not there either.",
     "repeat_text": "The same bag, the same pocket, the same missing book. Nothing has moved since you looked.",
     "record": {
       "entry_id": "bag_missing_textbook",
-      "source": "observed",
       "text": "You searched your schoolbag. The biology textbook is not in it."
     },
     "effects": [
@@ -29,7 +27,6 @@
     "title": "Wooden set square",
     "prompt": "Look at the set square",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "A wooden set square the length of your forearm lies on the teacher’s desk. The varnish is pale where a hand would hold it. The split along one side of the right angle is wrapped in yellowed tape.",
     "repeat_text": "The taped set square is still there, its sharp point facing the room.",
     "recall": {
@@ -38,7 +35,6 @@
     },
     "record": {
       "entry_id": "saw_set_square",
-      "source": "observed",
       "text": "There’s a wooden set square on the teacher’s desk in the biology room, with tape wrapped around the split."
     },
     "effects": [
@@ -53,12 +49,10 @@
     "title": "Blackboard",
     "prompt": "Read the blackboard",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "The board has been wiped, and then not quite wiped. Under the grey: LAST TERM — REVISION, and a date three weeks old. The chalk tray holds one broken stick and a clip that has lost its board.",
     "repeat_text": "LAST TERM — REVISION, three weeks old, and a broken stick of chalk.",
     "record": {
       "entry_id": "saw_blackboard_revision",
-      "source": "observed",
       "text": "The blackboard still carries last term's revision heading and a three-week-old date."
     }
   },
@@ -66,12 +60,10 @@
     "title": "Window",
     "prompt": "Look out of the window",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "Two panes, one cracked and repaired with clear tape. Below the sill: wet concrete, a low wall, a line of bins. The light outside is already the colour of late afternoon, and it is not yet nine.",
     "repeat_text": "The same wet concrete, the same impossible orange light.",
     "record": {
       "entry_id": "saw_window_light",
-      "source": "observed",
       "text": "The light outside the classroom window looks like late afternoon even though it is early morning."
     }
   },
@@ -79,7 +71,6 @@
     "title": "Your desk",
     "prompt": "Look at your desk",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "A name has been cut into the varnish with a compass point and then scratched out. A sticker on the corner, half peeled, for something you don't recognise. The front edge has a groove worn into it where a forearm goes.",
     "repeat_text": "The scratched-out name. The groove in the front edge, exactly where your arm sits.",
     "recall": {
@@ -91,12 +82,10 @@
     "title": "Lectern",
     "prompt": "Look at the lectern",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "Much taller than the student desks, and not much on it: a register in a plastic cover, a few sheets of lesson notes. And, of course, a set square.",
     "repeat_text": "The lectern stands well above the desks. It gives a teacher a good view, and good cover.",
     "record": {
       "entry_id": "saw_teacher_desk",
-      "source": "observed",
       "text": "A lectern stands much higher than the desks: a good view for the teacher, and good cover for whatever they would rather nobody saw."
     }
   },
@@ -104,12 +93,10 @@
     "title": "Timetable by the door",
     "prompt": "Read the timetable",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "A printed timetable in a plastic sleeve, with a coffee ring on one corner. Biology, Thursday, first period. The teacher's name is printed at the top, and somebody has drawn a line through it in biro.",
     "repeat_text": "Biology, Thursday, first period. The name is still lined out.",
     "record": {
       "entry_id": "saw_lined_out_name",
-      "source": "observed",
       "text": "The classroom timetable lists biology first period on Thursday with the teacher's name lined out in biro."
     }
   },
@@ -117,12 +104,10 @@
     "title": "Wall clock",
     "prompt": "Look up at the clock",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "A round clock on the front wall. The second hand is moving; the hour hand points at nine. Which lesson nine belongs to, you couldn't say — you can't say how long you slept either. Nobody looks up, so it keeps its own time.",
     "repeat_text": "Still ticking. Still nine.",
     "record": {
       "entry_id": "saw_clock_nine",
-      "source": "observed",
       "text": "The classroom clock points at nine, second hand moving."
     }
   },
@@ -130,7 +115,6 @@
     "title": "Empty desk",
     "prompt": "Look at the empty desk",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "The last-row spot by the wall is empty. The top is cleaner than the rest, two chair-back marks still bright, and a surname carved into the corner, its last stroke dragged off mid-letter.",
     "repeat_text": "Still empty. Nobody came back.",
     "recall": {
@@ -139,7 +123,6 @@
     },
     "record": {
       "entry_id": "saw_empty_desk",
-      "source": "observed",
       "text": "An empty desk against the wall in the last row, an unfinished surname carved into its corner."
     }
   },
@@ -147,12 +130,10 @@
     "title": "Desk stationery",
     "prompt": "Look at the stationery",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "A pencil case, two pens with the caps off, a ruler with teeth missing, a small roll of tape crossed like a figure eight. All yours. A hair is caught in the zip, not your colour. You push them back into place — that counts as tidying.",
     "repeat_text": "The stationery is back where it was, as if nobody had touched it.",
     "record": {
       "entry_id": "saw_stationery",
-      "source": "observed",
       "text": "Your desk holds a pencil case, a ruler with broken teeth and several uncapped pens."
     }
   },
@@ -160,7 +141,6 @@
     "title": "Blackboard",
     "prompt": "Look at the blackboard",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "The board hasn't been wiped. The half-legible revision points are still there, and beside them a new line of chalk: \"Self-study: workbook from page one.\" The writing is light, as if its author meant to erase it any moment. Half a stick of chalk is missing from the tray.",
     "repeat_text": "The self-study line is still on the board, light enough to miss."
   },
@@ -168,7 +148,6 @@
     "title": "Lectern",
     "prompt": "Look at the lectern",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "The lectern stands much higher than the students' desks; the chalk box is open. The set square has been pushed aside to make room for an open workbook. The substitute teacher stands right behind the lectern — and when you look at the lectern, she is looking back.【待修改】",
     "repeat_text": "She is still behind the lectern. The workbook lies open; nobody is hurrying anybody."
   },
@@ -176,7 +155,6 @@
     "title": "Classroom door",
     "prompt": "Try the door",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "The door isn't shut, let alone locked. The corridor is quiet. You should be waiting here for biology to start. You feel someone watching you and take your hand off the door.",
     "repeat_text": "The corridor is still out there. It can wait."
   },
@@ -184,7 +162,6 @@
     "title": "Second door",
     "prompt": "Try the second door",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "This door never opens, unless special means are used.",
     "repeat_text": "This door never opens, unless special means are used."
   }

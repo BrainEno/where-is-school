@@ -35,12 +35,6 @@ const WARN := Palette.WARN
 ## confirmation's, the settings box. The three used to carry three near-identical inks
 ## written out as literals.
 const SHEET := Palette.SHEET
-## What a notebook entry of each kind is called in colour: seen, heard, remembered,
-## imagined. A kind has to look the same wherever it is named.
-const SOURCE_OBSERVED := Palette.SOURCE_OBSERVED
-const SOURCE_REPORTED := Palette.SOURCE_REPORTED
-const SOURCE_RECALLED := Palette.SOURCE_RECALLED
-const SOURCE_IMAGINED := Palette.SOURCE_IMAGINED
 ## The one warm accent of the title and pause menus: the selected entry, the margin rule.
 const EMBER := Palette.EMBER
 ## Entry text on a page, and the brighter, warmer white it turns when selected.

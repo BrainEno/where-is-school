@@ -337,6 +337,10 @@ func _capture_student() -> void:
 		var head_pixel := _game_camera.unproject_position(_student_head_at(rig, head))
 		var player_pixel := _game_camera.unproject_position(_player.global_position + Vector3.UP * 1.6)
 		var band := panel.get_global_rect()
+		print("MOTION_STUDENT_FRAMING subject=%s head=%s player=%s band=%s viewport=%s" % [
+			String(game_rig.get_focus_subject().interact_id) if game_rig.get_focus_subject() != null else "null",
+			head_pixel, player_pixel, band, root.get_visible_rect().size,
+		])
 		_check.expect(game_rig.get_focus_subject() == talk and root.get_visible_rect().has_point(head_pixel)
 			and root.get_visible_rect().has_point(player_pixel) and not band.has_point(head_pixel),
 			"The live dialogue lens hid a participant or put the student's head behind the reading band.")
@@ -552,7 +556,7 @@ func _finish_search() -> void:
 		"The stage opened a different inspection.")
 	_check.expect(absf(_lid.rotation.x) < 0.001, "The bag was left open after searching it.")
 	var entry := root.get_node(^"NarrativeState").call("get_entry", &"bag_missing_textbook") as NarrativeEntry
-	_check.expect(_has_missing_book() and entry != null and entry.source == NarrativeEntry.Source.OBSERVED,
+	_check.expect(_has_missing_book() and entry != null,
 		"The inspection lost the missing-textbook flag or the journal observation.")
 	_ui.dialogue_panel.complete_reveal()
 	await _shot("06_inspection")

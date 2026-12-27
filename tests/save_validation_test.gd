@@ -523,7 +523,7 @@ func _expect_knowledge_rules() -> void:
 				{"entry_id": "a", "source": "observed", "speaker_id": "q", "text": "A."},
 				{"entry_id": "b", "source": "guesswork", "speaker_id": "q", "text": "B."},
 				{"entry_id": "c", "source": "imagined", "speaker_id": "", "text": "  "},
-				{"entry_id": "d", "source": "recalled", "speaker_id": "", "text": "D."},
+				{"entry_id": "d", "speaker_id": "", "text": "D."},
 				"not an object",
 				{"entry_id": "a", "source": "reported", "speaker_id": "", "text": "A again."},
 			]
@@ -531,20 +531,17 @@ func _expect_knowledge_rules() -> void:
 	)
 	_narrative.entries_restored.disconnect(handler)
 	_expect(result["ok"] == true, "A snapshot with one bad entry refused the whole log.")
-	_expect(int(result["restored"]) == 2, "Expected 2 usable entries, got %d." % int(result["restored"]))
+	_expect(int(result["restored"]) == 3, "Expected 3 usable entries (legacy source ignored), got %d." % int(result["restored"]))
 	_expect(
-		(result["rejected"] as Array).size() == 4,
-		"Expected 4 rejected entries, got %d." % (result["rejected"] as Array).size()
+		(result["rejected"] as Array).size() == 3,
+		"Expected 3 rejected entries, got %d." % (result["rejected"] as Array).size()
 	)
 	_expect(
-		restored_signal.size() == 1 and restored_signal[0] == 2,
-		"entries_restored did not report the two entries that were loaded."
+		restored_signal.size() == 1 and restored_signal[0] == 3,
+		"entries_restored did not report the three entries that were loaded."
 	)
-	_expect(_narrative.has_entry(&"b") == false, "An entry with an unknown source was restored.")
-	_expect(
-		_narrative.count_for_source(NarrativeEntry.Source.OBSERVED) == 1,
-		"An unknown source was downgraded to observed."
-	)
+	_expect(_narrative.has_entry(&"b") == true, "A legacy unknown source field blocked an otherwise valid entry.")
+	_expect(not _narrative.get_entry(&"a").to_dict().has("source"), "Legacy source leaked back into serialized output.")
 	_expect(_narrative.has_entry(&"c") == false, "An entry with no text was restored.")
 	_expect(_narrative.has_entry(&"d") == true, "A valid entry after a bad one was dropped.")
 

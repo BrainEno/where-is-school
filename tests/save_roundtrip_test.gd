@@ -114,10 +114,10 @@ func _check_round_trip() -> void:
 		_game_state.set_flag(flag, true)
 	_game_state.set_flag(StoryFlags.OBJECTIVE_KEY, "objective.leave_classroom")
 	_narrative.record(
-		&"seen_board", NarrativeEntry.Source.OBSERVED, &"protagonist", "The board, read."
+		&"seen_board", &"protagonist", "The board, read."
 	)
 	_narrative.record(
-		&"claim_b_strict", NarrativeEntry.Source.REPORTED, &"q", "Q says B is strict."
+		&"claim_b_strict", &"q", "Q says B is strict."
 	)
 	_inspect_set_square(dialogue, [&"first", &"recall"])
 	var saved_knowledge: Dictionary = _narrative.to_snapshot()
@@ -179,16 +179,15 @@ func _check_round_trip() -> void:
 		"The four knowledge entries did not round-trip in order with their sources intact.")
 	var observation: NarrativeEntry = _narrative.get_entry(&"saw_set_square")
 	var recollection: NarrativeEntry = _narrative.get_entry(&"recall_set_square_placed")
-	_expect(observation != null and observation.source == NarrativeEntry.Source.OBSERVED
-		and recollection != null and recollection.source == NarrativeEntry.Source.RECALLED,
+	_expect(observation != null and recollection != null,
 		"The inspection's observation and recollection were not restored as separate entries.")
 	if dialogue_again != null:
 		_inspect_set_square(dialogue_again, [&"repeat"])
 		_expect(_narrative.to_snapshot() == saved_knowledge, "A repeat read after loading rewrote the notes.")
 	_expect(
 		_narrative.get_entry(&"claim_b_strict") != null
-		and _narrative.get_entry(&"claim_b_strict").source == NarrativeEntry.Source.REPORTED,
-		"A reported claim came back as something else."
+		and _narrative.get_entry(&"claim_b_strict").speaker_id == &"q",
+		"An attributed claim lost its speaker."
 	)
 	_expect(
 		dialogue_again != null and dialogue_again.get_session_seed() == 31337,
@@ -239,8 +238,6 @@ func _inspect_set_square(dialogue: DialogueController, expected: Array[StringNam
 		var line := dialogue.get_current_line()
 		var variant := StringName(line.get("variant", &""))
 		variants.append(variant)
-		var source := NarrativeEntry.Source.RECALLED if variant == &"recall" else NarrativeEntry.Source.OBSERVED
-		_expect(int(line.get("source", -1)) == source, "The set square's '%s' line showed the wrong source." % variant)
 		dialogue.advance_presentation()
 	_expect(variants == expected and not dialogue.is_busy(),
 		"The set square showed %s; expected %s." % [variants, expected])
@@ -270,7 +267,7 @@ func _check_failed_write_keeps_the_run() -> void:
 	_game_state.set_flag(StoryFlags.MET_Q, true)
 	_game_state.set_flag(StoryFlags.OBJECTIVE_KEY, "objective.check_bag")
 	_narrative.record(
-		&"kept_entry", NarrativeEntry.Source.OBSERVED, &"", "A line a failed write must not lose."
+		&"kept_entry", &"", "A line a failed write must not lose."
 	)
 	var first: Dictionary = sequence.call("autosave", "before")
 	_expect(first.get("ok", false) == true, "the first autosave did not write a file: %s" % str(first))

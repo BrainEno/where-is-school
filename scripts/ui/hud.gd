@@ -40,8 +40,8 @@ const NOTED_FONT_SIZE := 16
 const NOTED_TOP := 112.0
 const NOTED_RIGHT := 40.0
 
-## The source whose name the "noted" line shows, or -1 while it is not showing.
-var _noted_source: int = -1
+## True while the "noted" line is showing.
+var _noted_visible: bool = false
 var _noted_label: Label = null
 var _noted_tween: Tween = null
 
@@ -242,16 +242,14 @@ func _build_noted_label() -> void:
 	add_child(_noted_label)
 
 
-## Shows "Noted: SEEN  [N] notebook" for a moment. A second entry while the line is up
+## Shows "Noted in notebook  [N] open" for a moment. A second entry while the line is up
 ## replaces it and restarts the hold, so a run of records reads as one notice.
-func show_noted(source: int) -> void:
+func show_noted() -> void:
 	if _noted_label == null:
 		return
-	_noted_source = source
+	_noted_visible = true
 	_refresh_noted_text()
-	_noted_label.add_theme_color_override(
-		&"font_color", Palette.source_accent(NarrativeEntry.source_to_id(source), Palette.ACCENT)
-	)
+	_noted_label.add_theme_color_override(&"font_color", Palette.ACCENT)
 	_kill_noted_tween()
 	_noted_label.show()
 	_noted_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
@@ -265,7 +263,7 @@ func show_noted(source: int) -> void:
 ## Removes the line at once.
 func clear_noted() -> void:
 	_kill_noted_tween()
-	_noted_source = -1
+	_noted_visible = false
 	if _noted_label != null:
 		_noted_label.text = ""
 		_noted_label.hide()
@@ -280,11 +278,10 @@ func get_noted_label() -> Label:
 
 
 func _refresh_noted_text() -> void:
-	if _noted_label == null or _noted_source < 0:
+	if _noted_label == null or not _noted_visible:
 		return
 	var key := "hud.noted_touch" if MobileLayout.enabled and InputHint.device(self) == InputHint.DEVICE_TOUCH else "hud.noted"
 	_noted_label.text = L10n.t(key, {
-		"badge": L10n.t(NarrativeEntry.badge_key_for(_noted_source)),
 		"key": InputHint.action_key(self, &"journal"),
 	})
 
@@ -297,7 +294,7 @@ func _kill_noted_tween() -> void:
 
 func _on_entry_recorded(entry: NarrativeEntry) -> void:
 	if entry != null:
-		show_noted(entry.source)
+		show_noted()
 
 
 ## A restored log is the run picked up again: nothing was just noted.

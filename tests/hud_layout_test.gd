@@ -291,7 +291,7 @@ func _measure_journal(menu: PauseMenu, viewport: Vector2, tag: String) -> void:
 	for entry_id: StringName in catalog.get_entry_ids(L10n.current):
 		var found := catalog.lookup(entry_id, L10n.current)
 		narrative.record(
-			entry_id, int(found["source"]), StringName(found["speaker_id"]), String(found["text"])
+			entry_id, StringName(found["speaker_id"]), String(found["text"])
 		)
 	journal.set_filter(JournalPage.ALL)
 	await _frames(4)
