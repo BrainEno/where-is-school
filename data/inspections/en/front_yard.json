@@ -5,35 +5,30 @@
     "title": "The card reader",
     "prompt": "Look at the card reader",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "TODO · the card reader just inside the side door; its lamp is red and nobody is swiping"
   },
   "front_yard_gate": {
     "title": "The retractable gate",
     "prompt": "Look at the gate",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "TODO · the retractable gate is shut, the parking-lot kind, its head against the side door's pier"
   },
   "front_yard_dead_tree": {
     "title": "The dead tree",
     "prompt": "Look at the dead tree",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "TODO · a dead tree, not a single leaf on it"
   },
   "front_yard_equipment_room": {
     "title": "The equipment room",
     "prompt": "Look at the equipment room",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "TODO · the yard's sports gear stored at the wall's foot, the room's iron door shut"
   },
   "front_yard_changing_room": {
     "title": "The changing room",
     "prompt": "Look at the changing room",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "TODO · the changing room's shut iron door, beside the equipment room's"
   }
 }

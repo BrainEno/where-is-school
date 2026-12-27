@@ -4,7 +4,6 @@
   "chapter": "street",
   "conversations": {
     "street_arrival": {
-      "default_source": "observed",
       "subjective": false,
       "start": "s_1",
       "nodes": [
@@ -25,7 +24,6 @@
             {
               "type": "record",
               "entry_id": "street_outside",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "出了校门。回头看，单凭窗子认不出刚才那间教室。"
             }
@@ -45,7 +43,6 @@
       ]
     },
     "street_wall": {
-      "default_source": "observed",
       "subjective": false,
       "start": "w_1",
       "nodes": [
@@ -72,7 +69,6 @@
             {
               "type": "record",
               "entry_id": "street_camera",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "校墙上的摄像头对着草地，不对着门。"
             }
@@ -89,7 +85,6 @@
           "speaker": "protagonist",
           "text": "你把签留给了玻璃门。沿墙走到玻璃那儿就行；到门跟前，再看里面是哪一层。",
           "next": "w_tab_stair",
-          "source": "recalled",
           "conditions": {
             "requires": {
               "corridor_directory_tab": "glass"
@@ -101,7 +96,6 @@
           "speaker": "protagonist",
           "text": "你把签留给了楼梯。街上的台阶不是那一截。得先进门，才用得上那个记号。",
           "next": null,
-          "source": "recalled",
           "conditions": {
             "requires": {
               "corridor_directory_tab": "stair"
@@ -111,7 +105,6 @@
       ]
     },
     "street_notice": {
-      "default_source": "observed",
       "subjective": false,
       "start": "n_1",
       "nodes": [
@@ -128,7 +121,6 @@
             {
               "type": "record",
               "entry_id": "street_lost_cat",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "电线杆上叠贴了两张找猫的纸，露出的照片对不上。"
             }

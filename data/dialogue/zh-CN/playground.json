@@ -4,7 +4,6 @@
   "chapter": "playground",
   "conversations": {
     "playground_arrival": {
-      "default_source": "observed",
       "subjective": false,
       "start": "pa_1",
       "nodes": [
@@ -30,7 +29,6 @@
             {
               "type": "record",
               "entry_id": "playground_arrived",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "你走到了居民楼后面的空地：一个两头有篮筐的球场、一间器材棚、一张长椅、一个攀爬架。"
             }
@@ -45,7 +43,6 @@
       ]
     },
     "pg_shed": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ps_1",
       "nodes": [
@@ -122,7 +119,6 @@
             {
               "type": "record",
               "entry_id": "pg_shed_open",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "器材棚的门能被推进去：锁扣在空气里，搭扣没有钉住任何东西。"
             }
@@ -165,7 +161,6 @@
             {
               "type": "record",
               "entry_id": "pg_shed_looked",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "器材棚的门关不严。搭扣后面的漆是干净的，搭扣钉得歪。"
             }
@@ -208,7 +203,6 @@
             {
               "type": "record",
               "entry_id": "pg_rota_read",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "器材棚窗里的值日表把同一天列了两次，第二张的日期是下星期。"
             }
@@ -239,7 +233,6 @@
             {
               "type": "record",
               "entry_id": "pg_rota_smudged",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "值日表被雨泡过。上面有一个姓，和巷口墙上的粉笔字一样。"
             }
@@ -255,7 +248,6 @@
       ]
     },
     "pg_ball": {
-      "default_source": "observed",
       "subjective": false,
       "start": "pb_1",
       "nodes": [
@@ -332,7 +324,6 @@
             {
               "type": "record",
               "entry_id": "pg_tag_found",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "球后面、器材棚底下的台面上，有一块扁金属牌，一头有个孔。"
             }
@@ -369,7 +360,6 @@
             {
               "type": "record",
               "entry_id": "pg_ball_stuck",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "球还卡着。器材棚有两个基座，缝只在一边。"
             }
@@ -412,7 +402,6 @@
             {
               "type": "record",
               "entry_id": "pg_shadow_measured",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "树篱下那块发白的东西比卡住的球更靠前，所以它不是球的影子。"
             }
@@ -443,7 +432,6 @@
             {
               "type": "record",
               "entry_id": "pg_ball_balance_failed",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "算式对得上，什么也没说明。器材棚有两个基座，缝只在左边那个。"
             }
@@ -459,7 +447,6 @@
       ]
     },
     "pg_roof_way_down": {
-      "default_source": "observed",
       "subjective": false,
       "start": "prw_1",
       "nodes": [
@@ -527,7 +514,6 @@
       ]
     },
     "pg_collector_stop": {
-      "default_source": "reported",
       "subjective": false,
       "start": "pcs_1",
       "nodes": [
@@ -550,7 +536,6 @@
       ]
     },
     "pg_roof_jump": {
-      "default_source": "observed",
       "subjective": false,
       "start": "prj_1",
       "nodes": [
@@ -599,7 +584,6 @@
       ]
     },
     "pg_tap_use": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ptu_1",
       "nodes": [

@@ -138,8 +138,6 @@ func _check_clicking_the_band() -> void:
 	_panel.show_line({
 		"speaker_name": "Q",
 		"text": "Probe line.",
-		"badge": "source.observed",
-		"source": NarrativeEntry.Source.OBSERVED,
 	})
 	_panel.complete_reveal()
 	await _frames(3)
@@ -174,8 +172,6 @@ func _check_clicking_the_band() -> void:
 	_panel.show_line({
 		"speaker_name": "Q",
 		"text": "Probe line.",
-		"badge": "source.observed",
-		"source": NarrativeEntry.Source.OBSERVED,
 	})
 	await _frames(2)
 	if not _panel.is_revealing():
@@ -302,8 +298,6 @@ func _check_digit_keys() -> void:
 	_panel.show_line({
 		"speaker_name": "Q",
 		"text": "Probe line.",
-		"badge": "source.observed",
-		"source": NarrativeEntry.Source.OBSERVED,
 	})
 	_panel.set_choices([{"text": "One"}, {"text": "Two"}, {"text": "Three"}])
 	await _frames(3)

@@ -4,7 +4,6 @@
   "chapter": "alley",
   "conversations": {
     "alley_arrival": {
-      "default_source": "observed",
       "subjective": false,
       "start": "aa_1",
       "nodes": [
@@ -30,7 +29,6 @@
             {
               "type": "record",
               "entry_id": "alley_arrived",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "The iron gate at the end of the alley opens onto a court marked with white lines."
             }

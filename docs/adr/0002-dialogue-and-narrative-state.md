@@ -37,6 +37,14 @@ deliberately limited to named gameplay flags and must not become a dumping groun
    `subjective` cannot set flags, cannot change the objective, and cannot record
    `observed` or `reported` knowledge. Attempts are rejected and reported.
 
+> **Update (2026-12-26):** Per owner direction, the four-way narrative source
+> classification (`observed` / `reported` / `recalled` / `imagined`) and its UI
+> badges/tabs/caveats were removed from the data schema, runtime, notebook UI,
+> and dialogue surface. `NarrativeState` retains id-deduplicated note entries
+> (ignoring legacy `"source"` keys when reading older saves), and `subjective`
+> conversations continue to isolate world state (`set_flag`, `set_objective`,
+> `once` choices, and non-`imagination` checks remain refused).
+
 ## Consequences
 
 - No third-party runtime dependency is introduced; the dialogue technology

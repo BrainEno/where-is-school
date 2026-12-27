@@ -1,9 +1,8 @@
 extends Node
 ## Session-wide narrative knowledge log.
 ##
-## GameState owns small gameplay flags. This node owns what the protagonist
-## knows and how they know it (observed / reported / recalled / imagined), so a
-## character's claim or a private fantasy can never be stored as fact.
+## GameState owns small gameplay flags. This node owns the notes recorded in the
+## player's notebook during a run.
 ##
 ## Entries are append-only and de-duplicated by entry_id: re-reading the same
 ## prop does not create a second record and revisiting a scene stays consistent.
@@ -37,11 +36,10 @@ func get_stream() -> NarrativeStream:
 ## invalid, so callers can react instead of assuming success.
 func record(
 	entry_id: StringName,
-	source: int,
 	speaker_id: StringName,
 	text: String
 ) -> bool:
-	var problem := validate(entry_id, source, text)
+	var problem := validate(entry_id, text)
 	if not problem.is_empty():
 		OfflineDiagnostics.note("state.knowledge_write_refused")
 		push_error("NarrativeState.record: %s." % problem)
@@ -49,7 +47,7 @@ func record(
 	if _by_id.has(entry_id):
 		return false
 
-	var entry := NarrativeEntry.new(entry_id, source, speaker_id, text)
+	var entry := NarrativeEntry.new(entry_id, speaker_id, text)
 	_entries.append(entry)
 	_by_id[entry_id] = entry
 	entry_recorded.emit(entry)
@@ -68,22 +66,6 @@ func get_entries() -> Array[NarrativeEntry]:
 	return _entries.duplicate()
 
 
-func get_entries_for_source(source: int) -> Array[NarrativeEntry]:
-	var result: Array[NarrativeEntry] = []
-	for entry in _entries:
-		if entry.source == source:
-			result.append(entry)
-	return result
-
-
-func count_for_source(source: int) -> int:
-	var total := 0
-	for entry in _entries:
-		if entry.source == source:
-			total += 1
-	return total
-
-
 func to_snapshot() -> Dictionary:
 	var serialized: Array = []
 	for entry in _entries:
@@ -96,22 +78,19 @@ func to_snapshot() -> Dictionary:
 
 ## The rules `record()` applies, as a sentence. Shared with the save reader so
 ## stored knowledge and live knowledge cannot drift apart.
-func validate(entry_id: StringName, source: int, text: String) -> String:
+func validate(entry_id: StringName, text: String) -> String:
 	if String(entry_id).strip_edges().is_empty():
 		return "an entry has no identifier"
 	if text.strip_edges().is_empty():
 		return "entry '%s' has no text" % entry_id
-	if NarrativeEntry.source_to_id(source).is_empty():
-		return "entry '%s' has unknown source %d" % [entry_id, source]
 	return ""
 
 
 ## Replaces the log with the entries a snapshot describes.
 ##
 ## Structural problems (no `entries` array) are refused and change nothing. A single
-## entry that cannot be trusted is *rejected on its own* - never downgraded to
-## `observed` - reported in `rejected`, and the rest of the file still loads: one bad
-## line in a save must not cost the player the run (ADR 0005 §5).
+## entry that cannot be trusted is rejected on its own, reported in `rejected`, and
+## the rest of the file still loads (ADR 0005 §5). Legacy `"source"` keys are ignored.
 ##
 ## Returns `{ok, restored, rejected}`.
 func restore_snapshot(snapshot: Dictionary) -> Dictionary:

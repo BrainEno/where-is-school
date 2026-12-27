@@ -156,23 +156,20 @@ func _test_run_recap_and_end_card(c: Harness.Checker) -> void:
 	var empty_text := RunRecapComposer.format_text(empty_recap)
 	c.expect(not empty_text.is_empty(), "empty recap renders graceful fallback lines")
 
-	# Real NarrativeState + GameState entries across all four epistemic sources.
+	# Real NarrativeState + GameState entries.
 	game_state.set_flag(StoryFlags.CURRENT_LOCATION, &"corridor")
 	game_state.set_flag(StoryFlags.PLAYGROUND_ARRIVED, true)
 	game_state.set_flag(StoryFlags.check_record_flag(&"pg_ball", &"pb_boundary_check"), {"success": true})
 	game_state.set_flag(StoryFlags.check_record_flag(&"pg_roof_jump", &"prj_check"), {"success": false})
-	narrative_state.record(&"test_obs", NarrativeEntry.Source.OBSERVED, &"protagonist", "Observed note.")
-	narrative_state.record(&"test_rep", NarrativeEntry.Source.REPORTED, &"q", "Reported note.")
-	narrative_state.record(&"test_rec", NarrativeEntry.Source.RECALLED, &"protagonist", "Recalled note.")
-	narrative_state.record(&"test_img", NarrativeEntry.Source.IMAGINED, &"b", "Imagined note.")
+	narrative_state.record(&"test_obs", &"protagonist", "Observed note.")
+	narrative_state.record(&"test_rep", &"q", "Reported note.")
+	narrative_state.record(&"test_rec", &"protagonist", "Recalled note.")
+	narrative_state.record(&"test_img", &"b", "Imagined note.")
 
 	var recap := RunRecapComposer.compose(
 		narrative_state.get_entries(), journal_catalog, catalog, game_state, "en"
 	)
-	c.expect(int(recap.get("observed", -1)) == 1, "recap counts observed entries")
-	c.expect(int(recap.get("reported", -1)) == 1, "recap counts reported entries")
-	c.expect(int(recap.get("recalled", -1)) == 1, "recap counts recalled entries")
-	c.expect(int(recap.get("imagined", -1)) == 1, "recap counts imagined entries")
+	c.expect(int(recap.get("total_entries", -1)) == 4, "recap counts total recorded entries")
 	c.expect(int(recap.get("checks_attempted", -1)) == 2, "recap counts attempted checks")
 	c.expect(int(recap.get("checks_succeeded", -1)) == 1, "recap counts succeeded checks")
 	c.expect((recap.get("place_keys", PackedStringArray()) as PackedStringArray).size() >= 1, "recap lists visited places")

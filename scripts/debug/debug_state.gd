@@ -138,15 +138,9 @@ func _collect_state(game_state: Node, narrative: Node) -> void:
 				continue
 			_entries.append({
 				"kind": "knowledge",
-				"label": "知识 · %s · %s" % [
-					String(entry.entry_id),
-					NarrativeEntry.badge_key_for(entry.source),
-				],
+				"label": "知识 · %s" % String(entry.entry_id),
 				"fields": [
 					"条目 ID（entry_id）: %s" % String(entry.entry_id),
-					"来源（source）: %s（%d）" % [
-						NarrativeEntry.badge_key_for(entry.source), int(entry.source)
-					],
 					"说话人（speaker_id）: %s" % String(entry.speaker_id),
 					"文本（text）: %s" % entry.text,
 				],

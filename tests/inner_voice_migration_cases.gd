@@ -94,9 +94,13 @@ func _check_file_round_trip(success: bool) -> void:
 	var flags: Dictionary = fixture["flags"]
 	var before: Dictionary = flags.duplicate(true)
 	var entries: Array = []
+	var expected_entries: Array = []
 	for source: String in ["observed", "reported", "recalled", "imagined"]:
+		var speaker := "q" if source == "reported" else "protagonist"
 		entries.append({"entry_id": "fixture_" + source, "source": source,
-			"speaker_id": "q" if source == "reported" else "protagonist", "text": "Fixture."})
+			"speaker_id": speaker, "text": "Fixture."})
+		expected_entries.append({"entry_id": "fixture_" + source,
+			"speaker_id": speaker, "text": "Fixture."})
 	var payload := {"flags": SaveCodec.encode_flags(flags), "entries": entries, "check_seed": 7919}
 	var written: Dictionary = _save.write_payload(payload)
 	if not written.get("ok", false):
@@ -110,7 +114,8 @@ func _check_file_round_trip(success: bool) -> void:
 		_failures.append("The legacy voice fixture would not load: %s." % str(loaded))
 		return
 	_expect(_seed.value == 7919, "Voice migration changed the session seed.")
-	_expect(_narrative.to_snapshot() == {"entries": entries}, "Voice migration changed knowledge sources or speakers.")
+	_expect(_narrative.to_snapshot() == {"entries": expected_entries},
+		"Voice migration changed knowledge ids, speakers or text, or kept legacy source.")
 	_expect(flags == before, "Voice migration mutated its input dictionary.")
 	_expect(FileAccess.get_file_as_bytes("user://save.json") == disk_before and _save.saves_written == writes_before,
 		"Loading a legacy save rewrote the file instead of waiting for a checkpoint.")

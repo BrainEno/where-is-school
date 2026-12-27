@@ -70,9 +70,6 @@ func _run() -> void:
 
 func _content(overrides: Dictionary = {}) -> Dictionary:
 	var conversation := {
-		# A subjective conversation may only carry imagined or recalled lines, so its
-		# default source has to say so. This is itself one of the rules under test.
-		"default_source": "imagined",
 		"subjective": true,
 		"start": "a",
 		"nodes": [
@@ -217,7 +214,7 @@ func _check_honest_subjective_still_works() -> void:
 	var data := _content()
 	var node: Dictionary = (data["conversations"]["fantasy"]["nodes"] as Array)[0]
 	(node["choices"] as Array)[1]["effects"] = [
-		{"type": "record", "entry_id": "imagined_goodbye", "source": "imagined",
+		{"type": "record", "entry_id": "imagined_goodbye",
 		 "speaker": "protagonist", "text": "You imagined saying a proper goodbye."},
 	]
 	var graph := _load("honest", data)

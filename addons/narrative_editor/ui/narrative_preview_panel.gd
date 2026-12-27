@@ -190,12 +190,18 @@ func _render_stream() -> void:
 		_stream_list.remove_child(child)
 		child.queue_free()
 	var entries: Array = _last_payload.get("entries", [])
+	var prev_entry: Dictionary = {}
 	for i in entries.size():
 		if not (entries[i] is Dictionary):
 			continue
+		var curr_entry := entries[i] as Dictionary
 		var is_last := (i == entries.size() - 1) and _sim_mode == "none"
-		var ctrl := NarrativeEntryRenderer.build_entry_control(entries[i] as Dictionary, 16, 14, 11, is_last)
+		var suppress := NarrativeEntryRenderer.continues_speaker(prev_entry, curr_entry)
+		var ctrl := NarrativeEntryRenderer.build_entry_control(
+			curr_entry, 16, 14, 11, is_last, suppress, prev_entry
+		)
 		_stream_list.add_child(ctrl)
+		prev_entry = curr_entry
 
 	var check_dict: Dictionary = _last_payload.get("check", {})
 	if not check_dict.is_empty() or _sim_mode != "none":

@@ -77,7 +77,6 @@ func _content(check_overrides: Dictionary = {}) -> Dictionary:
 		"chapter": "checks",
 		"conversations": {
 			"trial": {
-				"default_source": "observed",
 				"start": "roll",
 				"nodes": [
 					{
@@ -131,7 +130,6 @@ func _check_conditions_with_dictionary_flags() -> void:
 		"chapter": "checks",
 		"conversations": {
 			"gate": {
-				"default_source": "observed",
 				"start": "offer",
 				"nodes": [
 					{

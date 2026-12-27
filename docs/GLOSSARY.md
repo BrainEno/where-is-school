@@ -98,15 +98,6 @@
 
 **内心声音：** [叙事圣经](NARRATIVE_BIBLE.md#inner-voices)确定的六声部均已注册，暂定基础值都为 3。19 个既有检定按行为语义分配，而非统一改成洞察；旧 `orientation`／`whimsy` 不再是有效的注册能力，幻想检定归入 `imagination`，不另增第七项。旧节点 `e3_whimsy` 和被动规则的 `*_orientation` 是稳定存档键，故保留拼写；兼容层只更新已知旧检定的归属，不重掷或重算结果。成长、人格与新增台词尚未实现，见[内容契约](../data/dialogue_schema/README.md#six-voice-registry-and-reviewed-attempts-280)。
 
-**知识来源与徽章：**
-
-| Source | 中文徽章 | 英文徽章 | 能否变成世界状态 |
-|---|---|---|---|
-| `observed` | 亲眼所见 | SEEN | 能 |
-| `reported` | 听人说的 | HEARD | 能 |
-| `recalled` | 记忆里的 | REMEMBERED | 能 |
-| `imagined` | 想象中的 | IMAGINED | **永远不能** |
-
 ## 4. 内容文件：章节
 
 `data/dialogue/<locale>/<章节>.json` 共 8 章，`data/inspections/<locale>/<地点>.json` 共 21 份（按位置 id 命名）。对话章节与地点不是一一对应：
@@ -145,8 +136,7 @@
 |---|---|---|
 | **beat** | 一段被编排的场景节拍：`begin_beat()` 到 `end_beat()` 之间，房间归这一拍所有。不是「关卡」。 | `scripts/world/opening_sequence.gd` |
 | **step** | 序章的一步（`wake`、`q_wake`、`expectation`、`bag`、`bell`、`substitute`；第 7 轮起想象场景在 Q 的对话里选择进入，排在翻书包之前），每步由一个 flag 证明已完成，读档从第一个未完成的步继续。 | `scripts/world/prologue_steps.gd` |
-| **Source** | 一条知识的来路，见第 3 节徽章表。 | `data/dialogue_schema/README.md` |
-| **subjective** | 主观会话（想象、回忆）：不能设 flag、不能有 `once` 选项，只能记录 `recalled` / `imagined`；检定只允许「臆想」（`imagination`），其余能力的检定一律拒绝。 | 同上 |
+| **subjective** | 主观会话（想象、回忆）：不能设 flag、不能改目标、不能有 `once` 选项；检定只允许「臆想」（`imagination`），其余能力的检定一律拒绝。 | `data/dialogue_schema/README.md` |
 | **恍惚 / 拼贴滤镜** | 序章摔伤（`curtain_landing_injured`）落到集装箱顶那一刻起的画面风格：静止的后现代拼贴，约四分钟游戏时间内淡出（先快后慢）；从集装箱顶跳下会再摔一次、滤镜更重；操场水龙头喝一口减轻三分之一，洗脸立刻清醒。`concussion_seconds_left` 记剩余秒数。只是美术，不晃不动。 | [CONCUSSION_VIEW.md](CONCUSSION_VIEW.md) |
 | **flag** | 一个剧情布尔（少数带值），存在 `GameState` 里。常量表在 `scripts/narrative/story_flags.gd`。**该文件是文档索引，不是白名单**：`set_flag()` 只拒绝空名，不校验常量表。 | `scripts/autoload/game_state.gd` |
 | **`seen:<inspection>`** | 看过某个检视物的落盘键，由检视自动写入，可以在 conditions 与检定加值里读。 | `scripts/narrative/story_flags.gd` |
@@ -162,4 +152,4 @@
 
 本表在出现新的不一致或新物件时更新。若改了上面任何一处 id、地名、autoload 名或脚本路径，同一个 PR 里同步本页——`tools/check_docs_index.py --check` 会拦住漏进索引的文档，但拦不住表里某一行的内容过时，那需要人看一眼。
 
-本页引用的每条事实都可在仓库里直接核对：`data/story/locations.json`、`data/locale/*.json` 的 `place.` / `name.` / `badge.` 键、`project.godot` 的 `[autoload]`、`data/dialogue_schema/README.md`、`scripts/narrative/story_flags.gd`。
+本页引用的每条事实都可在仓库里直接核对：`data/story/locations.json`、`data/locale/*.json` 的 `place.` / `name.` 键、`project.godot` 的 `[autoload]`、`data/dialogue_schema/README.md`、`scripts/narrative/story_flags.gd`。

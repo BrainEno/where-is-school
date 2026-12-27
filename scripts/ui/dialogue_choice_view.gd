@@ -153,9 +153,12 @@ static func set_choice_cursor(panel: DialoguePanel, index: int) -> void:
 
 
 static func reveal_choice(panel: DialoguePanel, index: int) -> void:
-	if index < 0 or index >= panel._choice_buttons.size() or panel._choice_window_count <= 0:
+	if index < 0 or index >= panel._choice_buttons.size():
 		return
 	panel._choice_window_target = index
+	if panel._choice_window_count <= 0:
+		panel._queue_fit()
+		return
 	if index < panel._choice_window_start:
 		panel._choice_window_start = index
 	elif index >= panel._choice_window_start + panel._choice_window_count:
