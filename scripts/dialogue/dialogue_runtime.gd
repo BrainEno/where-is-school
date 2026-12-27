@@ -552,16 +552,8 @@ func _apply_effect(effect: Dictionary) -> void:
 			_reject("Unknown dialogue effect '%s'. Ignored." % type_name)
 
 func _record_narrative(effect: Dictionary) -> void:
-	var source_name := String(effect.get("source", ""))
-	var source_value := NarrativeEntry.source_from_id(source_name)
-	if source_value < 0:
-		_reject("Record effect has unknown source '%s'. Ignored." % source_name)
-		return
-	if _conversation.subjective and source_value in [NarrativeEntry.Source.OBSERVED, NarrativeEntry.Source.REPORTED]:
-		_reject("Subjective conversation '%s' tried to record '%s' knowledge. Ignored." % [_conversation.conversation_id, source_name])
-		return
 	var entry_id := StringName(String(effect.get("entry_id", "")))
-	if _narrative_state.record(entry_id, source_value, StringName(String(effect.get("speaker", ""))), String(effect.get("text", ""))):
+	if _narrative_state.record(entry_id, StringName(String(effect.get("speaker", ""))), String(effect.get("text", ""))):
 		narrative_entry_recorded.emit(_narrative_state.get_entry(entry_id))
 
 func _reject(reason: String) -> void:

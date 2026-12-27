@@ -92,8 +92,8 @@ static func present_line(ctrl: DialogueController, line: Dictionary, republished
 	ctrl._remember_line(line, String(descriptor.get("identity", "")))
 	var stream := ctrl.get_narrative_stream()
 	var stream_entry := stream.append_from_line(line, descriptor, ctrl._abilities)
-	if ctrl._panel.has_method("append_stream_entry"):
-		ctrl._panel.append_stream_entry(stream_entry)
+	if ctrl._panel.has_method("set_active_stream_entry"):
+		ctrl._panel.set_active_stream_entry(String(stream_entry.get("entry_id", "")))
 	ctrl._panel.show_line(line)
 	ctrl._commit_read_if_shown()
 	if ctrl._backlog != null:
@@ -112,13 +112,18 @@ static func publish_again(ctrl: DialogueController, line: Dictionary) -> void:
 	var stream := ctrl.get_narrative_stream()
 	var identity := String(descriptor.get("identity", ""))
 	if not identity.is_empty():
-		stream.update_last_by_identity(identity, {
+		var speaker_id := String(line.get("speaker_id", ""))
+		var role := String(line.get("speaker_role", ""))
+		if not speaker_id.is_empty() and L10n.has_key("role.%s" % speaker_id):
+			role = L10n.t("role.%s" % speaker_id)
+		var matched_tail := stream.update_last_by_identity(identity, {
 			"content": String(line.get("text", "")),
 			"title": String(line.get("title", "")),
-			"badge": String(line.get("badge", "")),
 			"speaker_display_name": String(line.get("speaker_name", "")),
-			"speaker_role": String(line.get("speaker_role", "")),
+			"speaker_role": role,
 		})
+		if not matched_tail and ctrl._panel.has_method("set_active_stream_entry"):
+			ctrl._panel.set_active_stream_entry("")
 	ctrl._pending_read = {
 		"identity": identity,
 		"locale": L10n.current,
@@ -141,7 +146,6 @@ static func apply_line_state(ctrl: DialogueController, line: Dictionary) -> void
 		if ctrl._narrative_state != null:
 			ctrl._narrative_state.record(
 				StringName(String(record.get("entry_id", ""))),
-				int(record.get("source", int(NarrativeEntry.Source.OBSERVED))),
 				StringName(String(record.get("speaker", "protagonist"))),
 				String(record.get("text", ""))
 			)
@@ -191,7 +195,7 @@ static func append_system_event(
 	var entry := ctrl.get_narrative_stream().append_system_event(
 		text, content_key, source_event_id, metadata
 	)
-	if ctrl._panel != null and ctrl._panel.has_method("append_stream_entry"):
+	if ctrl._panel != null and ctrl._panel.has_method("append_stream_entry") and ctrl._panel.get_stream_view() == null:
 		ctrl._panel.append_stream_entry(entry)
 	return entry
 
@@ -224,9 +228,7 @@ static func handle_check_resolved(ctrl: DialogueController, result: Dictionary) 
 	var ability_name := ""
 	if ctrl._abilities != null and ctrl._abilities.has_ability(ability_id):
 		ability_name = ctrl._abilities.get_ability(ability_id).display_name
-	var entry := ctrl.get_narrative_stream().append_skill_check(ability_id, ability_name, result)
-	if ctrl._panel != null and ctrl._panel.has_method("append_stream_entry"):
-		ctrl._panel.append_stream_entry(entry)
+	ctrl.get_narrative_stream().append_skill_check(ability_id, ability_name, result)
 	if ctrl._overlay != null:
 		ctrl._overlay.present(ability_id, ability_name, result)
 
@@ -242,16 +244,16 @@ static func handle_choice_selected(ctrl: DialogueController, index: int) -> void
 			break
 	if ctrl._read_log != null and not chosen_dict.is_empty():
 		ctrl._read_log.mark_chosen(ctrl._choice_identity(chosen_dict))
+	if ctrl._panel != null and ctrl._panel.has_method("set_active_stream_entry"):
+		ctrl._panel.set_active_stream_entry("")
 	if not chosen_dict.is_empty():
 		var conv_id := String(ctrl._runtime.get_active_conversation_id()) if ctrl._runtime != null else ""
 		var node_id := String(ctrl._runtime.get_current_node_id()) if ctrl._runtime != null else ""
-		var entry := ctrl.get_narrative_stream().append_choice_record(
+		ctrl.get_narrative_stream().append_choice_record(
 			String(chosen_dict.get("text", "")),
 			StringName(String(chosen_dict.get("choice_id", ""))),
 			"%s/%s" % [conv_id, node_id]
 		)
-		if ctrl._panel != null and ctrl._panel.has_method("append_stream_entry"):
-			ctrl._panel.append_stream_entry(entry)
 	ctrl._current_choices = []
 	ctrl._panel.set_choices([])
 	ctrl._runtime.choose(index)

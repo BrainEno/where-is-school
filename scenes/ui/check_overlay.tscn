@@ -28,13 +28,10 @@ script = ExtResource("1_check_overlay")
 
 [node name="Panel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -330.0
-offset_top = 92.0
-offset_right = 330.0
-offset_bottom = 214.0
-grow_horizontal = 2
+offset_left = 36.0
+offset_top = 64.0
+offset_right = 540.0
+offset_bottom = 186.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_check")
 
 [node name="Layout" type="VBoxContainer" parent="Panel"]

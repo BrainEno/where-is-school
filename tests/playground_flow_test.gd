@@ -261,10 +261,10 @@ func _explore_in_two_orders() -> void:
 			_failures.append("Looking at '%s' was not recorded." % interactable_id)
 
 	# Revisit one of them: the text must exist for a second read and nothing resets.
-	var observed_before: int = int(_narrative.count_for_source(NarrativeEntry.Source.OBSERVED))
+	var observed_before: int = _narrative.get_entries().size()
 	await _activate(&"pg_hoop_near", "the hoop again")
 	await _settle(30.0, "the repeat read of the hoop")
-	var observed_after: int = int(_narrative.count_for_source(NarrativeEntry.Source.OBSERVED))
+	var observed_after: int = _narrative.get_entries().size()
 	if observed_after < observed_before:
 		_failures.append("Revisiting an anchor removed knowledge.")
 	if not _flag_is(StoryFlags.PLAYGROUND_ARRIVED):

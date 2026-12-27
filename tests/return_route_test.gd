@@ -271,5 +271,5 @@ func _dismiss() -> bool:
 
 func _expect_note(id: StringName) -> void:
 	var entry := _notes.get_entry(id) as NarrativeEntry
-	_check.expect(entry != null and entry.source == NarrativeEntry.Source.OBSERVED,
-		"The journal did not record %s as an observation." % id)
+	_check.expect(entry != null,
+		"The journal did not record %s." % id)

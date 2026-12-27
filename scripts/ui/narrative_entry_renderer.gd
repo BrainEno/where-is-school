@@ -10,14 +10,68 @@ extends RefCounted
 const SERIF_FONT: FontFile = preload("res://assets/fonts/NotoSerifSC-Regular.otf")
 
 
+## True when `curr` continues the same speaker turn immediately after `prev`,
+## regardless of metadata `title`, so consecutive lines share one speaker heading.
+static func continues_speaker(prev: Dictionary, curr: Dictionary) -> bool:
+	if prev.is_empty() or curr.is_empty():
+		return false
+	var prev_type := int(prev.get("entry_type", -1))
+	var curr_type := int(curr.get("entry_type", -1))
+	if prev_type != curr_type:
+		return false
+	if not (curr_type in [
+		NarrativeStream.EntryType.DIALOGUE,
+		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE,
+		NarrativeStream.EntryType.INNER_MONOLOGUE,
+	]):
+		return false
+	if bool(prev.get("subjective", false)) != bool(curr.get("subjective", false)):
+		return false
+	var prev_key := _speaker_group_key(prev)
+	var curr_key := _speaker_group_key(curr)
+	return not prev_key.is_empty() and prev_key == curr_key
+
+
+## Returns true only for meaningful non-inspection story/card titles that do not
+## duplicate speaker names, ownership labels ("你的..."), prose content, or the prior title.
+static func should_display_title(entry: Dictionary, prev_entry: Dictionary = {}) -> bool:
+	var entry_type := int(entry.get("entry_type", NarrativeStream.EntryType.NARRATION))
+	if entry_type == NarrativeStream.EntryType.OBSERVATION:
+		return false
+	var meta_variant: Variant = entry.get("metadata", {})
+	if meta_variant is Dictionary:
+		var insp_id := String((meta_variant as Dictionary).get("inspection_id", "")).strip_edges()
+		if not insp_id.is_empty():
+			return false
+	var title := String(entry.get("title", "")).strip_edges()
+	if title.is_empty():
+		return false
+	var lower_title := title.to_lower()
+	var speaker_disp := String(entry.get("speaker_display_name", "")).strip_edges().to_lower()
+	if not speaker_disp.is_empty() and lower_title == speaker_disp:
+		return false
+	if lower_title in ["你", "you"] or lower_title.begins_with("你的") or lower_title.begins_with("your "):
+		return false
+	var content := String(entry.get("content", "")).strip_edges()
+	if not content.is_empty() and (content == title or content.begins_with(title)):
+		return false
+	if not prev_entry.is_empty() and String(prev_entry.get("title", "")).strip_edges() == title:
+		return false
+	return true
+
+
 ## Builds a Control node representing one NarrativeStream entry.
 ## `is_current` highlights the active tail entry vs historical transcript entries.
 static func build_entry_control(
 	entry: Dictionary,
-	body_size: int = 19,
-	speaker_size: int = 16,
-	meta_size: int = 12,
-	is_current: bool = false
+	body_size: int = 24,
+	speaker_size: int = 18,
+	meta_size: int = 13,
+	is_current: bool = false,
+	suppress_speaker_header: bool = false,
+	prev_entry: Dictionary = {},
+	body_font: Font = null,
+	title_size: int = 18
 ) -> Control:
 	var entry_type := int(entry.get("entry_type", NarrativeStream.EntryType.NARRATION))
 	match entry_type:
@@ -28,14 +82,50 @@ static func build_entry_control(
 		NarrativeStream.EntryType.SYSTEM_EVENT:
 			return _build_system_event(entry, meta_size)
 		_:
-			return _build_prose_entry(entry, entry_type, body_size, speaker_size, meta_size, is_current)
+			return _build_prose_entry(
+				entry, entry_type, body_size, speaker_size, is_current,
+				suppress_speaker_header, prev_entry, body_font, title_size
+			)
 
 
-## Updates a rendered entry's visual emphasis when a newer entry arrives after it.
+## Updates a rendered entry's visual emphasis while preserving its category palette.
 static func set_current_emphasis(node: Control, is_current: bool) -> void:
 	if node == null or not is_instance_valid(node):
 		return
-	node.modulate = Color(1.0, 1.0, 1.0, 1.0 if is_current else 0.78)
+	var entry_type := int(node.get_meta(&"entry_type", NarrativeStream.EntryType.DIALOGUE))
+	var is_narration := entry_type in [
+		NarrativeStream.EntryType.NARRATION,
+		NarrativeStream.EntryType.OBSERVATION,
+	]
+	var is_voice := entry_type in [
+		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE,
+		NarrativeStream.EntryType.INNER_MONOLOGUE,
+	]
+	node.modulate = Color(1.0, 1.0, 1.0, 1.0 if is_current else 0.84)
+	var body := node.find_child("EntryBody", true, false) as RichTextLabel
+	if body != null:
+		if not is_current:
+			body.visible_characters = -1
+		if is_narration:
+			body.add_theme_color_override(
+				&"default_color",
+				Palette.STREAM_NARRATION_INK if is_current else Palette.STREAM_NARRATION_HISTORY_INK
+			)
+		else:
+			body.add_theme_color_override(
+				&"default_color",
+				Palette.STREAM_BODY_INK if is_current else Palette.STREAM_HISTORY_INK
+			)
+	var panel := node as PanelContainer
+	if panel != null:
+		var style := panel.get_theme_stylebox(&"panel") as StyleBoxFlat
+		if style != null:
+			if is_narration:
+				style.border_color = Color(Palette.STREAM_NARRATION_RULE, 0.65 if is_current else 0.38)
+			elif is_voice:
+				var accent: Color = node.get_meta(&"accent_color", Palette.RED_INK)
+				style.border_color = Color(accent, 0.85 if is_current else 0.45)
+				style.bg_color = Palette.STREAM_VOICE_BG if is_current else Color(Palette.STREAM_VOICE_BG, 0.16)
 
 
 static func _build_prose_entry(
@@ -43,80 +133,90 @@ static func _build_prose_entry(
 	entry_type: int,
 	body_size: int,
 	speaker_size: int,
-	meta_size: int,
-	is_current: bool
+	is_current: bool,
+	suppress_speaker_header: bool,
+	prev_entry: Dictionary,
+	body_font: Font,
+	title_size: int
 ) -> Control:
 	var outer := PanelContainer.new()
 	outer.name = String(entry.get("entry_id", "NarrativeEntry"))
 	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	var is_narration := entry_type in [
+		NarrativeStream.EntryType.NARRATION,
+		NarrativeStream.EntryType.OBSERVATION,
+	]
+	var prev_is_narration := int(prev_entry.get("entry_type", -1)) in [
+		NarrativeStream.EntryType.NARRATION,
+		NarrativeStream.EntryType.OBSERVATION,
+	]
+	var is_voice := entry_type in [
+		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE,
+		NarrativeStream.EntryType.INNER_MONOLOGUE,
+	]
 	var accent := _resolve_entry_accent(entry, entry_type)
+	outer.set_meta(&"entry_type", entry_type)
+	outer.set_meta(&"subjective", bool(entry.get("subjective", false)))
+	outer.set_meta(&"accent_color", accent)
+
 	var style := StyleBoxFlat.new()
-	style.bg_color = _background_for(entry_type, is_current)
-	style.border_color = Color(accent, 0.85 if is_current else 0.42)
-	style.border_width_left = _left_rule_width(entry_type)
-	style.content_margin_left = 14.0 if style.border_width_left > 0 else 4.0
-	style.content_margin_right = 8.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
+	if is_narration:
+		style.bg_color = Color(Palette.NOTEBOOK_PAPER, 0.0)
+		style.border_width_left = 2
+		style.border_color = Color(Palette.STREAM_NARRATION_RULE, 0.65 if is_current else 0.38)
+		style.content_margin_left = 18.0
+		style.content_margin_right = 8.0
+		style.content_margin_top = 4.0 if prev_is_narration else 10.0
+		style.content_margin_bottom = 5.0
+	elif is_voice:
+		style.bg_color = Palette.STREAM_VOICE_BG if is_current else Color(Palette.STREAM_VOICE_BG, 0.16)
+		style.border_width_left = 3
+		style.border_color = Color(accent, 0.85 if is_current else 0.45)
+		style.content_margin_left = 14.0
+		style.content_margin_right = 10.0
+		style.content_margin_top = 6.0
+		style.content_margin_bottom = 6.0
+	else:
+		style.bg_color = Color(Palette.NOTEBOOK_PAPER, 0.0)
+		style.border_width_left = 0
+		style.content_margin_left = 4.0
+		style.content_margin_right = 8.0
+		style.content_margin_top = 1.0 if suppress_speaker_header else 11.0
+		style.content_margin_bottom = 3.0
 	outer.add_theme_stylebox_override(&"panel", style)
 
 	var vbox := VBoxContainer.new()
+	vbox.name = "EntryInner"
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override(&"separation", 4)
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer.add_child(vbox)
 
+	var resolved_font: Font = body_font if body_font != null else SERIF_FONT
 	var speaker_text := _speaker_heading(entry, entry_type)
-	var role_text := String(entry.get("speaker_role", ""))
-	var tag_text := _marginalia_tag(entry, entry_type)
-	if not speaker_text.is_empty() or not tag_text.is_empty():
-		var header := HBoxContainer.new()
-		header.add_theme_constant_override(&"separation", 8)
-		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_child(header)
+	if not suppress_speaker_header and not speaker_text.is_empty():
+		var speaker_label := Label.new()
+		speaker_label.name = "EntrySpeaker"
+		speaker_label.text = speaker_text
+		speaker_label.uppercase = true
+		speaker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		speaker_label.clip_text = true
+		speaker_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		speaker_label.add_theme_font_override(&"font", _tracked_serif(2, resolved_font))
+		speaker_label.add_theme_font_size_override(&"font_size", speaker_size)
+		speaker_label.add_theme_color_override(&"font_color", accent)
+		speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_child(speaker_label)
 
-		if not speaker_text.is_empty():
-			var speaker_label := Label.new()
-			speaker_label.text = speaker_text
-			speaker_label.uppercase = true
-			speaker_label.add_theme_font_override(&"font", _tracked_serif(2))
-			speaker_label.add_theme_font_size_override(&"font_size", speaker_size)
-			speaker_label.add_theme_color_override(&"font_color", accent)
-			speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			header.add_child(speaker_label)
-
-		if not role_text.is_empty() and entry_type == NarrativeStream.EntryType.DIALOGUE:
-			var role_label := Label.new()
-			role_label.text = role_text
-			role_label.size_flags_vertical = Control.SIZE_SHRINK_END
-			role_label.add_theme_font_size_override(&"font_size", maxi(meta_size, 11))
-			role_label.add_theme_color_override(&"font_color", Palette.NOTEBOOK_MUTED)
-			role_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			header.add_child(role_label)
-
-		var spacer := Control.new()
-		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		header.add_child(spacer)
-
-		if not tag_text.is_empty():
-			var badge := Label.new()
-			badge.text = tag_text
-			badge.size_flags_vertical = Control.SIZE_SHRINK_END
-			badge.add_theme_font_size_override(&"font_size", maxi(meta_size - 1, 10))
-			badge.add_theme_color_override(&"font_color", Color(accent, 0.72))
-			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			header.add_child(badge)
-
-	var title_text := String(entry.get("title", "")).strip_edges()
-	if not title_text.is_empty():
+	if should_display_title(entry, prev_entry):
 		var title := Label.new()
-		title.text = title_text
+		title.name = "EntryTitle"
+		title.text = String(entry.get("title", "")).strip_edges()
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title.add_theme_font_override(&"font", SERIF_FONT)
-		title.add_theme_font_size_override(&"font_size", maxi(body_size - 1, 14))
+		title.add_theme_font_override(&"font", resolved_font)
+		title.add_theme_font_size_override(&"font_size", maxi(title_size, 14))
 		title.add_theme_color_override(&"font_color", Palette.NOTEBOOK_MUTED)
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(title)
@@ -128,12 +228,9 @@ static func _build_prose_entry(
 	body.scroll_active = false
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_theme_font_override(&"normal_font", SERIF_FONT)
+	body.add_theme_font_override(&"normal_font", resolved_font)
 	body.add_theme_font_size_override(&"normal_font_size", body_size)
 	body.add_theme_constant_override(&"line_separation", 6)
-	body.add_theme_color_override(
-		&"default_color", Palette.STREAM_BODY_INK if is_current else Palette.STREAM_HISTORY_INK
-	)
 	body.text = String(entry.get("content", ""))
 	vbox.add_child(body)
 
@@ -158,6 +255,7 @@ static func _build_check_card(
 	card.name = String(entry.get("entry_id", "SkillCheckEntry"))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.set_meta(&"entry_type", NarrativeStream.EntryType.SKILL_CHECK_RESULT)
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Palette.STREAM_CARD_TINT
@@ -250,7 +348,7 @@ static func _build_choice_record(entry: Dictionary, body_size: int) -> Control:
 
 	var mark := Label.new()
 	mark.text = "→"
-	mark.add_theme_font_size_override(&"font_size", maxi(body_size - 2, 14))
+	mark.add_theme_font_size_override(&"font_size", maxi(body_size - 3, 14))
 	mark.add_theme_color_override(&"font_color", Palette.RED_INK)
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(mark)
@@ -260,7 +358,7 @@ static func _build_choice_record(entry: Dictionary, body_size: int) -> Control:
 	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_label.text = String(entry.get("content", ""))
 	text_label.add_theme_font_override(&"font", SERIF_FONT)
-	text_label.add_theme_font_size_override(&"font_size", maxi(body_size - 2, 15))
+	text_label.add_theme_font_size_override(&"font_size", maxi(body_size - 3, 15))
 	text_label.add_theme_color_override(&"font_color", Color(Palette.RED_INK, 0.86))
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(text_label)
@@ -318,12 +416,10 @@ static func _resolve_entry_accent(entry: Dictionary, entry_type: int) -> Color:
 	if bool(entry.get("subjective", false)):
 		return Palette.RED_INK
 	match entry_type:
-		NarrativeStream.EntryType.NARRATION:
-			return Palette.NOTEBOOK_MUTED
+		NarrativeStream.EntryType.NARRATION, NarrativeStream.EntryType.OBSERVATION:
+			return Palette.STREAM_NARRATION_RULE
 		NarrativeStream.EntryType.INNER_MONOLOGUE:
-			return Palette.SOURCE_IMAGINED
-		NarrativeStream.EntryType.OBSERVATION:
-			return Palette.source_ink("observed")
+			return Palette.STREAM_SYSTEM_INK
 		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE:
 			var raw: Variant = entry.get("accent_color", Palette.ACCENT)
 			return _darken_for_paper(raw as Color) if raw is Color else Palette.RED_INK
@@ -338,55 +434,30 @@ static func _darken_for_paper(color: Color) -> Color:
 	return Color.from_hsv(color.h, clampf(color.s * 1.45 + 0.18, 0.28, 0.78), 0.36, 1.0)
 
 
-static func _background_for(entry_type: int, is_current: bool) -> Color:
-	if entry_type == NarrativeStream.EntryType.CONSCIOUSNESS_VOICE:
-		return Color(Palette.STREAM_CARD_TINT, 0.44 if is_current else 0.24)
-	if is_current:
-		return Color(Palette.NOTEBOOK_PAPER, 0.25)
-	return Color(Palette.NOTEBOOK_PAPER, 0.0)
-
-
-static func _left_rule_width(entry_type: int) -> int:
-	match entry_type:
-		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE:
-			return 4
-		NarrativeStream.EntryType.INNER_MONOLOGUE:
-			return 2
-		NarrativeStream.EntryType.DIALOGUE:
-			return 3
-		NarrativeStream.EntryType.OBSERVATION:
-			return 2
-		_:
-			return 0
+static func _speaker_group_key(entry: Dictionary) -> String:
+	var sid := String(entry.get("speaker_id", "")).strip_edges().to_lower()
+	if not sid.is_empty():
+		return sid
+	return String(entry.get("speaker_display_name", "")).strip_edges().to_lower()
 
 
 static func _speaker_heading(entry: Dictionary, entry_type: int) -> String:
-	if entry_type == NarrativeStream.EntryType.NARRATION:
+	if entry_type in [
+		NarrativeStream.EntryType.NARRATION,
+		NarrativeStream.EntryType.OBSERVATION,
+	]:
+		return ""
+	var sid := String(entry.get("speaker_id", "")).strip_edges().to_lower()
+	if entry_type == NarrativeStream.EntryType.INNER_MONOLOGUE and sid in [
+		"", "protagonist", "self", "narrator", "narration",
+	]:
 		return ""
 	var display := String(entry.get("speaker_display_name", "")).strip_edges()
 	if not display.is_empty():
 		return display
-	var sid := String(entry.get("speaker_id", "")).strip_edges()
 	if not sid.is_empty() and L10n.has_key("name.%s" % sid):
 		return L10n.t("name.%s" % sid)
 	return ""
-
-
-static func _marginalia_tag(entry: Dictionary, entry_type: int) -> String:
-	var badge_key := String(entry.get("badge", ""))
-	if not badge_key.is_empty() and L10n.has_key(badge_key):
-		return L10n.t(badge_key)
-	match entry_type:
-		NarrativeStream.EntryType.NARRATION:
-			return _t("ui.narrative_entry_narration", "NARRATION")
-		NarrativeStream.EntryType.INNER_MONOLOGUE:
-			return _t("ui.narrative_entry_monologue", "INNER")
-		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE:
-			return _t("ui.narrative_entry_voice", "VOICE")
-		NarrativeStream.EntryType.OBSERVATION:
-			return _t("ui.narrative_entry_observation", "OBSERVATION")
-		_:
-			return ""
 
 
 static func _check_type_color(check_type: String) -> Color:
@@ -409,9 +480,9 @@ static func _check_type_label(check_type: String) -> String:
 			return _t("ui.narrative_check_red", "RED CHECK")
 
 
-static func _tracked_serif(spacing: int) -> FontVariation:
+static func _tracked_serif(spacing: int, base: Font = null) -> FontVariation:
 	var v := FontVariation.new()
-	v.base_font = SERIF_FONT
+	v.base_font = base if base != null else SERIF_FONT
 	v.spacing_glyph = spacing
 	return v
 

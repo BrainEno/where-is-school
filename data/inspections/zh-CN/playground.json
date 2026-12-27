@@ -5,12 +5,10 @@
     "title": "篮筐",
     "prompt": "看看篮筐",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "篮圈没有网，右边稍低一些。篮板上的漆被篮球砸得看不清楚了。",
     "repeat_text": "老旧的篮板，被砸偏的篮筐。",
     "record": {
       "entry_id": "saw_pg_hoop",
-      "source": "observed",
       "text": "老旧的篮板，被砸偏的篮筐，以及有许多处积水的球场。"
     }
   },
@@ -18,12 +16,10 @@
     "title": "长椅",
     "prompt": "看看长椅",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "木长椅上扔着一个方便面的塑料包装。袋子是空的，开口那头露出发亮的一层。",
     "repeat_text": "泡面袋空了，印着图案的那面朝上。",
     "record": {
       "entry_id": "saw_pg_bench",
-      "source": "observed",
       "text": "球场边的木长椅上有个撕开了的泡面袋。"
     }
   },
@@ -31,12 +27,10 @@
     "title": "双杠",
     "prompt": "看看双杠",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "四根竖杆加两根顶杆。没上油漆，被手磨得又光又亮。",
     "repeat_text": "四根竖杆，两根顶杆，被手磨得又光又亮。",
     "record": {
       "entry_id": "saw_pg_frame",
-      "source": "observed",
       "text": "操场上的攀爬架除了手常扶的地方，全都重新漆过。"
     }
   },
@@ -44,12 +38,10 @@
     "title": "球场",
     "prompt": "看看球场",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "两个篮筐，一条中线，两端各有一个罚球区。白线划在粗糙的灰色水泥地上，地面有几道细裂缝。",
     "repeat_text": "两个篮筐，白线，水泥地上的几道细裂缝。",
     "record": {
       "entry_id": "saw_pg_court",
-      "source": "observed",
       "text": "球场的白线划在粗糙的灰色水泥地上，露出几道细裂缝。"
     }
   },
@@ -57,12 +49,10 @@
     "title": "集装箱",
     "prompt": "看看那个集装箱",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "简易的铺盖就放在地上。床单卷起了边，被子掀在一旁，门口扔着几张旧报纸。里面没人。",
     "repeat_text": "床单、被子和几张旧报纸。箱里还是空着。",
     "record": {
       "entry_id": "saw_pg_container",
-      "source": "observed",
       "text": "操场边的蓝箱里有人在地板上铺了床单，被子没有叠。"
     }
   },
@@ -70,12 +60,10 @@
     "title": "轮胎",
     "prompt": "看看那几只轮胎",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "靠器材棚墙边叠着四五只卡车轮胎，还有一只平放在地上。",
     "repeat_text": "还是那些轮胎，你发现轮毂刷过一层黄色油漆，大部分已经被磨掉了。",
     "record": {
       "entry_id": "saw_pg_tyres",
-      "source": "observed",
       "text": "轮胎的轮毂曾被刷成过黄色。"
     }
   },
@@ -83,12 +71,10 @@
     "title": "挂起来的排水塞",
     "prompt": "看看操场水龙头",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "龙头有个红色的把手。下面的水泥泛白，排水塞挂在管子上，格栅还空着。",
     "repeat_text": "塞子挂在水管上，格栅底下是空的。",
     "record": {
       "entry_id": "saw_pg_tap",
-      "source": "observed",
       "text": "水龙头下的排水口空着，塞子挂在水管上。"
     }
   },
@@ -96,12 +82,10 @@
     "title": "旧报纸",
     "prompt": "看看旧报纸",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "最上面那张报纸少了一个角。缺口很直，日期到这里就断了。旁边几张还是整的。",
     "repeat_text": "报纸缺了一角，上面的日期只剩半行。",
     "record": {
       "entry_id": "saw_pg_cabin_papers",
-      "source": "observed",
       "text": "蓝箱里有张旧报纸缺了一角，日期断在缺口。"
     }
   },
@@ -109,7 +93,6 @@
     "title": "建造中的大楼",
     "prompt": "看看那栋楼",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "待做·隔着挡板看那栋楼"
   }
 }

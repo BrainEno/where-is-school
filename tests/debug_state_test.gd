@@ -78,8 +78,7 @@ func _run() -> void:
 		{"success": true, "roll": 4}
 	)
 	var recorded: bool = narrative.call(
-		"record", &"debug_state_probe", int(NarrativeEntry.Source.OBSERVED),
-		&"protagonist", "检定探针"
+		"record", &"debug_state_probe", &"protagonist", "检定探针"
 	)
 	_check.expect(recorded, "The knowledge probe could not be recorded")
 	var snapshot_before: Dictionary = game_state.call("get_snapshot")
@@ -119,7 +118,6 @@ func _run() -> void:
 	list.item_selected.emit(probe_index)
 	await process_frame
 	_check.expect(detail.text.contains("entry_id"), "The detail hides the entry id")
-	_check.expect(detail.text.contains("source"), "The detail hides the source")
 	_check.expect(detail.text.contains("检定探针"), "The detail hides the entry text")
 	var flag_index := _index_of(list, "旗标 · textbook_missing = true")
 	if not _check.expect(flag_index >= 0, "The flag row is missing"):

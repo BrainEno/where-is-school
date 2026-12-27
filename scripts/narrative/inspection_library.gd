@@ -22,8 +22,6 @@ class InspectionData extends RefCounted:
 	## Short contextual prompt shown next to the interact key.
 	var prompt: String = "Look"
 	var speaker_id: StringName = &"protagonist"
-	## Narrative category of the observation text itself.
-	var source: int = 0
 	var text: String = ""
 	## Shown instead of `text` after the first read; may be empty.
 	var repeat_text: String = ""
@@ -32,7 +30,6 @@ class InspectionData extends RefCounted:
 	var recall_entry_id: StringName = &""
 	## Entry recorded the first time the object is read.
 	var record_entry_id: StringName = &""
-	var record_source: int = 0
 	var record_text: String = ""
 	## Applied once, on first read only.
 	var effects: Array = []
@@ -264,9 +261,6 @@ func _parse_entry(
 	if entry.prompt.is_empty():
 		entry.prompt = L10n.t("prompt.look")
 	entry.speaker_id = StringName(String(data.get("speaker", "protagonist")))
-	entry.source = _source_or_error(
-		String(data.get("source", "observed")), context + " source", NarrativeEntry.Source.OBSERVED
-	)
 	entry.text = String(data.get("text", "")).strip_edges()
 	if entry.text.is_empty():
 		errors.append("%s: needs non-empty 'text'." % context)
@@ -291,11 +285,6 @@ func _parse_entry(
 			var record_data: Dictionary = record
 			entry.record_entry_id = StringName(String(record_data.get("entry_id", "")))
 			entry.record_text = String(record_data.get("text", "")).strip_edges()
-			entry.record_source = _source_or_error(
-				String(record_data.get("source", "observed")),
-				context + " record source",
-				NarrativeEntry.Source.OBSERVED
-			)
 			if String(entry.record_entry_id).is_empty() or entry.record_text.is_empty():
 				errors.append("%s: 'record' needs 'entry_id' and 'text'." % context)
 	entry.effects = _parse_effects(data.get("effects", []), context, locale)
@@ -361,11 +350,3 @@ func _check_parity() -> void:
 		errors.append_array(
 			DialogueParity.compare_inspections(reference, other, reference_locale, locale)
 		)
-
-
-func _source_or_error(source_name: String, context: String, fallback: int) -> int:
-	var value := NarrativeEntry.source_from_id(source_name)
-	if value < 0:
-		errors.append("%s: unknown source '%s'." % [context, source_name])
-		return fallback
-	return value

@@ -177,10 +177,9 @@ func _edit_fields() -> void:
 	_drawer.action.emit("original")
 	_pick("field", "leave")
 	_check.expect(not _drawer.body.has_undo(), "Changing fields can undo into another field's wording")
-	var body := _panel.get_node(^"%BodyLabel") as RichTextLabel
-	var scroll := body.get_v_scroll_bar()
+	var scroll := _panel.get_stream_scroll().get_v_scroll_bar()
 	_check.expect(await Harness.wait_until(func() -> bool:
-		return body.scroll_active and not _panel._layout_dirty and _panel._preview_scroll < 0.0 \
+		return _panel.is_body_scrolling() and not _panel._layout_dirty and _panel._preview_scroll < 0.0 \
 			and scroll.max_value - scroll.page > 20.0
 	, 4), "Long draft should scroll in the real preview panel")
 	scroll.value = 20.0
@@ -548,7 +547,7 @@ func _snapshot() -> Array:
 		_ui.backlog.get_entries().duplicate(true), _controller.get_read_log().line_count(),
 		_controller.get_read_log().choice_count(), _controller.get_playback().get_waited(),
 		_controller.get_playback().mode, _controller.get_session_seed(), _player.global_position,
-		camera.global_transform, _ui.dialogue_panel.get_node(^"%BodyLabel").visible_characters,
+		camera.global_transform, _ui.dialogue_panel.get_body_label().visible_characters,
 		root.get_node(^"Save").saves_written]
 
 

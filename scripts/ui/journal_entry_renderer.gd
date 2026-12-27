@@ -56,8 +56,7 @@ static func add_row(
 	factor: float,
 	show_place: bool = false
 ) -> void:
-	var source := int(row.get("source", NarrativeEntry.Source.OBSERVED))
-	var color := source_color(source)
+	var color := MenuStyle.ACCENT
 	var line := HBoxContainer.new()
 	line.name = "Row_%s" % String(row.get("entry_id", ""))
 	line.add_theme_constant_override(&"separation", 12)
@@ -75,7 +74,7 @@ static func add_row(
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override(&"separation", 2)
 	line.add_child(text)
-	var parts := PackedStringArray([L10n.t(String(row.get("badge_key", "")))])
+	var parts := PackedStringArray()
 	if show_place:
 		parts.append(L10n.t(String(row.get("place_key", JournalCatalog.ELSEWHERE_KEY))))
 	var attribution := String(row.get("attribution", ""))
@@ -87,6 +86,7 @@ static func add_row(
 		L10n.t("menu.caption_separator").join(parts), MenuStyle.SMALL_SIZE, factor, color
 	)
 	header.name = "Header"
+	header.visible = not parts.is_empty()
 	text.add_child(header)
 	var body := MenuStyle.paragraph(
 		String(row.get("text", "")), MenuStyle.BODY_SIZE, factor, MenuStyle.PAGE_TEXT
@@ -96,18 +96,12 @@ static func add_row(
 	parent.add_child(line)
 
 
-static func source_color(source: int) -> Color:
-	return Palette.source_accent(NarrativeEntry.source_to_id(source))
-
-
 static func filter_slug(filter: int) -> String:
-	if filter == JournalPage.ALL:
-		return "all"
 	if filter == JournalPage.COMPARE:
 		return "compare"
 	if filter == JournalPage.STEREOTYPES:
 		return "stereotypes"
-	return NarrativeEntry.source_to_id(filter)
+	return "all"
 
 
 static func link_filter_focus(filter_buttons: Dictionary, order: Array[int]) -> void:

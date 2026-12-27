@@ -64,8 +64,6 @@ static func _compare_conversation(
 		)
 	if reference.subjective != other.subjective:
 		problems.append("%s: 'subjective' differs between languages." % label)
-	if reference.default_source != other.default_source:
-		problems.append("%s: default_source differs between languages." % label)
 
 	if reference.order.size() != other.order.size():
 		problems.append(
@@ -104,8 +102,6 @@ static func _compare_node(
 		problems.append(
 			"%s: speaker is '%s' but should be '%s'." % [node_label, other.speaker_id, reference.speaker_id]
 		)
-	if reference.source != other.source:
-		problems.append("%s: narrative source tag differs between languages." % node_label)
 	if String(reference.next_id) != String(other.next_id) or reference.ends_here != other.ends_here:
 		problems.append("%s: jump target differs between languages." % node_label)
 	if reference.entry_type != other.entry_type:
@@ -282,7 +278,7 @@ static func _compare_effects(
 	for index in min(reference.size(), other.size()):
 		var reference_effect: Dictionary = reference[index]
 		var other_effect: Dictionary = other[index]
-		for field: String in ["type", "flag", "value", "key", "entry_id", "source", "speaker"]:
+		for field: String in ["type", "flag", "value", "key", "entry_id", "speaker"]:
 			if not reference_effect.has(field) and not other_effect.has(field):
 				continue
 			if str(reference_effect.get(field, "<none>")) != str(other_effect.get(field, "<none>")):
@@ -317,14 +313,10 @@ static func compare_inspections(
 			problems.append("%s: missing translation (empty observation text)." % label)
 		if not reference_data.repeat_text.is_empty() and other_data.repeat_text.strip_edges().is_empty():
 			problems.append("%s: missing translation (empty repeat text)." % label)
-		if reference_data.source != other_data.source:
-			problems.append("%s: narrative source tag differs between languages." % label)
 		if String(reference_data.speaker_id) != String(other_data.speaker_id):
 			problems.append("%s: speaker differs between languages." % label)
 		if String(reference_data.record_entry_id) != String(other_data.record_entry_id):
 			problems.append("%s: record entry id differs between languages." % label)
-		if reference_data.record_source != other_data.record_source:
-			problems.append("%s: record source differs between languages." % label)
 		if String(reference_data.recall_entry_id) != String(other_data.recall_entry_id):
 			problems.append("%s: recall entry id differs between languages." % label)
 		if reference_data.recall_text.is_empty() != other_data.recall_text.is_empty():

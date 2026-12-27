@@ -5,12 +5,10 @@
     "title": "公告栏",
     "prompt": "看公告栏",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "合影旁边挤着一张疏散图。照片上的人排了三排，图上只留了个红点，说你在这里。",
     "repeat_text": "照片最下面一排有人闭了眼。疏散图的红点就在他肩膀旁边。",
     "record": {
       "entry_id": "saw_corridor_noticeboard",
-      "source": "observed",
       "text": "公告栏上，疏散图紧挨着一张班级合照。"
     }
   },
@@ -18,12 +16,10 @@
     "title": "灭火器",
     "prompt": "看灭火器",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "检查牌上有个圆孔。把头稍微歪一点，能从孔里看见墙上电话号码的一位。",
     "repeat_text": "只有一位。剩下的要抬起牌子看。",
     "record": {
       "entry_id": "saw_corridor_extinguisher",
-      "source": "observed",
       "text": "走廊灭火器的检查牌挡住了墙上写的电话号码。"
     }
   },
@@ -31,12 +27,10 @@
     "title": "教室窗户",
     "prompt": "跳起来，透过玻璃看看里面",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "跳起来那一下，只赶得及看见几排桌脚。视线一落，窗沿就把整间屋子收了回去。",
     "repeat_text": "这次先找黑板。鞋落地了，也没找着。",
     "record": {
       "entry_id": "saw_classroom_from_walkway",
-      "source": "observed",
       "text": "从走廊高窗短暂看见几排桌。没能辨认自己坐过的位置。"
     }
   },
@@ -44,18 +38,15 @@
     "title": "教室高窗",
     "prompt": "跳起来看看高窗",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "窗缝里有几排空桌。最里那张比你预计的远，落地以前没来得及再看。"
   },
   "corridor_folded_directory": {
     "title": "楼层表",
     "prompt": "看楼层表",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "一边写着「01 →」，另一边写着「← 01」。抬头看，玻璃门上也写了两回。楼层表底下有道槽，里面一条窄签停在正中。",
     "record": {
       "entry_id": "saw_double_01",
-      "source": "observed",
       "text": "玻璃门上两处都写着 01。楼层表的两个 01 指向相反的方向。"
     }
   },
@@ -63,7 +54,6 @@
     "title": "门上的孔印",
     "prompt": "看门牌",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "上面的纸条比复写件长，两个圆孔倒是一样大。孔印下面有一片可以拨动的铜片。",
     "repeat_text": "上面的纸条比复写件长，两个圆孔倒是一样大。孔印下面有一片可以拨动的铜片。"
   },
@@ -71,7 +61,6 @@
     "title": "测绘线",
     "prompt": "看门牌",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "纸条上画着两条路线。一条尽头在楼梯里，只有带短折角的那条能接上小方格。下边有片活动拨片。",
     "repeat_text": "纸条上画着两条路线。一条尽头在楼梯里，只有带短折角的那条能接上小方格。下边有片活动拨片。"
   },
@@ -79,7 +68,6 @@
     "title": "画框刻痕",
     "prompt": "看门牌",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "三个套在一起的框，各自朝不同的角缩小。只有中间那格的下沿有剐痕，拨片上也有同样一道。",
     "repeat_text": "三个套在一起的框，各自朝不同的角缩小。只有中间那格的下沿有剐痕，拨片上也有同样一道。"
   },
@@ -87,7 +75,6 @@
     "title": "断开的扫描线",
     "prompt": "看门牌",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "小牌上有三道断线。最下面那道向右错一格，刚好能接上框边的缺口。上面两道都接不上。",
     "repeat_text": "小牌上有三道断线。最下面那道向右错一格，刚好能接上框边的缺口。上面两道都接不上。"
   },
@@ -95,7 +82,6 @@
     "title": "复写压痕",
     "prompt": "看门牌",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "印出来的直角在压痕上方。较低的那道已经磨白了，拨片也磨在同一边。",
     "repeat_text": "印出来的直角在压痕上方。较低的那道已经磨白了，拨片也磨在同一边。"
   },
@@ -103,7 +89,6 @@
     "title": "错开的中线",
     "prompt": "看门牌",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "长线画在牌子正中。两个小孔偏在一侧。拨片背后的销，只在小孔那头磨亮。",
     "repeat_text": "长线画在牌子正中。两个小孔偏在一侧。拨片背后的销，只在小孔那头磨亮。"
   },
@@ -111,28 +96,24 @@
     "title": "楼梯挡墙",
     "prompt": "按下嵌在扶栏里的铜钮",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "挡墙还升在半空。后面还有半截楼梯，第一级却悬在栏杆外面。"
   },
   "corridor_bell_register": {
     "title": "试铃登记牌",
     "prompt": "按下试铃按钮",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "前两块牌子的背面都有字线。最后一块空着。"
   },
   "corridor_iron_door_west": {
     "title": "铁门",
     "prompt": "敲门",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "敲了三下。牌子上的箭头指着下面，回声却就贴在漆后面，闷闷的，像门是直接砌在墙里的。"
   },
   "corridor_iron_door_north": {
     "title": "铁门",
     "prompt": "敲门",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "又是一扇铁门，又是01。等了一会儿，远处有人在拧拖把。没人来开。"
   }
 }

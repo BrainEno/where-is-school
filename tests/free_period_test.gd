@@ -127,8 +127,6 @@ func _check_state(line: String, choice_id: StringName) -> void:
 			_failures.append("%s: staying recorded the removed 'n_stayed' note." % line)
 	elif not _narrative.has_entry(&"n_leaving"):
 		_failures.append("%s: the branch recorded no knowledge entry ('n_leaving')." % line)
-	elif int(_narrative.get_entry(&"n_leaving").source) != NarrativeEntry.Source.OBSERVED:
-		_failures.append("%s: what the player chose was not recorded as observed." % line)
 
 	var location := String(_game_state.get_flag(StoryFlags.CURRENT_LOCATION, ""))
 	if location == "corridor" or location == "playground":

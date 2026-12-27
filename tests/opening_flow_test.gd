@@ -37,9 +37,9 @@ var _game_state: Node = null
 var _narrative: Node = null
 var _started_at_msec: int = 0
 var _saw_subjective := false
-## Observed entries added while a subjective presentation was on screen; must stay 0.
-var _observed_during_subjective := 0
-var _observed_at_subjective_start := -1
+## Flags modified while a subjective presentation was on screen; must stay empty.
+var _flags_changed_during_subjective: Array[String] = []
+var _flags_at_subjective_start: Dictionary = {}
 ## Choice ids the API path picks over the first option. In `q_wake` the player asks
 ## about the book and chooses to picture B when Q describes her (round 7), which is what
 ## starts the imagined lesson; cleared after it so the rest of the run picks as before.
@@ -129,14 +129,12 @@ func _run() -> void:
 			_failures.append("The bag was searched before the imagined lesson; it should come first.")
 		if not _saw_subjective:
 			_failures.append("The expectation beat never presented itself as subjective.")
-		if _observed_during_subjective != 0:
+		if not _flags_changed_during_subjective.is_empty():
 			_failures.append(
-				"The imagined beat added %d observed entries." % _observed_during_subjective
+				"The imagined beat modified world flags: %s." % ", ".join(_flags_changed_during_subjective)
 			)
 		if not _narrative.has_entry(&"recall_set_square_sound"):
 			_failures.append("The half-remembered set square entry was not recorded.")
-		elif _entry_source(&"recall_set_square_sound") != NarrativeEntry.Source.RECALLED:
-			_failures.append("The half-remembered set square was not stored as a recollection.")
 		if _ui.overlay.visible:
 			_failures.append("The imagination overlay is still on screen after the beat.")
 	_preferred_choices.clear()
@@ -177,8 +175,6 @@ func _run() -> void:
 		)
 		if not _narrative.has_entry(&"bag_missing_textbook"):
 			_failures.append("Searching the bag recorded no observed knowledge entry.")
-		elif _narrative.get_entry(&"bag_missing_textbook").source != NarrativeEntry.Source.OBSERVED:
-			_failures.append("The bag discovery was not recorded as observed.")
 
 	# --- Beat F: bell, no B, substitute N takes the lesson ----------------
 	await _pump_until(
@@ -199,8 +195,6 @@ func _run() -> void:
 		await _settle(90.0, "the substitute's conversation to finish")
 		if not _narrative.has_entry(&"n_covers_for_b"):
 			_failures.append("N's account of covering the lesson was not recorded.")
-		elif _entry_source(&"n_covers_for_b") != NarrativeEntry.Source.REPORTED:
-			_failures.append("N's statement was not stored as reported, not observed.")
 
 	# --- Beat G: leave the classroom and reach the milestone end ----------
 	classroom = _host.get_current()
@@ -479,7 +473,6 @@ func _run() -> void:
 
 
 func _on_subjective_changed(active: bool) -> void:
-	var observed: int = _narrative.count_for_source(NarrativeEntry.Source.OBSERVED)
 	if active:
 		if bool(_game_state.get_flag(StoryFlags.IMAGINE_B_CHOSEN, false)) \
 				and not bool(_game_state.get_flag(StoryFlags.EXPECTATION_PLAYED, false)):
@@ -487,10 +480,16 @@ func _on_subjective_changed(active: bool) -> void:
 			if music == null or not String(music.get_track_path()).ends_with("08_imagined_lesson.mp3"):
 				_failures.append("The imagined conversation did not start its score.")
 		_saw_subjective = true
-		_observed_at_subjective_start = observed
-	elif _observed_at_subjective_start >= 0:
-		_observed_during_subjective += observed - _observed_at_subjective_start
-		_observed_at_subjective_start = -1
+		_flags_at_subjective_start = (_game_state.get_snapshot() as Dictionary).duplicate(true)
+	elif not _flags_at_subjective_start.is_empty():
+		var current_flags: Dictionary = _game_state.get_snapshot()
+		for key: Variant in current_flags.keys():
+			if not _flags_at_subjective_start.has(key) or _flags_at_subjective_start[key] != current_flags[key]:
+				_flags_changed_during_subjective.append(String(key))
+		for key: Variant in _flags_at_subjective_start.keys():
+			if not current_flags.has(key):
+				_flags_changed_during_subjective.append(String(key))
+		_flags_at_subjective_start = {}
 
 
 # --- Helpers ----------------------------------------------------------------
@@ -520,11 +519,6 @@ func _settle(timeout_seconds: float, label: String) -> bool:
 	)
 
 
-## Source category of a knowledge entry, or -1 when it was never recorded.
-func _entry_source(entry_id: StringName) -> int:
-	if _narrative == null or not _narrative.has_entry(entry_id):
-		return -1
-	return int(_narrative.get_entry(entry_id).source)
 
 
 func _advance_presentation() -> void:

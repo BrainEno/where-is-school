@@ -4,7 +4,6 @@
   "chapter": "residential",
   "conversations": {
     "residential_arrival": {
-      "default_source": "observed",
       "subjective": false,
       "start": "ra_1",
       "nodes": [
@@ -30,7 +29,6 @@
             {
               "type": "record",
               "entry_id": "residential_arrived",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "顺街到了居民院。滑梯朝着一张空长椅，楼间有条窄路。"
             }
@@ -45,7 +43,6 @@
       ]
     },
     "residential_stair": {
-      "default_source": "observed",
       "subjective": false,
       "start": "rs_1",
       "nodes": [
@@ -74,7 +71,6 @@
             {
               "type": "record",
               "entry_id": "residential_loop_stair",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "院里的楼梯从下方只能数到第一处平台。没有上去。"
             }
@@ -95,7 +91,6 @@
       ]
     },
     "animal_sighting": {
-      "default_source": "observed",
       "subjective": false,
       "start": "a_1",
       "nodes": [
@@ -116,7 +111,6 @@
             {
               "type": "record",
               "entry_id": "animal_seen",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "你在花坛边的水泥地上看见一只绿色的动物。你说不出那是什么。"
             }
@@ -153,7 +147,6 @@
             {
               "type": "record",
               "entry_id": "animal_bill_seen",
-              "source": "observed",
               "speaker": "protagonist",
               "text": "这只绿色的动物有扁扁的嘴和扁扁的尾巴。别的都说不清。"
             }
@@ -174,12 +167,10 @@
           "id": "a_recall",
           "speaker": "protagonist",
           "text": "课本里那张图倒想起来了。图底下一行小字，只记得它排得很短。",
-          "source": "recalled",
           "effects": [
             {
               "type": "record",
               "entry_id": "animal_recall",
-              "source": "recalled",
               "speaker": "protagonist",
               "text": "想起课本里一幅图和它下面很短的图注。记不清写的是什么。"
             }
@@ -194,7 +185,6 @@
       ]
     },
     "animal_again": {
-      "default_source": "observed",
       "subjective": false,
       "start": "aa_1",
       "nodes": [

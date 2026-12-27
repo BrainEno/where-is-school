@@ -105,7 +105,7 @@ func _test_saved_transform_and_rollback(c: Harness.Checker) -> void:
 	game_state.clear()
 	narrative_state.clear()
 	game_state.set_flag(&"met_q", true)
-	narrative_state.record(&"rollback_test", NarrativeEntry.Source.OBSERVED, &"protagonist", "Temp note")
+	narrative_state.record(&"rollback_test", &"protagonist", "Temp note")
 
 	var opening_save := OpeningSave.new()
 	opening_save.restored = true
