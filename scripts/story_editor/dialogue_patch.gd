@@ -261,11 +261,49 @@ static func _apply_op(data: Dictionary, op: Dictionary, followups: Followups) ->
 			elif followups.owns_line(op["conversation"], target):
 				return "不能接到另一选项专属的后续句。"
 			choices.append({"id": id, "text": text, "next": target})
+		"choice_delete":
+			if not can_add_choice(node) or not op.get("choice") is String \
+					or choice_signature(node) != op.get("before"):
+				return "该选择点不支持删除，或已有分支结构已变。"
+			var choices: Array = node["choices"]
+			if choices.size() <= 1:
+				return "至少需要保留一个选项。"
+			var cid: String = op["choice"]
+			var idx := _choice_index(choices, cid)
+			if idx < 0:
+				return "原选项已删除。"
+			var key := Followups.option_key(op["conversation"], op["node"], cid)
+			if followups.routes.has(key):
+				return "该选项已接有草稿后续，不能直接删除。"
+			choices.remove_at(idx)
+		"choice_reorder":
+			if not can_add_choice(node) or not op.get("choice") is String \
+					or choice_signature(node) != op.get("before"):
+				return "该选择点不支持重排，或已有分支结构已变。"
+			var raw_index: Variant = op.get("to_index")
+			if not (raw_index is int or (raw_index is float and is_finite(raw_index) and floorf(raw_index) == raw_index)):
+				return "目标顺序无效。"
+			var choices: Array = node["choices"]
+			var to_index := int(raw_index)
+			if to_index < 0 or to_index >= choices.size():
+				return "目标顺序超出选项范围。"
+			var from_index := _choice_index(choices, op["choice"])
+			if from_index < 0:
+				return "原选项不存在。"
+			var moved: Variant = choices.pop_at(from_index)
+			choices.insert(to_index, moved)
 		"followup", "round":
 			return _apply_followup(nodes, node, op, followups)
 		_:
 			return "不支持的操作。"
 	return ""
+
+
+static func _choice_index(choices: Array, id: String) -> int:
+	for index in choices.size():
+		if choices[index] is Dictionary and choices[index].get("id") == id:
+			return index
+	return -1
 
 
 static func _apply_followup(nodes: Array, hub: Dictionary, op: Dictionary, followups: Followups) -> String:

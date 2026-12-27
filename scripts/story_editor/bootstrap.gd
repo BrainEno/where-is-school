@@ -203,6 +203,17 @@ func _workspace(live: bool) -> Store:
 	return _workspace_store
 
 
+## Returns the single live DraftStore shared between F9 LiveStoryEditor and the F10
+## Developer Workbench Story Editor so both see the same applied edits and journal.
+static func shared_live_workspace() -> Store:
+	if _workspace_store == null or not _workspace_live:
+		var built := Store.new("", true)
+		built.load_workspace()
+		_workspace_store = built
+		_workspace_live = true
+	return _workspace_store
+
+
 ## Take the workspace the editor was working on, so closing the mode keeps its edits and
 ## its unsaved input for the next open of the same run. Called while the editor is still
 ## valid, before anything frees it.

@@ -61,6 +61,59 @@ func _run() -> void:
 	_assert((report["broken_links"] as Array).size() == 1, "audit detects broken link")
 	_assert((report["unreachable"] as Array).size() == 1, "audit detects unreachable node")
 
+	# Checkpoints & fast-forward on a real Main scene.
+	var cps: Array = dbg.list_checkpoints()
+	_assert(cps.size() == 7, "list_checkpoints returns 7 verified checkpoints (got %d)" % cps.size())
+	var main_packed := load("res://scenes/main/main.tscn") as PackedScene
+	var world := main_packed.instantiate()
+	var opening := world.get_node(^"OpeningSequence") as OpeningSequence
+	opening.autostart = false
+	root.add_child(world)
+	current_scene = world
+	opening.allow_player_control()
+	world.get_node(^"InnerVoiceDirector").set_process(false)
+	await process_frame
+	await process_frame
+
+	var gs := root.get_node(^"GameState")
+	gs.call("set_flag", &"dev_stale_flag", true)
+	narrative_state.call("record", &"dev_keep_entry", &"protagonist", "Checkpoint fixture note.")
+	_assert(dbg.jump_checkpoint("playground", true, true), "jump_checkpoint(playground) succeeds")
+	await process_frame
+	_assert(not bool(gs.call("has_flag", &"dev_stale_flag")), "reset_flags clears stale flag")
+	_assert(bool(narrative_state.call("has_entry", &"dev_keep_entry")), "keep_knowledge preserves entry")
+	_assert(gs.call("get_flag", StoryFlags.CURRENT_LOCATION) == &"playground", "CURRENT_LOCATION updated to playground")
+
+	_assert(dbg.jump_checkpoint("n_class", true, false), "jump_checkpoint(n_class) succeeds")
+	await process_frame
+	_assert(not bool(narrative_state.call("has_entry", &"dev_keep_entry")), "keep_knowledge=false clears entries")
+	_assert(bool(gs.call("get_flag", StoryFlags.N_ARRIVED, false)), "n_class checkpoint sets N_ARRIVED")
+	var dctrl := world.get_node(^"DialogueController") as DialogueController
+	_assert(
+		dctrl.get_runtime().is_active() and dctrl.get_runtime().get_active_conversation_id() == &"n_class",
+		"n_class checkpoint starts n_class dialogue"
+	)
+	_assert(dbg.reset_current_location(), "reset_current_location reloads active scene")
+	await process_frame
+	dbg.refresh()
+	var ch_pick := dbg.find_child("ChapterPick", true, false) as OptionButton
+	var cv_pick := dbg.find_child("ConversationPick", true, false) as OptionButton
+	var nd_pick := dbg.find_child("NodePick", true, false) as OptionButton
+	_assert(
+		ch_pick != null and ch_pick.item_count > 0
+			and cv_pick != null and cv_pick.item_count > 0
+			and nd_pick != null and nd_pick.item_count > 0,
+		"cascading pickers populate from live DialogueLibrary"
+	)
+	var live_audit: Dictionary = dbg.audit_dialogue_graphs()
+	_assert(int(live_audit.get("conversations", 0)) > 0, "audit_dialogue_graphs scans live conversations")
+	if dctrl.get_runtime().is_active():
+		dctrl.get_runtime().abort_debug()
+	if dctrl.is_busy():
+		DialoguePresentationHelper.close_presentation(dctrl)
+	world.queue_free()
+	await process_frame
+
 	dbg.queue_free()
 	await process_frame
 	if _failures.is_empty():

@@ -19,7 +19,7 @@
 | `corridor` | 走廊 | Corridor | 三层教学楼的走廊；旧文档写作 walkway |
 | `front_yard` | 前操场 | Front yard | 第 16 轮新增：教学楼玻璃门外、校门以内的土操场，两边都是操场，没有马路；场景由 `tools/build_outdoor_locations.py` 生成 |
 | `north_grove` | 枯树小道 | North grove | 第 26 轮新增：前操场与球场之间的可行走窄道，铁栏杆夹着枯树，贴东北角呈镜像 L 形；场景 `scenes/locations/north_grove/north_grove.tscn`，由 `tools/build_outdoor_locations.py` 生成；地名文案 `place.north_grove` |
-| `gym` | 体育馆 | Gym | 前操场围墙东北角外的高房子，枯树小道东腿走到头就是它；场景由 `tools/build_outdoor_locations.py` 生成；地名文案 `place.gym` |
+| `gym` | 体育馆 | Gym | 前操场东南角的高房子，从前操场直接进出；场景由 `tools/build_outdoor_locations.py` 生成；地名文案 `place.gym` |
 | 校墙 | school wall | 围墙（北段）、院墙 | 校园东北角那两段围墙：东段从前操场北栏杆延伸到角落，北段沿 z -20.7 往西，到球场开口为止（墙上留的一个缺口）。节点 `SchoolWallNorthExt`/`SchoolWallNorth`（前操场）、`GroveWallEast`/`GroveWallNorth`（小道） |
 | `street` | 街上 | Street | 校门外的街；第 16 轮起只能从校门旁的小门出来，不再从教学楼直接到街上 |
 | `residential` | 居民楼 | The flats | 几栋居民楼和楼间的居民院；不叫「小区」/ estate |
@@ -46,7 +46,7 @@
 | 中文 | 英文 | 不要再写 | 说明 |
 |---|---|---|---|
 | 器材棚 / 杂物室 | shed | 器材室、工具棚、小屋 | 操场边那间锁着的绿门小棚；作者在结尾卡（`end.slice.body`）里叫它「杂物室」，两种叫法都保留。第 20 轮起在操场东北角：紧贴集装箱西侧，背靠教学楼前的栅栏，门朝南对着球场（节点 `ShedBody`，检视 `pg_shed_door`）。与「器材室」是两间屋 |
-| 器材室 | equipment room | 器材棚、体育室 | 第 27 轮：前操场东北角、小道口旁放操场器材的那间屋（节点 `EquipmentRoom`），铁门朝东关着；检视 `front_yard_equipment_room`。对应作者平面图上的「器材室」，与操场那间绿门小棚（器材棚）不同 |
+| 器材室 | equipment room | 器材棚、体育室 | 第 27 轮：前操场东北角、小道口旁放操场器材的那间屋（节点 `EquipmentRoom`），铁门朝南关着；检视 `front_yard_equipment_room`。对应作者平面图上的「器材室」，与操场那间绿门小棚（器材棚）不同 |
 | 更衣室 | changing room | 更衣间 | 第 29 轮：器材室正南那间同款小屋（节点 `ChangingRoom`），铁门朝南关着，门框由舞台 pass 加；检视 `front_yard_changing_room`。对应作者平面图上的「更衣室」 |
 | 体育馆 | gym | 体育馆（说外语时）、球馆 | 第 27 轮；已迁至前操场（`front_yard`）东南角（节点 `Gym`），北面一排高窗与两扇钢门直接面对黄土前操场，从前操场直接进出（`front_yard_to_gym` ↔ `gym_to_front_yard`；复用 `prompt.to_gym` / `prompt.gate`）。 |
 | 北门 | the block's north door | 后门、侧门 | 教学楼一楼东横翼南墙的双扇玻璃门（节点 `BlockNorthDoor`，朝南 `+Z` 对着前操场）；出口 `block_north_to_yard` / `front_yard_north_inside`。经纵翼北端封闭双跑折返楼梯间（`NorthStairwell`：上跑南→北至 `-1.7 m` 中间平台，下跑北→南至 `-3.4 m` 一楼走廊）与一楼走廊连通。 |
@@ -76,7 +76,7 @@
 | 交还牌 | return plate | | 街边、巷口的小牌子 |
 | 交还板 | return board | | 操场上那块板，与交还牌是不同物件 |
 | 篮筐 | hoop | | 与「篮板」（backboard）不同 |
-| 建造中的大楼 | the building under construction | 工地大楼、新楼、在建楼 | 操场西南角外的工地：蓝色施工挡板、紧闭的校门、门前两三座中空沙堆、黄色挖掘机、一层层椭圆楼板。以后会写成「椭球大楼」（the ellipsoid building）；在那之前台词里不要提前用这个名字。场景节点 `PlaygroundArt/BuildingSite`（`construction_site.tscn`，网格在 `meshes/site/*.tres`）；楼里是单独的地点 `site_interior`（从门廊的门进去） |
+| 建造中的大楼 | the building under construction | 工地大楼、新楼、在建楼 | 操场西北角外的工地：蓝色施工挡板、紧闭的校门、门前两三座中空沙堆、黄色挖掘机、一层层椭圆楼板。以后会写成「椭球大楼」（the ellipsoid building）；在那之前台词里不要提前用这个名字。场景节点 `PlaygroundArt/BuildingSite`（`construction_site.tscn`，网格在 `meshes/site/*.tres`）；楼里是单独的地点 `site_interior`（从门廊的门进去） |
 | 集装箱堆场 | the container yard | 集装箱场、堆场、货柜场 | 操场那只蓝色集装箱后面，铁丝网被剪开、往里翻起的地方钻过去。像停车场，蓝色红色（极少橙色）的集装箱一到三层高，从上往下看是迷宫；卡车轮胎垒成台阶，箱顶之间搭着会晃的长木板。单独的地点 `container_yard`（`tools/build_container_yard.py`）；停在空地上的卡车，箱子开往码头，爬进去就到港口 |
 | 港口 | the port | 码头、海港 | 爬进堆场卡车上那只开往码头的货柜到这里。世界的边缘：混凝土码头，伸进海里的窄栈桥，水面是铺平的天空（不受光，只映出傍晚的天和云，慢慢晃）；岸桥吊着一只货柜，靠岸的货船，等着装船的集装箱。单独的地点 `port`（`tools/build_port.py`） |
 

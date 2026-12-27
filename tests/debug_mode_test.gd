@@ -408,6 +408,29 @@ func _run() -> void:
 		)
 		_check.expect(back, "The schematic did not return to %s" % start_id)
 
+	Harness.stage = "the enhanced minimap exposes buildings, headings, and click selection"
+	_check.expect(
+		int(minimap.call("building_count")) > 0 or int(minimap.call("spawn_count")) > 0,
+		"The minimap reported neither buildings nor spawns"
+	)
+	_check.expect(is_finite(float(minimap.call("player_heading_deg"))), "Player heading is not finite")
+	_check.expect(is_finite(float(minimap.call("camera_heading_deg"))), "Camera heading is not finite")
+	if int(minimap.call("building_count")) > 0:
+		var map_node: Control = minimap.get_node_or_null(^"MapBox/MinimapColumn/Map") as Control
+		var buildings: Array = map_node.get("buildings") if map_node != null else []
+		if not buildings.is_empty():
+			var first_name := String((buildings[0] as Dictionary).get("name", ""))
+			if not first_name.is_empty():
+				_check.expect(
+					bool(minimap.call("select_building_by_name", first_name)),
+					"Could not select building %s on minimap" % first_name
+				)
+				var sel: Dictionary = minimap.call("selected_node_info")
+				_check.expect(
+					not sel.is_empty() and String(sel.get("node_path", "")) != "",
+					"Minimap selection returned empty node info"
+				)
+
 	Harness.stage = "turning the schematic off stops its refresh timer"
 	map_toggle.button_pressed = false
 	await process_frame
@@ -430,6 +453,60 @@ func _run() -> void:
 			func() -> bool: return StoryEntry.installed(root) == null, 4.0
 		)
 		_check.expect(closed, "The panel did not close the story editor again")
+
+	Harness.stage = "the story workbench edits live, writes a patch, and exports a bundle"
+	var wb_btn := _find_button(manager, "打开剧情工作台（节点 / 选项 / 补丁）")
+	var wb := manager.get_node_or_null(^"DebugStoryWorkbench")
+	if _check.expect(wb_btn != null and wb != null, "Story Workbench button or node is missing"):
+		var prev_locale := L10n.current
+		var dctrl := _world.get_node_or_null(^"DialogueController")
+		L10n.set_locale("zh-CN")
+		if dctrl != null:
+			dctrl.call("apply_locale", "zh-CN")
+		wb_btn.pressed.emit()
+		await process_frame
+		_check.expect(bool(wb.call("is_shown")), "StoryWorkbenchButton did not open the workbench")
+		_check.expect(
+			bool(wb.call("select_address", "prologue", "q_wake", "q_1")),
+			"Workbench could not select prologue/q_wake/q_1"
+		)
+		var rel: Dictionary = wb.call("get_node_relations", "prologue", "q_wake", "q_1")
+		_check.expect(rel.has("predecessors") and rel.has("outgoing"), "Node relations missing keys")
+		var orig_line_text := ""
+		if dctrl != null:
+			dctrl.call("play_conversation", &"q_wake")
+			await process_frame
+			orig_line_text = String((dctrl.call("get_current_line") as Dictionary).get("text", ""))
+		var save_res: Dictionary = wb.call("save_body_text", "工作台测试台词。")
+		_check.expect(bool(save_res.get("ok", false)), "Workbench save_body_text failed: %s" % str(save_res))
+		_check.expect(
+			FileAccess.file_exists("user://debug_mode/story_patch/story_patch_latest.json"),
+			"Workbench did not write story_patch_latest.json"
+		)
+		if dctrl != null and not orig_line_text.is_empty():
+			var live_text := String((dctrl.call("get_current_line") as Dictionary).get("text", ""))
+			_check.expect(live_text == "工作台测试台词。", "Live line did not refresh: %s" % live_text)
+		var bundle_dir := OS.get_environment("XDG_DATA_HOME").path_join("wb_bundle_test")
+		var bundle: Dictionary = wb.call("export_commit_bundle", bundle_dir)
+		_check.expect(bool(bundle.get("ok", false)), "Workbench export_commit_bundle failed: %s" % str(bundle))
+		_check.expect(FileAccess.file_exists(bundle_dir.path_join("MANIFEST.json")), "Bundle missing MANIFEST.json")
+		_check.expect(FileAccess.file_exists(bundle_dir.path_join("dialogue_draft.json")), "Bundle missing dialogue_draft.json")
+		_check.expect(
+			DirAccess.dir_exists_absolute(bundle_dir.path_join("chapters/prologue")),
+			"Bundle missing chapters/prologue directory"
+		)
+		wb.call("undo_last")
+		if dctrl is DialogueController:
+			var dc := dctrl as DialogueController
+			if dc.get_runtime() != null and dc.get_runtime().is_active():
+				dc.get_runtime().abort_debug()
+			if dc.is_busy():
+				DialoguePresentationHelper.close_presentation(dc)
+		wb.call("set_shown", false)
+		L10n.set_locale(prev_locale)
+		if dctrl != null:
+			dctrl.call("apply_locale", prev_locale)
+		await process_frame
 
 	Harness.stage = "shutdown leaves nothing behind"
 	if not await _shutdown_once(manager):

@@ -290,8 +290,8 @@ func set_author_controls(edit_line: Callable = Callable(), edit_choice: Callable
 	DialoguePanelInput.set_author_controls(self, edit_line, edit_choice, caption, edit_choice_text, text_caption)
 
 
-func update_author_body(text: String) -> void:
-	if _edit_line.is_valid() and _replace_body_text(text):
+func update_author_body(text: String, force: bool = false) -> void:
+	if (force or _edit_line.is_valid()) and _replace_body_text(text):
 		if _narrative_stream != null and not _active_stream_entry_id.is_empty():
 			_narrative_stream.update_entry_content(_active_stream_entry_id, text)
 		_queue_fit()

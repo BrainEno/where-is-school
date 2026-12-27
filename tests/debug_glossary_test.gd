@@ -181,6 +181,29 @@ func _run() -> void:
 		"The real table's locales are unexpected: %s" % str(real_locales)
 	)
 	_check.expect(real_keys.size() > 300, "The real table looks truncated: %d keys" % real_keys.size())
+	var ctx_keys: Array = glossary.call("location_context_keys")
+	_check.expect(
+		ctx_keys.has("place.classroom"),
+		"Expected place.classroom in classroom glossary context: %s" % str(ctx_keys)
+	)
+	var loc_filter := _find_node(glossary, "LocationFilterToggle") as CheckButton
+	_check.expect(
+		loc_filter != null and not loc_filter.button_pressed,
+		"LocationFilterToggle should exist and default OFF"
+	)
+	var key_list := _find_node(glossary, "KeyList") as ItemList
+	_check.expect(
+		key_list != null and key_list.item_count > 0 and key_list.get_item_text(0).begins_with("[本地点] "),
+		"Local-context keys should be tagged [本地点] and sorted first"
+	)
+	glossary.call("_select_key", "place.classroom")
+	var key_ctx_label := _find_node(glossary, "KeyContextLabel") as Label
+	_check.expect(
+		key_ctx_label != null and key_ctx_label.text.contains("本地点关联"),
+		"KeyContextLabel did not report classroom association: %s"
+			% (key_ctx_label.text if key_ctx_label != null else "(missing)")
+	)
+	_check.expect(glossary.call("get_overlay") != null, "get_overlay() returned null on production root")
 	glossary.call("_select_key", SAMPLE_KEY)
 	await process_frame
 	var real_zh := _find_node(glossary, "Value_zh-CN") as LineEdit
