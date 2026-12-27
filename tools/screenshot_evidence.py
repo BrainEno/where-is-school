@@ -73,12 +73,19 @@ MANIFEST_NAME = "MANIFEST.json"
 FORMAT_VERSION = 1
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 STATUSES = ("current", "historical")
-# Same list, same order as `UI_FINGERPRINT_FILES` in tests/evidence_contract.gd.
-UI_FINGERPRINT_FILES = (
-    "scenes/ui/dialogue_panel.tscn",
-    "scripts/ui/dialogue_panel.gd",
-    "scripts/theme/palette.gd",
-)
+UI_VISUAL_MANIFEST = ROOT / "tools" / "ui_visual_manifest.json"
+
+
+def _load_ui_fingerprint_files(manifest_path: Path = UI_VISUAL_MANIFEST) -> tuple[str, ...]:
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    files = data.get("dialogue_ui_files")
+    if not isinstance(files, list) or not files or not all(isinstance(f, str) for f in files):
+        raise ValueError(f"{manifest_path}: dialogue_ui_files must be a non-empty list of paths")
+    return tuple(files)
+
+
+# Loaded from the single source of truth shared with `tests/evidence_contract.gd`.
+UI_FINGERPRINT_FILES: tuple[str, ...] = _load_ui_fingerprint_files()
 # The clocks a `shows.kind: "clock"` frame can name: scene -> (hour hand, minute hand), each
 # `<pivot>/<hand>` directly under the scene root. The face looks along the room's +Z.
 CLOCK_SCENES = {

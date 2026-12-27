@@ -23,11 +23,21 @@ const DIALOGUE_ROOT := "res://data/dialogue"
 ## The opening conversation: what the first frame of a playthrough shows.
 const OPENING_CONVERSATION := "q_wake"
 const OPENING_SOURCE := "prologue.json"
-## The files that decide what the reading band looks like. The order is part of the
-## fingerprint; `tools/screenshot_evidence.py` keeps the same list in the same order.
+## Single source of truth for dialogue/narrative visual UI dependencies, shared with
+## `tools/screenshot_evidence.py`.
+const UI_VISUAL_MANIFEST_PATH := "res://tools/ui_visual_manifest.json"
+## Fallback list mirroring `tools/ui_visual_manifest.json` in exact order.
 const UI_FINGERPRINT_FILES: Array[String] = [
 	"scenes/ui/dialogue_panel.tscn",
 	"scripts/ui/dialogue_panel.gd",
+	"scripts/ui/dialogue_panel_layout.gd",
+	"scripts/ui/dialogue_panel_style.gd",
+	"scripts/ui/dialogue_panel_input.gd",
+	"scripts/ui/dialogue_choice_view.gd",
+	"scripts/ui/dialogue_mode_bar.gd",
+	"scripts/ui/dialogue_portrait_view.gd",
+	"scripts/ui/narrative_entry_renderer.gd",
+	"scripts/ui/narrative_stream_view.gd",
 	"scripts/theme/palette.gd",
 ]
 const JPEG_QUALITY_ENV := "WIS_EVIDENCE_JPEG_QUALITY"
@@ -140,12 +150,27 @@ static func evidence_line(record: Dictionary) -> String:
 	return "EVIDENCE %s" % JSON.stringify(record, "", true)
 
 
+## Returns the ordered UI visual dependency list from `tools/ui_visual_manifest.json`,
+## falling back to `UI_FINGERPRINT_FILES` if the manifest is unavailable.
+static func ui_fingerprint_files() -> Array[String]:
+	if FileAccess.file_exists(UI_VISUAL_MANIFEST_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(UI_VISUAL_MANIFEST_PATH))
+		if parsed is Dictionary:
+			var raw: Variant = (parsed as Dictionary).get("dialogue_ui_files", [])
+			if raw is Array and not (raw as Array).is_empty():
+				var out: Array[String] = []
+				for item: Variant in raw:
+					out.append(String(item))
+				return out
+	return UI_FINGERPRINT_FILES
+
+
 ## A short hash of the files that draw the reading band. Each file contributes
 ## `<path>\n<sha256 of its bytes>\n`; the whole string is hashed again. A missing file
 ## contributes `<path>\nmissing\n`, so the hash still changes when one disappears.
 static func ui_fingerprint() -> String:
 	var joined := ""
-	for relative: String in UI_FINGERPRINT_FILES:
+	for relative: String in ui_fingerprint_files():
 		var path := "res://%s" % relative
 		var digest := FileAccess.get_sha256(path) if FileAccess.file_exists(path) else "missing"
 		joined += "%s\n%s\n" % [relative, digest]

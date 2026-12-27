@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "description": "Single source of truth for files that visually define the dialogue and narrative reading UI. Consumed by tools/screenshot_evidence.py and tests/evidence_contract.gd to compute ui_fingerprint.",
+  "dialogue_ui_files": [
+    "scenes/ui/dialogue_panel.tscn",
+    "scripts/ui/dialogue_panel.gd",
+    "scripts/ui/dialogue_panel_layout.gd",
+    "scripts/ui/dialogue_panel_style.gd",
+    "scripts/ui/dialogue_panel_input.gd",
+    "scripts/ui/dialogue_choice_view.gd",
+    "scripts/ui/dialogue_mode_bar.gd",
+    "scripts/ui/dialogue_portrait_view.gd",
+    "scripts/ui/narrative_entry_renderer.gd",
+    "scripts/ui/narrative_stream_view.gd",
+    "scripts/theme/palette.gd"
+  ]
+}
