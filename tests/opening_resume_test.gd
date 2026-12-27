@@ -847,7 +847,7 @@ func _make_saved_world() -> Node:
 	for flag: StringName in [StoryFlags.MET_Q, StoryFlags.TEXTBOOK_MISSING]:
 		_game_state.set_flag(flag, true)
 	_game_state.set_flag(StoryFlags.OBJECTIVE_KEY, "objective.check_bag")
-	_narrative.record(OLD_ENTRY, NarrativeEntry.Source.OBSERVED, &"", "A probe the new game must forget.")
+	_narrative.record(OLD_ENTRY, &"", "A probe the new game must forget.")
 	var packed: PackedScene = load(MAIN_SCENE)
 	var world := packed.instantiate()
 	var sequence_node := world.get_node_or_null("OpeningSequence")

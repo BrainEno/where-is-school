@@ -7,54 +7,186 @@ const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 
 
 static func show_line(panel: DialoguePanel, line: Dictionary, keep_state: bool = false) -> void:
-	var was_complete := not panel._revealing
+	var prev_body := panel.get_body_label()
+	var prev_total := panel._reveal_total_chars if panel._reveal_total_chars > 0 else (prev_body.get_total_character_count() if prev_body != null else 0)
+	var prev_ratio := clampf(panel._reveal_progress / maxf(float(prev_total), 1.0), 0.0, 1.0) if prev_total > 0 else 0.0
+	var was_complete := not panel.is_revealing()
 	panel._line = line
+	panel._reveal_entry_type = NarrativeStream.classify_line(line)
 	panel.show()
 	panel._move_to_front()
+	var canvas := DialoguePanelLayout.apply_canvas_geometry(panel)
 	panel.line_shown.emit()
-
-	panel._speaker_label.text = panel._speaker_text(line)
-	panel._speaker_label.add_theme_color_override("font_color", panel._speaker_color(line))
-	var role_text := panel._role_text(line)
-	panel._role_label.text = role_text
-	panel._role_label.visible = not role_text.is_empty()
-
-	var badge := panel._badge_text(line)
-	panel._badge_label.text = badge
-	panel._badge_label.visible = not badge.is_empty()
 
 	panel._accent = panel._accent_for(line)
 	panel._apply_accent(panel._accent)
+
+	if panel._stream_view != null:
+		var reuse_stream := false
+		if not panel._active_stream_entry_id.is_empty() \
+				and panel._stream_view.has_entry_id(panel._active_stream_entry_id):
+			var candidate := panel._stream_view._node_by_id.get(panel._active_stream_entry_id) as Control
+			var candidate_body := candidate.find_child("EntryBody", true, false) as RichTextLabel if candidate != null else null
+			reuse_stream = candidate_body != null and candidate_body.text == String(line.get("text", ""))
+		if reuse_stream:
+			panel._stream_view.activate_entry(panel._active_stream_entry_id)
+		else:
+			var entry := NarrativeStream.build_entry_from_line(line)
+			panel._stream_view.show_ephemeral_entry(entry)
+		panel._stream_view.visible = true
+
 	panel._resolve_portrait(line)
-	panel._place_portrait(panel._plan_portrait(panel.size.x))
-	panel._fit_speaker_width(panel.size.x)
+	var safe: Rect2 = canvas["safe"] if not canvas.is_empty() else MobileLayout.safe_rect(panel)
+	if canvas.is_empty() and panel._preview_bounds.has_area():
+		safe = safe.intersection(panel._preview_bounds)
+	var plan_w: float = canvas["width"] if not canvas.is_empty() else maxf(panel.size.x, 460.0)
+	var plan_l: float = canvas["left"] if not canvas.is_empty() else panel.offset_left
+	panel._place_portrait(panel._plan_portrait(plan_w, plan_l, safe))
 
-	var title := String(line.get("title", ""))
-	panel._title_label.text = title
-	panel._title_label.visible = not title.is_empty()
-
-	panel._body_label.text = String(line.get("text", ""))
+	var body := panel.get_body_label()
+	if body != null and MobileLayout.enabled:
+		body.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	panel._preview_scroll = -1.0
 	if panel.preview_only or panel._touch_footer != null:
 		panel._body_touch = -1
-		panel._body_label.get_v_scroll_bar().value = 0.0
+		var scroll := panel.get_stream_scroll()
+		if scroll != null and (panel._stream_view == null or panel._stream_view.is_ephemeral()):
+			scroll.get_v_scroll_bar().value = 0.0
+			scroll.scroll_vertical = 0
 	panel.set_choices([])
-	if keep_state and was_complete:
-		panel._body_label.visible_characters = -1
-		panel._reveal_progress = float(panel._body_label.text.length())
-		panel._revealing = false
-	elif panel.instant_reveal:
-		panel._body_label.visible_characters = -1
-		panel._reveal_progress = float(panel._body_label.text.length())
-		panel._revealing = false
-	else:
-		panel._body_label.visible_characters = 0
+	panel._reveal_pause = 0.0
+	panel._reveal_enter_timer = 0.0
+	var total := body.get_total_character_count() if body != null else 0
+	panel._reveal_total_chars = total
+	if body == null or total <= 0:
 		panel._reveal_progress = 0.0
-		panel._revealing = panel._body_label.text.length() > 0
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+		panel._revealing = false
+	elif (keep_state and was_complete) or panel.instant_reveal:
+		body.visible_characters = -1
+		panel._reveal_progress = float(total)
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+		panel._revealing = false
+	elif keep_state and not was_complete:
+		var mapped := clampi(int(roundf(prev_ratio * float(total))), 1, maxi(total - 1, 1))
+		body.visible_characters = mapped
+		panel._reveal_progress = float(mapped)
+		panel._reveal_state = DialoguePanel.RevealState.REVEALING
+		panel._revealing = true
+	else:
+		body.visible_characters = 0
+		panel._reveal_progress = 0.0
+		panel._revealing = true
+		if DisplayServer.get_name() != "headless" and panel.characters_per_second > 0.0:
+			panel._reveal_state = DialoguePanel.RevealState.ENTERING
+			panel._reveal_enter_timer = 0.08
+		else:
+			panel._reveal_state = DialoguePanel.RevealState.REVEALING
 
 	panel.refresh_static_text()
 	panel._update_hint_visibility()
 	panel._queue_fit()
+
+
+static func reveal_speed_multiplier(entry_type: int, char_count: int) -> float:
+	var length_t := clampf((float(char_count) - 24.0) / 96.0, 0.0, 1.0)
+	match entry_type:
+		NarrativeStream.EntryType.NARRATION, NarrativeStream.EntryType.OBSERVATION:
+			return lerpf(0.86, 1.04, length_t)
+		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE, NarrativeStream.EntryType.INNER_MONOLOGUE:
+			return lerpf(0.94, 1.08, length_t)
+		_:
+			if char_count <= 18:
+				return 1.10
+			return lerpf(1.0, 1.18, length_t)
+
+
+static func punctuation_pause(ch: String) -> float:
+	if ch in ["。", "！", "？", ".", "!", "?"]:
+		return 0.075
+	if ch in ["…", "—"]:
+		return 0.055
+	if ch in ["，", "、", "；", "：", ",", ";", ":"]:
+		return 0.030
+	return 0.0
+
+
+static func tick_reveal(panel: DialoguePanel, delta: float) -> void:
+	if not panel.is_revealing() or panel._edit_line.is_valid():
+		return
+	var body := panel.get_body_label()
+	if body == null:
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+		panel._revealing = false
+		return
+	var total := body.get_total_character_count()
+	if total <= 0:
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+		panel._revealing = false
+		return
+	if panel._reveal_state == DialoguePanel.RevealState.ENTERING:
+		panel._reveal_enter_timer = maxf(0.0, panel._reveal_enter_timer - delta)
+		if panel._reveal_enter_timer <= 0.0:
+			panel._reveal_state = DialoguePanel.RevealState.REVEALING
+	if panel.characters_per_second <= 0.0:
+		return
+	var fast := not MobileLayout.enabled and Input.is_action_pressed("dialogue_advance")
+	var direction := panel.skip_multiplier if fast else 1.0
+	if fast:
+		panel._reveal_pause = 0.0
+	elif panel._reveal_pause > 0.0:
+		panel._reveal_pause = maxf(0.0, panel._reveal_pause - delta)
+		if panel._reveal_pause > 0.0:
+			return
+	var prev_shown := maxi(body.visible_characters, 0)
+	var enter_ramp := 0.72 if panel._reveal_state == DialoguePanel.RevealState.ENTERING else 1.0
+	var rate := panel.characters_per_second * reveal_speed_multiplier(panel._reveal_entry_type, total) * enter_ramp * direction
+	panel._reveal_progress += rate * delta
+	var next_shown := mini(int(panel._reveal_progress), total)
+	if next_shown > prev_shown:
+		body.visible_characters = next_shown
+		if not fast and next_shown < total:
+			var parsed := body.get_parsed_text()
+			if next_shown - 1 < parsed.length():
+				var pause := punctuation_pause(parsed.substr(next_shown - 1, 1))
+				if pause > 0.0:
+					panel._reveal_pause = pause
+					panel._reveal_progress = float(next_shown)
+	if body.visible_characters >= total:
+		body.visible_characters = -1
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+		panel._revealing = false
+		panel._reveal_pause = 0.0
+
+
+static func complete_reveal(panel: DialoguePanel) -> void:
+	if panel._stream_view != null:
+		panel._stream_view.finish_animations()
+	DialoguePortraitView.finish_portrait_animation(panel)
+	panel._reveal_pause = 0.0
+	panel._reveal_enter_timer = 0.0
+	if not panel.is_revealing():
+		return
+	var body := panel.get_body_label()
+	if body != null:
+		body.visible_characters = -1
+		panel._reveal_progress = float(body.get_total_character_count())
+	panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
+	panel._revealing = false
+
+
+static func request_advance(panel: DialoguePanel) -> void:
+	if panel._edit_line.is_valid() or panel.has_choices():
+		return
+	if panel.is_revealing():
+		complete_reveal(panel)
+		return
+	if panel._reveal_state == DialoguePanel.RevealState.TRANSITIONING:
+		return
+	panel._reveal_state = DialoguePanel.RevealState.TRANSITIONING
+	panel.advance_requested.emit()
+	if panel._reveal_state == DialoguePanel.RevealState.TRANSITIONING:
+		panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
 
 
 static func set_author_controls(
@@ -117,6 +249,9 @@ static func handle_gui_input(panel: DialoguePanel, event: InputEvent) -> void:
 		if mouse.double_click:
 			panel._edit_line.call()
 		return
+	if panel._stream_view != null and panel._stream_view.is_user_scrolled_up():
+		panel._stream_view.jump_to_bottom()
+		return
 	if not panel.has_choices():
 		panel._request_advance()
 
@@ -126,11 +261,9 @@ static func touch_reading(panel: DialoguePanel, event: InputEvent) -> bool:
 		var touch := event as InputEventScreenTouch
 		var pt := panel.get_global_transform() * touch.position
 		if touch.pressed and panel._body_touch < 0:
-			if panel._stream_view != null and panel._stream_view.visible \
-					and panel._stream_view.get_global_rect().has_point(pt):
-				panel._body_touch = touch.index
-			elif panel._body_label.scroll_active \
-					and panel._body_label.get_global_rect().has_point(pt):
+			var scroll := panel.get_stream_scroll()
+			if scroll != null and scroll.is_visible_in_tree() \
+					and scroll.get_global_rect().has_point(pt):
 				panel._body_touch = touch.index
 		elif not touch.pressed and touch.index == panel._body_touch:
 			panel._body_touch = -1
@@ -138,15 +271,15 @@ static func touch_reading(panel: DialoguePanel, event: InputEvent) -> bool:
 	if event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if drag.index == panel._body_touch:
-			var pt := panel.get_global_transform() * drag.position
-			if panel._stream_view != null and panel._stream_view.visible \
-					and panel._stream_view.get_global_rect().has_point(pt):
-				var scroll := panel._stream_view.get_scroll_container()
-				if scroll != null:
-					scroll.get_v_scroll_bar().value -= drag.relative.y
-			else:
-				panel._body_label.get_content_height()
-				panel._body_label.get_v_scroll_bar().value -= drag.relative.y
+			var scroll := panel.get_stream_scroll()
+			if scroll != null:
+				var vbar := scroll.get_v_scroll_bar()
+				var max_scroll := maxf(0.0, vbar.max_value - vbar.page)
+				var target := clampf(vbar.value - drag.relative.y, 0.0, max_scroll)
+				vbar.value = target
+				scroll.scroll_vertical = int(roundf(target))
+				if panel._stream_view != null:
+					panel._stream_view.on_touch_scroll(target)
 		return true
 	return MobileLayout.is_emulated_mouse(event)
 
@@ -231,23 +364,24 @@ static func initialize(panel: DialoguePanel) -> void:
 	panel._remember_base_type()
 	if panel._portrait.material != null:
 		panel._portrait.material = panel._portrait.material.duplicate()
+	panel._stream_view = NarrativeStreamView.new()
+	panel._stream_view.set_hide_empty_placeholder(true)
+	panel._stream_view.visible = true
+	panel._stream_view.scroll_changed.connect(panel._on_stream_scroll_changed)
+	panel._content.add_child(panel._stream_view)
+	panel._content.move_child(panel._stream_view, 0)
+	if panel._narrative_stream != null:
+		panel._stream_view.bind_stream(panel._narrative_stream)
+		if not panel._active_stream_entry_id.is_empty():
+			panel._stream_view.activate_entry(panel._active_stream_entry_id)
 	panel._apply_type()
 	panel._connect_settings()
 	panel.refresh_static_text()
 	MobileLayout.watch(panel, panel._on_viewport_resized)
 	panel._build_choice_styles()
 	panel._choices_container.add_theme_constant_override("separation", 2)
-	panel._stream_view = NarrativeStreamView.new()
-	panel._stream_view.visible = false
-	panel._stream_view.custom_minimum_size = Vector2(0.0, 120.0)
-	panel._content.add_child(panel._stream_view)
-	panel._content.move_child(panel._stream_view, 0)
-	if panel._narrative_stream != null:
-		panel._stream_view.bind_stream(panel._narrative_stream)
-		panel._stream_view.visible = not panel._narrative_stream.is_empty()
 	panel._make_band_clickable()
 	if MobileLayout.enabled:
-		panel._body_label.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 		panel._build_touch_footer()
 		var loc := panel.get_node_or_null(^"/root/Loc")
 		if loc != null:
@@ -264,20 +398,13 @@ static func set_text_scale(panel: DialoguePanel, factor: float) -> void:
 	panel._text_scale = maxf(factor, 0.5)
 	panel.speaker_size = UiTextScale.scaled(int(panel._base_type["speaker"]), panel._text_scale)
 	panel.role_size = UiTextScale.scaled(int(panel._base_type["role"]), panel._text_scale)
-	panel.badge_size = UiTextScale.scaled(int(panel._base_type["badge"]), panel._text_scale)
 	panel.title_size = UiTextScale.scaled(int(panel._base_type["title"]), panel._text_scale)
 	panel.body_size = UiTextScale.scaled(int(panel._base_type["body"]), panel._text_scale)
 	panel.choice_size = UiTextScale.scaled(int(panel._base_type["choice"]), panel._text_scale)
 	panel.hint_size = UiTextScale.scaled(int(panel._base_type["hint"]), panel._text_scale)
-	if panel._speaker_label == null:
+	if panel._hint_label == null:
 		return
 	panel._apply_type()
-	if panel._stream_view != null:
-		panel._stream_view.set_type_sizes(
-			maxi(panel.body_size - 5, 14),
-			maxi(panel.speaker_size - 8, 13),
-			maxi(panel.badge_size, 11)
-		)
 	for button in panel._choice_buttons:
 		if is_instance_valid(button):
 			button.add_theme_font_size_override("font_size", panel.choice_size)
@@ -290,7 +417,8 @@ static func set_text_scale(panel: DialoguePanel, factor: float) -> void:
 static func update_preview_text(panel: DialoguePanel, text: String, choices: PackedStringArray) -> void:
 	if not panel.preview_only or choices.size() != panel._choice_buttons.size():
 		return
-	var position := panel._body_label.get_v_scroll_bar().value
+	var scroll := panel.get_stream_scroll()
+	var position := scroll.get_v_scroll_bar().value if scroll != null else 0.0
 	var changed := replace_body_text(panel, text)
 	for index in choices.size():
 		var label := "%d.  %s" % [index + 1, choices[index]]
@@ -304,14 +432,17 @@ static func update_preview_text(panel: DialoguePanel, text: String, choices: Pac
 
 
 static func replace_body_text(panel: DialoguePanel, text: String) -> bool:
-	if panel._body_label.text == text:
+	var body := panel.get_body_label()
+	if body == null or body.text == text:
 		return false
-	var position := panel._body_label.get_v_scroll_bar().value
+	var scroll := panel.get_stream_scroll()
+	var position := scroll.get_v_scroll_bar().value if scroll != null else 0.0
 	if panel._preview_scroll < 0.0 and position > 0.0:
 		panel._preview_scroll = position
 	panel._line["text"] = text
-	panel._body_label.text = text
-	panel._body_label.visible_characters = -1
-	panel._reveal_progress = float(text.length())
+	body.text = text
+	body.visible_characters = -1
+	panel._reveal_progress = float(body.get_total_character_count())
+	panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
 	panel._revealing = false
 	return true

@@ -215,7 +215,7 @@ func _result(id: StringName, flag: StringName, label: String) -> bool:
 	var decoded := SaveCodec.decode_flags(payload.get("flags", {}))
 	var entry: NarrativeEntry = _knowledge.get_entry(StringName("corridor_" + label + "_revealed"))
 	return _check.expect(decoded.get("flags", {}).get(flag, false) and entry != null
-		and entry.source == NarrativeEntry.Source.OBSERVED and _state.get_flag(StoryFlags.OBJECTIVE_KEY) == OBJECTIVE,
+		and _state.get_flag(StoryFlags.OBJECTIVE_KEY) == OBJECTIVE,
 		"The %s completion, observation or unchanged objective is missing after the beat." % label)
 
 

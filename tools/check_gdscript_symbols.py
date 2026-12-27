@@ -77,6 +77,9 @@ def strip_noise(code: str) -> str:
     return COMMENT.sub("", code)
 
 
+EXTENDS = re.compile(r"^extends\s+([A-Za-z_][A-Za-z_0-9]*)", re.MULTILINE)
+
+
 def class_constants() -> dict[str, set[str]]:
     """`class_name X` -> 该脚本里定义的常量名。"""
     table: dict[str, set[str]] = {}
@@ -88,8 +91,37 @@ def class_constants() -> dict[str, set[str]]:
     return table
 
 
+def class_methods() -> dict[str, tuple[str, set[str]]]:
+    """`class_name X` -> (父类名, 该脚本里定义的方法名)。"""
+    table: dict[str, tuple[str, set[str]]] = {}
+    for path in list((ROOT / "scripts").rglob("*.gd")) + list((ROOT / "tests").rglob("*.gd")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        match = re.search(r"^class_name\s+([A-Za-z_][A-Za-z_0-9]*)", text, re.MULTILINE)
+        if not match:
+            continue
+        code = strip_noise(text)
+        parent_match = EXTENDS.search(code)
+        parent = parent_match.group(1) if parent_match else ""
+        table[match.group(1)] = (parent, set(DEF.findall(code)))
+    return table
+
+
+def _inherited_methods(code: str, methods_by_class: dict[str, tuple[str, set[str]]]) -> set[str]:
+    inherited: set[str] = set()
+    match = EXTENDS.search(code)
+    parent = match.group(1) if match else ""
+    visited: set[str] = set()
+    while parent and parent not in visited and parent in methods_by_class:
+        visited.add(parent)
+        next_parent, parent_methods = methods_by_class[parent]
+        inherited.update(parent_methods)
+        parent = next_parent
+    return inherited
+
+
 def check_file(path: Path, known: dict[str, set[str]], errors: list[str],
-               strict_paths: bool = True) -> None:
+               strict_paths: bool = True,
+               methods_by_class: dict[str, tuple[str, set[str]]] | None = None) -> None:
     raw = path.read_text(encoding="utf-8", errors="replace")
     code = strip_noise(raw)
     try:
@@ -98,6 +130,8 @@ def check_file(path: Path, known: dict[str, set[str]], errors: list[str],
         # 测试会传仓库外的临时文件：路径按它自己的父目录显示。
         relative = Path(path.name)
     defined = set(DEF.findall(code)) | BUILTIN
+    if methods_by_class:
+        defined |= _inherited_methods(code, methods_by_class)
     for call in CALL.findall(code):
         name = call.rstrip("( ").strip()
         if name not in defined:
@@ -132,12 +166,14 @@ def main() -> int:
     else:
         paths = script_files(args.paths, args.base)
     known = class_constants()
+    methods_by_class = class_methods()
     errors: list[str] = []
     for path in paths:
         if not path.exists():
             errors.append(f"{path}: 文件不存在")
             continue
-        check_file(path, known, errors, strict_paths=bool(args.paths))
+        check_file(path, known, errors, strict_paths=bool(args.paths),
+                   methods_by_class=methods_by_class)
 
     for error in errors:
         print(f"ERROR: {error}")

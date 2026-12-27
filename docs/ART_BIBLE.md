@@ -231,7 +231,7 @@ Possible treatments include:
 - portrait color fields that connect visually with the dialogue area;
 - text and portrait areas that overlap in composition without obstructing reading;
 - different portrait scale or placement according to character and scene;
-- layouts that give long passages more space when needed.
+- a fixed right-side reading canvas that stays open at full height from the first line, scrolling older passages smoothly upward as new text enters;
 
 Integrated does not mean cramped or chaotic. Maintain consistent layout rules and clear hierarchy while allowing controlled variation.
 
@@ -353,17 +353,17 @@ The visual identity of where-is-school comes from the tension between an express
 
 The current runtime dialogue surface was redesigned and tested in PR #29, and restyled with the first approved portraits on 2026-11-12. This section records the implementation that exists today; it is a production baseline, not a replacement for the integrated portrait direction defined above.
 
-- The dialogue is presented as a text-led band in the lower-left area, fading into the scene along its upper edge. It is sized from the current content and leaves the environment visible.
+- The dialogue is presented as a persistent right-side notebook reading column, leaving the left 3D world open for exploration and interaction.
 - **Reading voice (owner's direction, 2026-11-12: "like Disco Elysium's dialogue box").** The sentence, the speaker name, the title and the choices are set in a serif, Noto Serif SC (`assets/fonts/NotoSerifSC-Regular.otf`). The rest of the interface keeps Noto Sans SC.
-- **Notebook ground (owner's later request, replacing the dark ink ground).** The band is the biology-classroom experiment's dialogue strip: a torn sheet of exercise-book paper (warm white `#EDE6D1`, pale blue rules on the body's line pitch, a red margin line) with the set square's ink-blue corner over its top-left corner and a soft shadow above it (`scripts/ui/notebook_paper.gd`). Everything on it is ink: the sentence blue-black, an unprofiled speaker dark plum, a profiled speaker its accent colour taken down to an ink of the same hue, the inner voices rust.
-- The sentence is the largest element: 25 px at the standard text size (it was 22 px), with measured line length and generous line spacing. Text is never shrunk to fit.
-- The speaker name anchors the composition: tracked capitals in the character's accent color. The role remains small and muted.
-- Narrative source (observed, reported, recalled, or imagined) is communicated through a restrained hairline and small label rather than a badge, pill, or saturated block.
+- **Notebook ground (owner's later request, replacing the dark ink ground).** The column is a torn sheet of exercise-book paper (warm white `#EDE6D1`, pale blue rules drawn uniformly across the full sheet height at the body's line pitch, a red margin line) with the set square's ink-blue corner over its top-left corner and a soft shadow above it (`scripts/ui/notebook_paper.gd`). Everything on it is ink: the sentence blue-black, an unprofiled speaker dark plum, a profiled speaker its accent colour taken down to an ink of the same hue, the inner voices rust.
+- The sentence is the largest element: 25 px at the standard text size, with measured line length and generous line spacing. Text is never shrunk to fit.
+- The speaker name anchors each turn once: tracked capitals in the character's ink color without stacking a redundant role label beside the name. Consecutive lines by the same speaker suppress the repeated header even across titled entries, and every entry appears once inside a single continuous scrolling narrative timeline.
+- No narrative-source hairline or top-right small labels (`听人说的` / `观察` / `旁白` / etc.) are shown on the reading surface; the four-way source classification mechanism was removed per owner direction while keeping `subjective` imagined-scene isolation.
 - Choices appear as numbered text lines under a rule, set in red ink that deepens under the pointer or the controller cursor, with a thin margin mark. Avoid filled buttons, decorative iconography, and glow.
-- **Portraits.** The protagonist, Q and N have approved painted portraits (`assets/ui/portraits/`, sources in `art/portraits/`). Each one stands on the bottom edge of the screen and enters from the right. All three use the right side so the text band stays where it is when speakers alternate. The two edges facing the picture, the top and the side towards the text, dissolve into the scene, and the screen-border edge stays hard. There is no frame, border or glow. A portrait is never under a word or an option, never takes a click, and never narrows the text. B and the inner voices have no portrait, and nothing is shown in its place.
-- The protagonist's portrait also accompanies the protagonist's inspection narration, because those lines carry the protagonist as speaker. This is the current behaviour, not a confirmed decision; see the PR that introduced it.
+- **Portraits.** The protagonist, Q and N have approved painted portraits (`assets/ui/portraits/`, sources in `art/portraits/`). The active speaker's portrait sits outside the left edge of the right notebook sheet, aligned with the first entry of that speaker's continuous block so it never overlaps text, history, or options and leaves zero top whitespace. It never takes a click, crossfades gently on speaker switch, and disappears cleanly for narration, observations, inner voices, speakers without portraits (B, anonymous classmate), or narrow/mobile layouts.
+- Narration, environmental inspections, and inner monologue omit both `"你"` headers and character portraits, so the protagonist portrait appears only when the protagonist actually speaks aloud in dialogue.
 
-Keep evolving the reading surface toward the integrated portrait/text composition defined in this Art Bible as more portraits arrive. Preserve the successful properties of the current implementation: text-first hierarchy when needed, Chinese long-form readability, responsive sizing, clear choices, keyboard/mouse behavior, and narrative-source distinction.
+Keep evolving the reading surface toward the integrated portrait/text composition defined in this Art Bible as more portraits arrive. Preserve the successful properties of the current implementation: text-first hierarchy when needed, Chinese long-form readability, responsive sizing, clear choices, and keyboard/mouse behavior.
 
 Development nameplates over graybox characters are debugging aids, not final game UI. They remain a development-only feature and should not be treated as part of the character portrait system.
 ## Postmodern spatial language and visual plurality

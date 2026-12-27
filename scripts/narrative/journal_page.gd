@@ -1,8 +1,8 @@
 class_name JournalPage
 extends RefCounted
 ## What the notebook shows at one moment: the log's entries, worded in the language on
-## screen, filed under the place each was learned in, optionally narrowed to one kind of
-## knowledge or to pairs of records that this run can put beside each other.
+## screen, filed under the place each was learned in, optionally switched to comparison
+## pairs or character impressions.
 ##
 ## Pure: it reads the entries it is given and a `JournalCatalog`, and returns plain
 ## dictionaries. The panel draws them; the tests read them without building a single
@@ -10,11 +10,11 @@ extends RefCounted
 ##
 ## Shape of `compose()`:
 ##
-##     {"filter": int,                     # ALL, COMPARE or a NarrativeEntry.Source
+##     {"filter": int,                     # ALL, COMPARE or STEREOTYPES
 ##      "total": int,                      # entries in the log, whatever the filter
 ##      "shown": int,                      # rows on this page
 ##      "unread": int,                     # entries not yet seen in the notebook
-##      "counts": {ALL: int, COMPARE: int, Source.OBSERVED: int, ...}, # COMPARE counts pairs
+##      "counts": {ALL: int, COMPARE: int, STEREOTYPES: int}, # COMPARE counts pairs
 ##      "place_counts": {place_key: int, ...},  # every entry, whatever the filter
 ##      "sections": [{"place_key": String, "rows": [row, ...]}, ...]}
 ##
@@ -24,9 +24,8 @@ extends RefCounted
 ##
 ## Shape of a row:
 ##
-##     {"entry_id": StringName, "source": int, "badge_key": String,
-##      "speaker_id": StringName, "attribution": String, "text": String,
-##      "place_key": String, "is_new": bool, "index": int}
+##     {"entry_id": StringName, "speaker_id": StringName, "attribution": String,
+##      "text": String, "place_key": String, "is_new": bool, "index": int}
 ##
 ## Order is the player's: sections appear in the order their first entry was learned and
 ## rows keep the order of the log. The notebook is a record of this run, not an index of
@@ -36,14 +35,7 @@ const StereotypeLedger = preload("res://scripts/narrative/stereotype_ledger.gd")
 const ALL := -1
 const COMPARE := -2
 const STEREOTYPES := -3
-## Every kind of knowledge, in the order the notebook offers them.
-const SOURCES: Array[int] = [
-	NarrativeEntry.Source.OBSERVED,
-	NarrativeEntry.Source.REPORTED,
-	NarrativeEntry.Source.RECALLED,
-	NarrativeEntry.Source.IMAGINED,
-]
-## The narrator is not attributed: "you saw" is what OBSERVED already says.
+## The protagonist is not attributed in their own notebook.
 const UNATTRIBUTED_SPEAKERS: Array[StringName] = [&"protagonist", &""]
 
 
@@ -69,8 +61,6 @@ static func compose(
 		if entry == null:
 			continue
 		counts[ALL] = int(counts[ALL]) + 1
-		if counts.has(entry.source):
-			counts[entry.source] = int(counts[entry.source]) + 1
 		var is_new := not read_ids.has(entry.entry_id)
 		if is_new:
 			unread += 1
@@ -80,7 +70,7 @@ static func compose(
 		)
 		place_counts[place_key] = int(place_counts.get(place_key, 0)) + 1
 		known[entry.entry_id] = index
-		if filter == COMPARE or filter == STEREOTYPES or (filter != ALL and entry.source != filter):
+		if filter == COMPARE or filter == STEREOTYPES:
 			continue
 		if not section_at.has(place_key):
 			section_at[place_key] = sections.size()
@@ -169,8 +159,6 @@ static func _row(
 ) -> Dictionary:
 	return {
 		"entry_id": entry.entry_id,
-		"source": entry.source,
-		"badge_key": NarrativeEntry.badge_key_for(entry.source),
 		"speaker_id": entry.speaker_id,
 		"attribution": attribution(entry, characters),
 		"text": catalog.text_for(entry, locale) if catalog != null else entry.text,
@@ -181,14 +169,10 @@ static func _row(
 
 
 static func empty_counts() -> Dictionary:
-	var counts := {ALL: 0, COMPARE: 0, STEREOTYPES: 0}
-	for source: int in SOURCES:
-		counts[source] = 0
-	return counts
+	return {ALL: 0, COMPARE: 0, STEREOTYPES: 0}
 
 
-## "Q said so", in the language on screen, for an entry someone else is the source of.
-## Empty for the protagonist's own observations, recollections and imaginings.
+## "Q said so", in the language on screen, for an entry someone else spoke.
 static func attribution(entry: NarrativeEntry, characters: CharacterDirectory) -> String:
 	if entry == null or UNATTRIBUTED_SPEAKERS.has(entry.speaker_id):
 		return ""
@@ -202,11 +186,7 @@ static func attribution(entry: NarrativeEntry, characters: CharacterDirectory) -
 
 ## The tabs in reading order, also the order followed by keyboard and gamepad focus.
 static func filter_order() -> Array[int]:
-	var order: Array[int] = [ALL]
-	order.append_array(SOURCES)
-	order.append(COMPARE)
-	order.append(STEREOTYPES)
-	return order
+	return [ALL, COMPARE, STEREOTYPES]
 
 
 ## The tab after `filter`, stepping by `step` and wrapping at either end.
@@ -236,24 +216,19 @@ static func row_texts(page: Dictionary) -> PackedStringArray:
 	return texts
 
 
-## Locale key of a tab label, or the badge for a source tab.
+## Locale key of a tab label.
 static func filter_label_key(filter: int) -> String:
-	if filter == ALL:
-		return "journal.filter.all"
 	if filter == COMPARE:
 		return "journal.filter.compare"
 	if filter == STEREOTYPES:
 		return "journal.filter.stereotypes"
-	return NarrativeEntry.badge_key_for(filter)
+	return "journal.filter.all"
 
 
-## Locale key of the one-line caveat shown under a filter: what this kind of knowledge
-## can and cannot be trusted for.
+## Locale key of the one-line note shown under a tab.
 static func caveat_key(filter: int) -> String:
-	if filter == ALL:
-		return "journal.caveat.all"
 	if filter == COMPARE:
 		return "journal.caveat.compare"
 	if filter == STEREOTYPES:
 		return "journal.caveat.stereotypes"
-	return "journal.caveat.%s" % NarrativeEntry.source_to_id(filter)
+	return "journal.caveat.all"

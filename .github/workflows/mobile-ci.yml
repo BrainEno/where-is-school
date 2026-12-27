@@ -12,10 +12,20 @@ on:
       - 'export_presets.cfg'
       - 'packaging/version.txt'
       - 'default_bus_layout.tres'
-      - 'scripts/**'
-      - 'scenes/**'
-      - 'assets/**'
-      - 'data/**'
+      - 'scenes/ui/**'
+      - 'scripts/ui/touch_*.gd'
+      - 'scripts/ui/mobile_*.gd'
+      - 'scripts/ui/handheld_*.gd'
+      - 'scripts/ui/hud.gd'
+      - 'scripts/ui/game_ui.gd'
+      - 'scripts/ui/pause_*.gd'
+      - 'scripts/ui/settings_*.gd'
+      - 'scripts/ui/dialogue_panel*.gd'
+      - 'scripts/ui/input_hint.gd'
+      - 'scripts/ui/ui_text_scale.gd'
+      - 'scripts/theme/**'
+      - 'scripts/autoload/**'
+      - 'scripts/input/**'
       - 'tests/mobile*'
       - 'tests/capture_mobile_controls.gd'
       - 'tests/test_harness.gd'
@@ -31,7 +41,7 @@ permissions:
 
 concurrency:
   group: mobile-input-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   controls:

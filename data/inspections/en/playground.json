@@ -5,12 +5,10 @@
     "title": "The hoop",
     "prompt": "Look at the hoop",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "A hoop on a pole, no net, and a backboard that was repainted and then rained on. The line of the court runs under the pole rather than meeting it.",
     "repeat_text": "The hoop, the pole, the line running underneath.",
     "record": {
       "entry_id": "saw_pg_hoop",
-      "source": "observed",
       "text": "The painted court line runs under the near hoop's pole instead of meeting it."
     }
   },
@@ -18,12 +16,10 @@
     "title": "The bench",
     "prompt": "Look at the bench",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "There is a torn plastic noodle packet on the wooden bench. It has gone flat. A bit of silver lining shows at the open end.",
     "repeat_text": "An empty noodle packet, the bowl on the front facing up.",
     "record": {
       "entry_id": "saw_pg_bench",
-      "source": "observed",
       "text": "An opened instant-noodle packet was left on the wooden bench by the court."
     }
   },
@@ -31,12 +27,10 @@
     "title": "The climbing frame",
     "prompt": "Look at the climbing frame",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "A frame of four rungs and a top bar. The paint is new except on the third rung and the top bar, where hands have been.",
     "repeat_text": "Four rungs, a top bar, two worn places.",
     "record": {
       "entry_id": "saw_pg_frame",
-      "source": "observed",
       "text": "The climbing frame in the yard has been repainted everywhere except where hands go."
     }
   },
@@ -44,12 +38,10 @@
     "title": "The court",
     "prompt": "Look at the court",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "Two hoops, a centre line, and a key at each end. White lines cross the rough grey concrete; a few cracks run through it.",
     "repeat_text": "Two hoops, white lines, and a few cracks in the concrete.",
     "record": {
       "entry_id": "saw_pg_court",
-      "source": "observed",
       "text": "White court lines cross the rough grey concrete, with a few cracks showing through."
     }
   },
@@ -57,12 +49,10 @@
     "title": "The container",
     "prompt": "Look at the container",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "Just a creased sheet on the floor. A thin blanket has been pushed aside, and old newspapers lie scattered near the opening. No one is here.",
     "repeat_text": "A sheet, a blanket, a few newspapers. The container is still empty.",
     "record": {
       "entry_id": "saw_pg_container",
-      "source": "observed",
       "text": "Someone spread a sheet on the floor of the blue container. The blanket was left in a heap."
     }
   },
@@ -70,12 +60,10 @@
     "title": "The tyres",
     "prompt": "Look at the tyres",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "Three tyres stacked against the shed wall and one lying flat, all of them painted the same green as the shed door at some point, and worn back to black where hands go.",
     "repeat_text": "The tyres, painted once, worn where hands go.",
     "record": {
       "entry_id": "saw_pg_tyres",
-      "source": "observed",
       "text": "The tyres against the shed were painted the same green as the shed door."
     }
   },
@@ -83,12 +71,10 @@
     "title": "Tethered drain cap",
     "prompt": "Look at the yard tap",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "A tap with a red wheel handle. The concrete underneath has gone chalky. The drain cap hangs from the pipe, clear of the grate.",
     "repeat_text": "The cap is still on its hook. The grate underneath is clear.",
     "record": {
       "entry_id": "saw_pg_tap",
-      "source": "observed",
       "text": "The drain under the yard tap is unobstructed. Its cap is chained to the standpipe."
     }
   },
@@ -96,12 +82,10 @@
     "title": "Old newspapers",
     "prompt": "Look at the old newspapers",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "The corner of the top newspaper was cut off. Only half the date is left. The pages beside it are intact.",
     "repeat_text": "The date stops at the cut edge.",
     "record": {
       "entry_id": "saw_pg_cabin_papers",
-      "source": "observed",
       "text": "One old newspaper in the blue container has a corner clipped off, leaving only part of the date."
     }
   },
@@ -109,7 +93,6 @@
     "title": "The building under construction",
     "prompt": "Look at the building",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "TODO · the building, seen over the hoarding"
   }
 }

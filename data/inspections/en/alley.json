@@ -5,12 +5,10 @@
     "title": "The notices",
     "prompt": "Read the notices",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "Six sheets stapled over each other. A lost cat, a room to rent, a sports day, a lost cat again. The bottom one is upside down and has a time written on the back.",
     "repeat_text": "Six sheets, one upside down, a time on the back of it.",
     "record": {
       "entry_id": "saw_alley_notices",
-      "source": "observed",
       "text": "The notices in the alley are stapled over each other and not in date order."
     }
   },
@@ -18,12 +16,10 @@
     "title": "The bins",
     "prompt": "Look at the bins",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "Two bins and a skip. In the skip, a school chair with one leg shorter than the others and a strip of tape on the back that says FORM 3.",
     "repeat_text": "The bins, the skip, the chair with the short leg.",
     "record": {
       "entry_id": "saw_alley_bins",
-      "source": "observed",
       "text": "There is a school chair in the skip behind the flats, labelled FORM 3."
     }
   },
@@ -31,12 +27,10 @@
     "title": "Locked door",
     "prompt": "Look at the door",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "A metal door with a plaque screwed on at an angle: no deliveries, no parking, no ball games. The door has a handle and no lock.",
     "repeat_text": "The plaque, the handle, the absence of a lock.",
     "record": {
       "entry_id": "saw_alley_door",
-      "source": "observed",
       "text": "The service door in the alley has a handle and no lock."
     }
   },
@@ -44,12 +38,10 @@
     "title": "Reversed return plate",
     "prompt": "Read the plate by the gate",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "The arrow points back towards the courtyard instead of through the lit gate. There is one long stroke above it, with two short strokes at the left end.",
     "repeat_text": "Back towards the courtyard; the two short strokes on the left.",
     "record": {
       "entry_id": "saw_alley_return_plate",
-      "source": "observed",
       "text": "The alley return plate points back towards the courtyard. Its two short strokes hang from the left end."
     }
   },
@@ -57,7 +49,6 @@
     "title": "Trolley guide",
     "prompt": "Inspect the trolley guide",
     "speaker": "protagonist",
-    "source": "observed",
     "text": "Two stops hold a trolley against the wall. Someone put a wedge of wood in one stop instead of moving it. The old screw is still in place.",
     "repeat_text": "Two stops and one wedge. The screw has not moved."
   }

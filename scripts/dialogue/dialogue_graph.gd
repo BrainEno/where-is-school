@@ -23,9 +23,6 @@ const FORMAT_VERSION := 2
 ## the current room (`target` = its `interact_id`) while the next line is read. It writes
 ## no story state, so a subjective conversation may use it too.
 const EFFECT_TYPES: Array[String] = ["set_flag", "set_objective", "record", "camera_focus"]
-## Sources that describe what actually happened. A subjective conversation may
-## never record these, and never write flags or the objective.
-const FACTUAL_SOURCES: Array[String] = ["observed", "reported"]
 ## The only abilities whose check may be rolled inside a subjective conversation.
 ## 「臆想」 (`imagination`) measures how far the protagonist steers his own fantasy.
 ## It replaces the retired `whimsy` id, not the scene's stable node ids. The result
@@ -56,8 +53,6 @@ class DialogueNode extends RefCounted:
 	## Optional explicit narrative stream entry type ("narration", "dialogue",
 	## "inner_monologue", "consciousness_voice", "observation", "system_event").
 	var entry_type: String = ""
-	## -1 means "inherit the conversation default".
-	var source: int = -1
 	## Empty means fall through to the next node in file order.
 	var next_id: StringName = &""
 	var ends_here: bool = false
@@ -78,9 +73,8 @@ class DialogueNode extends RefCounted:
 
 class Conversation extends RefCounted:
 	var conversation_id: StringName = &""
-	var default_source: int = NarrativeEntry.Source.OBSERVED
 	## A subjective conversation is a fantasy or expectation: it can never write
-	## gameplay flags and can never record observed or reported knowledge.
+	## gameplay flags, change the objective, mark choices 'once', or roll non-imagination checks.
 	var subjective: bool = false
 	var start_id: StringName = &""
 	var nodes: Dictionary = {}
@@ -205,21 +199,7 @@ func _parse_conversation(
 	conversation.conversation_id = conversation_id
 	var label := "%s: conversation '%s'" % [path, conversation_id]
 
-	var default_source := String(data.get("default_source", "observed"))
-	var source_value := NarrativeEntry.source_from_id(default_source)
-	if source_value < 0:
-		errors.append("%s has unknown default_source '%s'." % [label, default_source])
-		source_value = NarrativeEntry.Source.OBSERVED
-	conversation.default_source = source_value
 	conversation.subjective = bool(data.get("subjective", false))
-	if conversation.subjective and source_value in [
-		NarrativeEntry.Source.OBSERVED, NarrativeEntry.Source.REPORTED
-	]:
-		errors.append(
-			"%s is subjective, so default_source '%s' cannot be used: imagination may only "
-			% [label, default_source]
-			+ "carry imagined or recalled lines."
-		)
 
 	var raw_nodes: Variant = data.get("nodes")
 	if not (raw_nodes is Array) or (raw_nodes as Array).is_empty():
@@ -264,22 +244,6 @@ func _parse_node(
 
 	node.text = String(data.get("text", "")).strip_edges()
 	node.entry_type = String(data.get("entry_type", "")).strip_edges().to_lower()
-
-	if data.has("source"):
-		var source_name := String(data["source"])
-		var source_value := NarrativeEntry.source_from_id(source_name)
-		if source_value < 0:
-			errors.append("%s: unknown source '%s'." % [context, source_name])
-			source_value = int(conversation.default_source)
-		elif conversation.subjective and source_value in [
-			NarrativeEntry.Source.OBSERVED, NarrativeEntry.Source.REPORTED
-		]:
-			errors.append(
-				"%s: a subjective conversation cannot carry a '%s' line; use \"imagined\" or "
-				% [context, source_name]
-				+ "\"recalled\"."
-			)
-		node.source = source_value
 
 	if data.has("next"):
 		var next_raw: Variant = data["next"]
@@ -539,10 +503,6 @@ func _parse_effects(raw: Variant, context: String) -> Array:
 				if String(effect.get("entry_id", "")).is_empty():
 					errors.append("%s: record needs an 'entry_id'." % effect_context)
 					continue
-				var source_name := String(effect.get("source", ""))
-				if NarrativeEntry.source_from_id(source_name) < 0:
-					errors.append("%s: record has unknown source '%s'." % [effect_context, source_name])
-					continue
 				if String(effect.get("text", "")).strip_edges().is_empty():
 					errors.append("%s: record needs 'text'." % effect_context)
 					continue
@@ -562,7 +522,7 @@ func _parse_effects(raw: Variant, context: String) -> Array:
 
 func _validate_conversation(conversation: Conversation, path: String) -> void:
 	DialogueGraphValidator.validate_conversation(
-		conversation, path, errors, FACTUAL_SOURCES, IMAGINATION_ABILITIES
+		conversation, path, errors, IMAGINATION_ABILITIES
 	)
 
 

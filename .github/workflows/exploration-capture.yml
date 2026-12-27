@@ -4,41 +4,41 @@ name: Exploration evidence capture
 # from the real game under Xvfb - the classroom with the player in control, a new
 # interaction with its prompt, the waiting phase after Q, and N entered the room.
 #
-# The run stages the frames under `${{ runner.temp }}/evidence`, checks that the
-# capture printed its verdict and wrote all four PNGs, uploads that folder as an
-# artifact, and commits the PNGs to `docs/screenshots/exploration/` on the PR branch
-# (the artifact host is not reachable from every environment, so the commit is the
-# delivery). The owner README and the `MANIFEST.json` `collections` entry land with
-# them; `tests/screenshot_evidence_test.py` checks the rule.
+# Delivery policy: read-only (`contents: read`). Never commits or pushes binary PNGs
+# to PR branches; instead uploads all frames + logs as a workflow artifact and writes
+# a structured SHA-256 summary table to GITHUB_STEP_SUMMARY.
 
 on:
   pull_request:
     paths:
       - "tests/capture_exploration_evidence.gd"
       - ".github/workflows/exploration-capture.yml"
-      - "scenes/**"
-      - "scripts/**"
-      - "data/**"
+      - "scenes/locations/classroom/**"
+      - "scenes/ui/dialogue_panel.tscn"
+      - "scripts/world/opening_*"
+      - "scripts/world/prologue_*"
+      - "scripts/world/q_*"
+      - "scripts/world/n_*"
+      - "scripts/actors/player/**"
+      - "scripts/interaction/**"
+      - "data/dialogue/*/prologue.json"
       - "project.godot"
-      - "addons/**"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   capture:
     name: Photograph the explorable prologue
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          # The PR head, not the merge commit: the frame commit has to land on the
-          # branch itself. On workflow_dispatch github.sha is the branch tip.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-godot
 
@@ -55,9 +55,6 @@ jobs:
         id: import
         shell: bash
         run: |
-          # Two passes, the same reason as playthrough-capture: a fresh checkout may
-          # point at an asset the first scan is about to create; the second pass runs
-          # against a populated cache, and only its errors are real.
           set -uo pipefail
           EVIDENCE="${RUNNER_TEMP}/evidence"
           first_log="${EVIDENCE}/logs/import-1.log"
@@ -82,8 +79,6 @@ jobs:
         id: capture
         shell: bash
         run: |
-          # GitHub runs bash with -e; the capture is allowed to fail so its log still
-          # reaches the artifact, and the verdict is decided after it exits.
           set +e -uo pipefail
           EVIDENCE="${RUNNER_TEMP}/evidence"
           log="${EVIDENCE}/logs/capture.log"
@@ -123,35 +118,27 @@ jobs:
         with:
           name: exploration-evidence
           path: ${{ runner.temp }}/evidence
+          retention-days: 14
           if-no-files-found: error
 
-      - name: Commit the frames to the PR branch
-        id: commit_frames
+      - name: Write evidence summary
         if: steps.capture.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
-          trap 'echo "::error title=commit frames::failed at line $LINENO (branch=${{ github.head_ref || github.ref_name }})"' ERR
           evidence="${RUNNER_TEMP}/evidence/docs/screenshots"
-          dest="docs/screenshots/exploration"
-          mkdir -p "$dest"
-          for frame in "$evidence"/*.png; do
-            echo "::notice title=exploration sha::$(sha256sum "$frame")"
-          done
-          if [ -n "$(ls "$dest"/*.png 2>/dev/null)" ]; then
-            echo "The collection already has frames; this run's bytes stay in the artifact."
-            exit 0
-          fi
-          cp "$evidence"/*.png "$dest/"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$dest"
-          if git diff --cached --quiet; then
-            echo "The frames are already on the branch."
-            exit 0
-          fi
-          git commit -m "docs(screenshots): exploration frames from the CI capture"
-          branch="${{ github.head_ref || github.ref_name }}"
-          # The checkout is shallow, so there is no history to rebase onto: push the
-          # commit as it stands. A rejected push means the branch moved mid-run.
-          git push origin "HEAD:refs/heads/$branch"
+          {
+            echo "## Exploration Evidence Capture"
+            echo ""
+            echo "Captured frames are delivered via the \`exploration-evidence\` workflow artifact (retention: 14 days). No files are auto-committed to the PR branch."
+            echo ""
+            echo "| Frame | Size (bytes) | SHA-256 |"
+            echo "|---|---:|---|"
+            for frame in "$evidence"/*.png; do
+              name=$(basename "$frame")
+              bytes=$(wc -c < "$frame" | tr -d ' ')
+              sha=$(sha256sum "$frame" | awk '{print $1}')
+              echo "| \`${name}\` | ${bytes} | \`${sha}\` |"
+              echo "::notice title=exploration sha::${sha}  ${name}"
+            done
+          } >> "${GITHUB_STEP_SUMMARY}"

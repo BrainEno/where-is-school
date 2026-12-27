@@ -35,7 +35,7 @@ static func use_tab(
 	check.expect(directory.get_prompt_override() == "prompt.corridor_directory_tab",
 		"Reading did not expose the tab action.")
 	var clue: NarrativeEntry = journal.get_entry(&"saw_double_01")
-	check.expect(clue != null and clue.source == NarrativeEntry.Source.OBSERVED,
+	check.expect(clue != null,
 		"Reading the two signs did not leave an observation in the journal.")
 
 	var expected := ""
@@ -80,7 +80,7 @@ static func use_tab(
 			"The directory moved the settled player after '%s': %s -> %s." % [choice, initial, player.global_position])
 		if moved:
 			var entry: NarrativeEntry = journal.get_entry(StringName("directory_mark_" + expected))
-			check.expect(entry != null and entry.source == NarrativeEntry.Source.OBSERVED,
+			check.expect(entry != null,
 				"The journal did not remember the physical mark.")
 	check.expect(state.get_flag(StoryFlags.OBJECTIVE_KEY) == objective,
 		"The optional tab replaced the main objective.")
@@ -180,7 +180,7 @@ static func check_street_echo(main: Node, check: Harness.Checker) -> Dictionary:
 	check.expect(state.get_flag(StoryFlags.STREET_WALL_SEEN, false) == true,
 		"The first observation did not set the wall-visit flag.")
 	var camera: NarrativeEntry = journal.get_entry(&"street_camera")
-	check.expect(camera != null and camera.source == NarrativeEntry.Source.OBSERVED,
+	check.expect(camera != null,
 		"The first look did not record the camera as an observation.")
 	check.expect(state.get_flag(StoryFlags.OBJECTIVE_KEY) == objective,
 		"The optional look replaced the main objective.")
@@ -199,7 +199,7 @@ static func _check_resumed_wall(main: Node, check: Harness.Checker) -> void:
 	var journal := main.get_node(^"/root/NarrativeState")
 	var camera: NarrativeEntry = journal.get_entry(&"street_camera")
 	check.expect(state.get_flag(StoryFlags.STREET_WALL_SEEN, false) == true
-		and state.get_flag(FLAG) == "stair" and camera != null and camera.source == NarrativeEntry.Source.OBSERVED,
+		and state.get_flag(FLAG) == "stair" and camera != null,
 		"Resuming the street did not restore the visit, tab, and observation together.")
 	_check_wall_revisit(main, check, "stair")
 
@@ -235,8 +235,6 @@ static func _look_at_wall(main: Node, check: Harness.Checker, expected: Array[St
 		var line := dialogue.get_current_line()
 		var node := StringName(line.get("node_id", &""))
 		nodes.append(node)
-		var source := NarrativeEntry.Source.RECALLED if String(node).begins_with("w_tab_") else NarrativeEntry.Source.OBSERVED
-		check.expect(int(line.get("source", -1)) == source, "Wall node '%s' showed the wrong source." % node)
 		dialogue.advance_presentation()
 	var director := main.get_node(^"OpeningSequence") as OpeningSequence
 	check.expect(nodes == expected and not dialogue.is_busy(),

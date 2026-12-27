@@ -43,7 +43,6 @@ MASTER = "zh-CN"
 IMAGINATION_ABILITIES = ("imagination",)
 MIRROR = "en"
 
-SOURCES = {"observed": "亲眼所见", "reported": "听人说的", "recalled": "记忆里的", "imagined": "想象中的"}
 KINDS = {"visible": "可见", "hidden": "隐藏"}
 END = "结束"
 NARRATOR = "旁白"
@@ -61,7 +60,7 @@ CHOICE_LINE = re.compile(r"^◇\s*\[([^\]\s]+)\]\s*(.*?)\s*→\s*(\S+)\s*$")
 RECORD_LINE = re.compile(r"^记录\s*\[([^\]\s]+)\]\s*(?:[（(]([^）)]*)[）)])?\s*[：:](.*)$")
 RECALL_LINE = re.compile(r"^回想\s*\[([^\]\s]+)\]\s*[：:](.*)$")
 UI_LINE = re.compile(r"^\[([a-z_]+\.[A-Za-z0-9_.]+)\]\s*(.*)$")
-ATTR_LINE = re.compile(r"^(属性|来源|下一句|条件|效果|检定|仅一次|标签|标题|提示|说话人|首次|再看)\s*[：:]?\s*(.*)$")
+ATTR_LINE = re.compile(r"^(属性|下一句|条件|效果|检定|仅一次|标签|标题|提示|说话人|首次|再看)\s*[：:]?\s*(.*)$")
 BULLETS = "•·*-◦▪●○‣⁃ \t\u3000\u00a0"
 
 
@@ -264,18 +263,6 @@ def split_list(raw: str) -> list[str]:
     return [part for part in re.split(r"[、,，\s]+", raw.strip()) if part]
 
 
-def source_label(source: str) -> str:
-    return SOURCES.get(source, source)
-
-
-def source_id(label: str, where: str) -> str:
-    label = label.strip()
-    for key, name in SOURCES.items():
-        if label in (key, name):
-            return key
-    raise DocError(f"{where}: 不认识的来源「{label}」（可用：{'、'.join(SOURCES.values())}）")
-
-
 def enc_conditions(cond: dict) -> str:
     parts = []
     for key, value in cond.items():
@@ -325,10 +312,11 @@ def enc_effect(effect: dict, names: Names) -> str:
         preview = names.objectives.get(effect["key"])
         return f"效果：目标 {effect['key']}" + (f"（{preview}）" if preview else "")
     if kind == "record":
-        meta = [f"来源 {source_label(effect.get('source', 'observed'))}"]
+        meta = []
         if "speaker" in effect:
             meta.append(f"说话人 {names.speaker_label(effect['speaker'])}")
-        return f"记录 [{effect['entry_id']}]（{'，'.join(meta)}）：{enc_text(effect.get('text', ''))}"
+        bracket = f"（{'，'.join(meta)}）" if meta else ""
+        return f"记录 [{effect['entry_id']}]{bracket}：{enc_text(effect.get('text', ''))}"
     if kind == "camera_focus" and set(effect) == {"type", "target"}:
         return f"效果：聚焦 {effect['target']}"
     return f"效果：原样 {enc_value(effect)}"
@@ -340,12 +328,10 @@ def dec_effect(line: str, names: Names, where: str) -> dict:
         effect = {"type": "record", "entry_id": match.group(1)}
         for item in re.split(r"[，,]", match.group(2) or ""):
             key, _, value = item.strip().partition(" ")
-            if key == "来源":
-                effect["source"] = source_id(value, where)
-            elif key == "说话人":
+            if key == "说话人":
                 effect["speaker"] = names.speaker_id(value, where)
             elif key:
-                raise DocError(f"{where}: 记录括号里只认「来源／说话人」：{item}")
+                raise DocError(f"{where}: 记录括号里只认「说话人」：{item}")
         effect["text"] = dec_text(match.group(3))
         return effect
     body = ATTR_LINE.match(line).group(2).strip()
@@ -462,8 +448,6 @@ def export_dialogue(chapter: str, names: Names, triggers: dict) -> list[tuple[st
         for key, value in conv.items():
             if key == "start":
                 attrs.append(f"起点 {value}")
-            elif key == "default_source":
-                attrs.append(f"默认来源 {source_label(value)}")
             elif key == "subjective":
                 attrs.append(f"主观 {'是' if value else '否'}")
         out.append(("attr", "属性：" + SEP.join(attrs)))
@@ -477,9 +461,7 @@ def export_node(node: dict, names: Names, spoken: bool = False) -> list[tuple[st
     label = names.speaker_label(node["speaker"], node.get("text", ""), narration_hint=not spoken)
     out = [("line", f"[{node['id']}] {label}：{enc_text(node.get('text', ''))}")]
     for key, value in node.items():
-        if key == "source":
-            out.append(("attr", f"来源：{source_label(value)}"))
-        elif key == "next":
+        if key == "next":
             out.append(("attr", f"下一句：{enc_target(value)}"))
         elif key == "conditions":
             out.append(("attr", f"条件：{enc_conditions(value)}"))
@@ -522,8 +504,6 @@ def export_inspections(names: Names) -> list[tuple[str, str]]:
                     out.append(("line", f"{INSPECTION_FIELDS[key]}：{enc_text(value)}"))
                 elif key == "speaker":
                     out.append(("attr", f"说话人：{names.speaker_label(value)}"))
-                elif key == "source":
-                    out.append(("attr", f"来源：{source_label(value)}"))
                 elif key == "recall":
                     out.append(("attr", f"回想 [{value['entry_id']}]：{enc_text(value['text'])}"))
                 elif key == "record":
@@ -627,14 +607,12 @@ def parse_conv_attrs(raw: str, where: str) -> dict:
         value = value.strip()
         if key == "起点":
             attrs["start"] = value
-        elif key == "默认来源":
-            attrs["default_source"] = source_id(value, where)
         elif key == "主观":
             if value not in ("是", "否"):
                 raise DocError(f"{where}: 主观只能写「是」或「否」")
             attrs["subjective"] = value == "是"
         else:
-            raise DocError(f"{where}: 属性只认「起点／默认来源／主观」：{part}")
+            raise DocError(f"{where}: 属性只认「起点／主观」：{part}")
     return attrs
 
 
@@ -646,13 +624,11 @@ def apply_attr(target: dict, line: str, names: Names, where: str, is_choice: boo
     if not match:
         raise DocError(f"{where}: 看不懂这一行（台词要以 [id] 开头，选项以 ◇ 开头）：{line}")
     key, value = match.group(1), match.group(2).strip()
-    allowed = {"条件", "仅一次", "效果"} if is_choice else {"来源", "下一句", "条件", "效果", "检定", "标签"}
+    allowed = {"条件", "仅一次", "效果"} if is_choice else {"下一句", "条件", "效果", "检定", "标签"}
     if key not in allowed:
         owner = "选项" if is_choice else "台词"
         raise DocError(f"{where}: {owner}下面不能写「{key}」")
-    if key == "来源":
-        target["source"] = source_id(value, where)
-    elif key == "下一句":
+    if key == "下一句":
         target["next"] = dec_target(value)
     elif key == "条件":
         target["conditions"] = dec_conditions(value, where)
@@ -717,8 +693,6 @@ def parse_inspections(lines: list[str], names: Names) -> dict:
             item[reverse[key]] = dec_text(value)
         elif key == "说话人":
             item["speaker"] = names.speaker_id(value, where)
-        elif key == "来源":
-            item["source"] = source_id(value, where)
         elif key == "效果":
             item.setdefault("effects", []).append(dec_effect(line, names, where))
         else:
@@ -792,8 +766,6 @@ def validate_conversations(conversations: dict) -> list[str]:
                 for effect in effects:
                     if effect.get("type") in ("set_flag", "set_objective"):
                         errors.append(f"{here}: 主观会话不能设旗或改目标")
-                    if effect.get("type") == "record" and effect.get("source") in ("observed", "reported"):
-                        errors.append(f"{here}: 主观会话只能记录「记忆里的／想象中的」")
     return errors
 
 
