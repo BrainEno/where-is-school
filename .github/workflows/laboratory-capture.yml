@@ -31,6 +31,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   frames:
     name: ${{ matrix.check_name || format('frames ({0})', matrix.group) }}
@@ -149,6 +153,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 14
           name: laboratory-frames-${{ matrix.group }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/frames/
@@ -300,6 +305,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
+          retention-days: 14
           name: laboratory-walkthrough-${{ github.run_attempt }}
           path: |
             build/laboratory_walkthrough.mp4
