@@ -182,8 +182,10 @@ func _check_composition() -> void:
 	q_applier.clear_face_state(0.0)
 
 	# Characters without face morphs refuse the state instead of borrowing one.
+	# N's textured replacement carries no Look applier (same as protagonist).
 	_check_no_states(student, &"listening", "the seated student")
-	_check_no_states(teacher, &"listening", "N")
+	_checks.expect(teacher.get_node_or_null(^"Look") == null,
+		"N's textured wrapper carries a Look applier.")
 
 	protagonist.queue_free()
 	q.queue_free()

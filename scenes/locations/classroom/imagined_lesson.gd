@@ -31,11 +31,11 @@ const LIBRARY: StringName = &"teacher_b"
 const LEAD_MOTIONS: Array[StringName] = [&"explain", &"idle", &"explain"]
 const FADE_IN := 1.6
 const FADE_OUT := 0.9
-## Her face, in the figure's own metres (before the dream stretches it).
-const HEAD := Vector3(0.0, 1.62, -0.12)
+## Her face, in the figure's own metres (+Z forward, before the dream stretches it).
+const HEAD := Vector3(0.0, 1.54, 0.12)
 ## Where the swirl centres, in the figure's own metres: her chest, so the calm eye of the
 ## vortex holds the whole figure.
-const FOCUS := Vector3(0.0, 1.15, -0.05)
+const FOCUS := Vector3(0.0, 1.12, 0.05)
 ## The wave's `reach` that covers the whole screen from any vortex.
 const FULL_REACH := 2.5
 
@@ -140,6 +140,8 @@ func _build_figure(mark: Marker3D, figure_scale: float, echo: bool, phase: float
 	var figure := FIGURE.instantiate() as Node3D
 	figure.name = "Figure"
 	figure.scale = Vector3.ONE * figure_scale
+	# New teacher_b.glb faces +Z; mark.look_at() points -Z at the protagonist's seat.
+	figure.rotation.y = PI
 	mark.add_child(figure)
 	var material := ShaderMaterial.new()
 	material.shader = FIGURE_SHADER
@@ -173,8 +175,22 @@ func _build_figure(mark: Marker3D, figure_scale: float, echo: bool, phase: float
 	var player := AnimationPlayer.new()
 	player.name = "Motion"
 	figure.add_child(player)
-	player.add_animation_library(LIBRARY, MOTION)
-	player.root_node = player.get_path_to(skeletons[0])
+	var embedded := figure.get_node_or_null(^"AnimationPlayer") as AnimationPlayer
+	if embedded != null and embedded.has_animation(&"TB_Talk_Gesture") and embedded.has_animation(&"TB_Idle_Breathing"):
+		embedded.stop()
+		embedded.active = false
+		var library := AnimationLibrary.new()
+		var explain_clip := embedded.get_animation(&"TB_Talk_Gesture").duplicate() as Animation
+		explain_clip.loop_mode = Animation.LOOP_NONE
+		var idle_clip := embedded.get_animation(&"TB_Idle_Breathing").duplicate() as Animation
+		idle_clip.loop_mode = Animation.LOOP_NONE
+		library.add_animation(&"explain", explain_clip)
+		library.add_animation(&"idle", idle_clip)
+		player.add_animation_library(LIBRARY, library)
+		player.root_node = player.get_path_to(figure)
+	else:
+		player.add_animation_library(LIBRARY, MOTION)
+		player.root_node = player.get_path_to(skeletons[0])
 	player.animation_finished.connect(_on_motion_finished.bind(player, echo))
 	_players.append(player)
 

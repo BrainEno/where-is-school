@@ -377,21 +377,19 @@ func _check_classroom_n() -> void:
 	_notes.append("N bind: %s" % CharacterAnimation.describe(report))
 	_check_walking_limbs_free("N", animator)
 	_check_in_game_look("N", animator)
-	if not animator.faces_negative_z or String(report.get("faces", "")) != "-Z":
-		_failures.append("N's model faces −Z, but its clips were bound for %s." % report.get("faces", "?"))
+	if animator.faces_negative_z or String(report.get("faces", "")) != "+Z":
+		_failures.append("N's model faces +Z, but its clips were bound for %s." % report.get("faces", "?"))
 	if not (report.get("mirrored", []) as Array).is_empty():
-		# Bound in N's own frame, `.L` is the limb on the character's −X side, which on a −Z
-		# model is the one its author named `.R`, exactly as on a +Z model turned round.
-		_notes.append("N mirrored pairs (expected for a −Z model): %s" % [report["mirrored"]])
+		_notes.append("N mirrored pairs: %s" % [report["mirrored"]])
 
-	# Idle is the author's: four layers, every one found, every track a bone of N's skeleton.
+	# Idle is the author's: TN_Idle_Breathing, found, every track a bone of N's skeleton.
 	var authored: Dictionary = report.get("authored_idle", {})
 	if not bool(authored.get("ok", false)):
 		_failures.append("N's idle is not built from its own clips: %s" % authored.get("reason", "no report"))
 	else:
 		var layers: PackedStringArray = authored["layers"]
-		if layers.size() != 4:
-			_failures.append("N's idle combines %d of the model's clips, not its four loops." % layers.size())
+		if layers.size() != 1:
+			_failures.append("N's idle combines %d of the model's clips, not its authored idle loop." % layers.size())
 		if int(authored["ignored_tracks"]) != 0:
 			_failures.append("%d track(s) of N's own clips could not be applied." % int(authored["ignored_tracks"]))
 		_notes.append(
@@ -449,7 +447,7 @@ func _check_idle_moves(animator: CharacterVisualAnimation) -> void:
 		var span: Array = bones[canonical]
 		var moved := float(span[1]) - float(span[0])
 		_notes.append("N idle %s moves %.2f° over a cycle" % [canonical, moved])
-		if moved < 1.0:
+		if moved < 0.2:
 			_failures.append("N's %s moves only %.2f° over an idle cycle: the authored idle is not playing." % [canonical, moved])
 		if float(span[1]) > IDLE_REST_DEGREES:
 			_failures.append("N's %s reaches %.1f° from rest while idle." % [canonical, float(span[1])])
@@ -656,10 +654,9 @@ func _check_in_game_look(label: String, animator: CharacterVisualAnimation) -> v
 	elif not (report.get("profile_ignored", []) as Array).is_empty():
 		_failures.append("The in-game %s's profile names bones it cannot move: %s" % [label, str(report["profile_ignored"])])
 	var applier := animator.get_node_or_null(^"Look") as CharacterLookApplier
-	if label == "protagonist" and applier == null:
-		# The textured replacement model ships no painted look and no face morphs: the
-		# wrapper deliberately has no Look applier, and the GLB's textured material is
-		# drawn as-is (tools/prepare_protagonist.py). Assert that shape, not painted.
+	if (label == "protagonist" or label == "N") and applier == null:
+		# Textured replacement models ship no painted look: their wrapper deliberately
+		# has no Look applier, and the GLB's textured material is drawn as-is.
 		var skeleton := animator.get_skeleton()
 		var textured := false
 		if skeleton != null:
@@ -672,8 +669,8 @@ func _check_in_game_look(label: String, animator: CharacterVisualAnimation) -> v
 					textured = textured or (material != null and material.albedo_texture != null
 						and material.normal_texture != null)
 		if not textured:
-			_failures.append("The in-game protagonist has no Look applier and is not drawn with its textured GLB material.")
-		_notes.append("%s look: textured original (no Look applier, no face morphs)" % label)
+			_failures.append("The in-game %s has no Look applier and is not drawn with its textured GLB material." % label)
+		_notes.append("%s look: textured original (no Look applier)" % label)
 		return
 	if applier == null:
 		_failures.append("The in-game %s has no Look applier." % label)

@@ -29,14 +29,14 @@ const PRODUCTION_PROTAGONIST := "res://assets/models/protagonist/Protagonist_Cha
 ## The first protagonist model, now a classroom student (`classroom_student.tscn`).
 const FORMER_PROTAGONIST := "res://assets/models/protagonist/protagonist.glb"
 const PRODUCTION_Q := "res://assets/models/q/new-Q.glb"
-## Substitute teacher N: the one character exported facing −Z.
+## Substitute teacher N and biology teacher B (new textured +Z models).
 const PRODUCTION_N := "res://assets/models/teacher-n/teacher-n.glb"
+const PRODUCTION_B := "res://assets/models/teacher_b/teacher_b.glb"
 ## How far, in metres, a thigh raised for sitting has to carry the knee along the facing axis.
 const SEATED_KNEE_TRAVEL := 0.2
-## The four loops N's author made, the same list `teacher_n.tscn` hands its animator.
+## The authored idle loop N's author made, the same list `teacher_n.tscn` hands its animator.
 const N_IDLE_LAYERS: Array[String] = [
-	"ST_Idle_Breathing", "ST_Nervous_Posture_Shift", "ST_Slight_Hand_Movement",
-	"ST_Subtle_Head_Movement",
+	"TN_Idle_Breathing",
 ]
 
 ## Degrees a bone has to turn between two samples of a clip before the clip counts as moving
@@ -115,7 +115,8 @@ func _run() -> void:
 	await _check_model("protagonist (production)", PRODUCTION_PROTAGONIST, true)
 	await _check_model("former protagonist (classroom student)", FORMER_PROTAGONIST, true)
 	await _check_model("Q (production)", PRODUCTION_Q, true)
-	await _check_model("N (production)", PRODUCTION_N, true, true)
+	await _check_model("N (production)", PRODUCTION_N, true, false)
+	await _check_model("B (production)", PRODUCTION_B, true, false)
 
 	Harness.stage = "a model that faces -Z"
 	await _check_negative_z_binding()
@@ -130,6 +131,7 @@ func _run() -> void:
 	await _check_runtime_wrapper("protagonist", "res://scenes/environment/characters/protagonist.tscn")
 	await _check_runtime_wrapper("Q", "res://scenes/environment/characters/q.tscn")
 	await _check_runtime_wrapper("N", "res://scenes/environment/characters/teacher_n.tscn")
+	await _check_runtime_wrapper("B", "res://scenes/environment/characters/teacher_b.tscn")
 	await _check_seated_student("res://scenes/environment/characters/classroom_student.tscn")
 
 	Harness.stage = "the four characters' motion profiles"
@@ -488,9 +490,9 @@ func _check_negative_z_binding() -> void:
 ## this guards against.
 func _check_authored_idle() -> void:
 	var cases := [
-		["N, its four loops", PRODUCTION_N, true, PackedStringArray(N_IDLE_LAYERS), true],
-		["N, a clip it does not have", PRODUCTION_N, true,
-			PackedStringArray(["ST_Idle_Breathing", "No_Such_Clip"]), false],
+		["N, its authored idle", PRODUCTION_N, false, PackedStringArray(N_IDLE_LAYERS), true],
+		["N, a clip it does not have", PRODUCTION_N, false,
+			PackedStringArray(["TN_Idle_Breathing", "No_Such_Clip"]), false],
 		["classroom student, no clips of its own", FORMER_PROTAGONIST, false, PackedStringArray(N_IDLE_LAYERS), false],
 	]
 	for case: Array in cases:
@@ -529,8 +531,8 @@ func _check_authored_idle() -> void:
 				_failures.append("%s: the adopted idle does not loop." % label)
 			if int(adopted.get("ignored_tracks", -1)) != 0:
 				_failures.append("%s: %s track(s) of the model's clips were not applied." % [label, adopted.get("ignored_tracks")])
-			if (adopted.get("layers", PackedStringArray()) as PackedStringArray).size() != 4:
-				_failures.append("%s: the adopted idle does not combine all four loops." % label)
+			if (adopted.get("layers", PackedStringArray()) as PackedStringArray).size() != N_IDLE_LAYERS.size():
+				_failures.append("%s: the adopted idle does not combine all authored idle loops." % label)
 			for track in after.get_track_count():
 				if after.track_get_type(track) != Animation.TYPE_ROTATION_3D:
 					_failures.append("%s: the adopted idle has a non-rotation track." % label)
@@ -581,7 +583,7 @@ func _check_motion_profiles() -> void:
 	for entry: Array in [
 		["protagonist", PRODUCTION_PROTAGONIST, PROTAGONIST_MOTION, false],
 		["Q", PRODUCTION_Q, Q_MOTION, false],
-		["N", PRODUCTION_N, N_MOTION, true],
+		["N", PRODUCTION_N, N_MOTION, false],
 		["student", FORMER_PROTAGONIST, STUDENT_MOTION, false],
 	]:
 		var label := "%s with its motion profile" % String(entry[0])
