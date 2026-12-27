@@ -458,11 +458,13 @@ def this_repository() -> None:
             # pin is checked by `repository_engine_version` and by `audit` itself.
             continue
         if use.repository == "actions/cache":
-            # The native Simulator Debug slice is slow to compile. No release workflow
-            # may read this cache or replace any of the official device libraries.
-            check(use.path == ".github/workflows/mobile-tooling.yml" and
+            # Only non-release workflows explicitly approved for caching may use actions/cache:
+            # - mobile-tooling.yml caches the slow-to-compile Simulator Debug slice.
+            # - godot-ci.yml shares the imported `.godot/imported` tree across parallel test shards.
+            # No release workflow may read this cache or replace any of the official device libraries.
+            check(use.path in (".github/workflows/mobile-tooling.yml", ".github/workflows/godot-ci.yml") and
                   (use.ref, use.version) == ("cdf6c1fa76f9f475f3d7449005a359c84ca0f306", "v5.0.3"),
-                  f"{use.path}:{use.line} uses an unapproved Simulator cache pin or path")
+                  f"{use.path}:{use.line} uses an unapproved cache pin or path")
             continue
         check(release.get(use.repository) == (use.ref, use.version),
               f"{use.path}:{use.line} pins {use.repository} differently from release.yml")

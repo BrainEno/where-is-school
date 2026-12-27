@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   commit-messages:
     # Issue #222: docs/AGENT_PROTOCOL.md §3 asks for English conventional commit subjects,
@@ -89,6 +93,7 @@ jobs:
           .venv/bin/python tests/character_geometry_test.py
           .venv/bin/python tests/character_geometry_capture_test.py
           .venv/bin/python tests/mobile_tools_test.py
+          .venv/bin/python tests/prepare_q_test.py
 
       - name: Check draft markers and exercise the content gate
         shell: bash
@@ -154,13 +159,14 @@ jobs:
         run: |
           set -euo pipefail
           # Every tools/*.py that exposes a standalone --check mode, except
-          # screenshot_evidence (owned by .github/workflows/screenshot-evidence.yml).
+          # screenshot_evidence (owned by .github/workflows/screenshot-evidence.yml)
+          # and prepare_q (run in the change-scoped Q reproducibility step below).
           # Evidence readers and export verifiers need real capture/build inputs
           # and are not fabricated here.
           for tool in \
             build_app_icon build_container_yard build_green_animal build_laboratory build_music_loop build_port build_roof_collector build_sample_models \
             build_site_interior build_student_chair build_teaching_block check_agent_docs check_scene_order check_story_flags check_test_registration godot_sidecars \
-            location_exit_matrix model_library prepare_classroom_student prepare_portraits prepare_q prepare_teacher_n repo_size \
+            location_exit_matrix model_library prepare_classroom_student prepare_portraits prepare_teacher_n repo_size \
             stamp_release_version subset_font
           do
             echo "=== tools/${tool}.py --check"
@@ -193,3 +199,36 @@ jobs:
           # The test pins report/strict exit codes and the UTF-8 output contract
           # in both simulated stdio environments.
           .venv/bin/python tests/spatial_overlap_encoding_test.py
+
+      - name: Check Q model reproducibility (single authoritative owner)
+        shell: bash
+        env:
+          Q_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          set -euo pipefail
+          # Always run full Q rebuild verification on main pushes and manual dispatch.
+          # On pull requests, run full rebuild when Q sources, build scripts, or Python
+          # numeric dependencies changed; model_library.py --check above still verifies
+          # structural/reference integrity on every PR.
+          run_full=false
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            run_full=true
+          elif [[ "$Q_BASE" =~ ^[0-9a-f]{40}$ ]]; then
+            if ! git cat-file -e "${Q_BASE}^{commit}" 2>/dev/null; then
+              git fetch --no-tags --no-recurse-submodules --depth=1 origin "$Q_BASE"
+            fi
+            if git diff --name-only "${Q_BASE}..HEAD" | grep -qE '^(assets/models/q/|assets/characters/q/|art/character_models/|scenes/dev/q_new_test/|tools/prepare_q\.py$|tools/build_q_upgrade\.py$|tools/merge_q_clips\.py$|tools/requirements\.txt$|tests/prepare_q_test\.py$|\.github/workflows/test-tooling\.yml$)'; then
+              run_full=true
+            fi
+          else
+            run_full=true
+          fi
+          if [[ "$run_full" == "true" ]]; then
+            echo "=== tools/prepare_q.py --check"
+            if ! .venv/bin/python tools/prepare_q.py --check; then
+              echo "::error title=python tool check::tools/prepare_q.py --check failed"
+              exit 1
+            fi
+          else
+            echo "SKIP: tools/prepare_q.py --check (no Q asset, build script, or dependency changes in PR; model_library.py --check passed)"
+          fi
