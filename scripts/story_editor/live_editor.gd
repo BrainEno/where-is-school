@@ -11,11 +11,9 @@ const Form := preload("res://scripts/story_editor/author_form.gd")
 const Affordance := preload("res://scripts/story_editor/line_affordance.gd")
 const InlineLayout := preload("res://scripts/story_editor/inline_layout.gd")
 const Chrome := preload("res://scripts/story_editor/live_editor_chrome.gd")
+const ConflictPanel := preload("res://scripts/story_editor/live_conflict_panel.gd")
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 
-## Emitted whenever this editor really stops editing - a successful close, or the world
-## taking it away in `_exit_tree()` - so the bootstrap can finish a release it refused to
-## fake while an exchange ran or the input would not save.
 signal closed
 
 var store: Store
@@ -29,16 +27,15 @@ var _body: TextEdit
 var _round: RoundForm
 var _exchange: Exchange
 var _timer: Timer
+var _conflict_panel: ConflictPanel
 var _buttons: Dictionary[String, Button] = {}
 var _form := {}
 var _open := false
+var _applying := false
+var _conflict_paused_world := false
 var _release_when_clear := false
 var _native_target: TextEdit
 var _export_warning := ""
-## The unpaused layer (#395): with the mode on the controls sit on the dialogue itself
-## while the game runs - one click from the words to the edit they name - in its own
-## Control (`line_affordance.gd`) on this CanvasLayer, absent from a player's package
-## and standing down the moment the paused toolbar takes over.
 var _affordance: Affordance
 
 
@@ -52,14 +49,14 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
-	var theme := Theme.new()
-	theme.default_font = Form.make_font(_root.get_theme_default_font())
-	theme.default_font_size = 18
+	var theme := Chrome.make_live_theme(Form.make_font(_root.get_theme_default_font()))
 	_root.theme = theme
 	var chrome := Chrome.build_toolbar(_root, {
 		"EditLine": _begin,
 		"PreviousLine": func() -> void: _notice("请先应用、保留或放弃当前输入。" if not _form.is_empty() else controller.author_go_back()),
 		"SimplifiedChinese": _chinese,
+		"ResolveConflict": _open_conflict_panel,
+		"ExportConflict": _export_conflict,
 		"NativeInput": func() -> void: _native_edit(_body, "修改当前对白"),
 		"ApplyLine": _apply,
 		"KeepLine": _keep,
@@ -97,34 +94,16 @@ func _ready() -> void:
 	_affordance.line_edit_requested.connect(func() -> void: _hint_pressed())
 	_affordance.round_edit_requested.connect(func(id: String) -> void: _hint_pressed(id))
 	_affordance.choice_text_edit_requested.connect(func(id: String) -> void: _hint_pressed(id, true))
+	_affordance.conflict_resolve_requested.connect(_open_conflict_panel)
+	_conflict_panel = ConflictPanel.new()
+	_conflict_panel.theme = theme
+	_conflict_panel.conflict_resolved.connect(_on_conflict_resolved)
+	_conflict_panel.closed.connect(_on_conflict_panel_closed)
+	add_child(_conflict_panel)
 	_root.hide()
-	# The unpaused controls follow the world, not a frame loop (#395): every fact they
-	# depend on is announced by the node that owns it, and `_mark_dirty()` re-places
-	# them once - nothing is polled while the game runs, so no button is hidden and
-	# re-shown under the player's hand. The paused editing form still runs `_fit` from
-	# `_process` (open_editor switches process on): the world is stopped while it is
-	# up, so that per-frame placement costs nothing and cannot go stale.
-	_panel.layout_settled.connect(_mark_dirty)
-	_panel.visibility_changed.connect(_mark_dirty)
-	_panel.line_shown.connect(_mark_dirty)
-	_panel.choices_presented.connect(_mark_dirty)
-	controller.line_presented.connect(func(_line: Dictionary) -> void: _mark_dirty())
-	controller.author_line_refreshed.connect(_mark_dirty)
-	controller.conversation_finished.connect(func(_id: StringName) -> void: _mark_dirty())
-	# Every overlay `can_open` and `_affordance_state` reads stands the layer down by
-	# becoming visible: the fade, the backlog, the end card, the check overlay, and the
-	# pause menu by opening (which is also the `paused` fact read below).
-	ui.fade.visibility_changed.connect(_mark_dirty)
-	ui.backlog.visibility_changed.connect(_mark_dirty)
-	ui.end_card.visibility_changed.connect(_mark_dirty)
-	ui.check_overlay.visibility_changed.connect(_mark_dirty)
-	var pause := get_node_or_null(^"../PauseMenu")
-	if pause != null and pause.has_signal("opened"):
-		pause.opened.connect(_mark_dirty)
-		pause.closed.connect(_mark_dirty)
-	get_viewport().size_changed.connect(_mark_dirty)
-	# The line already on screen when the mode switches on announces nothing - place
-	# the controls once now, then only when the world announces a change.
+	if store != null and not store.workspace_changed.is_connected(_on_workspace_changed):
+		store.workspace_changed.connect(_on_workspace_changed)
+	Chrome.connect_world_signals(self, _panel, controller, ui, get_node_or_null(^"../PauseMenu"), _mark_dirty)
 	_mark_dirty()
 
 
@@ -151,10 +130,10 @@ func open_editor() -> bool:
 	get_tree().paused = true
 	controller.set_author_editing(true)
 	_panel.set_author_controls(
-		_begin, _begin, "编辑", func(id: String) -> void: _begin(id, true), "改字"
+		_begin, _begin, "接下一轮", func(id: String) -> void: _begin(id, true), "改选项文字"
 	)
 	controller.refresh_author_dialogue()
-	_affordance.refresh(_panel, Affordance.HIDDEN)
+	_affordance.refresh(_panel, Affordance.HIDDEN, _affordance_gate())
 	_root.show()
 	_notice(store.blocked)
 	set_process(true)
@@ -177,6 +156,8 @@ func close_editor() -> bool:
 		# close keeps the input instead of destroying it.
 		return false
 	_finish_form()
+	if is_instance_valid(_conflict_panel) and _conflict_panel.visible:
+		_conflict_panel.close_panel()
 	_open = false
 	var releasing := _release_when_clear
 	_release_when_clear = false
@@ -186,14 +167,11 @@ func close_editor() -> bool:
 	if is_instance_valid(controller):
 		controller.set_author_editing(false)
 	get_tree().paused = false
-	# A release that turned the mode off must not flash the layer back up in the frame
-	# before the bootstrap frees this node; a normal close hands the line back.
 	_affordance.refresh(
 		_panel,
-		Affordance.HIDDEN if releasing else _affordance_state()
+		Affordance.HIDDEN if releasing else _affordance_state(),
+		_affordance_gate()
 	)
-	# Nothing polls from here: the unpaused controls were placed above, and later
-	# announcements flush themselves through `_mark_dirty`.
 	set_process(false)
 	closed.emit()
 	return true
@@ -274,8 +252,9 @@ func _begin(choice: String = "", text_only: bool = false) -> void:
 		_notice("请先应用、保留或放弃当前输入。")
 		return
 	var saved := store.live_buffer
-	if not saved.is_empty() and saved.get("address") != address:
-		_notice("另一个位置有未应用输入。可回到该句继续，或先放弃那份输入。")
+	var expected_kind := "body" if choice.is_empty() else ("choice_text" if text_only else "round")
+	if not saved.is_empty() and (saved.get("address") != address or String(saved.get("kind", "")) != expected_kind):
+		_notice("另一个位置或类型有未应用输入。可回到该处继续，或先放弃那份输入。")
 		return
 	if choice.is_empty() or text_only:
 		_begin_body(address, saved)
@@ -304,6 +283,7 @@ func _begin_body(address: Dictionary, saved: Dictionary) -> void:
 		_native_edit(_body, "修改选项文字" if is_choice else "修改当前对白")
 	else:
 		_body.grab_focus()
+		_body.grab_focus.call_deferred()
 
 
 ## Run a panel layout pass now instead of waiting for the next frame. Used only on the
@@ -346,6 +326,7 @@ func _apply() -> void:
 		_save_input()
 		_notice("当前对白已改变，输入未应用。")
 		return
+	_applying = true
 	var ok: bool
 	if _form["kind"] == "body":
 		ok = store.apply_live_text(address, _form["before"], _body.text)
@@ -353,6 +334,7 @@ func _apply() -> void:
 		ok = store.apply_live_choice_text(address, _form["before"], _body.text)
 	else:
 		ok = store.apply_live_round(address, _form["anchor"], _round.capture())
+	_applying = false
 	if not ok:
 		var problem := store.error
 		if _save_input():
@@ -389,7 +371,10 @@ func _save_input() -> bool:
 	var pending := _capture()
 	if pending == store.live_buffer:
 		return true
-	if store.save_live_buffer(pending):
+	_applying = true
+	var ok := store.save_live_buffer(pending)
+	_applying = false
+	if ok:
 		return true
 	_notice(store.save_problem() + " 输入仍在画面中；可重试或放弃。")
 	return false
@@ -409,7 +394,10 @@ func _keep() -> void:
 func _discard() -> void:
 	if _exchange.is_busy():
 		return
-	if not store.live_buffer.is_empty() and not store.save_live_buffer({}):
+	_applying = true
+	var ok := store.live_buffer.is_empty() or store.save_live_buffer({})
+	_applying = false
+	if not ok:
 		_notice(store.save_problem())
 		return
 	_finish_form()
@@ -454,7 +442,9 @@ func _export() -> void:
 
 
 func _exported(digest: String, note: String) -> void:
-	_notice(note + (" " + _export_warning if not digest.is_empty() else ""))
+	var suffix := (" " + _export_warning) if not digest.is_empty() and not _export_warning.is_empty() else ""
+	_export_warning = ""
+	_notice(note + suffix)
 	_maybe_release()
 
 
@@ -475,32 +465,64 @@ func _chinese() -> void:
 
 
 func _notice(note: String) -> void:
-	var chinese := L10n.current == Patch.LOCALE
-	var writing := not _form.is_empty()
-	var body: bool = _form.get("kind") in ["body", "choice_text"]
-	var buffered := not store.live_buffer.is_empty()
-	_buttons["SimplifiedChinese"].visible = not chinese and not writing
-	_buttons["EditLine"].visible = chinese and not writing and store.blocked.is_empty()
-	_buttons["PreviousLine"].visible = chinese and not writing and store.blocked.is_empty()
-	_buttons["ApplyLine"].visible = body
-	_buttons["KeepLine"].visible = body
-	_buttons["NativeInput"].visible = body and OS.has_feature("ios")
-	_buttons["ResumeInput"].visible = buffered and not writing
-	_buttons["DiscardInput"].visible = body or (buffered and not writing)
-	_buttons["ExportChapter"].disabled = not store.blocked.is_empty()
-	if note.is_empty():
-		note = "双击原对白框改字；选项旁「改字」改选项文字、「+」接下一轮。" if chinese else "现场只编辑简中主稿。英文保留现有译文，先切到简中再改。"
-	_status.text = note
-	_status.tooltip_text = note
+	var lock := Chrome.apply_toolbar_state(_buttons, _status, store, _form, L10n.current, note)
+	if is_instance_valid(_panel):
+		DialoguePanelInput.set_author_controls_disabled(_panel, bool(lock["disabled"]), String(lock["reason"]))
 
 
-## Placement of the paused toolbar, inline text and round form (#395): on-demand
-## through `inline_layout.gd` - a frame where nothing moved writes nothing.
+func _open_conflict_panel() -> void:
+	if _conflict_panel == null or _conflict_panel.visible:
+		return
+	if not _open:
+		if can_open() and not get_tree().paused:
+			open_editor()
+		elif not get_tree().paused:
+			get_tree().paused = true
+			_conflict_paused_world = true
+	_conflict_panel.open_for_store(store, _export_conflict_save_as)
+
+
+func _export_conflict() -> void:
+	if not _exchange.is_busy():
+		_notice(Chrome.format_export_conflict_note(store.export_conflict_draft()))
+
+
+func _export_conflict_save_as() -> void:
+	if not _exchange.is_busy() and store.has_exportable_changes():
+		_export_warning = ""
+		_exchange.export_draft(store.export_json())
+
+
+func _on_conflict_resolved(action: String, _result: Dictionary) -> void:
+	if _open and is_instance_valid(controller):
+		controller.refresh_author_dialogue()
+	_notice("安全迁移已完成，编辑已恢复。" if action == "migrate" else "已备份并丢弃冲突草稿，编辑已恢复。")
+	_mark_dirty()
+
+
+func _on_conflict_panel_closed() -> void:
+	if _conflict_paused_world:
+		_conflict_paused_world = false
+		if get_tree() != null:
+			get_tree().paused = false
+	if not _open:
+		_affordance.refresh(_panel, _affordance_state(), _affordance_gate())
+
+
+func _on_workspace_changed() -> void:
+	if _applying or not is_inside_tree() or is_queued_for_deletion():
+		return
+	if _open:
+		if _form.is_empty() and is_instance_valid(controller):
+			controller.refresh_author_dialogue()
+		_notice("")
+	else:
+		_mark_dirty()
+
+
+func _affordance_gate() -> Dictionary: return Chrome.edit_gate(store, _form, _address(), L10n.current)
 var _layout := InlineLayout.new()
-
-
-func _fit() -> void:
-	_layout.fit(_root, _toolbar, _body, _round, _panel)
+func _fit() -> void: _layout.fit(_root, _toolbar, _body, _round, _panel)
 
 
 func _process(_delta: float) -> void:
@@ -508,30 +530,18 @@ func _process(_delta: float) -> void:
 		set_process(false)
 		return
 	if _open:
-		# The paused editing form: placed every frame while it is up (the world is
-		# stopped, so this costs nothing and cannot leave a stale layout behind).
 		_fit()
 	else:
-		# Safety net for a stray enable; announcements normally flush through `_mark_dirty`.
 		set_process(false)
-		_affordance.sync(_panel, _affordance_state())
+		_affordance.sync(_panel, _affordance_state(), _affordance_gate())
 
 
-## The world changed in a way the unpaused controls care about. Coalesced to one pass per
-## frame, so a line, its layout and its options settling on the same frame cost one.
 func _mark_dirty() -> void:
 	if not is_inside_tree() or is_queued_for_deletion() or _open:
 		return
-	# Flush now rather than on this node's next `_process` slot: the panel settles
-	# inside its own `_process`, and waiting a frame would leave the controls a frame
-	# behind the line they stand on (the steady-frame contract in the runtime test).
-	# `sync` applies only differences, so a running game pays one cheap snapshot
-	# compare per announced change - never a frame loop.
-	_affordance.sync(_panel, _affordance_state())
+	_affordance.sync(_panel, _affordance_state(), _affordance_gate())
 
 
-## What the layer may show: hidden while the editor or pause menu owns the screen,
-## the chip alone with no dialogue addressable, the full set on the presented line.
 func _affordance_state() -> StringName:
 	if _open or not is_inside_tree() or get_tree() == null or get_tree().paused:
 		return Affordance.HIDDEN
@@ -540,18 +550,18 @@ func _affordance_state() -> StringName:
 	return Affordance.ON_LINE
 
 
-## The layer's own presses: 「编辑」 opens the presented line's words, 「+」 the
-## option's next round, 「改字」 the option's own words - one click from the control
-## to the edit it names, all from the same standing-up check.
 func _hint_pressed(choice: String = "", text_only: bool = false) -> void:
 	if _affordance_state() != Affordance.ON_LINE:
+		return
+	if not store.blocked.is_empty():
+		_open_conflict_panel()
 		return
 	if open_editor():
 		_begin(choice, text_only)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _open:
+	if not _open or (is_instance_valid(_conflict_panel) and _conflict_panel.visible):
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed(&"ui_cancel") and not event.is_echo():
@@ -568,29 +578,20 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
-	if not _open:
+	if store != null and store.workspace_changed.is_connected(_on_workspace_changed):
+		store.workspace_changed.disconnect(_on_workspace_changed)
+	if not _open and not _conflict_paused_world:
 		return
-	# Abnormal teardown: the world is going away with this editor on it. The save is
-	# best effort and its failure is said out loud - the widget holding the text dies
-	# with this node, so a silent failure would be a fake success. Everything the pause
-	# borrowed is returned either way, and `closed` lets a release that is waiting on
-	# this editor finish itself now that the editor can never close normally again.
-	if not _save_input():
-		push_warning(
-			(
-				"StoryEditor: live input was not saved while leaving the tree (%s)"
-				% store.save_problem()
-			)
-		)
-	_open = false
-	_finish_form()
-	if is_instance_valid(_panel) and _panel.is_inside_tree():
-		_panel.set_author_controls()
-	# `controller` is the world's, and the world can be the very node being freed right
-	# now (a scene change, or an F9 pressed from inside a line callback): only hand it
-	# back while it is still in a tree of its own.
-	if is_instance_valid(controller) and controller.is_inside_tree() and get_tree() != null:
-		controller.set_author_editing(false)
+	if _open:
+		if not _save_input():
+			push_warning("StoryEditor: live input was not saved while leaving the tree (%s)" % store.save_problem())
+		_open = false
+		_finish_form()
+		if is_instance_valid(_panel) and _panel.is_inside_tree():
+			_panel.set_author_controls()
+		if is_instance_valid(controller) and controller.is_inside_tree() and get_tree() != null:
+			controller.set_author_editing(false)
+	_conflict_paused_world = false
 	if get_tree() != null:
 		get_tree().paused = false
 	closed.emit()
