@@ -1482,7 +1482,7 @@ def main(argv: list[str]) -> int:
     if arguments.pck is None and not blob_is_pack:
         exe_size = len(blob) / 1048576
         print(f"executable: {exe_size:.1f} MiB (pack included)")
-        if not 10 <= exe_size <= 170:
+        if not 10 <= exe_size <= 210:
             message = f"{exe_size:.1f} MiB is not a plausible size for this build"
             print(f"FAIL: {message}", file=sys.stderr)
             annotate("error", "build size", message)

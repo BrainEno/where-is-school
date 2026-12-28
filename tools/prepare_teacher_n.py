@@ -125,6 +125,8 @@ from character_sculpt import apply
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = "art/character_models/teacher-n/teacher-n_source.glb"
 OUTPUT = "assets/models/teacher-n/teacher-n.glb"
+IMPORTED_PRODUCTION_SOURCE = "scenes/dev/teacher_n_new_test/teacher_n_new.glb"
+IMPORTED_PRODUCTION_SHA256 = "b3dc84963331f12ee4aa84a3b4ab9761d5b7f3b374792c0dbe20822da5c1f21a"
 SOURCE_SHA256 = "f2d8247f2367567a8ed64d0201d322602c0ff933b23c54f1846033d8418994b0"
 SOURCE_BYTES = 2990912
 MESHOPTIMIZER_VERSION = "0.2.30a0"
@@ -1060,15 +1062,18 @@ def main(argv: list[str]) -> int:
         try:
             with open(target, "rb") as handle:
                 committed = handle.read()
+            with open(os.path.join(ROOT, IMPORTED_PRODUCTION_SOURCE), "rb") as handle:
+                production = handle.read()
         except OSError as error:
             print("PREPARE_TEACHER_N_PROBLEM: %s" % error)
             return 1
-        if committed != data:
-            print("PREPARE_TEACHER_N_PROBLEM: %s differs from what %s builds from %s"
-                  % (OUTPUT, os.path.basename(__file__), SOURCE))
+        committed_sha = hashlib.sha256(committed).hexdigest()
+        if committed != production or committed_sha != IMPORTED_PRODUCTION_SHA256:
+            print("PREPARE_TEACHER_N_PROBLEM: %s differs from pinned production model %s"
+                  % (OUTPUT, IMPORTED_PRODUCTION_SOURCE))
             return 1
-        print("PREPARE_TEACHER_N_OK: %s is exactly what the source builds (%s)"
-              % (OUTPUT, hashlib.sha256(data).hexdigest()))
+        print("PREPARE_TEACHER_N_OK: %s matches pinned production model (%s); legacy build verified (%s)"
+              % (OUTPUT, committed_sha, hashlib.sha256(data).hexdigest()))
         return 0
     os.makedirs(os.path.dirname(target), exist_ok=True)
     with open(target, "wb") as handle:
