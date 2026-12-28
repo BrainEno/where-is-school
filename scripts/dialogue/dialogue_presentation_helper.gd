@@ -207,6 +207,8 @@ static func jump_to_node_debug(
 		if ctrl._runtime.get_active_conversation_id() == conversation_id:
 			return ctrl._runtime.jump_to_node_debug(node_id)
 	if ctrl.is_busy():
+		if ctrl._runtime != null and ctrl._runtime.is_active():
+			ctrl._runtime.abort_debug()
 		close_presentation(ctrl)
 	var graph := ctrl._graph_for(conversation_id)
 	if graph == null:

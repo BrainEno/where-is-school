@@ -572,6 +572,17 @@ func _finish() -> void:
 	_note("dialogue.ended")
 	conversation_finished.emit(finished_id)
 
+
+## Clears an active runtime session for debug jumps/checkpoints without emitting conversation_finished.
+func abort_debug() -> void:
+	_active = false
+	_awaiting_choice = false
+	_node = null
+	_pending_branch = &""
+	_pending_branch_node = &""
+	_conversation = null
+	_graph = null
+
 func _get_flag(flag: StringName, default_value: Variant) -> Variant:
 	return default_value if _game_state == null else _game_state.get_flag(flag, default_value)
 

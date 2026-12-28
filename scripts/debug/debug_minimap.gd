@@ -1,27 +1,19 @@
 extends CanvasLayer
-## The location minimap (debug mode's 方位示意图): a small top-down schematic of the
-## current place - every `LocationExit` as a numbered green dot, the nearest one
-## ringed in orange, the player as a yellow marker with a crosshair - with the four
-## cardinals 东南西北 painted on the canvas, the exact physical coordinates and the
-## frame rate under the map, and a legend that names every exit, refreshed from a
-## timer that runs only while the layer is on screen. Purpose-built for the stuck or
-## vanished player: the coordinates say where the body IS, the schematic says which
-## door it is standing between. Every value is read from the nodes that own it; a
-## fact the world does not have is printed as unavailable, never invented.
-##
-## Layout: a CanvasLayer has no layout pass, so the panel's offsets alone would leave
-## a zero-height rect - `_apply_box_height()` sizes the box from its own minimum
-## after every content change, and the box sits top-center (the strip owns top-left,
-## the panel top-right, the perf strip bottom-left of it, the copy toast directly
-## below it) so no debug surface overlaps another at any tested resolution.
-##
-## The tree is walked fresh on every tick while visible: a location swap can never
-## leave a freed exit on screen, and the exit list is the current place's by
-## construction. Absent from a player's package with the rest of `scripts/debug/`.
+## Developer Workbench Spatial Diagnostic Minimap (F10): top-down local-coordinate
+## schematic displaying building/landmark footprints and orientations, exits, spawns,
+## stairs/ladders, interactables, player facing arrow + collision radius, camera
+## heading cone, compass cardinals, live coordinates, FPS, and click-to-locate node
+## inspection. Reads live nodes through `MinimapSnapshot` and `DebugMinimapSpatial`
+## only while visible.
 
+signal node_selected(node: Node)
+signal inspect_node_requested(node: Node)
+
+const MapCanvas := preload("res://scripts/debug/debug_minimap_canvas.gd")
+const Spatial := preload("res://scripts/debug/debug_minimap_spatial.gd")
 const LAYER := 49
 const REFRESH_SECONDS := 0.4
-const BOX_HALF_WIDTH := 158.0
+const BOX_HALF_WIDTH := 174.0
 
 var _box: PanelContainer
 var _map: MapCanvas
@@ -30,97 +22,26 @@ var _coords: Label
 var _fps: Label
 var _nearest: Label
 var _legend: Label
+var _selected_label: Label
+var _locate_button: Button
 var _hint: Label
 var _timer: Timer
 
-## Facts of the last refresh, read by the tests through the accessors below - never
-## invented, never cached across a location swap.
 var _exit_count := 0
 var _nearest_id := ""
 var _nearest_distance := -1.0
+var _interactable_count := 0
+var _nearest_interactable_id := ""
+var _nearest_interactable_distance := -1.0
+var _spawn_count := 0
+var _building_count := 0
 var _player_marker_valid := false
 var _player_marker := Vector3.ZERO
-
-
-## The drawable surface: points arrive from `_refresh()` as world-space X/Z pairs
-## with a kind, and `_draw()` fits them into the box. `redraws` counts real draws so
-## a test can prove the canvas painted, not just that data was staged.
-class MapCanvas extends Control:
-	var points: Array[Dictionary] = []
-	var redraws := 0
-	## The four cardinals painted on the last draw, in order 北南西东 - read by the
-	## tests so a missing compass is a failing assertion, not a silent regression.
-	var compass := PackedStringArray()
-
-	func _draw() -> void:
-		redraws += 1
-		var area := Rect2(Vector2.ZERO, size)
-		draw_rect(area, Color(0.03, 0.03, 0.05, 0.72), true)
-		draw_rect(area, Color(0.45, 0.6, 0.8, 0.5), false, 1.0)
-		var font := get_theme_default_font()
-		# The world axes run straight onto the canvas (X right, Z down). The classroom
-		# opens on its west wall and the sun comes in from -X (captured at character
-		# capture: SHADE_SPOT sits on the -X side), so -X is 西, +X is 东; the top
-		# edge (-Z) is 北 and the bottom (+Z) is 南. Painted before the point check so
-		# an empty room still says which way is which.
-		compass.clear()
-		_cardinal(font, Vector2(size.x * 0.5 - 6.0, 15.0), "北", Color(1.0, 0.86, 0.45))
-		_cardinal(font, Vector2(size.x * 0.5 - 6.0, size.y - 4.0), "南", Color(0.62, 0.8, 0.98))
-		_cardinal(font, Vector2(5.0, size.y * 0.5), "西", Color(0.62, 0.8, 0.98))
-		_cardinal(font, Vector2(size.x - 17.0, size.y * 0.5), "东", Color(0.62, 0.8, 0.98))
-		if points.is_empty():
-			draw_string(
-				font, Vector2(10.0, size.y * 0.5 + 5.0),
-				"没有可绘制的点位", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.8, 0.8, 0.85)
-			)
-			return
-		var min_x: float = points[0]["x"]
-		var max_x: float = points[0]["x"]
-		var min_z: float = points[0]["z"]
-		var max_z: float = points[0]["z"]
-		for point: Dictionary in points:
-			var px: float = point["x"]
-			var pz: float = point["z"]
-			min_x = minf(min_x, px)
-			max_x = maxf(max_x, px)
-			min_z = minf(min_z, pz)
-			max_z = maxf(max_z, pz)
-		var centre := Vector2((min_x + max_x) * 0.5, (min_z + max_z) * 0.5)
-		var span := maxf(maxf(max_x - min_x, max_z - min_z), 2.0) * 1.35
-		var scale := minf(size.x, size.y) / span
-		var to_screen := func(world: Vector2) -> Vector2:
-			return Vector2(size.x, size.y) * 0.5 + (world - centre) * scale
-		var origin: Vector2 = to_screen.call(Vector2.ZERO)
-		if origin.x > 4.0 and origin.x < size.x - 4.0:
-			draw_line(Vector2(origin.x, 0.0), Vector2(origin.x, size.y), Color(1, 1, 1, 0.12), 1.0)
-		if origin.y > 4.0 and origin.y < size.y - 4.0:
-			draw_line(Vector2(0.0, origin.y), Vector2(size.x, origin.y), Color(1, 1, 1, 0.12), 1.0)
-		for point: Dictionary in points:
-			var screen: Vector2 = to_screen.call(Vector2(point["x"], point["z"]))
-			if String(point.get("kind", "")) == "player":
-				draw_circle(screen, 6.0, Color(1.0, 0.82, 0.25))
-				draw_line(screen + Vector2(-9.0, 0.0), screen + Vector2(9.0, 0.0), Color(1.0, 0.82, 0.25), 1.0)
-				draw_line(screen + Vector2(0.0, -9.0), screen + Vector2(0.0, 9.0), Color(1.0, 0.82, 0.25), 1.0)
-				draw_string(
-					font, screen + Vector2(10.0, -6.0), "主角", HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
-					Color(1.0, 0.86, 0.4)
-				)
-				continue
-			var nearest := bool(point.get("nearest", false))
-			var radius := 7.0 if nearest else 4.5
-			var fill := Color(1.0, 0.55, 0.2) if nearest else Color(0.35, 0.85, 0.5)
-			if nearest:
-				draw_circle(screen, radius + 3.0, Color(1.0, 0.55, 0.2, 0.35))
-			draw_circle(screen, radius, fill)
-			var number := str(int(point.get("n", 0)))
-			draw_string(
-				font, screen + Vector2(radius + 3.0, -4.0), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 12,
-				Color(1.0, 0.75, 0.5) if nearest else Color(0.75, 0.95, 0.8)
-			)
-
-	func _cardinal(font: Font, at: Vector2, letter: String, color: Color) -> void:
-		draw_string(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
-		compass.append(letter)
+var _player_yaw_deg := 0.0
+var _camera_yaw_deg := 0.0
+var _selected_node: Node = null
+var _selected_info: Dictionary = {}
+var _cached_location_id := 0
 
 
 func _ready() -> void:
@@ -130,7 +51,7 @@ func _ready() -> void:
 	_box = PanelContainer.new()
 	_box.name = "MapBox"
 	var style := MenuStyle.panel_style()
-	style.set_content_margin_all(8.0)
+	style.set_content_margin_all(7.0)
 	_box.add_theme_stylebox_override(&"panel", style)
 	_box.anchor_left = 0.5
 	_box.anchor_right = 0.5
@@ -143,46 +64,73 @@ func _ready() -> void:
 	add_child(_box)
 	var column := VBoxContainer.new()
 	column.name = "MinimapColumn"
-	column.add_theme_constant_override(&"separation", 4)
+	column.add_theme_constant_override(&"separation", 3)
 	_box.add_child(column)
 	_title = Label.new()
 	_title.name = "TitleLabel"
 	_title.add_theme_color_override(&"font_color", Palette.DEBUG_TITLE)
-	_title.add_theme_font_size_override(&"font_size", 15)
+	_title.add_theme_font_size_override(&"font_size", 13)
 	column.add_child(_title)
 	_map = MapCanvas.new()
 	_map.name = "Map"
-	_map.custom_minimum_size = Vector2(300.0, 150.0)
-	_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map.custom_minimum_size = Vector2(332.0, 178.0)
+	_map.mouse_filter = Control.MOUSE_FILTER_STOP
+	_map.canvas_clicked.connect(select_at_canvas_point)
 	column.add_child(_map)
 	_coords = Label.new()
 	_coords.name = "CoordsLabel"
-	_coords.add_theme_font_size_override(&"font_size", 15)
-	_coords.add_theme_color_override(&"font_color", Color(0.95, 0.9, 0.7))
+	_coords.add_theme_font_size_override(&"font_size", 12)
+	_coords.add_theme_color_override(&"font_color", Palette.DEBUG_TITLE)
 	column.add_child(_coords)
 	_fps = Label.new()
 	_fps.name = "FpsLabel"
-	_fps.add_theme_font_size_override(&"font_size", 13)
-	_fps.add_theme_color_override(&"font_color", Color(0.6, 0.9, 0.7))
-	# Seeded here because the refresh timer only runs while the layer is visible and
-	# the mode now opens with the schematic on - the first tick corrects the value.
+	_fps.add_theme_font_size_override(&"font_size", 11)
+	_fps.add_theme_color_override(&"font_color", Palette.LOOK_GREEN)
 	_fps.text = "帧率 %d FPS" % Engine.get_frames_per_second()
 	column.add_child(_fps)
 	_nearest = Label.new()
 	_nearest.name = "NearestLabel"
-	_nearest.add_theme_font_size_override(&"font_size", 13)
+	_nearest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_nearest.custom_minimum_size = Vector2(332.0, 0.0)
+	_nearest.add_theme_font_size_override(&"font_size", 11)
 	column.add_child(_nearest)
 	_legend = Label.new()
 	_legend.name = "LegendLabel"
 	_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_legend.add_theme_font_size_override(&"font_size", 11)
-	_legend.add_theme_color_override(&"font_color", Color(0.7, 0.9, 0.75))
+	_legend.custom_minimum_size = Vector2(332.0, 0.0)
+	_legend.add_theme_font_size_override(&"font_size", 10)
+	_legend.add_theme_color_override(&"font_color", Palette.LOOK_GREEN)
 	column.add_child(_legend)
+	var sel_row := HBoxContainer.new()
+	sel_row.add_theme_constant_override(&"separation", 4)
+	column.add_child(sel_row)
+	_selected_label = Label.new()
+	_selected_label.name = "SelectedNodeLabel"
+	_selected_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_selected_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_selected_label.clip_text = true
+	_selected_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_selected_label.custom_minimum_size = Vector2(246.0, 0.0)
+	_selected_label.max_lines_visible = 2
+	_selected_label.add_theme_font_size_override(&"font_size", 10)
+	_selected_label.add_theme_color_override(&"font_color", Palette.ACCENT)
+	_selected_label.text = "点击地图上的建筑/出口/物件可定位节点"
+	sel_row.add_child(_selected_label)
+	_locate_button = Button.new()
+	_locate_button.name = "LocateInspectorButton"
+	_locate_button.text = "定位检视"
+	_locate_button.disabled = true
+	_locate_button.add_theme_font_size_override(&"font_size", 10)
+	_locate_button.pressed.connect(func() -> void:
+		if is_instance_valid(_selected_node):
+			inspect_node_requested.emit(_selected_node)
+	)
+	sel_row.add_child(_locate_button)
 	_hint = Label.new()
 	_hint.name = "HintLabel"
-	_hint.add_theme_font_size_override(&"font_size", 12)
-	_hint.add_theme_color_override(&"font_color", Color(0.65, 0.75, 0.85))
-	_hint.text = "游戏画面右键单击：展示并复制地点与坐标"
+	_hint.add_theme_font_size_override(&"font_size", 10)
+	_hint.add_theme_color_override(&"font_color", Palette.MUTED)
+	_hint.text = "左键点地图定位 · 画面右键复制地点与坐标"
 	column.add_child(_hint)
 	_timer = Timer.new()
 	_timer.name = "RefreshTimer"
@@ -206,96 +154,193 @@ func is_shown() -> bool:
 	return visible
 
 
-## The panel's real on-screen rectangle - the layout fact a test asserts on, not the
-## offsets that were configured.
 func box_rect() -> Rect2:
 	return _box.get_global_rect()
 
 
-## The canvas's real on-screen rectangle.
 func map_rect() -> Rect2:
 	return _map.get_global_rect()
 
 
-## How many `LocationExit` nodes the current place has, as discovered this refresh.
 func exit_count() -> int:
 	return _exit_count
 
 
-## Whether a player point was plotted (a real Player node was found).
+func building_count() -> int:
+	return _building_count
+
+
+func interactable_count() -> int:
+	return _interactable_count
+
+
+func spawn_count() -> int:
+	return _spawn_count
+
+
 func has_player_marker() -> bool:
 	return _player_marker_valid
 
 
-## Where the player marker was plotted, in world space.
 func player_marker_position() -> Vector3:
 	return _player_marker
 
 
-## The nearest exit's id, or "" when the place has no exits or no player to measure from.
+func player_heading_deg() -> float:
+	return _player_yaw_deg
+
+
+func camera_heading_deg() -> float:
+	return _camera_yaw_deg
+
+
 func nearest_exit_id() -> String:
 	return _nearest_id
 
 
-## The nearest exit's horizontal distance in metres, or -1 when there is none.
 func nearest_exit_distance() -> float:
 	return _nearest_distance
 
 
-## Whether the refresh timer is running (it runs only while the layer is visible).
+func nearest_interactable_id() -> String:
+	return _nearest_interactable_id
+
+
+func selected_node_info() -> Dictionary:
+	return _selected_info
+
+
 func is_refreshing() -> bool:
 	return not _timer.is_stopped()
 
 
-## The legend naming every exit of the current place.
 func legend_text() -> String:
 	return _legend.text if _legend != null else ""
 
 
-## The header line carrying the current location id.
 func title_text() -> String:
 	return _title.text if _title != null else ""
 
 
-## How many times the canvas has actually painted.
 func redraw_count() -> int:
 	return _map.redraws
 
 
-## How many points the schematic would draw right now - the player at minimum, plus
-## one per `LocationExit` of the current place. Kept for the earlier assertion.
 func point_count() -> int:
 	return _map.points.size()
 
 
-## The coordinate line as text - the same read-only handle style as `point_count()`,
-## so a test asserts on the fact instead of a node path.
 func coords_text() -> String:
 	return _coords.text if _coords != null else ""
 
 
-## The frame-rate line under the coordinates.
 func fps_text() -> String:
 	return _fps.text if _fps != null else ""
 
 
-## The four cardinals the canvas painted on its last draw (北南西东 in map order).
 func compass_text() -> String:
 	return "".join(_map.compass) if _map != null else ""
 
 
-## The copy-toast's half-width: this box's column plus a margin, so the toast sits
-## top-center directly below the box - never over the panel (right), the strip
-## (left) or the box itself, at any resolution where the box clears the panel.
 func toast_half_width() -> float:
 	return BOX_HALF_WIDTH + 16.0
 
 
-## PanelContainer under a CanvasLayer never gets a layout pass of its own: the
-## offsets above would leave a zero-height rect no child could draw in. Size the box
-## from its own minimum instead, after every content change.
+func select_building_by_name(name_substr: String) -> bool:
+	var needle := name_substr.strip_edges().to_lower()
+	for b: Dictionary in _map.buildings:
+		var bname := String(b.get("name", ""))
+		var label := String(b.get("label", ""))
+		if needle in bname.to_lower() or needle in label.to_lower():
+			_select_target(b.get("node") as Node, b.get("center", Vector2.ZERO), label if not label.is_empty() else bname)
+			return true
+	return false
+
+
+func select_at_canvas_point(local_pos: Vector2) -> Dictionary:
+	var best_node: Node = null
+	var best_pos := Vector2.ZERO
+	var best_label := ""
+	var best_dist := 12.0
+	for pt: Dictionary in _map.points:
+		if String(pt.get("kind", "")) != "exit":
+			continue
+		var wp := Vector2(float(pt["x"]), float(pt["z"]))
+		var d := _map.world_to_screen(wp).distance_to(local_pos)
+		if d < best_dist:
+			best_dist = d
+			best_node = pt.get("node") as Node
+			best_pos = wp
+			best_label = "出口 %s" % String(pt.get("id", ""))
+	if best_node == null:
+		for it: Dictionary in _map.interactables:
+			var wp: Vector2 = it["pos"]
+			var d := _map.world_to_screen(wp).distance_to(local_pos)
+			if d < best_dist:
+				best_dist = d
+				best_node = it.get("node") as Node
+				best_pos = wp
+				best_label = "交互 %s" % String(it.get("id", ""))
+	if best_node == null:
+		var world_click := _map.screen_to_world(local_pos)
+		var best_area := INF
+		for b: Dictionary in _map.buildings:
+			var poly: PackedVector2Array = b.get("poly", PackedVector2Array())
+			if poly.size() >= 3 and Geometry2D.is_point_in_polygon(world_click, poly):
+				var area := float(b.get("area", INF))
+				if area < best_area:
+					best_area = area
+					best_node = b.get("node") as Node
+					best_pos = b.get("center", world_click)
+					var lbl := String(b.get("label", ""))
+					best_label = lbl if not lbl.is_empty() else String(b.get("name", ""))
+	if best_node == null:
+		_clear_selection()
+		return {}
+	return _select_target(best_node, best_pos, best_label)
+
+
+func _select_target(node: Node, pos_xz: Vector2, label: String) -> Dictionary:
+	if node == null or not is_instance_valid(node):
+		_clear_selection()
+		return {}
+	_selected_node = node
+	_selected_info = Spatial.describe_node_spatial(node)
+	_selected_info["display_label"] = label
+	_map.has_selection = true
+	_map.selected_name = String(node.name)
+	_map.selected_pos = pos_xz
+	var pos3: Vector3 = _selected_info.get("position", Vector3.ZERO)
+	var rot3: Vector3 = _selected_info.get("rotation_deg", Vector3.ZERO)
+	_selected_label.text = "已选 %s · %s\n(%.1f, %.1f, %.1f) rotY=%.0f° · %s" % [
+		label,
+		String(_selected_info.get("node_path", "")).get_file(),
+		pos3.x, pos3.y, pos3.z, rot3.y,
+		String(_selected_info.get("collision", "")),
+	]
+	_locate_button.disabled = false
+	_apply_box_height()
+	_map.queue_redraw()
+	node_selected.emit(node)
+	return _selected_info
+
+
+func _clear_selection() -> void:
+	_selected_node = null
+	_selected_info = {}
+	_map.has_selection = false
+	_map.selected_name = ""
+	if _selected_label != null:
+		_selected_label.text = "点击地图上的建筑/出口/物件可定位节点"
+	if _locate_button != null:
+		_locate_button.disabled = true
+	_apply_box_height()
+	_map.queue_redraw()
+
+
 func _apply_box_height() -> void:
-	_box.offset_bottom = _box.offset_top + _box.get_minimum_size().y
+	if _box != null:
+		_box.offset_bottom = _box.offset_top + _box.get_minimum_size().y
 
 
 func _on_visibility_changed() -> void:
@@ -306,59 +351,101 @@ func _on_visibility_changed() -> void:
 		_timer.stop()
 
 
-## Reads the world once per tick through `MinimapSnapshot`: place, body, exits -
-## every value straight from the nodes that own it, nothing cached across a swap.
 func _refresh() -> void:
 	if not visible:
 		return
-	_fps.text = "帧率 %d FPS" % Engine.get_frames_per_second()
 	var scene := get_tree().current_scene if get_tree() != null else null
 	if scene == null:
 		_title.text = "方位示意图（局部坐标）"
 		_coords.text = "场景不可用"
+		_fps.text = "帧率 %d FPS" % Engine.get_frames_per_second()
 		_apply_box_height()
 		return
 	var host := MinimapSnapshot.resolve_location_host(scene)
 	var location := MinimapSnapshot.get_current_location(host)
-	var raw_id := MinimapSnapshot.get_location_id(location)
-	var location_id := raw_id if not raw_id.is_empty() else "<无地点>"
-	# 标题与坐标都写明"局部"：每个地点是一套独立坐标系（舞台制），
-	# 跨地点比较 XYZ 会得出"两个空间叠在同一坐标"的错觉（见排查报告）。
-	_title.text = "方位示意图 · %s（局部坐标）" % location_id
+	var loc_inst := location.get_instance_id() if location != null else 0
+	if loc_inst != _cached_location_id:
+		_cached_location_id = loc_inst
+		_selected_node = null
+		_selected_info = {}
+		_map.has_selection = false
+		_map.selected_name = ""
+		_selected_label.text = "点击地图上的建筑/出口/物件可定位节点"
+		_locate_button.disabled = true
 	var player_info := MinimapSnapshot.sample_player(scene)
-	var points: Array[Dictionary] = []
 	_player_marker_valid = bool(player_info.get("valid", false))
 	var feet: Vector3 = player_info.get("position", Vector3.ZERO)
+	_player_yaw_deg = float(player_info.get("yaw_deg", 0.0))
+	_map.player_forward = player_info.get("forward_xz", Vector2(0.0, -1.0))
+	_map.player_radius = float(player_info.get("capsule_radius", 0.35))
+	var cam_info := MinimapSnapshot.sample_camera(get_viewport())
+	_map.has_camera = bool(cam_info.get("valid", false))
+	_map.camera_forward = cam_info.get("forward_xz", Vector2(0.0, -1.0))
+	_camera_yaw_deg = float(cam_info.get("yaw_deg", 0.0))
+	var ctx := Spatial.describe_location_context(location, feet)
+	var raw_id := String(ctx.get("location_id", ""))
+	var loc_id := raw_id if not raw_id.is_empty() else "<无地点>"
+	var extra_ctx := ""
+	if not String(ctx.get("floor", "")).is_empty():
+		extra_ctx += " · " + String(ctx["floor"])
+	if not String(ctx.get("room", "")).is_empty():
+		extra_ctx += " · " + String(ctx["room"])
+	_title.text = "方位示意图 · %s%s（局部坐标）" % [loc_id, extra_ctx]
+	var points: Array[Dictionary] = []
 	if _player_marker_valid:
 		_player_marker = feet
-		_coords.text = "主角(局部) X=%.2f  Y=%.2f  Z=%.2f" % [feet.x, feet.y, feet.z]
+		var dir_code := MinimapSnapshot.cardinal_code(_player_yaw_deg)
+		_coords.text = "主角(局部) X=%.2f Y=%.2f Z=%.2f · %s %.0f°" % [
+			feet.x, feet.y, feet.z, dir_code, _player_yaw_deg
+		]
 		points.append({"x": feet.x, "z": feet.z, "kind": "player"})
 	else:
 		_coords.text = "主角节点不可用"
+	var cam_dir := MinimapSnapshot.cardinal_code(_camera_yaw_deg)
+	_fps.text = "帧率 %d FPS · 镜头 %s %.0f°" % [
+		Engine.get_frames_per_second(), cam_dir, _camera_yaw_deg
+	]
+	_map.buildings = Spatial.collect_buildings(location)
+	_building_count = _map.buildings.size()
+	_map.spawns = Spatial.collect_spawns(location)
+	_spawn_count = _map.spawns.size()
+	_map.stairs = Spatial.collect_stairs(location)
+	var int_info := Spatial.collect_interactables(location, feet, _player_marker_valid)
+	_map.interactables = int_info["items"]
+	_interactable_count = int(int_info["count"])
+	_nearest_interactable_id = String(int_info["nearest_id"])
+	_nearest_interactable_distance = float(int_info["nearest_distance"])
 	var exit_info := MinimapSnapshot.collect_exits(location, feet, _player_marker_valid)
 	_exit_count = int(exit_info.get("count", 0))
 	_nearest_id = String(exit_info.get("nearest_id", ""))
 	_nearest_distance = float(exit_info.get("nearest_distance", -1.0))
+	var exit_nodes: Dictionary = {}
+	if location != null:
+		for item: Interactable in location.get_interactables():
+			if item is LocationExit:
+				exit_nodes[String(item.interact_id)] = item
 	for exit_item: Dictionary in exit_info.get("exits", []):
 		var spot: Vector2 = exit_item.get("pos", Vector2.ZERO)
+		var eid := String(exit_item.get("id", ""))
 		points.append({
-			"x": spot.x,
-			"z": spot.y,
-			"kind": "exit",
-			"id": String(exit_item.get("id", "")),
-			"n": int(exit_item.get("n", 0)),
-			"nearest": bool(exit_item.get("nearest", false)),
+			"x": spot.x, "z": spot.y, "kind": "exit", "id": eid,
+			"n": int(exit_item.get("n", 0)), "nearest": bool(exit_item.get("nearest", false)),
+			"node": exit_nodes.get(eid),
 		})
 	_map.points = points
+	var near_text := ""
 	if _exit_count == 0:
-		_nearest.text = "本地点没有出口节点"
-		_legend.text = "出口：无（本地点没有出口节点）"
+		near_text = "无出口节点"
+		_legend.text = "出口：无 · 建筑 %d · 交互 %d" % [_building_count, _interactable_count]
 	elif not _player_marker_valid:
-		_nearest.text = "主角不可用，未测最近出口"
+		near_text = "主角不可用，未测最近出口"
 		_legend.text = _legend_for(points)
 	else:
-		_nearest.text = "最近出口 %s · %.1f m" % [_nearest_id, _nearest_distance]
+		near_text = "最近出口 %s · %.1f m" % [_nearest_id, _nearest_distance]
 		_legend.text = _legend_for(points)
+	if not _nearest_interactable_id.is_empty() and _nearest_interactable_distance >= 0.0:
+		near_text += " | 最近交互 %s %.1fm" % [_nearest_interactable_id, _nearest_interactable_distance]
+	_nearest.text = near_text
 	_apply_box_height()
 	_map.queue_redraw()
 
@@ -368,4 +455,4 @@ func _legend_for(points: Array[Dictionary]) -> String:
 	for point: Dictionary in points:
 		if String(point.get("kind", "")) == "exit":
 			entries.append("%d %s" % [int(point.get("n", 0)), String(point.get("id", ""))])
-	return "出口 %d 个：" % _exit_count + " · ".join(entries)
+	return "出口 %d：" % _exit_count + " · ".join(entries) + " | 建筑 %d · 出生 %d" % [_building_count, _spawn_count]

@@ -15,6 +15,7 @@ const NavigatorScript := preload("res://scripts/debug/debug_navigator.gd")
 const RecorderScript := preload("res://scripts/debug/debug_recorder.gd")
 const StateScript := preload("res://scripts/debug/debug_state.gd")
 const NarrativeDebugScript := preload("res://scripts/debug/debug_narrative.gd")
+const StoryWorkbenchScript := preload("res://scripts/debug/debug_story_workbench.gd")
 const MinimapScript := preload("res://scripts/debug/debug_minimap.gd")
 const Entry := preload("res://scripts/ui/debug_entry.gd")
 
@@ -28,6 +29,7 @@ var _navigator: NavigatorScript
 var _recorder: RecorderScript
 var _state: StateScript
 var _narrative_debug: NarrativeDebugScript
+var _story_workbench: StoryWorkbenchScript
 var _minimap: CanvasLayer
 var _toast_layer: CanvasLayer
 var _toast: Label
@@ -60,7 +62,16 @@ func _ready() -> void:
 	add_child(_state)
 	_narrative_debug = NarrativeDebugScript.new()
 	add_child(_narrative_debug)
+	_story_workbench = StoryWorkbenchScript.new()
+	_story_workbench.set_glossary_overlay_provider(func() -> RefCounted:
+		return _glossary.call("get_overlay") if is_instance_valid(_glossary) else null
+	)
+	add_child(_story_workbench)
 	_minimap = MinimapScript.new()
+	_minimap.connect("inspect_node_requested", func(node: Node) -> void:
+		if is_instance_valid(_inspector):
+			_inspector.call("focus_node", node)
+	)
 	add_child(_minimap)
 	_build_toast()
 	_recorder.progressed.connect(_on_recording_progress)
@@ -75,6 +86,7 @@ func _ready() -> void:
 	_panel.navigator_requested.connect(func() -> void: _navigator.call("set_shown", true))
 	_panel.state_requested.connect(func() -> void: _state.call("set_shown", true))
 	_panel.narrative_debugger_requested.connect(func() -> void: _narrative_debug.call("set_shown", true))
+	_panel.story_workbench_requested.connect(func() -> void: _story_workbench.call("set_shown", true))
 	_panel.minimap_toggled.connect(func(shown: bool) -> void: _minimap.call("set_shown", shown))
 	_panel.recording_toggled.connect(_on_recording_toggled)
 	add_child(_panel)
@@ -458,6 +470,9 @@ func prepare_shutdown() -> void:
 	if is_instance_valid(_narrative_debug):
 		_narrative_debug.call("set_shown", false)
 		CheckResolver.clear_global_overrides()
+	if is_instance_valid(_story_workbench):
+		_story_workbench.call("set_shown", false, true)
+		_story_workbench.call("cleanup_hooks")
 	if is_instance_valid(_minimap):
 		_minimap.call("set_shown", false)
 	if is_instance_valid(_toast_timer):
@@ -475,6 +490,13 @@ func prepare_shutdown() -> void:
 ## subtree down mid-dispatch would be the tree freeing itself, so the real work runs
 ## on the next deferred call, after the press has unwound.
 func _shutdown() -> void:
+	if (
+		is_instance_valid(_story_workbench)
+		and bool(_story_workbench.call("is_shown"))
+		and bool(_story_workbench.call("has_unsaved_changes"))
+	):
+		_story_workbench.call("request_close", func() -> void: call_deferred("_shutdown_now"))
+		return
 	call_deferred("_shutdown_now")
 
 

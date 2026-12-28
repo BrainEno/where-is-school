@@ -7,6 +7,7 @@ extends CanvasLayer
 ## distinct tabs so developers always know what touches live state.
 
 const LAYER := 49
+const Checkpoints := preload("res://scripts/debug/debug_story_checkpoints.gd")
 
 var _panel: PanelContainer
 var _tabs: TabContainer
@@ -18,9 +19,17 @@ var _d1_spin: SpinBox
 var _d2_spin: SpinBox
 var _conv_input: LineEdit
 var _node_input: LineEdit
+var _chapter_pick: OptionButton
+var _conv_pick: OptionButton
+var _node_pick: OptionButton
+var _checkpoint_pick: OptionButton
+var _reset_flags_check: CheckButton
+var _keep_knowledge_check: CheckButton
 var _choice_spin: SpinBox
 var _audit_box: TextEdit
 var _cached_entries: Array[Dictionary] = []
+var _suppress_pickers := false
+var _chapter_convs: Dictionary = {}
 
 
 func _ready() -> void:
@@ -67,6 +76,32 @@ func refresh() -> void:
 				_stream_list.add_item(label)
 	_update_summary()
 	_update_override_status()
+	_refresh_pickers()
+
+
+## Returns all verified developer story checkpoints.
+func list_checkpoints() -> Array[Dictionary]:
+	return Checkpoints.list_checkpoints()
+
+
+## Applies a developer checkpoint with explicit flag-reset and knowledge-retention toggles.
+func jump_checkpoint(
+	checkpoint_id: String, reset_flags: bool = false, keep_knowledge: bool = true
+) -> bool:
+	var scene := get_tree().current_scene if get_tree() != null else null
+	var res := Checkpoints.apply_checkpoint(scene, get_tree(), checkpoint_id, reset_flags, keep_knowledge)
+	_set_status(String(res.get("message", "")))
+	refresh()
+	return bool(res.get("ok", false))
+
+
+## Reloads the current location at its active spawn point without touching saves.
+func reset_current_location() -> bool:
+	var scene := get_tree().current_scene if get_tree() != null else null
+	var res := Checkpoints.reset_current_location(scene)
+	_set_status(String(res.get("message", "")))
+	refresh()
+	return bool(res.get("ok", false))
 
 
 ## Debug sandbox: force all subsequent CheckResolver checks to succeed.
@@ -110,10 +145,16 @@ func jump_to_node(conversation_id: String, node_id: String) -> bool:
 ## Debug sandbox: programmatically pick a choice index on the active DialogueController.
 func simulate_choice(choice_index: int) -> bool:
 	var ctrl := _get_dialogue_controller()
-	if ctrl == null or not ctrl.has_method("choose"):
+	if ctrl == null:
 		_set_status("无法模拟选择：DialogueController 不可用。")
 		return false
-	ctrl.call("choose", choice_index)
+	if ctrl.has_method("select_choice"):
+		ctrl.call("select_choice", choice_index)
+	elif ctrl.has_method("choose"):
+		ctrl.call("choose", choice_index)
+	else:
+		_set_status("无法模拟选择：DialogueController 缺少选择方法。")
+		return false
 	_set_status("已模拟选择索引 #%d。" % choice_index)
 	refresh()
 	return true
@@ -130,27 +171,12 @@ func reset_narrative_stream() -> void:
 
 ## Audits all loaded DialogueGraphs for unreachable nodes and broken branch links.
 func audit_dialogue_graphs() -> Dictionary:
-	var report := {"conversations": 0, "unreachable": [], "broken_links": []}
 	var ctrl := _get_dialogue_controller()
 	if ctrl == null or not ctrl.has_method("get_dialogue_library"):
 		if _audit_box != null:
 			_audit_box.text = "当前场景未挂载 DialogueController，无法审计对话图。"
-		return report
-	var lib: Variant = ctrl.call("get_dialogue_library")
-	if lib == null or not lib.has_method("list_conversation_ids"):
-		return report
-	var conv_ids: Array = lib.call("list_conversation_ids")
-	report["conversations"] = conv_ids.size()
-	for cid_var: Variant in conv_ids:
-		var cid := StringName(cid_var)
-		var conv: Variant = lib.call("get_conversation", cid) if lib.has_method("get_conversation") else null
-		if conv == null:
-			var graph: Variant = lib.call("get_graph", cid)
-			if graph != null and graph.get("conversations") is Dictionary:
-				conv = (graph.get("conversations") as Dictionary).get(cid, null)
-		if conv == null:
-			continue
-		_audit_one_graph(String(cid), conv, report)
+		return {"conversations": 0, "unreachable": [], "broken_links": []}
+	var report := Checkpoints.audit_graphs(ctrl)
 	var lines: Array[String] = [
 		"已审计对话：%d 组" % int(report["conversations"]),
 		"不可达节点：%d 个" % (report["unreachable"] as Array).size(),
@@ -166,49 +192,7 @@ func audit_dialogue_graphs() -> Dictionary:
 
 
 func _audit_one_graph(conv_id: String, graph: Object, report: Dictionary) -> void:
-	var nodes_raw: Variant = graph.get("nodes")
-	if not (nodes_raw is Dictionary):
-		return
-	var nodes: Dictionary = nodes_raw
-	var start_id := StringName(graph.get("start_id"))
-	var visited: Dictionary = {}
-	var queue: Array[StringName] = []
-	if nodes.has(start_id):
-		queue.append(start_id)
-		visited[start_id] = true
-	while not queue.is_empty():
-		var cur_id: StringName = queue.pop_front()
-		var node: Variant = nodes.get(cur_id, null)
-		if node == null:
-			continue
-		var targets: Array[StringName] = []
-		var next_id := StringName(node.get("next_id"))
-		if next_id != &"":
-			targets.append(next_id)
-		var check: Variant = node.get("check")
-		if check is Dictionary:
-			var cd: Dictionary = check
-			var sn := StringName(str(cd.get("success_next", "")))
-			if sn != &"":
-				targets.append(sn)
-			var fn := StringName(str(cd.get("failure_next", "")))
-			if fn != &"":
-				targets.append(fn)
-		var choices: Variant = node.get("choices")
-		if choices is Array:
-			for c: Variant in choices:
-				var cn := StringName(c.get("next_id"))
-				if cn != &"":
-					targets.append(cn)
-		for t: StringName in targets:
-			if not nodes.has(t):
-				(report["broken_links"] as Array).append("%s/%s -> %s" % [conv_id, String(cur_id), String(t)])
-			elif not visited.has(t):
-				visited[t] = true
-				queue.append(t)
-	for nid: Variant in nodes.keys():
-		if not visited.has(nid):
-			(report["unreachable"] as Array).append("%s/%s" % [conv_id, String(nid)])
+	Checkpoints.audit_one_graph(conv_id, graph, report)
 
 
 func _update_summary() -> void:
@@ -316,7 +300,8 @@ func _build_ui() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "NarrativeDebuggerPanel"
 	_panel.position = Vector2(44, 72)
-	_panel.custom_minimum_size = Vector2(560, 560)
+	_panel.custom_minimum_size = Vector2(620, 560)
+	_panel.clip_contents = true
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
 
@@ -378,11 +363,72 @@ func _build_inspect_tab() -> void:
 	tab.add_child(_detail_box)
 
 
+func _refresh_pickers() -> void:
+	if _chapter_pick == null or _conv_pick == null or _node_pick == null:
+		return
+	var ctrl := _get_dialogue_controller()
+	_chapter_convs = Checkpoints.collect_chapter_conversations(ctrl)
+	var chapters: Array = _chapter_convs.keys()
+	chapters.sort()
+	_suppress_pickers = true
+	var prev_ch := _selected_meta(_chapter_pick)
+	_chapter_pick.clear()
+	for ch: Variant in chapters:
+		_chapter_pick.add_item(String(ch))
+		_chapter_pick.set_item_metadata(_chapter_pick.item_count - 1, String(ch))
+	_select_meta(_chapter_pick, prev_ch)
+	_fill_conv_picker()
+	_suppress_pickers = false
+
+
+func _fill_conv_picker() -> void:
+	var ch := _selected_meta(_chapter_pick)
+	var prev_c := _selected_meta(_conv_pick)
+	_conv_pick.clear()
+	var convs: Array = _chapter_convs.get(ch, [])
+	for c: Variant in convs:
+		_conv_pick.add_item(String(c))
+		_conv_pick.set_item_metadata(_conv_pick.item_count - 1, String(c))
+	_select_meta(_conv_pick, prev_c)
+	_fill_node_picker()
+
+
+func _fill_node_picker() -> void:
+	var conv := _selected_meta(_conv_pick)
+	var prev_n := _selected_meta(_node_pick)
+	_node_pick.clear()
+	for nid: String in Checkpoints.list_nodes_for_conversation(_get_dialogue_controller(), conv):
+		_node_pick.add_item(nid)
+		_node_pick.set_item_metadata(_node_pick.item_count - 1, nid)
+	_select_meta(_node_pick, prev_n)
+
+
+func _selected_meta(btn: OptionButton) -> String:
+	if btn == null or btn.item_count == 0 or btn.selected < 0:
+		return ""
+	return String(btn.get_item_metadata(btn.selected))
+
+
+func _select_meta(btn: OptionButton, want: String) -> void:
+	for i in btn.item_count:
+		if String(btn.get_item_metadata(i)) == want:
+			btn.select(i)
+			return
+	if btn.item_count > 0:
+		btn.select(0)
+
+
 func _build_sandbox_tab() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = "检定覆盖与跳转（调试沙盒）"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tabs.add_child(scroll)
 	var tab := VBoxContainer.new()
-	tab.name = "检定覆盖与跳转（调试沙盒）"
-	tab.add_theme_constant_override(&"separation", 8)
-	_tabs.add_child(tab)
+	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab.add_theme_constant_override(&"separation", 6)
+	scroll.add_child(tab)
 
 	_override_label = Label.new()
 	_override_label.name = "CheckOverrideLabel"
@@ -391,42 +437,58 @@ func _build_sandbox_tab() -> void:
 
 	var check_row := HBoxContainer.new()
 	tab.add_child(check_row)
-	var pass_btn := Button.new()
-	pass_btn.name = "ForcePassButton"
-	pass_btn.text = "强制检定成功"
-	pass_btn.pressed.connect(force_check_success)
-	check_row.add_child(pass_btn)
-	var fail_btn := Button.new()
-	fail_btn.name = "ForceFailButton"
-	fail_btn.text = "强制检定失败"
-	fail_btn.pressed.connect(force_check_failure)
-	check_row.add_child(fail_btn)
-	var clear_btn := Button.new()
-	clear_btn.name = "ClearOverrideButton"
-	clear_btn.text = "清除覆盖"
-	clear_btn.pressed.connect(clear_check_overrides)
-	check_row.add_child(clear_btn)
+	for pair: Array in [
+		["ForcePassButton", "强制检定成功", force_check_success],
+		["ForceFailButton", "强制检定失败", force_check_failure],
+		["ClearOverrideButton", "清除覆盖", clear_check_overrides],
+	]:
+		var btn := Button.new()
+		btn.name = pair[0]
+		btn.text = pair[1]
+		btn.pressed.connect(pair[2])
+		check_row.add_child(btn)
 
 	var dice_row := HBoxContainer.new()
 	tab.add_child(dice_row)
 	var dice_lbl := Label.new()
 	dice_lbl.text = "固定 2d6："
 	dice_row.add_child(dice_lbl)
-	_d1_spin = SpinBox.new()
-	_d1_spin.min_value = 1
-	_d1_spin.max_value = 6
-	_d1_spin.value = 6
+	_d1_spin = _die_spin()
 	dice_row.add_child(_d1_spin)
-	_d2_spin = SpinBox.new()
-	_d2_spin.min_value = 1
-	_d2_spin.max_value = 6
-	_d2_spin.value = 6
+	_d2_spin = _die_spin()
 	dice_row.add_child(_d2_spin)
 	var inject_btn := Button.new()
 	inject_btn.name = "InjectDiceButton"
 	inject_btn.text = "注入固定骰点"
 	inject_btn.pressed.connect(func() -> void: inject_fixed_dice(int(_d1_spin.value), int(_d2_spin.value)))
 	dice_row.add_child(inject_btn)
+
+	var cascade_row := HBoxContainer.new()
+	tab.add_child(cascade_row)
+	_chapter_pick = _clipped_option("ChapterPick", 96)
+	_chapter_pick.item_selected.connect(func(_i: int) -> void:
+		if not _suppress_pickers:
+			_suppress_pickers = true
+			_fill_conv_picker()
+			_suppress_pickers = false
+	)
+	cascade_row.add_child(_chapter_pick)
+	_conv_pick = _clipped_option("ConversationPick", 120)
+	_conv_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_conv_pick.item_selected.connect(func(_i: int) -> void:
+		if not _suppress_pickers:
+			_suppress_pickers = true
+			_fill_node_picker()
+			_suppress_pickers = false
+	)
+	cascade_row.add_child(_conv_pick)
+	_node_pick = _clipped_option("NodePick", 104)
+	cascade_row.add_child(_node_pick)
+	var replay_btn := Button.new()
+	replay_btn.name = "ReplayNodeButton"
+	replay_btn.text = "从该节点重播"
+	replay_btn.pressed.connect(func() -> void: jump_to_node(_selected_meta(_conv_pick), _selected_meta(_node_pick)))
+	cascade_row.add_child(replay_btn)
 
 	var jump_row := HBoxContainer.new()
 	tab.add_child(jump_row)
@@ -443,6 +505,40 @@ func _build_sandbox_tab() -> void:
 	jump_btn.text = "跳转节点"
 	jump_btn.pressed.connect(func() -> void: jump_to_node(_conv_input.text.strip_edges(), _node_input.text.strip_edges()))
 	jump_row.add_child(jump_btn)
+
+	var cp_row := HBoxContainer.new()
+	tab.add_child(cp_row)
+	_checkpoint_pick = _clipped_option("CheckpointPick", 180)
+	_checkpoint_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for cp: Dictionary in Checkpoints.list_checkpoints():
+		_checkpoint_pick.add_item(String(cp["label"]))
+		_checkpoint_pick.set_item_metadata(_checkpoint_pick.item_count - 1, String(cp["id"]))
+	cp_row.add_child(_checkpoint_pick)
+	var apply_cp_btn := Button.new()
+	apply_cp_btn.name = "ApplyCheckpointButton"
+	apply_cp_btn.text = "前往检查点"
+	apply_cp_btn.pressed.connect(func() -> void:
+		jump_checkpoint(_selected_meta(_checkpoint_pick), _reset_flags_check.button_pressed, _keep_knowledge_check.button_pressed)
+	)
+	cp_row.add_child(apply_cp_btn)
+
+	var cp_opt_row := HBoxContainer.new()
+	tab.add_child(cp_opt_row)
+	_reset_flags_check = CheckButton.new()
+	_reset_flags_check.name = "ResetFlagsCheck"
+	_reset_flags_check.text = "重置 Flag"
+	_reset_flags_check.button_pressed = false
+	cp_opt_row.add_child(_reset_flags_check)
+	_keep_knowledge_check = CheckButton.new()
+	_keep_knowledge_check.name = "KeepKnowledgeCheck"
+	_keep_knowledge_check.text = "保留术语与知识"
+	_keep_knowledge_check.button_pressed = true
+	cp_opt_row.add_child(_keep_knowledge_check)
+	var reset_loc_btn := Button.new()
+	reset_loc_btn.name = "ResetLocationButton"
+	reset_loc_btn.text = "重置当前地点"
+	reset_loc_btn.pressed.connect(reset_current_location)
+	cp_opt_row.add_child(reset_loc_btn)
 
 	var sim_row := HBoxContainer.new()
 	tab.add_child(sim_row)
@@ -468,7 +564,24 @@ func _build_sandbox_tab() -> void:
 	_audit_box = TextEdit.new()
 	_audit_box.name = "GraphAuditBox"
 	_audit_box.editable = false
-	_audit_box.custom_minimum_size = Vector2(0, 160)
+	_audit_box.custom_minimum_size = Vector2(0, 120)
 	_audit_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_audit_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	tab.add_child(_audit_box)
+
+
+func _die_spin() -> SpinBox:
+	var spin := SpinBox.new()
+	spin.min_value = 1
+	spin.max_value = 6
+	spin.value = 6
+	return spin
+
+
+func _clipped_option(node_name: String, min_w: float) -> OptionButton:
+	var btn := OptionButton.new()
+	btn.name = node_name
+	btn.custom_minimum_size = Vector2(min_w, 0)
+	btn.clip_text = true
+	btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return btn
