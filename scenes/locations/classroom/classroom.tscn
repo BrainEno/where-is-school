@@ -1038,9 +1038,9 @@ script = ExtResource("c_screen_control")
 script = ExtResource("c_chair_control")
 
 [node name="WindowEdgeCameraZone" type="Node3D" parent="."]
-position = Vector3(-5.4, 1.2, -0.2)
+position = Vector3(-5.9, 1.2, -1.6)
 script = ExtResource("c_camera_zone")
-box_size = Vector3(2.2, 3, 6)
+box_size = Vector3(1.4, 3, 3.6)
 camera_offset = Vector3(2.8, 5.2, 2.8)
 fov_override = 54.0
 transition_seconds = 0.75
