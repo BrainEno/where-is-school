@@ -2,57 +2,41 @@ class_name CameraRig
 extends Node3D
 ## The camera as an object of its own, instead of a child of the player.
 ##
-## Two problems came from parenting the camera to the body:
+## The rig owns the camera, offset, telephoto field of view, roll, smooth follow damping
+## (`CameraRigMotion`), wheel zoom and drag look-ahead pan. It follows the target's
+## *position* (never rotation) once per physics frame, while `snap()` jumps immediately on
+## boot, teleport and room transitions.
 ##
-## 1. **The framing was a property of the player.** The only way to move the
-##    camera was to move the body, so a cut, a nudge for a close-up, or a shake had
-##    nowhere to live.
-## 2. **The field of view had two sources.** `player.tscn` declared `fov = 58.0`
-##    and `PlayerController` overwrote it with `camera_fov = 60.0` every time it
-##    touched the transform, so the scene value was dead config: a number an author
-##    could edit with no effect. One of them had to go, and it is not the one in the
-##    scene.
-##
-## The rig owns the camera, the offset, the field of view and the roll. It follows
-## the target's *position* once per physics frame - after the body has moved, since
-## the rig is a later sibling - and keeps its own orientation: the framed angle is
-## authored, not derived from where the player happens to be facing.
-##
-## It follows a position rather than a transform on purpose. A rig that inherited
-## the body's rotation would swing the camera every time the character turned,
-## which is the behaviour this exists to avoid.
-##
-## A beat can borrow the framing for a moment (`frame_point`): the rig glides off the
-## target to a point in the world and back again (`release_frame`). The angle and the
-## distance never change, only what the camera is centred on - a staged discovery shows
-## the player where to look without cutting away from the game camera.
-##
-## **Focus on important interactions** (`focus_on` / `release_focus` / `clear_focus`,
-## driven by `CameraFocusDirector`): a `CameraShot` moves the view centre toward the
-## subject, brings the camera closer, swings it a little and narrows the lens. A dialogue
-## insert can aim in 3D at the prop or a posed bone instead. Each shot is
-## a layer with a weight that glides by a critically damped spring - it eases in, never
-## overshoots, and keeps its velocity when a new target arrives mid-glide, so walking from
-## one important point straight to the next cross-fades the two shots instead of dipping
-## back to the default in between. The layers compose under `frame_point`, which still has
-## the last word on what is centred (ExitWatch uses it at the blocked door). With no layer
-## the pose is exactly the default one, and `camera.fov == fov`.
-##
-## Movement is read against the default framing (`planar_right` / `planar_forward`), not
-## against a shot, so a focus never turns the controls.
+## A beat can borrow framing via `frame_point` / `release_frame`, and `CameraFocusDirector`
+## drives composable `CameraShot` focus layers (plus 3D dialogue inserts) with critically
+## damped springs. Movement axes (`planar_right` / `planar_forward`) always read the
+## default framing so focus shots never turn controls.
 
 ## What the rig frames. The player, in the game scene.
 @export var target_path: NodePath = ^"../Player"
 ## Where the camera sits, relative to the target, in world axes.
-@export var offset: Vector3 = Vector3(3.4, 6.4, 3.4)
+## Pulled back proportionally with the 37 deg telephoto lens to keep diorama scale.
+@export var offset: Vector3 = Vector3(5.87, 11.04, 5.87)
 ## The one field of view in the project. Any other `fov` is a bug.
-@export_range(30.0, 90.0, 1.0) var fov: float = 60.0
+@export_range(24.0, 90.0, 1.0) var fov: float = 37.0
 ## Height above the target's origin the camera looks at.
 @export var target_height: float = 0.9
+
+@export_group("Feel")
+## Seconds for follow damping to close ~95% of a step (0 disables damping).
+@export_range(0.0, 1.0, 0.02) var follow_smooth_seconds: float = 0.28
+## Horizontal deadzone radius (metres) around the current anchor for idle micro-nudges.
+@export_range(0.0, 0.5, 0.01) var follow_deadzone_radius: float = 0.12
+## Minimum and maximum distance multipliers for mouse-wheel zoom.
+@export_range(0.5, 1.0, 0.02) var zoom_min: float = 0.72
+@export_range(1.0, 2.0, 0.02) var zoom_max: float = 1.32
+## Maximum horizontal look-ahead pan radius (metres) on the XZ plane.
+@export_range(0.0, 6.0, 0.1) var max_pan_radius: float = 2.8
 
 @onready var camera: Camera3D = %Camera3D
 
 var _target: Node3D = null
+var _motion := CameraRigMotion.new()
 var _roll_degrees: float = 0.0
 ## How many times the roll has been taken over. A `settle_roll()` tween captures this and
 ## stops writing once it changes, which is how `set_roll()` and `clear_framing()` take the
@@ -82,6 +66,7 @@ var _zone_initialized: bool = false
 
 
 func _ready() -> void:
+	_sync_motion_config()
 	_zone_from_offset = offset
 	_zone_to_offset = offset
 	_zone_weight = 1.0
@@ -95,26 +80,88 @@ func _ready() -> void:
 	snap()
 
 
+func _sync_motion_config() -> void:
+	_motion.follow_smooth_seconds = follow_smooth_seconds
+	_motion.follow_deadzone_radius = follow_deadzone_radius
+	_motion.zoom_min = zoom_min
+	_motion.zoom_max = zoom_max
+	_motion.max_pan_radius = max_pan_radius
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_PAUSED]:
+		_motion.end_pan()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _target == null or camera == null:
+		return
+	if _motion.handle_unhandled_input(
+		event, _can_player_adjust_camera(), _can_player_adjust_camera(), planar_right(), planar_forward()
+	):
+		get_viewport().set_input_as_handled()
+
+
+func _can_player_adjust_camera() -> bool:
+	if _target == null or _frame_weight > 0.0 or get_focus_weight() > 0.05:
+		return false
+	if _target.has_method(&"is_control_enabled") and not bool(_target.call(&"is_control_enabled")):
+		return false
+	return true
+
+
 ## What the rig follows (the player in the game). Scenery that has no collider - and so
 ## is invisible to the occluder fader - can ask whose view it might be blocking.
 func get_target() -> Node3D:
 	return _target
 
 
-## Puts the rig on the target and aims the camera at it. Called once per physics
-## frame, and directly after a teleport so the camera never spends a frame on the
-## far side of a wall the player has already left.
+func get_zoom_scale() -> float:
+	return _motion.zoom_scale
+
+
+func get_zoom_target() -> float:
+	return _motion.zoom_target
+
+
+func set_zoom_scale(scale: float, immediate: bool = false) -> void:
+	_motion.set_zoom(scale, immediate)
+	if immediate:
+		_apply_pose()
+
+
+func get_pan_offset() -> Vector3:
+	return _motion.pan_offset
+
+
+func is_panning() -> bool:
+	return _motion.pan_dragging
+
+
+## Puts the rig on the target immediately (boot, teleport, room change) and clears any
+## active look-ahead pan so the camera never spends a frame behind a wall the player left.
 func snap() -> void:
 	if _target == null or camera == null:
 		return
-	var anchor := _target.global_position
+	_motion.snap(_target.global_position, true)
+	_apply_pose()
+
+
+func _apply_pose() -> void:
+	if _target == null or camera == null:
+		return
+	var anchor := _motion.follow_anchor if _motion.follow_initialized else _target.global_position
 	var base_offset := _effective_offset()
-	var camera_offset := base_offset
 	var lens := fov
 	var aim := target_height
 	var total := 0.0
 	for layer: Dictionary in _focus_layers:
 		total += float(layer["weight"])
+	var free_weight := clampf(1.0 - maxf(minf(total, 1.0), _frame_weight), 0.0, 1.0)
+	anchor += _motion.pan_offset * free_weight
+	var effective_zoom := lerpf(_motion.zoom_scale, 1.0, minf(total, 1.0))
+	var zoomed_offset := base_offset * effective_zoom
+	var camera_offset := zoomed_offset
 	if total > 0.0:
 		# Cross-fading layers can briefly add up past 1; they then share the full move.
 		var share := 1.0 / maxf(total, 1.0)
@@ -129,7 +176,7 @@ func snap() -> void:
 			var centre := point if insert else base_anchor.lerp(point, shot.subject_mix)
 			var eye_offset: Vector3 = layer["insert_offset"] if insert else _shot_offset(shot)
 			anchor += (centre - base_anchor) * weight
-			camera_offset += (eye_offset - offset) * weight
+			camera_offset += (eye_offset - zoomed_offset) * weight
 			lens += (shot.fov - fov) * weight
 			if shot.look_height >= 0.0:
 				aim += (shot.look_height - target_height) * weight
@@ -151,7 +198,9 @@ func _physics_process(delta: float) -> void:
 	# the previous one, and the rendered frame is the one the player is standing in.
 	_step_zone(delta)
 	_step_focus(delta)
-	snap()
+	if _target != null:
+		_motion.step(_target.global_position, delta, _can_player_adjust_camera())
+	_apply_pose()
 
 
 ## Roll in degrees around the view axis, used by the wake beat.
@@ -218,6 +267,7 @@ func is_frame_gliding() -> bool:
 ## record first; this only touches the rig's half.
 func clear_framing(duration: float = 0.0) -> void:
 	_focus_layers.clear()
+	_motion.clear_pan()
 	snap_zone()
 	_roll_generation += 1
 	_roll_degrees = 0.0
@@ -384,21 +434,7 @@ func _effective_offset() -> Vector3:
 		return offset
 	if _active_zone == null and _zone_weight >= 1.0:
 		return offset
-	return _blend_offset(_zone_from_offset, _zone_to_offset, _zone_weight)
-
-
-static func _blend_offset(from_offset: Vector3, to_offset: Vector3, weight: float) -> Vector3:
-	var r0 := Vector2(from_offset.x, from_offset.z).length()
-	var r1 := Vector2(to_offset.x, to_offset.z).length()
-	var a0 := atan2(from_offset.x, from_offset.z)
-	var a1 := atan2(to_offset.x, to_offset.z)
-	var radius := lerpf(r0, r1, weight)
-	var angle := lerp_angle(a0, a1, weight)
-	return Vector3(
-		sin(angle) * radius,
-		lerpf(from_offset.y, to_offset.y, weight),
-		cos(angle) * radius
-	)
+	return CameraRigMotion.blend_offset(_zone_from_offset, _zone_to_offset, _zone_weight)
 
 
 func _reset_zone() -> void:
@@ -448,7 +484,7 @@ func _step_zone(delta: float) -> void:
 	elif _active_zone == null:
 		_zone_to_offset = offset
 	if _zone_weight < 1.0 and delta > 0.0:
-		var stepped := _smooth_damp(_zone_weight, 1.0, _zone_velocity, _zone_seconds, delta)
+		var stepped := CameraRigMotion.smooth_damp(_zone_weight, 1.0, _zone_velocity, _zone_seconds, delta)
 		_zone_weight = stepped.x
 		_zone_velocity = stepped.y
 
@@ -496,33 +532,12 @@ func _step_focus(delta: float) -> void:
 			layer["target"] = 0.0
 		var target := float(layer["target"])
 		var seconds := shot.glide_seconds if target > 0.0 else shot.release_seconds
-		var stepped := _smooth_damp(float(layer["weight"]), target, float(layer["velocity"]), seconds, delta)
+		var stepped := CameraRigMotion.smooth_damp(float(layer["weight"]), target, float(layer["velocity"]), seconds, delta)
 		layer["weight"] = stepped.x
 		layer["velocity"] = stepped.y
 		if target > 0.0 or stepped.x > 0.0:
 			kept.append(layer)
 	_focus_layers = kept
-
-
-## A critically damped step toward `target` that reaches ~95% in `seconds` and never
-## crosses the target. Returns (value, velocity). Settles exactly on the target.
-static func _smooth_damp(current: float, target: float, velocity: float, seconds: float, delta: float) -> Vector2:
-	var smooth_time := maxf(0.0001, seconds * 0.42)
-	var omega := 2.0 / smooth_time
-	var x := omega * delta
-	var decay := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
-	var change := current - target
-	var temp := (velocity + omega * change) * delta
-	var next_velocity := (velocity - omega * temp) * decay
-	var value := target + (change + temp) * decay
-	if (target - current > 0.0) == (value > target):
-		value = target
-		next_velocity = 0.0
-	# The tail of a critically damped approach is long; the last 0.2% is not worth a second.
-	if absf(value - target) < 0.002 and absf(next_velocity) < 0.05:
-		value = target
-		next_velocity = 0.0
-	return Vector2(clampf(value, 0.0, 1.0), next_velocity)
 
 
 func _has_live_subject(layer: Dictionary) -> bool:
