@@ -111,8 +111,13 @@ func _run() -> void:
 	if not await _choose(&"step"):
 		_finish(["Couldn't choose to drop after a passed check."])
 		return
-	Engine.time_scale = BRACE_TIME_SCALE
+	var slow_on_yard := func(loc: LocationRoot, _spawn: StringName) -> void:
+		if loc != null and loc.location_id == &"playground":
+			Engine.time_scale = BRACE_TIME_SCALE
+	_host.location_entered.connect(slow_on_yard, CONNECT_ONE_SHOT)
 	await _capture_pose("roof_brace", 0.34, "05-roof-brace.png", -INF, INF, 90.0)
+	if _host.location_entered.is_connected(slow_on_yard):
+		_host.location_entered.disconnect(slow_on_yard)
 	# Still the first draw of the resident's doorway shot. Give the renderer more
 	# frames over the same threshold crossing, with the same budget in game time.
 	Engine.time_scale = RESIDENT_TIME_SCALE
