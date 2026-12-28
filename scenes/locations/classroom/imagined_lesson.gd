@@ -148,36 +148,40 @@ func _build_figure(mark: Marker3D, figure_scale: float, echo: bool, phase: float
 	# New teacher_b.glb faces +Z; mark.look_at() points -Z at the protagonist's seat.
 	figure.rotation.y = PI
 	mark.add_child(figure)
-	var material := ShaderMaterial.new()
-	material.shader = FIGURE_SHADER
-	material.set_shader_parameter(&"phase", phase)
-	material.set_shader_parameter(&"echo", 1.0 if echo else 0.0)
 	var ink := ShaderMaterial.new()
 	ink.shader = INK_SHADER
 	ink.set_shader_parameter(&"phase", phase)
 	if echo:
-		material.set_shader_parameter(&"sway_speed", 0.45)
-		material.set_shader_parameter(&"lean", 0.12)
-		material.set_shader_parameter(&"head_swell", 0.2)
 		ink.set_shader_parameter(&"sway_speed", 0.45)
 		ink.set_shader_parameter(&"lean", 0.12)
 		ink.set_shader_parameter(&"head_swell", 0.2)
-	material.next_pass = ink
 	for node in figure.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		var source_mesh := mesh_instance.mesh as ArrayMesh
-		if not echo and source_mesh != null and source_mesh.get_surface_count() > 0:
-			var source_mat := source_mesh.surface_get_material(0) as BaseMaterial3D
-			if source_mat != null and source_mat.albedo_texture != null:
-				material.set_shader_parameter(&"has_albedo_texture", true)
-				material.set_shader_parameter(&"albedo_texture", source_mat.albedo_texture)
+		if source_mesh == null:
+			continue
+		var surface_count := source_mesh.get_surface_count()
+		var surface_materials: Array[ShaderMaterial] = []
+		for surface_idx in surface_count:
+			var surface_mat := _create_figure_material(phase, echo, ink)
+			if not echo:
+				var source_mat := mesh_instance.get_surface_override_material(surface_idx)
+				if source_mat == null:
+					source_mat = source_mesh.surface_get_material(surface_idx)
+				var base_mat := source_mat as BaseMaterial3D
+				if base_mat != null and base_mat.albedo_texture != null and _surface_has_uv(source_mesh, surface_idx):
+					surface_mat.set_shader_parameter(&"has_albedo_texture", true)
+					surface_mat.set_shader_parameter(&"albedo_texture", base_mat.albedo_texture)
+			surface_materials.append(surface_mat)
 		var rest := CharacterLookApplier.rest_coordinate_mesh(source_mesh, true)
 		if rest != null:
 			mesh_instance.mesh = rest
-		mesh_instance.material_override = material
+		mesh_instance.material_override = null
+		for surface_idx in surface_materials.size():
+			mesh_instance.set_surface_override_material(surface_idx, surface_materials[surface_idx])
+			_materials.append(surface_materials[surface_idx])
 		if echo:
 			mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_materials.append(material)
 	_figures.append(figure)
 	var skeletons := figure.find_children("*", "Skeleton3D", true, false)
 	if skeletons.size() != 1:
@@ -204,6 +208,26 @@ func _build_figure(mark: Marker3D, figure_scale: float, echo: bool, phase: float
 		player.root_node = player.get_path_to(skeletons[0])
 	player.animation_finished.connect(_on_motion_finished.bind(player, echo))
 	_players.append(player)
+
+
+func _create_figure_material(phase: float, echo: bool, ink: ShaderMaterial) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = FIGURE_SHADER
+	material.set_shader_parameter(&"phase", phase)
+	material.set_shader_parameter(&"echo", 1.0 if echo else 0.0)
+	if echo:
+		material.set_shader_parameter(&"sway_speed", 0.45)
+		material.set_shader_parameter(&"lean", 0.12)
+		material.set_shader_parameter(&"head_swell", 0.2)
+	material.next_pass = ink
+	return material
+
+
+func _surface_has_uv(mesh: ArrayMesh, surface_idx: int) -> bool:
+	var arrays := mesh.surface_get_arrays(surface_idx)
+	if arrays.size() <= Mesh.ARRAY_TEX_UV:
+		return false
+	return arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array and not (arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).is_empty()
 
 
 func _restart_motion() -> void:

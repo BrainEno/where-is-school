@@ -3,7 +3,7 @@
 // which runs the same vertex code) always move together.
 //
 // Everything is measured in the model's own space: the teacher_b GLB stands on y = 0, is
-// 1.64 m tall and faces -Z. `dream` is the one control the scene animates: at 0 the GLB is
+// 1.64 m tall and faces +Z. `dream` is the one control the scene animates: at 0 the GLB is
 // exactly its own shape, at 1 every distortion below is at full strength.
 //
 // In order, on each skinned vertex:
