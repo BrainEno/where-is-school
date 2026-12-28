@@ -198,6 +198,10 @@ func _ready() -> void:
 			info["length"] = animation.length
 			info["loops"] = animation.loop_mode != Animation.LOOP_NONE
 			clips[clip_name] = info
+	var embedded_source := CharacterAnimationAuthored.authored_player(self, _player)
+	if embedded_source != null:
+		embedded_source.stop()
+		embedded_source.active = false
 	_player.animation_finished.connect(_on_animation_finished)
 	print("CharacterVisualAnimation: %s — %s" % [name, CharacterAnimation.describe(_bind_report)])
 	if _body == null:
