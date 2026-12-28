@@ -67,6 +67,8 @@ func _ready() -> void:
 		return _glossary.call("get_overlay") if is_instance_valid(_glossary) else null
 	)
 	add_child(_story_workbench)
+	_narrative_debug.open_in_workbench_requested.connect(_on_open_in_workbench)
+	_narrative_debug.node_selected.connect(_on_graph_node_selected)
 	_minimap = MinimapScript.new()
 	_minimap.connect("inspect_node_requested", func(node: Node) -> void:
 		if is_instance_valid(_inspector):
@@ -93,6 +95,19 @@ func _ready() -> void:
 	# The mode opens with the schematic on - the map is the first thing this panel is
 	# asked to show (only after the child is in the tree, so its switches exist).
 	_panel.call("set_minimap_shown", true)
+
+
+func _on_open_in_workbench(chapter: String, conv_id: String, node_id: String) -> void:
+	if not is_instance_valid(_story_workbench):
+		return
+	_story_workbench.call("set_shown", true)
+	_story_workbench.call("select_address", chapter, conv_id, node_id)
+
+
+func _on_graph_node_selected(chapter: String, conv_id: String, node_id: String) -> void:
+	if not is_instance_valid(_story_workbench):
+		return
+	_story_workbench.call("select_address", chapter, conv_id, node_id)
 
 
 ## Whether the location schematic is on screen, and how many points it would draw -
