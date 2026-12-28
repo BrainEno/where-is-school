@@ -3,6 +3,8 @@ extends RefCounted
 ## spawn markers, conversation/node IDs, and `StoryFlags` constants. Never writes to
 ## save files or `res://`.
 
+const GraphModel := preload("res://scripts/debug/debug_narrative_graph_model.gd")
+
 const CHECKPOINTS: Array[Dictionary] = [
 	{
 		"id": "prologue_start",
@@ -237,9 +239,20 @@ static func list_nodes_for_conversation(ctrl: Node, conv_id: String) -> Array[St
 	return out
 
 
-## Audits all loaded DialogueGraphs for unreachable nodes and broken branch links.
+## Audits all loaded DialogueGraphs using the unified 8-rule GraphModel auditor.
 static func audit_graphs(ctrl: Node) -> Dictionary:
-	var report := {"conversations": 0, "unreachable": [], "broken_links": []}
+	var report := {
+		"conversations": 0,
+		"unreachable": [],
+		"broken_links": [],
+		"no_predecessors": [],
+		"dead_end_anomalies": [],
+		"cycles": [],
+		"self_loops": [],
+		"missing_check_targets": [],
+		"broken_choice_targets": [],
+		"choices_without_followup": [],
+	}
 	if ctrl == null or not ctrl.has_method("get_dialogue_library"):
 		return report
 	var lib: Variant = ctrl.call("get_dialogue_library")
@@ -249,57 +262,45 @@ static func audit_graphs(ctrl: Node) -> Dictionary:
 	report["conversations"] = conv_ids.size()
 	for cid_var: Variant in conv_ids:
 		var cid := StringName(cid_var)
-		var conv: Variant = lib.call("get_conversation", cid) if lib.has_method("get_conversation") else null
-		if conv == null:
-			var graph: Variant = lib.call("get_graph", cid)
-			if graph != null and graph.get("conversations") is Dictionary:
-				conv = (graph.get("conversations") as Dictionary).get(cid, null)
+		var resolved: Dictionary = GraphModel.resolve_live_conversation(ctrl, String(cid))
+		var conv: Object = resolved.get("conversation") as Object
+		var raw_nodes: Dictionary = resolved.get("raw_nodes", {}) if resolved.get("raw_nodes") is Dictionary else {}
 		if conv != null:
-			audit_one_graph(String(cid), conv, report)
+			audit_one_graph(String(cid), conv, report, raw_nodes)
 	return report
 
 
-static func audit_one_graph(conv_id: String, graph: Object, report: Dictionary) -> void:
-	var nodes_raw: Variant = graph.get("nodes")
-	if not (nodes_raw is Dictionary):
+static func audit_one_graph(
+	conv_id: String, graph: Object, report: Dictionary, raw_nodes: Dictionary = {}
+) -> void:
+	if graph == null:
 		return
-	var nodes: Dictionary = nodes_raw
-	var start_id := StringName(graph.get("start_id"))
-	var visited: Dictionary = {}
-	var queue: Array[StringName] = []
-	if nodes.has(start_id):
-		queue.append(start_id)
-		visited[start_id] = true
-	while not queue.is_empty():
-		var cur_id: StringName = queue.pop_front()
-		var node: Variant = nodes.get(cur_id, null)
-		if node == null:
+	var audit: Dictionary = GraphModel.audit_conversation(graph, "", raw_nodes)
+	var nodes_raw: Variant = graph.get("nodes")
+	var nodes: Dictionary = nodes_raw if nodes_raw is Dictionary else {}
+	for item: Dictionary in audit.get("broken_links", []):
+		var nid := String(item.get("node_id", ""))
+		var node: Object = nodes.get(StringName(nid), nodes.get(nid, null)) as Object
+		var target := ""
+		if node != null:
+			var msg := String(item.get("message", ""))
+			if msg.contains("'") and msg.find("'") != msg.rfind("'"):
+				var end_q := msg.rfind("'")
+				var start_q := msg.rfind("'", end_q - 1)
+				if start_q >= 0 and end_q > start_q:
+					target = msg.substr(start_q + 1, end_q - start_q - 1)
+		(report["broken_links"] as Array).append(
+			"%s/%s -> %s" % [conv_id, nid, target] if not target.is_empty() else "%s/%s: %s" % [conv_id, nid, String(item.get("message", ""))]
+		)
+	for item: Dictionary in audit.get("unreachable", []):
+		(report["unreachable"] as Array).append("%s/%s" % [conv_id, String(item.get("node_id", ""))])
+	for key: String in [
+		"no_predecessors", "dead_end_anomalies", "cycles", "self_loops",
+		"missing_check_targets", "broken_choice_targets", "choices_without_followup",
+	]:
+		if not report.has(key):
 			continue
-		var targets: Array[StringName] = []
-		var next_id := StringName(node.get("next_id"))
-		if next_id != &"":
-			targets.append(next_id)
-		var check: Variant = node.get("check")
-		if check is Dictionary:
-			var cd: Dictionary = check
-			var sn := StringName(str(cd.get("success_next", "")))
-			if sn != &"":
-				targets.append(sn)
-			var fn := StringName(str(cd.get("failure_next", "")))
-			if fn != &"":
-				targets.append(fn)
-		var choices: Variant = node.get("choices")
-		if choices is Array:
-			for c: Variant in choices:
-				var cn := StringName(c.get("next_id"))
-				if cn != &"":
-					targets.append(cn)
-		for t: StringName in targets:
-			if not nodes.has(t):
-				(report["broken_links"] as Array).append("%s/%s -> %s" % [conv_id, String(cur_id), String(t)])
-			elif not visited.has(t):
-				visited[t] = true
-				queue.append(t)
-	for nid: Variant in nodes.keys():
-		if not visited.has(nid):
-			(report["unreachable"] as Array).append("%s/%s" % [conv_id, String(nid)])
+		for item: Dictionary in audit.get(key, []):
+			(report[key] as Array).append(
+				"%s/%s: %s" % [conv_id, String(item.get("node_id", "")), String(item.get("message", ""))]
+			)
