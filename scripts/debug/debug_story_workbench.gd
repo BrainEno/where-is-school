@@ -2,17 +2,18 @@ extends CanvasLayer
 ## Integrated Developer Workbench Story Editor (F10): chapter/conversation/node
 ## browser, predecessor & outgoing relation view, live body editing, full choice
 ## editing (text, add, delete, reorder, jump to target), atomic session patch updates,
-## and one-click Git-reviewable handoff bundle export.
+## one-click Git-reviewable handoff bundle export, and unified unsaved-edit protection.
 ##
 ## Shares one `DraftStore` with F9 `LiveStoryEditor` via `Bootstrap.shared_live_workspace()`.
 ## Never rewrites `res://` files directly; every mutation passes `DialoguePatch`,
 ## `DialogueGraph`, and `NativeChapter.compile_pair()` before publishing live.
 
-const LAYER := 48
+const LAYER := 51
 const Bootstrap := preload("res://scripts/story_editor/bootstrap.gd")
 const Patch := preload("res://scripts/story_editor/dialogue_patch.gd")
 const Bundle := preload("res://scripts/debug/workbench_patch_bundle.gd")
 const WorkbenchUI := preload("res://scripts/debug/debug_story_workbench_ui.gd")
+const WorkbenchState := preload("res://scripts/debug/debug_story_workbench_state.gd")
 
 var _store: RefCounted = null
 var _bound_controller: DialogueController = null
@@ -25,61 +26,137 @@ var _conversation := ""
 var _node := ""
 var _body_original := ""
 var _body_dirty := false
-var _last_patch_path := ""
-var _suppress_pickers := false
-
-var _panel: PanelContainer
-var _chapter_pick: OptionButton
-var _conv_pick: OptionButton
-var _node_pick: OptionButton
-var _meta_label: Label
-var _relations_label: Label
-var _body_edit: TextEdit
-var _dirty_label: Label
-var _save_body_btn: Button
-var _choices_box: VBoxContainer
-var _new_choice_row: HBoxContainer
-var _new_choice_text: LineEdit
-var _new_choice_target: OptionButton
-var _add_choice_btn: Button
-var _status_layers: Label
-var _notice_label: Label
-var _undo_btn: Button
+var _choice_originals: Dictionary = {}
+var _choice_order: Array[String] = []
+var _choice_tags: Dictionary = {}
 var _choice_editors: Dictionary = {}
+var _last_patch_path := ""
+var _last_patch_error := ""
+var _session_patch_path := ""
+var _suppress_pickers := false
+var _is_saving := false
+var _allow_hide := false
+var _suppress_visibility := false
+var _pending_transition: Dictionary = {}
+var _viewport_connected: Viewport = null
+var _ui: Dictionary = {}
 
 
 func _ready() -> void:
 	name = "DebugStoryWorkbench"
 	layer = LAYER
 	visible = false
-	_build_ui()
+	_ui = WorkbenchUI.build_panel(self)
+	WorkbenchUI.wire_picker_signals(self, _ui)
+	_viewport_connected = get_viewport()
+	if _viewport_connected != null and not _viewport_connected.size_changed.is_connected(_fit_panel):
+		_viewport_connected.size_changed.connect(_fit_panel)
 	visibility_changed.connect(_on_visibility_changed)
 
 
 func _exit_tree() -> void:
+	if _viewport_connected != null and is_instance_valid(_viewport_connected):
+		if _viewport_connected.size_changed.is_connected(_fit_panel):
+			_viewport_connected.size_changed.disconnect(_fit_panel)
+	_viewport_connected = null
 	cleanup_hooks()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or not is_confirm_open():
+		return
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_on_confirm_cancel()
 
 
 func set_glossary_overlay_provider(provider: Callable) -> void:
 	_glossary_overlay_provider = provider
 
 
-func set_shown(shown: bool) -> void:
-	visible = shown
+func set_session_patch_path(path: String) -> void:
+	_session_patch_path = path
+
+
+func set_shown(shown: bool, force: bool = false) -> void:
+	if shown:
+		visible = true
+	elif force:
+		_close_unchecked()
+	else:
+		request_close()
+
+
+func request_close(on_closed: Callable = Callable()) -> bool:
+	if not visible:
+		if on_closed.is_valid():
+			on_closed.call()
+		return true
+	return _request_transition("close", "关闭剧情工作台", func() -> void:
+		_close_unchecked()
+		if on_closed.is_valid():
+			on_closed.call()
+	)
+
+
+func _close_unchecked() -> void:
+	_pending_transition.clear()
+	(_ui["confirm_overlay"] as ColorRect).visible = false
+	_allow_hide = true
+	visible = false
+	_allow_hide = false
 
 
 func is_shown() -> bool:
 	return visible
 
 
+func is_confirm_open() -> bool:
+	return _ui.has("confirm_overlay") and (_ui["confirm_overlay"] as ColorRect).visible
+
+
+func get_dirty_fields() -> Array[Dictionary]:
+	return WorkbenchState.collect_dirty_fields(
+		_ui.get("body_edit") as TextEdit, _body_original, _choice_editors, _choice_originals,
+		_choice_order, _ui.get("new_choice_row") as Control, _ui.get("new_choice_text") as LineEdit
+	)
+
+
+func has_unsaved_changes() -> bool:
+	return not get_dirty_fields().is_empty()
+
+
 func _on_visibility_changed() -> void:
+	if _suppress_visibility:
+		return
 	if visible:
 		_ensure_store_and_hooks()
-		_populate_chapters()
-		if not sync_to_live():
-			_refresh_view()
+		_fit_panel()
+		if has_unsaved_changes():
+			_sync_pickers_to_current()
+			_update_dirty_indicators()
+		else:
+			_chapter = WorkbenchUI.populate_chapters(_ui["chapter_pick"] as OptionButton, _store, _chapter)
+			if not _sync_to_live_unchecked():
+				_refresh_view()
 	else:
+		if not _allow_hide and not is_queued_for_deletion() and is_inside_tree() and has_unsaved_changes():
+			_suppress_visibility = true
+			visible = true
+			_suppress_visibility = false
+			request_close()
+			return
+		_pending_transition.clear()
+		if _ui.has("confirm_overlay"):
+			(_ui["confirm_overlay"] as ColorRect).visible = false
 		_disconnect_controller()
+
+
+func _fit_panel() -> void:
+	var vp := get_viewport()
+	if vp != null and _ui.has("panel"):
+		WorkbenchUI.fit_panel_to_viewport(_ui["panel"] as PanelContainer, vp.get_visible_rect().size)
 
 
 func cleanup_hooks() -> void:
@@ -94,256 +171,327 @@ func _ensure_store_and_hooks() -> void:
 	if _store == null:
 		_store = Bootstrap.shared_live_workspace()
 	var ctrl := _controller()
-	if ctrl != null and ctrl != _bound_controller:
-		if not ctrl._author_graph.is_valid():
-			ctrl.set_author_graph_provider(_store.graph_override)
-			_bound_controller = ctrl
-			_we_bound_provider = true
+	if ctrl != null and not ctrl._author_graph.is_valid():
+		ctrl.set_author_graph_provider(_store.graph_override)
+		_bound_controller = ctrl
+		_we_bound_provider = true
 	if ctrl != null and ctrl != _connected_controller:
 		_disconnect_controller()
 		_connected_controller = ctrl
 		if not ctrl.line_presented.is_connected(_on_live_line_presented):
 			ctrl.line_presented.connect(_on_live_line_presented)
+		if not ctrl.author_line_refreshed.is_connected(_on_author_line_refreshed):
+			ctrl.author_line_refreshed.connect(_on_author_line_refreshed)
 
 
 func _disconnect_controller() -> void:
 	if is_instance_valid(_connected_controller):
 		if _connected_controller.line_presented.is_connected(_on_live_line_presented):
 			_connected_controller.line_presented.disconnect(_on_live_line_presented)
+		if _connected_controller.author_line_refreshed.is_connected(_on_author_line_refreshed):
+			_connected_controller.author_line_refreshed.disconnect(_on_author_line_refreshed)
 	_connected_controller = null
 
 
 func _on_live_line_presented(_line: Dictionary) -> void:
-	if visible and not _body_dirty:
-		sync_to_live()
+	if not visible or _is_saving or is_confirm_open():
+		return
+	if has_unsaved_changes():
+		_set_notice("游戏已推进到新对白，因存在未保存修改未自动切换；可保存后点「同步当前句」。", true)
+		return
+	_sync_to_live_unchecked()
+
+
+func _on_author_line_refreshed() -> void:
+	if visible and not _is_saving and not is_confirm_open() and not has_unsaved_changes():
+		_refresh_view()
 
 
 func _controller() -> DialogueController:
 	var tree := get_tree()
-	if tree == null or tree.current_scene == null:
-		return null
-	return tree.current_scene.get_node_or_null(^"DialogueController") as DialogueController
+	return tree.current_scene.get_node_or_null(^"DialogueController") as DialogueController if tree != null and tree.current_scene != null else null
 
 
-## Selects the node currently playing in the live DialogueController.
-func sync_to_live() -> bool:
+func _live_address() -> Dictionary:
 	_ensure_store_and_hooks()
 	var ctrl := _controller()
 	if ctrl == null or ctrl.get_mode() != DialogueController.Mode.CONVERSATION:
-		return false
+		return {}
 	var line := ctrl.get_current_line()
 	var conv := String(line.get("conversation_id", ""))
 	var nid := String(line.get("node_id", ""))
 	var ch := String(_store.call("chapter_for", conv))
-	if ch.is_empty() or conv.is_empty() or nid.is_empty():
+	return {} if ch.is_empty() or conv.is_empty() or nid.is_empty() else {"chapter": ch, "conversation": conv, "node": nid}
+
+
+func _sync_to_live_unchecked() -> bool:
+	var addr := _live_address()
+	if addr.is_empty():
 		return false
-	return select_address(ch, conv, nid)
+	_apply_address_unchecked(String(addr["chapter"]), String(addr["conversation"]), String(addr["node"]))
+	return true
 
 
-## Explicitly selects a chapter / conversation / node in the workbench.
+## Selects the node currently playing in the live DialogueController (guarded).
+func sync_to_live() -> bool:
+	var addr := _live_address()
+	if addr.is_empty():
+		_set_notice("当前没有正在进行的对白，无法同步。", true)
+		return false
+	var ch := String(addr["chapter"])
+	var conv := String(addr["conversation"])
+	var nid := String(addr["node"])
+	return _request_transition("sync_live", "同步到当前播放对白（%s / %s）" % [conv, nid], func() -> void: _apply_address_unchecked(ch, conv, nid))
+
+
+## Explicitly selects a chapter / conversation / node in the workbench (guarded).
 func select_address(chapter: String, conv: String, node_id: String) -> bool:
 	_ensure_store_and_hooks()
-	var ch_ids: Array = _store.call("chapter_ids")
-	if chapter not in ch_ids:
+	if chapter not in _store.call("chapter_ids") or conv not in _store.call("conversation_ids", chapter):
 		return false
-	var conv_ids: Array = _store.call("conversation_ids", chapter)
-	if conv not in conv_ids:
+	if Patch.find_record(_store.call("nodes_for", chapter, conv), node_id).is_empty():
 		return false
-	var rows: Array = _store.call("nodes_for", chapter, conv)
-	if Patch.find_record(rows, node_id).is_empty():
-		return false
+	if chapter == _chapter and conv == _conversation and node_id == _node and not has_unsaved_changes():
+		_refresh_view()
+		return true
+	return _request_transition("address", "切换到 %s / %s / %s" % [chapter, conv, node_id], func() -> void: _apply_address_unchecked(chapter, conv, node_id))
+
+
+func _on_picker_selected(kind: String, idx: int) -> void:
+	if _suppress_pickers:
+		return
+	if kind == "chapter":
+		var target := String((_ui["chapter_pick"] as OptionButton).get_item_metadata(idx))
+		if target != _chapter:
+			_request_transition("chapter", "切换章节至 %s" % target, func() -> void: _apply_address_unchecked(target, "", ""))
+	elif kind == "conversation":
+		var target := String((_ui["conv_pick"] as OptionButton).get_item_metadata(idx))
+		if target != _conversation:
+			_request_transition("conversation", "切换会话至 %s" % target, func() -> void: _apply_address_unchecked(_chapter, target, ""))
+	elif kind == "node":
+		var target := String((_ui["node_pick"] as OptionButton).get_item_metadata(idx))
+		if target != _node:
+			_request_transition("node", "切换节点至 %s" % target, func() -> void: _apply_address_unchecked(_chapter, _conversation, target))
+
+
+func _apply_address_unchecked(chapter: String, conv: String, node_id: String) -> void:
 	_chapter = chapter
 	_conversation = conv
 	_node = node_id
 	_refresh_view()
-	return true
 
 
-## Returns predecessor and outgoing links for a node inside its conversation.
 func get_node_relations(chapter: String, conv: String, node_id: String) -> Dictionary:
 	_ensure_store_and_hooks()
-	var rows: Array = _store.call("nodes_for", chapter, conv)
-	var predecessors: Array[String] = []
-	var outgoing: Array[String] = []
-	var cur := Patch.find_record(rows, node_id)
-	for i in rows.size():
-		var row: Dictionary = rows[i]
-		var rid := String(row.get("id", ""))
-		var next_val: Variant = Patch.continuation(rows, row)
-		if next_val is String and next_val == node_id and Patch.choices_at(row).is_empty():
-			_append_unique(predecessors, "%s (next)" % rid)
-		for opt: Dictionary in Patch.choices_at(row):
-			if String(opt.get("next", "")) == node_id:
-				_append_unique(predecessors, "%s[%s]" % [rid, String(opt.get("id", ""))])
-		var chk: Variant = row.get("check")
-		if chk is Dictionary:
-			if String((chk as Dictionary).get("success_next", "")) == node_id:
-				_append_unique(predecessors, "%s (检定成功)" % rid)
-			if String((chk as Dictionary).get("failure_next", "")) == node_id:
-				_append_unique(predecessors, "%s (检定失败)" % rid)
-	if not cur.is_empty():
-		var choices := Patch.choices_at(cur)
-		if not choices.is_empty():
-			for opt: Dictionary in choices:
-				outgoing.append("[%s] → %s" % [String(opt.get("id", "")), String(opt.get("next", "结束"))])
-		else:
-			var direct: Variant = Patch.continuation(rows, cur)
-			outgoing.append(String(direct) if direct is String and not direct.is_empty() else "（会话结束）")
-		var cur_chk: Variant = cur.get("check")
-		if cur_chk is Dictionary:
-			outgoing.append("检定成功 → %s" % String((cur_chk as Dictionary).get("success_next", "结束")))
-			outgoing.append("检定失败 → %s" % String((cur_chk as Dictionary).get("failure_next", "结束")))
-	return {"predecessors": predecessors, "outgoing": outgoing}
+	return WorkbenchState.get_node_relations(_store, chapter, conv, node_id)
 
 
-## Validates, persists, refreshes live dialogue, and updates the session patch JSON.
+func _request_transition(kind: String, label: String, action: Callable, is_undo: bool = false) -> bool:
+	if _is_saving or not _pending_transition.is_empty():
+		_sync_pickers_to_current()
+		return false
+	if not has_unsaved_changes():
+		action.call()
+		return true
+	_sync_pickers_to_current()
+	_pending_transition = {"kind": kind, "label": label, "action": action, "is_undo": is_undo}
+	WorkbenchUI.show_confirm_modal(_ui, WorkbenchState.format_confirm_message(label, get_dirty_fields(), is_undo), is_undo)
+	return false
+
+
+func _on_confirm_save() -> void:
+	if _is_saving or _pending_transition.is_empty():
+		return
+	var pending := _pending_transition
+	_pending_transition = {}
+	(_ui["confirm_overlay"] as ColorRect).visible = false
+	var res := save_all_dirty()
+	if not bool(res.get("ok", false)):
+		return
+	if bool(pending.get("is_undo", false)):
+		_set_notice("已先保存当前修改（未执行撤销）；如需回退请再次点击撤销。", false)
+		return
+	(pending["action"] as Callable).call()
+
+
+func _on_confirm_discard() -> void:
+	if _is_saving or _pending_transition.is_empty():
+		return
+	var pending := _pending_transition
+	_pending_transition = {}
+	(_ui["confirm_overlay"] as ColorRect).visible = false
+	_clear_unsaved_inputs()
+	(pending["action"] as Callable).call()
+
+
+func _on_confirm_cancel() -> void:
+	_pending_transition.clear()
+	(_ui["confirm_overlay"] as ColorRect).visible = false
+	_sync_pickers_to_current()
+	_update_dirty_indicators()
+	_set_notice("已取消操作，未保存修改已保留。", false)
+
+
+func _clear_unsaved_inputs() -> void:
+	WorkbenchState.clear_unsaved_inputs(
+		_ui.get("body_edit") as TextEdit, _body_original, _choice_editors,
+		_choice_originals, _ui.get("new_choice_text") as LineEdit
+	)
+	_update_dirty_indicators()
+
+
+## Validates and saves all unsaved body/choice edits atomically before publishing.
+func save_all_dirty() -> Dictionary:
+	_ensure_store_and_hooks()
+	if _is_saving:
+		return _fail("正在保存中，请稍候。")
+	var dirty := get_dirty_fields()
+	if dirty.is_empty():
+		if not _last_patch_error.is_empty() and int(_store.call("change_count")) > 0:
+			return _finalize_mutation("已重试写入待提交补丁。", {})
+		_set_notice("没有未保存的修改。", false)
+		return {"ok": true, "saved_count": 0, "patch_path": _last_patch_path, "refreshed": false, "error": ""}
+	var target_btn := _ui["new_choice_target"] as OptionButton
+	var check := WorkbenchState.validate_dirty_batch(_store, _chapter, _conversation, _node, dirty, target_btn)
+	if not bool(check.get("ok", false)):
+		return _fail(String(check.get("error", "输入校验未通过。")))
+	_is_saving = true
+	var res := WorkbenchState.commit_dirty_fields(_store, _chapter, _conversation, _node, dirty, target_btn)
+	var saved_keys: Array[String] = res["saved_keys"]
+	var saved_count := int(res["saved_count"])
+	if not bool(res.get("ok", false)):
+		var remaining := WorkbenchState.capture_unsaved_drafts(dirty, saved_keys)
+		if saved_count > 0:
+			_finalize_mutation("已保存 %d 项，但后续保存失败：" % saved_count, remaining)
+		_is_saving = false
+		return _fail(String(res.get("error", "")))
+	if "new_choice" in saved_keys:
+		(_ui["new_choice_text"] as LineEdit).text = ""
+	var out := _finalize_mutation("已保存 %d 项修改并实时应用。" % saved_count, {})
+	out["saved_count"] = saved_count
+	_is_saving = false
+	return out
+
+
+func _run_single(mode: String, choice_id: String, value: Variant, extra: Variant, exclude_keys: Array[String]) -> Dictionary:
+	_ensure_store_and_hooks()
+	if _is_saving:
+		return _fail("正在保存中，请稍候。")
+	var preserved := WorkbenchState.capture_unsaved_drafts(get_dirty_fields(), exclude_keys)
+	_is_saving = true
+	var res := WorkbenchState.apply_single_mutation(_store, mode, _addr(choice_id), value, extra)
+	if not bool(res.get("ok", false)):
+		_is_saving = false
+		var err := String(res.get("error", ""))
+		if not err.is_empty():
+			_set_notice(err if mode != "body" and mode != "choice_text" else ("未应用：" + err), bool(res.get("warn", true)))
+		return {"ok": false, "id": "", "patch_path": _last_patch_path, "refreshed": false, "error": err}
+	if mode == "choice_add":
+		(_ui["new_choice_text"] as LineEdit).text = ""
+	var out := _finalize_mutation(String(res.get("msg", "")), preserved)
+	if bool(res.get("warn", false)):
+		_set_notice(String(res.get("msg", "")), true)
+	out["id"] = String(res.get("id", ""))
+	_is_saving = false
+	return out
+
+
 func save_body_text(new_text: String) -> Dictionary:
-	_ensure_store_and_hooks()
-	if _chapter.is_empty() or _conversation.is_empty() or _node.is_empty():
-		return _fail("请先选择一个有效节点。")
-	if L10n.current != Patch.LOCALE:
-		return _fail("剧情主稿只编辑简中（zh-CN）；请先切回简体中文再保存。")
-	var addr := _addr()
-	var before := String(_store.call("live_body_anchor", addr))
-	var ok := bool(_store.call("apply_live_text", addr, before, new_text))
-	if not ok:
-		return _fail(String(_store.get("error")))
-	return _after_mutation("正文已保存并实时应用。")
+	return _run_single("body", "", new_text, "", ["body"])
 
 
-## Saves one choice's wording, persists draft, updates live game and session patch.
 func save_choice_text(choice_id: String, new_text: String) -> Dictionary:
-	_ensure_store_and_hooks()
-	if L10n.current != Patch.LOCALE:
-		return _fail("剧情主稿只编辑简中（zh-CN）；请先切回简体中文再保存。")
-	var addr := _addr(choice_id)
-	var before := String(_store.call("editable_text", _chapter, _conversation, _node, choice_id))
-	var ok := bool(_store.call("apply_live_choice_text", addr, before, new_text))
-	if not ok:
-		return _fail(String(_store.get("error")))
-	return _after_mutation("选项 %s 已保存并实时应用。" % choice_id)
+	return _run_single("choice_text", choice_id, new_text, "", ["choice:" + choice_id])
 
 
 func add_choice_live(text: String, target_node: String) -> String:
-	_ensure_store_and_hooks()
-	if L10n.current != Patch.LOCALE:
-		_set_notice("剧情主稿只编辑简中（zh-CN）；请先切回简体中文再新增。")
-		return ""
-	var cid := String(_store.call("apply_live_choice_add", _addr(), text, target_node))
-	if cid.is_empty():
-		_set_notice("新增失败：" + String(_store.get("error")))
-		return ""
-	_after_mutation("已新增选项 %s 并实时应用。" % cid)
-	return cid
+	return String(_run_single("choice_add", "", text, target_node, ["new_choice"]).get("id", ""))
 
 
 func delete_choice_live(choice_id: String) -> bool:
-	_ensure_store_and_hooks()
-	if not bool(_store.call("apply_live_choice_delete", _addr(), choice_id)):
-		_set_notice("删除失败：" + String(_store.get("error")))
-		return false
-	_after_mutation("已删除选项 %s 并实时应用。" % choice_id)
-	return true
+	return bool(_run_single("choice_delete", "", choice_id, "", ["choice:" + choice_id]).get("ok", false))
 
 
 func move_choice_live(choice_id: String, delta: int) -> bool:
-	_ensure_store_and_hooks()
-	if not bool(_store.call("apply_live_choice_move", _addr(), choice_id, delta)):
-		var err := String(_store.get("error"))
-		if not err.is_empty():
-			_set_notice("调整顺序失败：" + err)
-		return false
-	_after_mutation("已调整选项 %s 顺序并实时应用。" % choice_id)
-	return true
+	return bool(_run_single("choice_move", "", choice_id, delta, []).get("ok", false))
 
 
 func jump_to_selected_node() -> bool:
 	var ctrl := _controller()
 	if ctrl == null or _conversation.is_empty() or _node.is_empty():
-		_set_notice("无法跳转：当前场景没有 DialogueController 或未选节点。")
+		_set_notice("无法跳转：当前场景没有 DialogueController 或未选节点。", true)
 		return false
 	_ensure_store_and_hooks()
 	var ok := bool(ctrl.call("jump_to_node_debug", StringName(_conversation), StringName(_node)))
-	_set_notice("已跳转至 %s / %s。" % [_conversation, _node] if ok else "跳转失败：未找到目标节点。")
+	_set_notice("已跳转至 %s / %s。" % [_conversation, _node] if ok else "跳转失败：未找到目标节点。", not ok)
 	return ok
 
 
 func jump_to_choice_target(choice_id: String) -> bool:
 	_ensure_store_and_hooks()
-	var node := _selected_node()
-	var opt := Patch.find_record(Patch.choices_at(node), choice_id)
-	var target := String(opt.get("next", ""))
+	var target := String(Patch.find_record(Patch.choices_at(_selected_node()), choice_id).get("next", ""))
 	if target.is_empty():
-		_set_notice("该选项没有目标节点（可能直接结束会话）。")
+		_set_notice("该选项没有目标节点（可能直接结束会话）。", true)
 		return false
+	if _controller() == null:
+		_set_notice("无法跳转：当前场景没有 DialogueController。", true)
+		return false
+	return _request_transition("jump_choice", "跳转到选项目标节点 %s" % target, func() -> void: _execute_jump_to_choice_target(target))
+
+
+func _execute_jump_to_choice_target(target: String) -> void:
 	var ctrl := _controller()
 	if ctrl == null:
-		_set_notice("无法跳转：当前场景没有 DialogueController。")
-		return false
-	var ok := bool(ctrl.call("jump_to_node_debug", StringName(_conversation), StringName(target)))
-	if ok:
-		select_address(_chapter, _conversation, target)
-		_set_notice("已跳转并定位到目标节点 %s。" % target)
+		_set_notice("无法跳转：当前场景没有 DialogueController。", true)
+	elif bool(ctrl.call("jump_to_node_debug", StringName(_conversation), StringName(target))):
+		_apply_address_unchecked(_chapter, _conversation, target)
+		_set_notice("已跳转并定位到目标节点 %s。" % target, false)
 	else:
-		_set_notice("跳转目标 %s 失败。" % target)
-	return ok
+		_set_notice("跳转目标 %s 失败。" % target, true)
 
 
 func undo_last() -> bool:
 	_ensure_store_and_hooks()
-	if not bool(_store.call("undo")):
-		_set_notice("没有可撤销的剧情修改。")
+	if not bool(_store.call("can_undo")):
+		_set_notice("没有可撤销的剧情修改。", false)
 		return false
-	_store.call("save_editor_state")
-	_after_mutation("已撤销上一次修改。")
-	return true
+	return _request_transition("undo", "撤销上一次已保存修改", func() -> void: _run_single("undo", "", "", "", []), true)
 
 
 func export_commit_bundle(target_dir: String = "") -> Dictionary:
 	_ensure_store_and_hooks()
-	var overlay: RefCounted = null
-	if _glossary_overlay_provider.is_valid():
-		overlay = _glossary_overlay_provider.call() as RefCounted
+	var overlay: RefCounted = _glossary_overlay_provider.call() as RefCounted if _glossary_overlay_provider.is_valid() else null
 	var result := Bundle.export_handoff_bundle(_store, overlay, target_dir)
-	_set_notice(String(result.get("summary", "")))
+	_set_notice(String(result.get("summary", "")), not bool(result.get("ok", false)))
 	_update_status_layers()
 	return result
 
 
 func get_status_summary() -> Dictionary:
 	_ensure_store_and_hooks()
-	return {
-		"chapter": _chapter,
-		"conversation": _conversation,
-		"node": _node,
-		"body_dirty": _body_dirty,
-		"applied_changes": int(_store.call("change_count")),
-		"journal_sequence": Bundle.journal_sequence(_store),
-		"pending_en": Bundle.pending_en_count(_store),
-		"patch_path": _last_patch_path,
-		"modified_chapters": Bundle.applied_chapter_ids(_store),
-	}
+	return WorkbenchState.build_status_summary(_store, _chapter, _conversation, _node, _body_dirty, get_dirty_fields(), _last_patch_path, _last_patch_error, is_confirm_open())
 
 
-func _after_mutation(msg: String) -> Dictionary:
+func _finalize_mutation(msg: String, preserved_drafts: Dictionary = {}) -> Dictionary:
 	var ctrl := _controller()
-	var refreshed := false
-	if ctrl != null:
-		refreshed = DialogueAuthorMode.refresh_live_workbench(ctrl)
-	var patch_res := Bundle.write_session_story_patch(_store)
+	var refreshed := DialogueAuthorMode.refresh_live_workbench(ctrl) if ctrl != null else false
+	var patch_res := Bundle.write_session_story_patch(_store, _session_patch_path)
 	if bool(patch_res.get("ok", false)):
 		_last_patch_path = String(patch_res.get("absolute_path", ""))
+		_last_patch_error = ""
 	else:
-		msg += "（补丁写入异常：%s）" % String(patch_res.get("error", ""))
-	_body_dirty = false
-	_refresh_view()
+		_last_patch_error = String(patch_res.get("error", "写入待提交补丁失败。"))
+	_refresh_view(preserved_drafts)
 	var tail := "（已刷新当前画面）" if refreshed else "（已写入运行图，下次进入该节点可见）"
-	_set_notice(msg + tail)
-	return {"ok": bool(patch_res.get("ok", false)), "patch_path": _last_patch_path, "refreshed": refreshed, "error": ""}
+	if _last_patch_error.is_empty():
+		_set_notice(msg + tail, false)
+	else:
+		_set_notice("%s（运行时与草稿已写入，但待提交补丁写入失败：%s）" % [msg, _last_patch_error], true)
+	return {"ok": _last_patch_error.is_empty(), "patch_path": _last_patch_path, "refreshed": refreshed, "error": _last_patch_error}
 
 
 func _fail(reason: String) -> Dictionary:
-	_set_notice("未应用：" + reason)
+	_set_notice("未应用：" + reason, true)
 	return {"ok": false, "patch_path": _last_patch_path, "refreshed": false, "error": reason}
 
 
@@ -352,217 +500,63 @@ func _addr(choice_id: String = "") -> Dictionary:
 
 
 func _selected_node() -> Dictionary:
-	if _store == null or _chapter.is_empty() or _conversation.is_empty() or _node.is_empty():
-		return {}
-	return Patch.find_record(_store.call("nodes_for", _chapter, _conversation), _node)
+	return {} if _store == null or _chapter.is_empty() or _conversation.is_empty() or _node.is_empty() else Patch.find_record(_store.call("nodes_for", _chapter, _conversation), _node)
 
 
-func _populate_chapters() -> void:
+func _sync_pickers_to_current() -> void:
 	var prev := _suppress_pickers
 	_suppress_pickers = true
-	_chapter_pick.clear()
-	var chapters: Array = _store.call("chapter_ids")
-	for ch: Variant in chapters:
-		_chapter_pick.add_item(String(ch))
-		_chapter_pick.set_item_metadata(_chapter_pick.item_count - 1, String(ch))
-	if _chapter not in chapters and not chapters.is_empty():
-		_chapter = String(chapters[0])
-	_select_option_meta(_chapter_pick, _chapter)
+	WorkbenchUI.select_option_meta(_ui["chapter_pick"] as OptionButton, _chapter)
+	WorkbenchUI.select_option_meta(_ui["conv_pick"] as OptionButton, _conversation)
+	WorkbenchUI.select_option_meta(_ui["node_pick"] as OptionButton, _node)
 	_suppress_pickers = prev
 
 
-func _refresh_view() -> void:
+func _refresh_view(preserved_drafts: Dictionary = {}) -> void:
 	if _store == null:
 		return
 	_suppress_pickers = true
-	_populate_chapters()
-	_conv_pick.clear()
-	var convs: Array = _store.call("conversation_ids", _chapter)
-	for c: Variant in convs:
-		_conv_pick.add_item(String(c))
-		_conv_pick.set_item_metadata(_conv_pick.item_count - 1, String(c))
-	if _conversation not in convs:
-		_conversation = String(convs[0]) if not convs.is_empty() else ""
-	_select_option_meta(_conv_pick, _conversation)
-	_node_pick.clear()
-	var rows: Array = _store.call("nodes_for", _chapter, _conversation)
-	for i in rows.size():
-		var row: Dictionary = rows[i]
-		var nid := String(row.get("id", ""))
-		var snip := String(row.get("text", "")).replace("\n", " ").left(20)
-		_node_pick.add_item("%d. %s · %s" % [i + 1, nid, snip])
-		_node_pick.set_item_metadata(_node_pick.item_count - 1, nid)
-	if Patch.find_record(rows, _node).is_empty():
-		_node = String(rows[0].get("id", "")) if not rows.is_empty() else ""
-	_select_option_meta(_node_pick, _node)
+	_chapter = WorkbenchUI.populate_chapters(_ui["chapter_pick"] as OptionButton, _store, _chapter)
+	var picked := WorkbenchUI.populate_conv_and_nodes(_ui["conv_pick"] as OptionButton, _ui["node_pick"] as OptionButton, _store, _chapter, _conversation, _node)
+	_conversation = String(picked["conversation"])
+	_node = String(picked["node"])
 	_suppress_pickers = false
-
 	var cur := _selected_node()
-	var speaker := String(cur.get("speaker", "-"))
-	_meta_label.text = "章节: %s  ·  会话: %s  ·  节点: %s  ·  说话人: %s" % [
-		_chapter, _conversation, _node, speaker
-	]
+	(_ui["meta_label"] as Label).text = "章节: %s  ·  会话: %s  ·  节点: %s  ·  说话人: %s" % [_chapter, _conversation, _node, String(cur.get("speaker", "-"))]
 	var rel := get_node_relations(_chapter, _conversation, _node)
 	var preds: Array = rel["predecessors"]
 	var outs: Array = rel["outgoing"]
-	_relations_label.text = "前驱 (←): %s\n后续 (→): %s" % [
-		"、".join(preds) if not preds.is_empty() else "（起始节点/无）",
-		"  |  ".join(outs) if not outs.is_empty() else "（无）",
-	]
+	(_ui["relations_label"] as Label).text = "前驱 (←): %s\n后续 (→): %s" % ["、".join(preds) if not preds.is_empty() else "（起始节点/无）", "  |  ".join(outs) if not outs.is_empty() else "（无）"]
 	_body_original = String(_store.call("editable_text", _chapter, _conversation, _node, ""))
-	_body_edit.text = _body_original
-	_body_dirty = false
-	_dirty_label.text = "已同步运行时"
-	_rebuild_choices(cur)
-	_undo_btn.disabled = not bool(_store.call("can_undo"))
-	_update_status_layers()
+	var body_edit := _ui["body_edit"] as TextEdit
+	body_edit.text = _body_original
+	var built := WorkbenchUI.rebuild_choices(self, _ui["choices_box"] as VBoxContainer, cur, _ui["new_choice_row"] as Control, _ui["new_choice_target"] as OptionButton, _ui["add_choice_btn"] as Button, _store, _chapter, _conversation, _node, _update_dirty_indicators)
+	_choice_editors = built["editors"]
+	_choice_originals = built["originals"]
+	_choice_order = built["order"]
+	_choice_tags = built["tags"]
+	WorkbenchState.restore_unsaved_drafts(preserved_drafts, body_edit, _choice_editors, _ui["new_choice_row"] as Control, _ui["new_choice_text"] as LineEdit)
+	(_ui["undo_btn"] as Button).disabled = not bool(_store.call("can_undo"))
+	_update_dirty_indicators()
 
 
-func _rebuild_choices(cur: Dictionary) -> void:
-	for child in _choices_box.get_children():
-		child.free()
-	_choice_editors.clear()
-	var choices := Patch.choices_at(cur)
-	var can_struct := Patch.can_add_choice(cur)
-	if choices.is_empty():
-		var empty := Label.new()
-		empty.text = "当前节点没有选项。"
-		empty.add_theme_font_size_override(&"font_size", 12)
-		empty.add_theme_color_override(&"font_color", Palette.MUTED)
-		_choices_box.add_child(empty)
-	for i in choices.size():
-		var opt: Dictionary = choices[i]
-		var cid := String(opt.get("id", ""))
-		var target := String(opt.get("next", ""))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override(&"separation", 4)
-		var tag := Label.new()
-		tag.text = "[%d] %s → %s" % [i, cid, target if not target.is_empty() else "结束"]
-		tag.custom_minimum_size = Vector2(180, 0)
-		tag.add_theme_font_size_override(&"font_size", 11)
-		tag.add_theme_color_override(&"font_color", Palette.ACCENT)
-		row.add_child(tag)
-		var edit := LineEdit.new()
-		edit.name = "ChoiceText_%s" % cid
-		edit.text = String(opt.get("text", ""))
-		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(edit)
-		_choice_editors[cid] = edit
-		var save_btn := WorkbenchUI.mini_btn("存", func() -> void: save_choice_text(cid, edit.text))
-		row.add_child(save_btn)
-		var jump_btn := WorkbenchUI.mini_btn("跳转", func() -> void: jump_to_choice_target(cid))
-		jump_btn.disabled = target.is_empty()
-		row.add_child(jump_btn)
-		var up_btn := WorkbenchUI.mini_btn("↑", func() -> void: move_choice_live(cid, -1))
-		up_btn.disabled = not can_struct or i == 0
-		row.add_child(up_btn)
-		var dn_btn := WorkbenchUI.mini_btn("↓", func() -> void: move_choice_live(cid, 1))
-		dn_btn.disabled = not can_struct or i >= choices.size() - 1
-		row.add_child(dn_btn)
-		var del_btn := WorkbenchUI.mini_btn("删", func() -> void: delete_choice_live(cid))
-		del_btn.disabled = not can_struct or choices.size() <= 1
-		row.add_child(del_btn)
-		_choices_box.add_child(row)
-
-	_new_choice_row.visible = can_struct
-	if can_struct:
-		_new_choice_target.clear()
-		var targets: Array = _store.call("choice_targets", _chapter, _conversation, _node)
-		for t: Dictionary in targets:
-			var tid := String(t.get("id", ""))
-			var snip := String(t.get("text", "")).replace("\n", " ").left(18)
-			_new_choice_target.add_item("%s · %s" % [tid, snip])
-			_new_choice_target.set_item_metadata(_new_choice_target.item_count - 1, tid)
-		_add_choice_btn.disabled = targets.is_empty()
+func _update_dirty_indicators() -> void:
+	var dirty := get_dirty_fields()
+	var body_edit := _ui.get("body_edit") as TextEdit
+	_body_dirty = body_edit != null and body_edit.text != _body_original
+	WorkbenchUI.update_dirty_badges(dirty, _ui["dirty_label"] as Label, _ui["save_all_btn"] as Button, _is_saving, _choice_tags)
+	_update_status_layers(dirty.size())
 
 
-func _update_status_layers() -> void:
-	if _store == null:
-		return
-	var changes := int(_store.call("change_count"))
-	var seq := Bundle.journal_sequence(_store)
-	var pend_en := Bundle.pending_en_count(_store)
-	var patch_str := _last_patch_path if not _last_patch_path.is_empty() else "（保存后自动生成）"
-	_status_layers.text = (
-		"① 未保存输入：%s  |  ② 运行时已应用/本地草稿：%d 项（序列 #%d · 待译 EN %d 项）\n"
-		+ "③ 待提交补丁：%s\n"
-		+ "④ 正式源码（res://）：未直接改写（需通过审阅工具 / Agent 提交）"
-	) % ["有" if _body_dirty else "无", changes, seq, pend_en, patch_str]
+func _update_status_layers(dirty_count_override: int = -1) -> void:
+	if _store != null:
+		var count := dirty_count_override if dirty_count_override >= 0 else get_dirty_fields().size()
+		(_ui["status_layers"] as Label).text = WorkbenchUI.format_status_layers(_store, count, _last_patch_path, _last_patch_error)
 
 
 func _copy_patch_path() -> void:
-	if _last_patch_path.is_empty():
-		_set_notice("尚未生成补丁文件；先保存一次修改。")
-	elif DisplayServer.get_name() == "headless":
-		_set_notice("无剪贴板（headless）：%s" % _last_patch_path)
-	else:
-		DisplayServer.clipboard_set(_last_patch_path)
-		_set_notice("已复制：%s" % _last_patch_path)
+	WorkbenchUI.copy_patch_path(_ui, _last_patch_path)
 
 
-func _set_notice(text: String) -> void:
-	if _notice_label != null:
-		_notice_label.text = text
-
-
-func _select_option_meta(btn: OptionButton, want: String) -> void:
-	for i in btn.item_count:
-		if String(btn.get_item_metadata(i)) == want:
-			btn.select(i)
-			return
-	if btn.item_count > 0:
-		btn.select(0)
-
-
-func _append_unique(arr: Array[String], val: String) -> void:
-	if val not in arr:
-		arr.append(val)
-
-
-func _build_ui() -> void:
-	var refs := WorkbenchUI.build_panel(self)
-	_panel = refs["panel"]
-	_chapter_pick = refs["chapter_pick"]
-	_conv_pick = refs["conv_pick"]
-	_node_pick = refs["node_pick"]
-	_meta_label = refs["meta_label"]
-	_relations_label = refs["relations_label"]
-	_body_edit = refs["body_edit"]
-	_dirty_label = refs["dirty_label"]
-	_save_body_btn = refs["save_body_btn"]
-	_choices_box = refs["choices_box"]
-	_new_choice_row = refs["new_choice_row"]
-	_new_choice_text = refs["new_choice_text"]
-	_new_choice_target = refs["new_choice_target"]
-	_add_choice_btn = refs["add_choice_btn"]
-	_status_layers = refs["status_layers"]
-	_notice_label = refs["notice_label"]
-	_undo_btn = refs["undo_btn"]
-
-	_chapter_pick.item_selected.connect(func(idx: int) -> void:
-		if _suppress_pickers:
-			return
-		_chapter = String(_chapter_pick.get_item_metadata(idx))
-		_conversation = ""
-		_node = ""
-		_refresh_view()
-	)
-	_conv_pick.item_selected.connect(func(idx: int) -> void:
-		if _suppress_pickers:
-			return
-		_conversation = String(_conv_pick.get_item_metadata(idx))
-		_node = ""
-		_refresh_view()
-	)
-	_node_pick.item_selected.connect(func(idx: int) -> void:
-		if _suppress_pickers:
-			return
-		_node = String(_node_pick.get_item_metadata(idx))
-		_refresh_view()
-	)
-	_body_edit.text_changed.connect(func() -> void:
-		_body_dirty = _body_edit.text != _body_original
-		_dirty_label.text = "未保存修改" if _body_dirty else "已同步运行时"
-		_dirty_label.add_theme_color_override(&"font_color", Palette.WARN if _body_dirty else Palette.LOOK_GREEN)
-		_update_status_layers()
-	)
+func _set_notice(text: String, is_warn: bool = false) -> void:
+	WorkbenchUI.set_notice(_ui, text, is_warn)

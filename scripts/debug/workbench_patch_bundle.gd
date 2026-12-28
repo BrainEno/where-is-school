@@ -51,7 +51,7 @@ static func pending_en_count(store: RefCounted, chapter: String = "") -> int:
 
 
 ## Atomically updates the cumulative story patch JSON for the running session.
-static func write_session_story_patch(store: RefCounted) -> Dictionary:
+static func write_session_story_patch(store: RefCounted, patch_path_override: String = "") -> Dictionary:
 	if store == null:
 		return {"ok": false, "path": "", "absolute_path": "", "error": "工作区未初始化。"}
 	var changes := int(store.call("change_count"))
@@ -60,8 +60,9 @@ static func write_session_story_patch(store: RefCounted) -> Dictionary:
 			"ok": true, "path": "", "absolute_path": "",
 			"digest": "", "changes": 0, "pending_en": 0, "error": "",
 		}
+	var target_path := STORY_PATCH_LATEST if patch_path_override.strip_edges().is_empty() else patch_path_override
 	var json_text := String(store.call("export_json"))
-	var err := Journal.write_checked(STORY_PATCH_LATEST, json_text)
+	var err := Journal.write_checked(target_path, json_text)
 	if err != OK:
 		return {
 			"ok": false, "path": "", "absolute_path": "",
@@ -69,10 +70,10 @@ static func write_session_story_patch(store: RefCounted) -> Dictionary:
 			"pending_en": pending_en_count(store),
 			"error": "写入待提交补丁失败（错误 %d）。" % err,
 		}
-	var abs_path := ProjectSettings.globalize_path(STORY_PATCH_LATEST)
+	var abs_path := ProjectSettings.globalize_path(target_path)
 	return {
 		"ok": true,
-		"path": STORY_PATCH_LATEST,
+		"path": target_path,
 		"absolute_path": abs_path,
 		"digest": json_text.sha256_text(),
 		"changes": changes,

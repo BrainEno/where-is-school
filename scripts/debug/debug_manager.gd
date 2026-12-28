@@ -471,7 +471,7 @@ func prepare_shutdown() -> void:
 		_narrative_debug.call("set_shown", false)
 		CheckResolver.clear_global_overrides()
 	if is_instance_valid(_story_workbench):
-		_story_workbench.call("set_shown", false)
+		_story_workbench.call("set_shown", false, true)
 		_story_workbench.call("cleanup_hooks")
 	if is_instance_valid(_minimap):
 		_minimap.call("set_shown", false)
@@ -490,6 +490,13 @@ func prepare_shutdown() -> void:
 ## subtree down mid-dispatch would be the tree freeing itself, so the real work runs
 ## on the next deferred call, after the press has unwound.
 func _shutdown() -> void:
+	if (
+		is_instance_valid(_story_workbench)
+		and bool(_story_workbench.call("is_shown"))
+		and bool(_story_workbench.call("has_unsaved_changes"))
+	):
+		_story_workbench.call("request_close", func() -> void: call_deferred("_shutdown_now"))
+		return
 	call_deferred("_shutdown_now")
 
 
