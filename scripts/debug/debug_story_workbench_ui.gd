@@ -35,6 +35,27 @@ static func build_panel(wb: CanvasLayer) -> Dictionary:
 	header.add_child(undo_btn)
 	header.add_child(header_btn("CloseWorkbenchButton", "关闭", func() -> void: wb.call("request_close")))
 
+	var conflict_banner := PanelContainer.new()
+	conflict_banner.name = "ConflictBanner"
+	var cb_style := MenuStyle.panel_style()
+	cb_style.set_content_margin_all(6.0)
+	conflict_banner.add_theme_stylebox_override(&"panel", cb_style)
+	conflict_banner.hide()
+	col.add_child(conflict_banner)
+	var cb_row := HBoxContainer.new()
+	cb_row.add_theme_constant_override(&"separation", 6)
+	conflict_banner.add_child(cb_row)
+	var conflict_label := Label.new()
+	conflict_label.name = "WorkbenchConflictLabel"
+	conflict_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	conflict_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	conflict_label.add_theme_font_size_override(&"font_size", 11)
+	conflict_label.add_theme_color_override(&"font_color", Palette.WARN)
+	cb_row.add_child(conflict_label)
+	var resolve_conflict_btn := header_btn("WorkbenchResolveConflictButton", "处理草稿冲突", func() -> void: wb.call("open_conflict_recovery"))
+	resolve_conflict_btn.add_theme_color_override(&"font_color", Palette.WARN)
+	cb_row.add_child(resolve_conflict_btn)
+
 	var pick_row := HBoxContainer.new()
 	pick_row.add_theme_constant_override(&"separation", 6)
 	col.add_child(pick_row)
@@ -45,6 +66,28 @@ static func build_panel(wb: CanvasLayer) -> Dictionary:
 	var node_pick := picker("NodePick", 180.0)
 	node_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pick_row.add_child(node_pick)
+
+	var search_row := HBoxContainer.new()
+	search_row.add_theme_constant_override(&"separation", 4)
+	col.add_child(search_row)
+	var search_input := LineEdit.new()
+	search_input.name = "WorkbenchSearchInput"
+	search_input.placeholder_text = "搜索节点 ID / 对白 / 选项 / 说话人…"
+	search_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search_input.add_theme_font_size_override(&"font_size", 12)
+	search_input.text_changed.connect(func(q: String) -> void: wb.call("search_story", q))
+	search_row.add_child(search_input)
+	search_row.add_child(header_btn("WorkbenchSearchClearButton", "清除", func() -> void:
+		search_input.text = ""
+		wb.call("search_story", "")
+	))
+	var search_results := ItemList.new()
+	search_results.name = "WorkbenchSearchResults"
+	search_results.custom_minimum_size = Vector2(0, 82)
+	search_results.add_theme_font_size_override(&"font_size", 11)
+	search_results.hide()
+	search_results.item_selected.connect(func(idx: int) -> void: wb.call("_on_search_result_selected", idx))
+	col.add_child(search_results)
 
 	var meta_label := Label.new()
 	meta_label.name = "MetaLabel"
@@ -81,7 +124,7 @@ static func build_panel(wb: CanvasLayer) -> Dictionary:
 	body_head.add_child(save_body_btn)
 
 	body_edit.name = "BodyEdit"
-	body_edit.custom_minimum_size = Vector2(0, 96)
+	body_edit.custom_minimum_size = Vector2(0, 88)
 	body_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	col.add_child(body_edit)
 
@@ -92,7 +135,7 @@ static func build_panel(wb: CanvasLayer) -> Dictionary:
 
 	var scroll := ScrollContainer.new()
 	scroll.name = "ChoicesScroll"
-	scroll.custom_minimum_size = Vector2(0, 128)
+	scroll.custom_minimum_size = Vector2(0, 116)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
@@ -145,9 +188,14 @@ static func build_panel(wb: CanvasLayer) -> Dictionary:
 	var confirm := build_confirm_overlay(wb)
 	return {
 		"panel": panel,
+		"conflict_banner": conflict_banner,
+		"conflict_label": conflict_label,
+		"resolve_conflict_btn": resolve_conflict_btn,
 		"chapter_pick": chapter_pick,
 		"conv_pick": conv_pick,
 		"node_pick": node_pick,
+		"search_input": search_input,
+		"search_results": search_results,
 		"meta_label": meta_label,
 		"relations_label": relations_label,
 		"body_edit": body_edit,
@@ -438,26 +486,6 @@ static func update_dirty_badges(
 		tag.text = ("* " + base_tag) if is_dirty else base_tag
 		tag.tooltip_text = base_tag + ("（未保存）" if is_dirty else "")
 		tag.add_theme_color_override(&"font_color", Palette.WARN if is_dirty else Palette.ACCENT)
-
-
-static func format_status_layers(
-	store: RefCounted, dirty_count: int, last_patch_path: String, last_patch_error: String
-) -> String:
-	var patch_str := (
-		("写入失败：%s" % last_patch_error) if not last_patch_error.is_empty()
-		else (last_patch_path if not last_patch_path.is_empty() else "（保存后自动生成）")
-	)
-	return (
-		"① 未保存输入：%s  |  ② 运行时已应用/本地草稿：%d 项（序列 #%d · 待译 EN %d 项）\n"
-		+ "③ 待提交补丁：%s\n"
-		+ "④ 正式源码（res://）：未直接改写（需通过审阅工具 / Agent 提交）"
-	) % [
-		("有（%d 项）" % dirty_count) if dirty_count > 0 else "无",
-		int(store.call("change_count")),
-		int(Bundle.journal_sequence(store)),
-		int(Bundle.pending_en_count(store)),
-		patch_str,
-	]
 
 
 static func show_confirm_modal(ui: Dictionary, message: String, is_undo: bool) -> void:

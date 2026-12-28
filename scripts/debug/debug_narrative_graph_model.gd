@@ -5,6 +5,7 @@ extends RefCounted
 
 const Patch := preload("res://scripts/story_editor/dialogue_patch.gd")
 const GraphAudit := preload("res://scripts/debug/debug_narrative_graph_audit.gd")
+const Bootstrap := preload("res://scripts/story_editor/bootstrap.gd")
 
 const NODE_W := 228.0
 const NODE_H := 96.0
@@ -104,6 +105,10 @@ static func build_snapshot(conv: Object, opts: Dictionary = {}) -> Dictionary:
 		"entry_id": entry_id, "node_order": order, "nodes": node_map, "node_list": node_list,
 		"edges": edges, "audit": audit, "bounds": layout["bounds"],
 		"active_node_id": active_node if active_conv == conv_id else "",
+		"data_source": String(opts.get("data_source", "shipped")),
+		"data_source_label": String(opts.get("data_source_label", "数据来源：游戏原始剧情")),
+		"chapter_has_conflict": bool(opts.get("chapter_has_conflict", false)),
+		"conflict_reason": String(opts.get("conflict_reason", "")),
 		"stats": {
 			"nodes": order.size(), "edges": edges.size(), "visited": visited_count,
 			"uncovered": uncovered_count, "errors": int(audit["error_count"]),
@@ -116,20 +121,44 @@ static func audit_conversation(conv: Object, entry_id: String = "", raw_nodes: D
 	return GraphAudit.audit_conversation(conv, entry_id, raw_nodes)
 
 
-static func resolve_live_conversation(ctrl: Node, conv_id: String) -> Dictionary:
+static func resolve_live_conversation(
+	ctrl: Node, conv_id: String, store_override: RefCounted = null
+) -> Dictionary:
 	if ctrl == null or conv_id.is_empty():
-		return {"conversation": null, "chapter": "", "raw_nodes": {}}
+		return {
+			"conversation": null, "chapter": "", "raw_nodes": {},
+			"data_source": "shipped", "chapter_changes": 0,
+			"chapter_has_conflict": false, "conflict_chapters": [], "conflict_reason": "",
+		}
 	var cid := StringName(conv_id)
 	var chapter := ""
 	var lib: Variant = ctrl.call("get_dialogue_library") if ctrl.has_method("get_dialogue_library") else null
 	var shipped_graph: Variant = lib.call("get_graph", cid) if lib != null and lib.has_method("get_graph") else null
 	if shipped_graph != null:
 		chapter = String(shipped_graph.get("chapter"))
+	var store: RefCounted = store_override if store_override != null else Bootstrap.shared_live_workspace()
+	var blocked_msg := String(store.get("blocked")) if store != null else ""
+	var data_source := "shipped"
+	var chapter_changes := 0
+	var chapter_has_conflict := false
+	var conflict_chapters: Array = []
 	var graph: Variant = shipped_graph
-	if ctrl.has_method("_graph_for"):
-		var live_graph: Variant = ctrl.call("_graph_for", cid)
-		if live_graph != null:
-			graph = live_graph
+	if not blocked_msg.is_empty():
+		data_source = "conflict_fallback"
+		var report: Dictionary = store.call("conflict_report")
+		conflict_chapters = report.get("chapters_affected", [])
+		chapter_has_conflict = chapter in conflict_chapters
+	else:
+		if ctrl.has_method("_graph_for"):
+			var live_graph: Variant = ctrl.call("_graph_for", cid)
+			if live_graph != null:
+				graph = live_graph
+		if store != null and not chapter.is_empty() and bool(store.call("has_chapter_draft", chapter)):
+			var override_graph: Variant = store.call("graph_override", chapter, L10n.current)
+			if override_graph != null:
+				graph = override_graph
+			data_source = "live_draft"
+			chapter_changes = int(store.call("chapter_change_count", chapter))
 	var conv: Object = null
 	if graph != null and graph.has_method("get_conversation"):
 		conv = graph.call("get_conversation", cid) as Object
@@ -137,7 +166,39 @@ static func resolve_live_conversation(ctrl: Node, conv_id: String) -> Dictionary
 		conv = (graph.get("conversations") as Dictionary).get(cid, null) as Object
 	if conv == null and lib != null and lib.has_method("get_conversation"):
 		conv = lib.call("get_conversation", cid) as Object
-	return {"conversation": conv, "chapter": chapter, "raw_nodes": _load_raw_nodes(chapter, conv_id, L10n.current)}
+	return {
+		"conversation": conv, "chapter": chapter,
+		"raw_nodes": _load_raw_nodes(chapter, conv_id, L10n.current),
+		"data_source": data_source, "chapter_changes": chapter_changes,
+		"chapter_has_conflict": chapter_has_conflict,
+		"conflict_chapters": conflict_chapters,
+		"conflict_reason": blocked_msg,
+	}
+
+
+static func format_data_source_banner(resolved: Dictionary) -> Dictionary:
+	var src := String(resolved.get("data_source", "shipped"))
+	if src == "conflict_fallback":
+		var suffix := " · 本章存在冲突" if bool(resolved.get("chapter_has_conflict", false)) else ""
+		return {
+			"text": "[警告] 数据来源：存在未解决冲突的工作区（已回退显示游戏原始剧情%s）" % suffix,
+			"is_warn": true,
+			"is_draft": false,
+			"has_conflict": true,
+		}
+	if src == "live_draft":
+		return {
+			"text": "数据来源：已应用的本地剧情草稿（本章 %d 项修改）" % int(resolved.get("chapter_changes", 0)),
+			"is_warn": false,
+			"is_draft": true,
+			"has_conflict": false,
+		}
+	return {
+		"text": "数据来源：游戏原始剧情",
+		"is_warn": false,
+		"is_draft": false,
+		"has_conflict": false,
+	}
 
 
 static func collect_runtime_context(ctrl: Node, conv_id: String, conv: Object) -> Dictionary:

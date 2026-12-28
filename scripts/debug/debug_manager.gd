@@ -69,6 +69,7 @@ func _ready() -> void:
 	add_child(_story_workbench)
 	_narrative_debug.open_in_workbench_requested.connect(_on_open_in_workbench)
 	_narrative_debug.node_selected.connect(_on_graph_node_selected)
+	_narrative_debug.resolve_conflict_requested.connect(_on_resolve_conflict_requested)
 	_minimap = MinimapScript.new()
 	_minimap.connect("inspect_node_requested", func(node: Node) -> void:
 		if is_instance_valid(_inspector):
@@ -108,6 +109,13 @@ func _on_graph_node_selected(chapter: String, conv_id: String, node_id: String) 
 	if not is_instance_valid(_story_workbench):
 		return
 	_story_workbench.call("select_address", chapter, conv_id, node_id)
+
+
+func _on_resolve_conflict_requested() -> void:
+	if not is_instance_valid(_story_workbench):
+		return
+	_story_workbench.call("set_shown", true)
+	_story_workbench.call("open_conflict_recovery")
 
 
 ## Whether the location schematic is on screen, and how many points it would draw -

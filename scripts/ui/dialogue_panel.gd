@@ -102,7 +102,7 @@ var _edit_line: Callable
 var _edit_choice: Callable
 var _edit_choice_label := ""
 var _edit_choice_text: Callable
-var _edit_choice_text_label := "改字"
+var _edit_choice_text_label := "改选项文字"
 var _play_process_mode: ProcessMode
 var _line: Dictionary = {}
 var _accent: Color = SPEAKER_INK
@@ -286,7 +286,7 @@ func show_line(line: Dictionary, keep_state: bool = false) -> void:
 
 
 func set_author_controls(edit_line: Callable = Callable(), edit_choice: Callable = Callable(), caption: String = "",
-		edit_choice_text: Callable = Callable(), text_caption: String = "改字") -> void:
+		edit_choice_text: Callable = Callable(), text_caption: String = "改选项文字") -> void:
 	DialoguePanelInput.set_author_controls(self, edit_line, edit_choice, caption, edit_choice_text, text_caption)
 
 

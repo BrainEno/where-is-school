@@ -162,6 +162,19 @@ jobs:
               while IFS= read -r failure; do printf '::error title=Narrative debugger graph::%s\n' "$failure"; done || true
             exit 1
           fi
+      - name: Test story editor conflict recovery, honest UI gating, and F9/F10/Graph sync
+        shell: bash
+        run: |-
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/story-editor-conflict-profile"
+          log="$RUNNER_TEMP/story-editor-conflict.log"
+          result=0
+          timeout 300 godot --headless --path . --script res://tests/story_editor_conflict_recovery_test.gd -- --dev-run |& tee "$log" || result=$?
+          if (( result != 0 )) || grep -qE 'SCRIPT ERROR|ObjectDB instances leaked|^FAIL:' "$log"; then
+            grep -m 12 -E 'SCRIPT ERROR|Parse Error|TEST FAILURE|ObjectDB instances leaked|FAIL:' "$log" | cut -c1-600 |
+              while IFS= read -r failure; do printf '::error title=Story editor conflict recovery::%s\n' "$failure"; done || true
+            exit 1
+          fi
       - name: Test debug evidence files and issue reports
         shell: bash
         run: |-
