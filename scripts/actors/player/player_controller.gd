@@ -228,6 +228,8 @@ func set_touch_move(direction: Vector2) -> void:
 func target_speed() -> float:
 	if _crouching:
 		return crouch_speed
+	if _path != null and _path.active and _path.pointer_jog:
+		return jog_speed
 	if sprint_mode == &"toggle":
 		return jog_speed if _sprint_latched else move_speed
 	return jog_speed if Input.is_action_pressed(SPRINT_ACTION) else move_speed
@@ -426,8 +428,8 @@ func _ensure_path() -> PlayerPathFollower:
 	return _path
 
 
-func request_path_to(destination: Vector3) -> bool:
-	return _ensure_path().request_path_to(destination)
+func request_path_to(destination: Vector3, jog: bool = false) -> bool:
+	return _ensure_path().request_path_to(destination, jog)
 
 
 func _route_to(map: RID, target: Vector3) -> bool:
