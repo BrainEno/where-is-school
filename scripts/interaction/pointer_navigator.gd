@@ -19,19 +19,12 @@ signal approach_activated(interactable: Interactable)
 ## unreachable, or cancelled by the player.
 signal approach_abandoned(interactable: Interactable)
 
-## How far below an object's anchor `_ground_point_under` looks for the floor.
 const GROUND_PROBE_DEPTH := 4.0
-## Maximum physics ray hits walked when skipping see-through/overhead storeys.
 const GROUND_RAY_LIMIT := 12
-## Surfaces more than this far above the player's feet belong to an upper storey;
-## pass through them when looking for walkable ground underneath, keeping them only
-## as a fallback if nothing walkable exists below.
 const UPPER_STOREY_MARGIN := 2.2
-## Minimum elapsed time between hold-drag ground steer updates.
 const HOLD_STEER_INTERVAL := 0.08
-## Hold duration (s) before a stationary held cursor continuously steers forward.
-const HOLD_STEER_DELAY := 0.22
-## Minimum cursor movement (px) before a hold-drag updates the ground walk.
+const HOLD_STEER_DELAY := 0.35
+const HOLD_STEER_MIN_FRAMES := 6
 const HOLD_STEER_MIN_MOVE_PX := 12.0
 
 @export var player_path: NodePath = ^".."
@@ -74,6 +67,7 @@ var _tap_deadzone := 16.0
 var _left_held := false
 var _hold_steering := false
 var _hold_elapsed := 0.0
+var _hold_frames := 0
 var _last_pointer_pos := Vector2.ZERO
 var _last_drag_pos := Vector2.ZERO
 var _drag_cooldown := 0.0
@@ -189,6 +183,11 @@ func can_walk_to_screen_position(screen_position: Vector2) -> bool:
 	return get_ground_point_at(screen_position) != null
 
 
+func _process(_delta: float) -> void:
+	if _left_held:
+		_hold_frames += 1
+
+
 func _physics_process(delta: float) -> void:
 	if _drag_cooldown > 0.0:
 		_drag_cooldown = maxf(0.0, _drag_cooldown - delta)
@@ -197,7 +196,7 @@ func _physics_process(delta: float) -> void:
 			_reset_hold_steer()
 		else:
 			_hold_elapsed += delta
-			if _hold_elapsed >= HOLD_STEER_DELAY and not _has_pending:
+			if _hold_elapsed >= HOLD_STEER_DELAY and _hold_frames >= HOLD_STEER_MIN_FRAMES and not _has_pending:
 				_hold_steering = true
 			if _hold_steering and _drag_cooldown <= 0.0:
 				_drag_cooldown = HOLD_STEER_INTERVAL
@@ -224,6 +223,7 @@ func _reset_hold_steer() -> void:
 	_left_held = false
 	_hold_steering = false
 	_hold_elapsed = 0.0
+	_hold_frames = 0
 	_drag_jog = false
 
 
@@ -270,9 +270,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_left_held = true
 		_hold_steering = false
 		_hold_elapsed = 0.0
+		_hold_frames = 0
 		_last_pointer_pos = mouse.position
 		_last_drag_pos = mouse.position
-		_drag_cooldown = HOLD_STEER_INTERVAL
+		_drag_cooldown = 0.0
 		_drag_jog = mouse.double_click
 		get_viewport().set_input_as_handled()
 		_world_click_events += 1

@@ -470,7 +470,7 @@ func _check_double_click_jog_and_hold_steer() -> void:
 		return
 	var first_screen: Vector2 = first
 	_navigator.click_at_screen_position(first_screen, true)
-	await _physics_frames(2)
+	await _wait_until(func() -> bool: return _player.is_path_active(), 2.0)
 	if not _player.is_path_active():
 		_failures.append("jog/steer: double-click floor did not start a walk.")
 		return
@@ -496,14 +496,14 @@ func _check_double_click_jog_and_hold_steer() -> void:
 		_failures.append("jog/steer: could not locate probe_a on screen.")
 	else:
 		_navigator.click_at_screen_position(probe_screen, true)
-		await _physics_frames(2)
+		await _wait_until(func() -> bool: return _navigator.is_approaching(), 2.0)
 		if not _navigator.is_approaching() or not is_equal_approx(_player.target_speed(), _player.jog_speed):
 			_failures.append(
 				"jog/steer: double-click on interactable did not approach at jog_speed (%.2f)."
 				% _player.target_speed()
 			)
 		_navigator.cancel()
-		await _physics_frames(2)
+		await _wait_until(func() -> bool: return not _player.is_path_active(), 2.0)
 
 	# 3. Hold left-click + drag continuously updates the ground destination.
 	await _reset_to_start()
@@ -518,7 +518,10 @@ func _check_double_click_jog_and_hold_steer() -> void:
 	press.pressed = true
 	press.position = start_screen
 	_navigator._unhandled_input(press)
-	await _physics_frames(4)
+	await _wait_until(
+		func() -> bool: return _player.is_path_active() and _flat_distance(_player.global_position, START) > 0.25,
+		2.0
+	)
 	var drag_screen: Variant = _reachable_ground_screen(2.2, 4.5, start_pt)
 	if drag_screen == null:
 		_failures.append("jog/steer: no hold-steer drag point found.")
@@ -528,7 +531,12 @@ func _check_double_click_jog_and_hold_steer() -> void:
 	drag.position = drag_screen
 	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
 	_navigator._unhandled_input(drag)
-	await _physics_frames(2)
+	if not await _wait_until(func() -> bool: return _flat_distance(_player.get_path_target(), drag_pt) < 0.8, 2.0):
+		_failures.append(
+			"jog/steer: hold-drag did not retarget path (target=%s, drag_pt=%s)."
+			% [str(_player.get_path_target()), str(drag_pt)]
+		)
+		return
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	release.pressed = false
