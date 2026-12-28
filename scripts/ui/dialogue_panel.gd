@@ -146,6 +146,8 @@ var _touch_footer: HBoxContainer
 var _touch_page: Label
 var _touch_buttons: Dictionary[StringName, Button] = {}
 var _body_touch := -1
+var _portrait_mood: PortraitMoodDirector = null
+var _audio_choreographer: DialogueAudioChoreographer = null
 
 
 func _ready() -> void:
@@ -204,6 +206,10 @@ func get_stream_view() -> NarrativeStreamView:
 
 func get_stream_scroll() -> ScrollContainer:
 	return _stream_view.get_scroll_container() if _stream_view != null else null
+func get_portrait_mood_director() -> PortraitMoodDirector: return _portrait_mood
+func get_audio_choreographer() -> DialogueAudioChoreographer: return _audio_choreographer
+func notify_check_resolved(result: Dictionary) -> void:
+	DialoguePanelInput.notify_check_resolved(self, result)
 
 
 func _on_stream_scroll_changed() -> void:
@@ -321,6 +327,8 @@ func close() -> void:
 	if _stream_view != null:
 		_stream_view.reset_on_close()
 	set_choices([])
+	if _portrait_mood != null and is_instance_valid(_portrait_mood):
+		_portrait_mood.clear_mood()
 	_clear_portrait()
 
 
@@ -521,44 +529,14 @@ func get_playback_notice() -> String:
 	return _playback_notice
 
 
-## The hint line as it is shown, for the tests.
-func get_hint_text() -> String:
-	return _hint_label.text if _hint_label != null else ""
+func get_hint_text() -> String: return _hint_label.text if _hint_label != null else ""
+func get_mode_bar() -> DialogueModeBar: return _mode_bar
+func _build_mode_bar() -> void: DialoguePanelStyle.build_mode_bar(self)
+func _refresh_mode_bar() -> void: DialoguePanelStyle.refresh_mode_bar(self)
+func _fit_mode_bar() -> void: DialoguePanelStyle.fit_mode_bar(self)
+func _build_touch_footer() -> void: DialogueChoiceView.build_touch_footer(self)
+func _refresh_touch_footer() -> void: DialogueChoiceView.refresh_touch_footer(self)
 
-
-## The "Auto" / "Skip" words, for the tests that click them.
-func get_mode_bar() -> DialogueModeBar:
-	return _mode_bar
-
-
-func _build_mode_bar() -> void:
-	DialoguePanelStyle.build_mode_bar(self)
-
-
-func _refresh_mode_bar() -> void:
-	DialoguePanelStyle.refresh_mode_bar(self)
-
-
-func _fit_mode_bar() -> void:
-	DialoguePanelStyle.fit_mode_bar(self)
-
-
-# --- Touch reading tray ------------------------------------------------------
-
-
-func _build_touch_footer() -> void:
-	DialogueChoiceView.build_touch_footer(self)
-
-
-func _refresh_touch_footer() -> void:
-	DialogueChoiceView.refresh_touch_footer(self)
-
-
-# --- Layout -----------------------------------------------------------------
-
-
-## A detached preview can reserve room for an adjacent control without changing how
-## the real dialogue panel is laid out. An empty rect restores the normal safe area.
 func set_preview_bounds(bounds: Rect2) -> void:
 	if _preview_bounds == bounds:
 		return

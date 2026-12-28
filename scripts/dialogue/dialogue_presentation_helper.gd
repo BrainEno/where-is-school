@@ -233,6 +233,8 @@ static func handle_check_resolved(ctrl: DialogueController, result: Dictionary) 
 	ctrl.get_narrative_stream().append_skill_check(ability_id, ability_name, result)
 	if ctrl._overlay != null:
 		ctrl._overlay.present(ability_id, ability_name, result)
+	if ctrl._panel != null and ctrl._panel.has_method("notify_check_resolved"):
+		ctrl._panel.notify_check_resolved(result)
 
 
 static func handle_choice_selected(ctrl: DialogueController, index: int) -> void:

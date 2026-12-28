@@ -40,7 +40,16 @@ static func set_choices(panel: DialoguePanel, choices: Array) -> void:
 			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		else:
 			unlocked_num += 1
-			button.text = "%d.  %s" % [unlocked_num, String(choice.get("text", ""))]
+			var base_label := "%d.  %s" % [unlocked_num, String(choice.get("text", ""))]
+			var raw_preview: Variant = choice.get("check_preview", null)
+			if raw_preview is Dictionary and bool((raw_preview as Dictionary).get("has_check", false)):
+				var preview: Dictionary = raw_preview
+				var badge := String(preview.get("badge_text", "")).strip_edges()
+				button.text = "%s  %s" % [base_label, badge] if not badge.is_empty() else base_label
+				button.tooltip_text = String(preview.get("tooltip_text", ""))
+				button.set_meta(&"check_preview", preview)
+			else:
+				button.text = base_label
 			button.mouse_filter = Control.MOUSE_FILTER_STOP
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

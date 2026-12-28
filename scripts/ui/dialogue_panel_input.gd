@@ -36,6 +36,11 @@ static func show_line(panel: DialoguePanel, line: Dictionary, keep_state: bool =
 		panel._stream_view.visible = true
 
 	panel._resolve_portrait(line)
+	if panel._portrait_mood != null and is_instance_valid(panel._portrait_mood):
+		var speaker_id := StringName(String(line.get("speaker_id", "")))
+		var is_voice := panel._reveal_entry_type == NarrativeStream.EntryType.CONSCIOUSNESS_VOICE
+		var is_subj := bool(line.get("subjective", false))
+		panel._portrait_mood.apply_line_context(speaker_id, is_voice, is_subj, panel._accent)
 	var safe: Rect2 = canvas["safe"] if not canvas.is_empty() else MobileLayout.safe_rect(panel)
 	if canvas.is_empty() and panel._preview_bounds.has_area():
 		safe = safe.intersection(panel._preview_bounds)
@@ -145,6 +150,10 @@ static func tick_reveal(panel: DialoguePanel, delta: float) -> void:
 	var next_shown := mini(int(panel._reveal_progress), total)
 	if next_shown > prev_shown:
 		body.visible_characters = next_shown
+		if panel._audio_choreographer != null and is_instance_valid(panel._audio_choreographer):
+			panel._audio_choreographer.play_typewriter_tick(
+				panel._reveal_entry_type, StringName(String(panel._line.get("speaker_id", "")))
+			)
 		if not fast and next_shown < total:
 			var parsed := body.get_parsed_text()
 			if next_shown - 1 < parsed.length():
@@ -390,6 +399,13 @@ static func initialize(panel: DialoguePanel) -> void:
 	panel._remember_base_type()
 	if panel._portrait.material != null:
 		panel._portrait.material = panel._portrait.material.duplicate()
+	panel._portrait_mood = PortraitMoodDirector.new()
+	panel._portrait_mood.name = "PortraitMoodDirector"
+	panel._portrait.add_child(panel._portrait_mood)
+	panel._audio_choreographer = DialogueAudioChoreographer.new()
+	panel._audio_choreographer.name = "DialogueAudioChoreographer"
+	panel._audio_choreographer.set_silent(panel.preview_only or DisplayServer.get_name() == "headless")
+	panel.add_child(panel._audio_choreographer)
 	panel._stream_view = NarrativeStreamView.new()
 	panel._stream_view.set_hide_empty_placeholder(true)
 	panel._stream_view.visible = true
@@ -472,3 +488,10 @@ static func replace_body_text(panel: DialoguePanel, text: String) -> bool:
 	panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
 	panel._revealing = false
 	return true
+
+
+static func notify_check_resolved(panel: DialoguePanel, result: Dictionary) -> void:
+	if panel._portrait_mood != null and is_instance_valid(panel._portrait_mood):
+		panel._portrait_mood.apply_check_result(result)
+	if panel._audio_choreographer != null and is_instance_valid(panel._audio_choreographer):
+		panel._audio_choreographer.play_check_outcome(result)
