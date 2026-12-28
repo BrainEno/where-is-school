@@ -248,8 +248,17 @@ static func _build_check_card(
 	var result: Dictionary = meta.get("result", {})
 	var check_type := String(result.get("check_type", meta.get("check_type", "red")))
 	var success := bool(result.get("success", meta.get("success", false)))
-	var verdict_color := Palette.STREAM_CHECK_PASS if success else Palette.STREAM_CHECK_FAIL
-	var border_color := _check_type_color(check_type)
+	var crit := CheckDifficultyTier.detect_crit_from_result(result)
+	var verdict_color := (
+		CheckDifficultyTier.crit_color(crit)
+		if crit != CheckDifficultyTier.CritKind.NONE
+		else (Palette.STREAM_CHECK_PASS if success else Palette.STREAM_CHECK_FAIL)
+	)
+	var border_color := (
+		CheckDifficultyTier.crit_color(crit)
+		if crit != CheckDifficultyTier.CritKind.NONE
+		else _check_type_color(check_type)
+	)
 
 	var card := PanelContainer.new()
 	card.name = String(entry.get("entry_id", "SkillCheckEntry"))
@@ -290,7 +299,17 @@ static func _build_check_card(
 	top.add_child(ability_label)
 
 	var type_badge := Label.new()
-	type_badge.text = _check_type_label(check_type)
+	var difficulty_val := int(result.get("difficulty", 0))
+	var tier_short := (
+		CheckDifficultyTier.tier_short_label(CheckDifficultyTier.classify_difficulty(difficulty_val))
+		if difficulty_val > 0
+		else ""
+	)
+	type_badge.text = (
+		"%s / %s" % [_check_type_label(check_type), tier_short]
+		if not tier_short.is_empty()
+		else _check_type_label(check_type)
+	)
 	type_badge.size_flags_vertical = Control.SIZE_SHRINK_END
 	type_badge.add_theme_font_size_override(&"font_size", maxi(meta_size - 1, 10))
 	type_badge.add_theme_color_override(&"font_color", Palette.NOTEBOOK_MUTED)

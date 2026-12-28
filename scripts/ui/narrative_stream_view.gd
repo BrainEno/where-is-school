@@ -41,6 +41,7 @@ var _body_font: Font = null
 var _animate_entries: bool = true
 var _scroll_tween: Tween = null
 var _entry_tweens: Array[Tween] = []
+var _active_filter: NarrativeStreamFilter.FilterQuery = null
 
 func _init() -> void:
 	name = "NarrativeStreamView"
@@ -349,6 +350,9 @@ func append_entry(entry: Dictionary) -> void:
 	if last_visible != null:
 		NarrativeEntryRenderer.set_current_emphasis(last_visible, false)
 	var node := _mount_entry_node(entry, prev_entry, true)
+	if _active_filter != null and not _active_filter.is_default():
+		node.visible = NarrativeStreamFilter.matches_entry(entry, _active_filter) and not is_ephemeral()
+	_apply_recency_dimming()
 	if is_ephemeral():
 		return
 	_animate_new_node(node)
@@ -462,6 +466,16 @@ func has_unread_pill() -> bool:
 func get_rendered_count() -> int:
 	return _rendered_nodes.size()
 
+func apply_filter(query: NarrativeStreamFilter.FilterQuery) -> int:
+	_active_filter = query
+	return NarrativeStreamFilter.apply_filter_to_nodes(_rendered_nodes, _entries_cache, query, is_ephemeral())
+func clear_filter() -> void:
+	_active_filter = null
+	NarrativeStreamFilter.apply_filter_to_nodes(_rendered_nodes, _entries_cache, null, is_ephemeral())
+func get_active_filter() -> NarrativeStreamFilter.FilterQuery: return _active_filter
+func _apply_recency_dimming() -> void:
+	NarrativeStreamFilter.apply_recency_to_nodes(_rendered_nodes, _active_entry_index())
+
 func get_scroll_container() -> ScrollContainer:
 	return _scroll
 
@@ -556,16 +570,11 @@ func _scroll_to_bottom(animated: bool = false) -> void:
 	_apply_scroll(ceilf(max_scroll), true)
 
 func _on_vbar_changed() -> void:
-	if _user_scrolled_up or is_ephemeral() or _pending_animated_scroll:
-		return
-	if _scroll_tween != null and _scroll_tween.is_valid():
+	if _user_scrolled_up or is_ephemeral() or _pending_animated_scroll or (_scroll_tween != null and _scroll_tween.is_valid()):
 		return
 	var vbar := _scroll.get_v_scroll_bar() if _scroll != null else null
-	if vbar == null:
-		return
-	var max_scroll := maxf(0.0, vbar.max_value - vbar.page)
-	if max_scroll - vbar.value > 0.5:
-		_apply_scroll(ceilf(max_scroll), true)
+	if vbar != null and maxf(0.0, vbar.max_value - vbar.page) - vbar.value > 0.5:
+		_apply_scroll(ceilf(maxf(0.0, vbar.max_value - vbar.page)), true)
 
 func _restore_scroll(value: int) -> void:
 	var vbar := _scroll.get_v_scroll_bar() if _scroll != null else null
@@ -582,11 +591,8 @@ func _on_scroll_value_changed(value: float) -> void:
 	if vbar == null:
 		return
 	var max_scroll := maxf(0.0, vbar.max_value - vbar.page)
-	if max_scroll <= 1.0 or max_scroll - value <= BOTTOM_THRESHOLD_PX:
-		_user_scrolled_up = false
+	_user_scrolled_up = not (max_scroll <= 1.0 or max_scroll - value <= BOTTOM_THRESHOLD_PX)
+	if not _user_scrolled_up:
 		_new_pill.visible = false
-	else:
-		_user_scrolled_up = true
 
-static func _t(key: String, fallback: String) -> String:
-	return L10n.t(key) if L10n.has_key(key) else fallback
+static func _t(key: String, fallback: String) -> String: return L10n.t(key) if L10n.has_key(key) else fallback
