@@ -331,6 +331,14 @@ func _test_reveal_state_and_fixed_canvas() -> void:
 	var rect_short := panel.get_global_rect()
 	_assert(rect_short.size.y >= 900.0 * 0.78, "first open uses full fixed canvas height (got %.1f)" % rect_short.size.y)
 	_assert(panel.is_revealing() and panel.get_reveal_state() == DialoguePanel.RevealState.REVEALING, "fresh line enters revealing state")
+	await process_frame
+	await process_frame
+	var stream_list := panel.find_child("StreamList", true, false) as VBoxContainer
+	var stream_scroll := panel.find_child("StreamScroll", true, false) as ScrollContainer
+	_assert(stream_list != null and stream_list.alignment == BoxContainer.ALIGNMENT_BEGIN, "StreamList uses ALIGNMENT_BEGIN for top-down flow")
+	if stream_list != null and stream_scroll != null:
+		var first_rel_y := panel._stream_view.get_active_speaker_group_top_y() - stream_scroll.global_position.y
+		_assert(first_rel_y >= -1.0 and first_rel_y <= 48.0, "first line starts near the top of the page (got rel_y=%.1f)" % first_rel_y)
 
 	DialoguePanelInput.tick_reveal(panel, 0.40)
 	var body := panel.get_body_label()

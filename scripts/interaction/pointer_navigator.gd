@@ -1,26 +1,9 @@
 class_name PointerNavigator
 extends Node
-## Turns a left-click in the world into a walk, and a left-click on an interactable
-## into a walk followed by that interactable's normal activation.
-##
-## It owns no dialogue, no transitions and no narrative state. When the character
-## arrives it calls `InteractionController.request_activation()` — the exact call the
-## E key makes — so a clicked object behaves identically to a pressed one and there is
-## only ever one activation path to reason about.
-##
-## Order of resolution for one click, first match wins:
-##
-## 1. Control is locked (dialogue, scripted beat, transition) — the click is ignored,
-##    apart from cancelling a walk that was already in progress.
-## 2. An interactable is under the cursor. That becomes the target: walk to a spot
-##    inside its interaction radius, then activate it if it is still there, still
-##    enabled, and still in reach.
-## 3. Otherwise the click is a ground click: walk to the point if the point is on the
-##    navigation mesh and the surface is walkable. A wall, a fence or a tree is not a
-##    destination and produces restrained feedback instead of a walk.
-##
-## Input arrives through `_unhandled_input`, so a click that a `Control` consumed
-## (a dialogue choice, an overlay) never reaches the world.
+## Turns left-clicks (and double-click jog / hold-to-steer drags) into walks and
+## automatic interactable activation via `InteractionController.request_activation()`.
+## Order: (1) ignore if control locked, (2) approach & activate interactable under cursor,
+## (3) walk to walkable navmesh ground. Input arrives via `_unhandled_input`, so UI wins.
 
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 
@@ -44,6 +27,10 @@ const GROUND_RAY_LIMIT := 12
 ## pass through them when looking for walkable ground underneath, keeping them only
 ## as a fallback if nothing walkable exists below.
 const UPPER_STOREY_MARGIN := 2.2
+## Minimum elapsed time between hold-drag ground steer updates.
+const HOLD_STEER_INTERVAL := 0.08
+## Minimum cursor movement (px) before a hold-drag updates the ground walk.
+const HOLD_STEER_MIN_MOVE_PX := 12.0
 
 @export var player_path: NodePath = ^".."
 @export var interaction_path: NodePath = ^"../InteractionController"
@@ -92,6 +79,11 @@ var _fingers := {}
 var _tap_index := -1
 var _tap_start := Vector2.ZERO
 var _tap_deadzone := 16.0
+## Left mouse button hold-to-steer state (desktop pointer exploration).
+var _left_held := false
+var _last_drag_pos := Vector2.ZERO
+var _drag_cooldown := 0.0
+var _drag_jog := false
 
 
 func _ready() -> void:
@@ -151,6 +143,8 @@ func is_approaching() -> bool:
 ## Forgets the current walk and target. Safe to call at any time.
 func cancel() -> void:
 	_tap_index = -1
+	_left_held = false
+	_drag_jog = false
 	var abandoned := _pending
 	var had_pending := _has_pending
 	_pending = null
@@ -165,7 +159,7 @@ func cancel() -> void:
 
 ## A click at a screen position, in the same shape the real mouse produces. Public so
 ## a headless test or the capture run can click the world without a real cursor.
-func click_at_screen_position(screen_position: Vector2) -> void:
+func click_at_screen_position(screen_position: Vector2, jog: bool = false) -> void:
 	if not _enabled:
 		return
 	_click_count += 1
@@ -180,14 +174,14 @@ func click_at_screen_position(screen_position: Vector2) -> void:
 		return
 	var target := _interaction.get_target_at_screen_position(screen_position, false)
 	if target != null:
-		_begin_approach(target)
+		_begin_approach(target, jog)
 		return
 	var point: Variant = _ground_point_at(screen_position)
 	if point == null:
 		_reject_point(_screen_hint(screen_position))
 		return
 	_last_ground_hint = point
-	_walk_to(point)
+	_walk_to(point, jog)
 
 
 ## The walkable point a click at this screen position would use, or null. Public so a
@@ -205,7 +199,12 @@ func can_walk_to_screen_position(screen_position: Vector2) -> bool:
 
 ## A target freed mid-walk is noticed at once: pursuing a spot next to something that
 ## no longer exists is how a click turns into a character walking at nothing.
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if _drag_cooldown > 0.0:
+		_drag_cooldown = maxf(0.0, _drag_cooldown - delta)
+	if _left_held and _player != null and not _player.is_control_enabled():
+		_left_held = false
+		_drag_jog = false
 	if _tap_index >= 0 and not _player.is_control_enabled():
 		_tap_index = -1
 	if not _has_pending:
@@ -253,6 +252,8 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_PAUSED]:
 		_tap_index = -1
 		_fingers.clear()
+		_left_held = false
+		_drag_jog = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -264,14 +265,52 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if MobileLayout.is_emulated_mouse(event):
 			return
-	if not (event is InputEventMouseButton):
+	if event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		if mouse.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if not mouse.pressed:
+			_left_held = false
+			_drag_jog = false
+			return
+		_left_held = true
+		_last_drag_pos = mouse.position
+		_drag_cooldown = HOLD_STEER_INTERVAL
+		_drag_jog = mouse.double_click
+		get_viewport().set_input_as_handled()
+		_world_click_events += 1
+		click_at_screen_position(mouse.position, mouse.double_click)
 		return
-	var mouse := event as InputEventMouseButton
-	if mouse.button_index != MOUSE_BUTTON_LEFT or not mouse.pressed:
+	if event is InputEventMouseMotion and _left_held:
+		var motion := event as InputEventMouseMotion
+		if (motion.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
+			_left_held = false
+			_drag_jog = false
+			return
+		if _drag_cooldown <= 0.0 and motion.position.distance_to(_last_drag_pos) >= HOLD_STEER_MIN_MOVE_PX:
+			_last_drag_pos = motion.position
+			_drag_cooldown = HOLD_STEER_INTERVAL
+			_steer_ground_to_screen_position(motion.position, _drag_jog)
+			get_viewport().set_input_as_handled()
+
+
+func _steer_ground_to_screen_position(screen_position: Vector2, jog: bool = false) -> void:
+	if not _enabled or _player == null or _interaction == null:
 		return
-	get_viewport().set_input_as_handled()
-	_world_click_events += 1
-	click_at_screen_position(mouse.position)
+	if not _player.is_control_enabled():
+		_left_held = false
+		_drag_jog = false
+		return
+	var point: Variant = _ground_point_at(screen_position)
+	if point == null:
+		return
+	if _has_pending:
+		_abandon_pending()
+	_approaching = false
+	if _player.request_path_to(point, jog):
+		_last_click_accepted = true
+		_last_ground_hint = point
+		_last_rejection = ""
 
 
 func _world_tap(touch: InputEventScreenTouch) -> void:
@@ -310,18 +349,12 @@ func _ground_point_at(screen_position: Vector2) -> Variant:
 	)
 
 
-## Replaces whatever was in flight with a walk to `point`.
-##
-## The old automatic-interaction target, if there was one, is abandoned here — once,
-## through `_abandon_pending()` — and not merely forgotten. Clearing `_pending` without
-## clearing `_has_pending` used to leave `_physics_process()` looking at a target it
-## believed had been freed, and it cancelled the ground path that this very function had
-## just asked for: click Q, change your mind, click the floor, and the character stopped.
-func _walk_to(point: Vector3) -> void:
+## Replaces any in-flight walk or pending target with a walk to `point`.
+func _walk_to(point: Vector3, jog: bool = false) -> void:
 	if _has_pending:
 		_abandon_pending()
 	_approaching = false
-	if _player.request_path_to(point):
+	if _player.request_path_to(point, jog):
 		_last_click_accepted = true
 		_last_rejection = ""
 		if _player.is_path_active():
@@ -367,10 +400,8 @@ func _screen_hint(screen_position: Vector2) -> Vector3:
 # --- Automatic interaction --------------------------------------------------
 
 
-## Walk to `target` and activate it on arrival, unless the player is already close
-## enough — then it activates immediately, which is what a click on a nearby prop
-## should feel like.
-func _begin_approach(target: Interactable) -> void:
+## Walks to `target` and activates on arrival, or immediately if already in reach.
+func _begin_approach(target: Interactable, jog: bool = false) -> void:
 	if target == null or not is_instance_valid(target):
 		return
 	if _has_pending:
@@ -400,7 +431,7 @@ func _begin_approach(target: Interactable) -> void:
 		return
 	# Set this before the request: an already-near path can finish synchronously.
 	_approaching = true
-	if not _player.request_path_to(spot):
+	if not _player.request_path_to(spot, jog):
 		_last_rejection = "no route to the spot next to %s" % String(target.interact_id)
 		_abandon_pending()
 		_mark_refused(_ground_point_under(target.global_position))
@@ -491,11 +522,7 @@ func _on_path_finished() -> void:
 	_clear_walk_cue()
 
 
-## A new room: the player was teleported into it, and the click that was in flight
-## belonged to the old one. `teleport()` only reports a cancellation when a walk was
-## still running, and the cue lives beside the player rather than inside the room, so
-## without this a mark that was still fading (an arrival, a refusal) would be carried
-## into the next location. It goes at once, with the room it was drawn in.
+## A new room clears whatever walk or fading cue belonged to the old one.
 func _on_location_entered(_location: Node, _spawn_id: StringName) -> void:
 	cancel()
 
