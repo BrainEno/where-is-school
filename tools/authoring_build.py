@@ -39,6 +39,11 @@ SCRIPTS = frozenset(AUTHOR_DIR + name + ".gd" for name in (
     # Choice add/delete/reorder patch helpers: preloaded by draft_store, so a pack
     # without it fails iOS story editor verification and breaks draft loading.
     "choice_patch_ops",
+    # Draft conflict recovery helpers and shared modal: preloaded by draft_store and
+    # live_editor, so a pack without them fails iOS story editor verification and
+    # leaves blocked drafts unrecoverable.
+    "draft_conflict",
+    "live_conflict_panel",
 ))
 PACK_PATHS = frozenset("res://" + path.removesuffix(".gd") + suffix for path in SCRIPTS
                        for suffix in (".gd", ".gdc", ".gd.remap"))
