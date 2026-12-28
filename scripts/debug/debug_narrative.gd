@@ -9,12 +9,14 @@ extends CanvasLayer
 
 signal open_in_workbench_requested(chapter: String, conversation_id: String, node_id: String)
 signal node_selected(chapter: String, conversation_id: String, node_id: String)
+signal resolve_conflict_requested
 
 const LAYER := 50
 const Checkpoints := preload("res://scripts/debug/debug_story_checkpoints.gd")
 const GraphModel := preload("res://scripts/debug/debug_narrative_graph_model.gd")
 const GraphTabScript := preload("res://scripts/debug/debug_narrative_graph_tab.gd")
 const NarrativeUI := preload("res://scripts/debug/debug_narrative_ui.gd")
+const Bootstrap := preload("res://scripts/story_editor/bootstrap.gd")
 
 var _panel: PanelContainer
 var _tabs: TabContainer
@@ -40,6 +42,7 @@ var _suppress_pickers := false
 var _chapter_convs: Dictionary = {}
 var _viewport_connected: Viewport = null
 var _connected_ctrl: Node = null
+var _connected_store: RefCounted = null
 
 
 func _ready() -> void:
@@ -105,10 +108,21 @@ func _fit_panel() -> void:
 
 
 func _connect_controller() -> void:
+	var store: RefCounted = Bootstrap.shared_live_workspace()
+	if store != null and store != _connected_store:
+		if _connected_store != null and _connected_store.has_signal("workspace_changed") and _connected_store.is_connected("workspace_changed", _on_live_author_refresh):
+			_connected_store.disconnect("workspace_changed", _on_live_author_refresh)
+		_connected_store = store
+		if store.has_signal("workspace_changed") and not store.is_connected("workspace_changed", _on_live_author_refresh):
+			store.connect("workspace_changed", _on_live_author_refresh)
 	var ctrl := _get_dialogue_controller()
 	if ctrl == _connected_ctrl:
 		return
-	_disconnect_controller()
+	if is_instance_valid(_connected_ctrl):
+		if _connected_ctrl.has_signal("line_presented") and _connected_ctrl.is_connected("line_presented", _on_live_changed):
+			_connected_ctrl.disconnect("line_presented", _on_live_changed)
+		if _connected_ctrl.has_signal("author_line_refreshed") and _connected_ctrl.is_connected("author_line_refreshed", _on_live_author_refresh):
+			_connected_ctrl.disconnect("author_line_refreshed", _on_live_author_refresh)
 	_connected_ctrl = ctrl
 	if ctrl == null:
 		return
@@ -119,6 +133,9 @@ func _connect_controller() -> void:
 
 
 func _disconnect_controller() -> void:
+	if _connected_store != null and _connected_store.has_signal("workspace_changed") and _connected_store.is_connected("workspace_changed", _on_live_author_refresh):
+		_connected_store.disconnect("workspace_changed", _on_live_author_refresh)
+	_connected_store = null
 	if is_instance_valid(_connected_ctrl):
 		if _connected_ctrl.has_signal("line_presented") and _connected_ctrl.is_connected("line_presented", _on_live_changed):
 			_connected_ctrl.disconnect("line_presented", _on_live_changed)
@@ -356,6 +373,9 @@ func _build_ui() -> void:
 	)
 	_graph_tab.jump_to_node_requested.connect(func(conv: String, nid: String) -> void:
 		jump_to_node(conv, nid)
+	)
+	_graph_tab.resolve_conflict_requested.connect(func() -> void:
+		resolve_conflict_requested.emit()
 	)
 	_graph_tab.status_message.connect(_set_status)
 	var ui := NarrativeUI.build_shell(self, _graph_tab)

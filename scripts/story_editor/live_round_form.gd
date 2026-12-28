@@ -141,6 +141,8 @@ func _add_row(choice: bool, values: Dictionary) -> void:
 	if MobileLayout.enabled:
 		MobileLayout.setup_scroll(_scroll)
 	_number_rows()
+	if not choice and not OS.has_feature("ios") and group.get_child_count() == 1:
+		edit.grab_focus.call_deferred()
 	changed.emit()
 
 

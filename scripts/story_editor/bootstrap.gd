@@ -214,6 +214,15 @@ static func shared_live_workspace() -> Store:
 	return _workspace_store
 
 
+static func peek_live_workspace() -> Store:
+	return _workspace_store
+
+
+static func reset_shared_workspace_for_test() -> void:
+	_workspace_store = null
+	_workspace_live = false
+
+
 ## Take the workspace the editor was working on, so closing the mode keeps its edits and
 ## its unsaved input for the next open of the same run. Called while the editor is still
 ## valid, before anything frees it.

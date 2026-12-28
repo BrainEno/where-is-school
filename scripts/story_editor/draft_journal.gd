@@ -64,6 +64,19 @@ func digest() -> String:
 	return _digest
 
 
+func directory() -> String:
+	return _directory
+
+
+func slot_paths() -> Array[String]:
+	var out: Array[String] = []
+	for index in 2:
+		var path := _slot(index)
+		if FileAccess.file_exists(path):
+			out.append(path)
+	return out
+
+
 ## Continues from another workspace's history. The next `save()` writes generation
 ## `sequence + 1` unless the body is byte-identical to `digest`, exactly as if this
 ## journal had written those slots itself.
@@ -73,6 +86,14 @@ func restore(known_digest: String, known_sequence: int) -> void:
 	problem = ""
 	last_error = OK
 	recovery_notice = ""
+
+
+## Clears a corrupt-journal lock only after the caller has backed up the original slots.
+func reset_after_backup() -> void:
+	problem = ""
+	recovery_notice = ""
+	last_error = OK
+	_digest = ""
 
 
 func save(payload: Dictionary) -> bool:

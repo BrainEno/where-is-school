@@ -7,9 +7,12 @@ const Patch := preload("res://scripts/story_editor/dialogue_patch.gd")
 const Journal := preload("res://scripts/story_editor/draft_journal.gd")
 const NativeChapter := preload("res://scripts/story_editor/native_chapter.gd")
 const ChoiceOps := preload("res://scripts/story_editor/choice_patch_ops.gd")
+const Conflict := preload("res://scripts/story_editor/draft_conflict.gd")
 const UNDO_LIMIT := 24
 # Leave space for escaped journal/bridge envelopes and a separate unfinished field.
 const LOG_LIMIT := 640 * 1024
+
+signal workspace_changed
 
 var _base := {}
 var _chapters_by_conversation := {}
@@ -29,6 +32,8 @@ var blocked := ""
 var error := ""
 var buffer := {}
 var exported_digest := ""
+var revision := 0
+var last_conflict_export_path := ""
 
 
 func _init(directory: String = "", live: bool = false) -> void:
@@ -65,17 +70,19 @@ func load_workspace() -> void:
 		return
 	if saved.is_empty():
 		return
-	_unapplied = saved["draft"]
-	if not Patch.valid_envelope(_unapplied) or not _install(_unapplied["chapters"]):
-		blocked = "旧草稿未应用。可以先导出原草稿到电脑核对。%s" % error
-		return
-	_unapplied = {}
+	# Restore buffered inputs and export digest BEFORE validating `_unapplied` so a
+	# stale-draft conflict never silently drops the author's unsaved typing (#549+).
 	if saved.get("buffer") is Dictionary:
 		buffer = saved["buffer"]
 	if saved.get("live_buffer") is Dictionary:
 		live_buffer = saved["live_buffer"]
 	if saved.get("exported") is String:
 		exported_digest = saved["exported"]
+	_unapplied = saved["draft"]
+	if not Patch.valid_envelope(_unapplied) or not _install(_unapplied["chapters"]):
+		blocked = "旧草稿未应用。可以先导出原草稿到电脑核对。%s" % error
+		return
+	_unapplied = {}
 
 
 ## Whether this workspace validates bilingual candidate chapters (the live editor's) or
@@ -155,56 +162,12 @@ func graph_for(chapter: String, original: bool = false) -> DialogueGraph:
 	return (_original_graphs if original else _graphs).get(chapter)
 
 
-## Search the validated draft, including new lines and choices. Results carry IDs, not
-## a menu index or a copy of the whole field, so a jump always opens the real field.
 func find_fields(query: String, limit: int) -> Array[Dictionary]:
-	var found: Array[Dictionary] = []
-	var needle := query.strip_edges().to_lower()
-	if needle.is_empty() or limit <= 0:
-		return found
-	for chapter: String in chapter_ids():
-		for conversation: String in conversation_ids(chapter):
-			for row: Dictionary in nodes_for(chapter, conversation):
-				var node: String = row["id"]
-				var text: String = row.get("text", "")
-				var keys := "%s %s %s %s" % [chapter, conversation, node, row["speaker"]]
-				if keys.to_lower().contains(needle) or text.to_lower().contains(needle):
-					found.append(_match_field(chapter, conversation, node, "", text, needle))
-					if found.size() >= limit:
-						return found
-				for option: Dictionary in Patch.choices_at(row):
-					var id: String = option["id"]
-					text = option["text"]
-					if id.to_lower().contains(needle) or text.to_lower().contains(needle):
-						found.append(_match_field(chapter, conversation, node, id, text, needle))
-						if found.size() >= limit:
-							return found
-	return found
-
-
-func _match_field(chapter: String, conversation: String, node: String, choice: String,
-		text: String, needle: String) -> Dictionary:
-	var plain := text.replace("\n", " ")
-	var offset := maxi(0, plain.to_lower().find(needle) - 8)
-	var excerpt := plain.substr(offset, 34)
-	return {"chapter": chapter, "conversation": conversation, "node": node, "choice": choice,
-		"sample": ("…" if offset > 0 else "") + excerpt}
+	return ChoiceOps.find_fields(self, query, limit)
 
 
 func choice_targets(chapter: String, conversation: String, hub: String) -> Array:
-	var graph := graph_for(chapter)
-	var entry := graph.get_conversation(StringName(conversation)) if graph != null else null
-	if entry == null:
-		return []
-	var followups: Patch.Followups = _followups.get(chapter)
-	var targets := []
-	for row: Dictionary in nodes_for(chapter, conversation):
-		if followups != null and followups.owns_line(conversation, row["id"]):
-			continue
-		var reachable := DialogueGraph.reachable_nodes(entry, StringName(row["id"]))
-		if not reachable.has(StringName(hub)):
-			targets.append(row)
-	return targets
+	return ChoiceOps.choice_targets(self, chapter, conversation, hub)
 
 
 func change_count() -> int:
@@ -355,6 +318,8 @@ func save_live_buffer(values: Dictionary) -> bool:
 	if not _live or not blocked.is_empty() or not _save_state(_entries, values):
 		return false
 	live_buffer = values.duplicate(true)
+	revision += 1
+	workspace_changed.emit()
 	return true
 
 
@@ -362,75 +327,45 @@ func live_body_anchor(address: Dictionary) -> String:
 	return _text_slot(address["chapter"], address["conversation"], address["node"], "").get("text", "")
 
 
-func apply_live_text(address: Dictionary, before: String, text: String) -> bool:
+func apply_live_text(address: Dictionary, before: String, text: String, clear_live_buffer: bool = true) -> bool:
 	var slot := _text_slot(address["chapter"], address["conversation"], address["node"], "")
 	if slot.is_empty() or slot.get("text") != before:
 		error = "当前原文已改变；保留输入，没有覆盖。"
 		return false
 	return _commit(address["chapter"], {"kind": "text", "conversation": address["conversation"],
-		"node": address["node"], "choice": "", "before": before, "text": text}, true)
+		"node": address["node"], "choice": "", "before": before, "text": text}, true, clear_live_buffer)
 
 
 ## The live path for an option's own words (the line's own words go through
 ## `apply_live_text`): the same guard - the slot must still hold what the author saw,
 ## or the write refuses instead of overwriting a change made elsewhere.
-func apply_live_choice_text(address: Dictionary, before: String, text: String) -> bool:
+func apply_live_choice_text(address: Dictionary, before: String, text: String, clear_live_buffer: bool = true) -> bool:
 	var slot := _text_slot(address["chapter"], address["conversation"], address["node"], address["choice"])
 	if slot.is_empty() or slot.get("text") != before:
 		error = "当前原文已改变；保留输入，没有覆盖。"
 		return false
 	return _commit(address["chapter"], {"kind": "text", "conversation": address["conversation"],
-		"node": address["node"], "choice": address["choice"], "before": before, "text": text}, true)
+		"node": address["node"], "choice": address["choice"], "before": before, "text": text}, true, clear_live_buffer)
 
 
-func apply_live_choice_add(address: Dictionary, text: String, target: String) -> String:
-	return ChoiceOps.add_live_choice(self, address, text, target)
+func apply_live_choice_add(address: Dictionary, text: String, target: String, clear_live_buffer: bool = true) -> String:
+	return ChoiceOps.add_live_choice(self, address, text, target, clear_live_buffer)
 
 
-func apply_live_choice_delete(address: Dictionary, choice_id: String) -> bool:
-	return ChoiceOps.delete_live_choice(self, address, choice_id)
+func apply_live_choice_delete(address: Dictionary, choice_id: String, clear_live_buffer: bool = true) -> bool:
+	return ChoiceOps.delete_live_choice(self, address, choice_id, clear_live_buffer)
 
 
-func apply_live_choice_move(address: Dictionary, choice_id: String, delta: int) -> bool:
-	return ChoiceOps.move_live_choice(self, address, choice_id, delta)
+func apply_live_choice_move(address: Dictionary, choice_id: String, delta: int, clear_live_buffer: bool = true) -> bool:
+	return ChoiceOps.move_live_choice(self, address, choice_id, delta, clear_live_buffer)
 
 
 func round_anchor(address: Dictionary) -> Dictionary:
-	var chapter: String = address["chapter"]
-	var conversation: String = address["conversation"]
-	var node: String = address["node"]
-	var choice: String = address["choice"]
-	var option := _text_slot(chapter, conversation, node, choice)
-	var followups: Patch.Followups = _followups.get(chapter)
-	var tail := followups.tail(conversation, node, choice) if followups != null else ""
-	var edge := Patch.followup_edge(nodes_for(chapter, conversation), option, tail)
-	if choice.is_empty() or option.is_empty() or not edge.get("next") is String or edge["next"].is_empty():
-		return {}
-	return {"guard": Patch.option_signature(option), "after": tail, "before": edge["next"]}
+	return ChoiceOps.round_anchor(self, address)
 
 
 func apply_live_round(address: Dictionary, anchor: Dictionary, values: Dictionary) -> bool:
-	if anchor.is_empty() or anchor != round_anchor(address):
-		error = "选项的去向已改变，或已接入带选项的下一轮。没有覆盖连接。"
-		return false
-	var lines: Array[Dictionary] = []
-	var choices: Array[Dictionary] = []
-	if not values.get("lines") is Array or not values.get("choices") is Array:
-		error = "后续表单格式无效。"
-		return false
-	for row: Variant in values["lines"]:
-		if not row is Dictionary:
-			error = "后续对白格式无效。"
-			return false
-		lines.append({"id": Patch.new_id(), "speaker": row.get("speaker"), "text": row.get("text"), "placeholder": false})
-	for row: Variant in values["choices"]:
-		if not row is Dictionary:
-			error = "新选项格式无效。"
-			return false
-		choices.append({"id": Patch.new_id(), "text": row.get("text"), "next": row.get("next")})
-	var operation := anchor.merged({"kind": "round", "conversation": address["conversation"],
-		"node": address["node"], "choice": address["choice"], "lines": lines, "choices": choices})
-	return _commit(address["chapter"], operation, true)
+	return ChoiceOps.apply_live_round(self, address, anchor, values)
 
 
 func export_chapter(chapter: String) -> Dictionary:
@@ -442,7 +377,71 @@ func export_chapter(chapter: String) -> Dictionary:
 	return NativeChapter.files(chapter, _data[chapter], _mirrors[chapter], _sources[chapter])
 
 
-func _commit(chapter: String, operation: Dictionary, persist_live: bool = false) -> bool:
+func journal_directory() -> String:
+	return _journal.directory()
+
+
+func has_conflict() -> bool:
+	return not blocked.is_empty()
+
+
+func has_chapter_draft(chapter: String) -> bool:
+	return blocked.is_empty() and _data.has(chapter)
+
+
+func chapter_change_count(chapter: String) -> int:
+	var entry: Variant = _entries.get(chapter)
+	return (entry["ops"] as Array).size() if entry is Dictionary and entry.get("ops") is Array else 0
+
+
+func conflict_report() -> Dictionary:
+	return Conflict.inspect(_base, _unapplied, _journal.directory(), live_buffer, buffer, blocked)
+
+
+func export_conflict_draft(custom_path: String = "") -> Dictionary:
+	var res := Conflict.export_raw_conflict_json(self, custom_path)
+	if bool(res.get("ok", false)):
+		last_conflict_export_path = String(res.get("absolute_path", ""))
+	return res
+
+
+func apply_safe_migration(confirmed: bool) -> Dictionary:
+	return Conflict.apply_safe_migration(self, confirmed)
+
+
+func discard_conflict_draft(confirmed: bool, keep_buffers: bool = true) -> Dictionary:
+	return Conflict.discard_conflict_draft(self, confirmed, keep_buffers)
+
+
+func _apply_recovery_entries(entries: Dictionary, keep_buffers: bool) -> bool:
+	error = ""
+	var prev_blocked := blocked
+	var prev_buffer := buffer.duplicate(true)
+	var prev_live := live_buffer.duplicate(true)
+	var prev_unapplied := _unapplied.duplicate(true)
+	var prev_undo := _undo.duplicate(true)
+	blocked = ""
+	_unapplied = {}
+	_undo.clear()
+	if not keep_buffers:
+		buffer = {}
+		live_buffer = {}
+	if not _install(entries, _live, not keep_buffers):
+		blocked = prev_blocked
+		buffer = prev_buffer
+		live_buffer = prev_live
+		_unapplied = prev_unapplied
+		_undo = prev_undo
+		return false
+	if not _live and not _save_state(_entries, live_buffer):
+		blocked = prev_blocked
+		_unapplied = prev_unapplied
+		_undo = prev_undo
+		return false
+	return true
+
+
+func _commit(chapter: String, operation: Dictionary, persist_live: bool = false, clear_live_buffer: bool = true) -> bool:
 	error = ""
 	if not blocked.is_empty() or not _base.has(chapter) or (persist_live and not _live):
 		error = "修改目标不可用。"
@@ -467,7 +466,7 @@ func _commit(chapter: String, operation: Dictionary, persist_live: bool = false)
 		error = "草稿已到容量上限，请先导出。"
 		return false
 	var before := _entries
-	if not _install(all, persist_live):
+	if not _install(all, persist_live, clear_live_buffer):
 		return false
 	_remember_undo(before)
 	return true
@@ -479,7 +478,7 @@ func _remember_undo(before: Dictionary) -> void:
 		_undo.pop_front()
 
 
-func _install(entries: Dictionary, persist_live: bool = false) -> bool:
+func _install(entries: Dictionary, persist_live: bool = false, clear_live_buffer: bool = true) -> bool:
 	var parsed := {}
 	var installed := entries.duplicate(true)
 	for chapter: Variant in installed:
@@ -505,7 +504,8 @@ func _install(entries: Dictionary, persist_live: bool = false) -> bool:
 		parsed[chapter] = result
 	# A failed write cannot publish even a valid new edge. Keep the last accepted
 	# graph and the un-applied input intact; the author can try again.
-	if persist_live and not _save_state(installed, {}):
+	var next_live_buffer: Dictionary = {} if clear_live_buffer else live_buffer
+	if persist_live and not _save_state(installed, next_live_buffer):
 		error = save_problem()
 		return false
 	for chapter: String in _data.keys():
@@ -522,13 +522,15 @@ func _install(entries: Dictionary, persist_live: bool = false) -> bool:
 		if parsed[chapter].has("followups"):
 			_followups[chapter] = parsed[chapter]["followups"]
 	_entries = installed
-	if persist_live:
+	if persist_live and clear_live_buffer:
 		live_buffer = {}
+	revision += 1
+	workspace_changed.emit()
 	return true
 
 
 func undo() -> bool:
-	if not can_undo() or not _install(_undo.back()):
+	if not can_undo() or not _install(_undo.back(), false, false):
 		return false
 	_undo.pop_back()
 	return true
@@ -537,7 +539,7 @@ func undo() -> bool:
 func reset() -> bool:
 	if blocked.is_empty() and not _entries.is_empty():
 		var before := _entries
-		if _install({}):
+		if _install({}, false, true):
 			_remember_undo(before)
 			buffer = {}
 			live_buffer = {}

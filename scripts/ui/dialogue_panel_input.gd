@@ -197,13 +197,19 @@ static func set_author_controls(
 	edit_choice_text: Callable,
 	text_caption: String,
 ) -> void:
-	if edit_line.is_valid() == panel._edit_line.is_valid():
+	if (
+		edit_line.is_valid() == panel._edit_line.is_valid()
+		and panel._edit_choice_label == caption
+		and panel._edit_choice_text_label == text_caption
+	):
 		return
 	if edit_line.is_valid():
 		panel._play_process_mode = panel.process_mode
 		panel.process_mode = Node.PROCESS_MODE_ALWAYS
 	else:
 		panel.process_mode = panel._play_process_mode
+		panel.set_meta(&"_author_disabled", false)
+		panel.set_meta(&"_author_disabled_reason", "")
 	panel._edit_line = edit_line
 	panel._edit_choice = edit_choice
 	panel._edit_choice_label = caption
@@ -216,6 +222,26 @@ static func set_author_controls(
 	if cursor >= 0:
 		panel._set_choice_cursor(cursor)
 	panel.refresh_static_text()
+
+
+## Updates disabled state and tooltip on paused author choice buttons in place
+## without rebuilding rows or stealing focus.
+static func set_author_controls_disabled(
+	panel: DialoguePanel, disabled: bool, reason: String = ""
+) -> void:
+	panel.set_meta(&"_author_disabled", disabled)
+	panel.set_meta(&"_author_disabled_reason", reason)
+	for row: Control in panel._choice_rows:
+		if row == null or not is_instance_valid(row):
+			continue
+		var edit := row.get_node_or_null(^"EditChoice") as Button
+		if edit != null:
+			edit.disabled = disabled
+			edit.tooltip_text = reason if disabled else "为这个选项接入下一轮对白"
+		var wording := row.get_node_or_null(^"ChoiceTextEdit") as Button
+		if wording != null:
+			wording.disabled = disabled
+			wording.tooltip_text = reason if disabled else "修改这个选项的文字"
 
 
 static func handle_gui_input(panel: DialoguePanel, event: InputEvent) -> void:

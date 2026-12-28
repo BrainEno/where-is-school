@@ -14,12 +14,16 @@ const Patch := preload("res://scripts/story_editor/dialogue_patch.gd")
 const Bundle := preload("res://scripts/debug/workbench_patch_bundle.gd")
 const WorkbenchUI := preload("res://scripts/debug/debug_story_workbench_ui.gd")
 const WorkbenchState := preload("res://scripts/debug/debug_story_workbench_state.gd")
+const ConflictPanel := preload("res://scripts/story_editor/live_conflict_panel.gd")
 
 var _store: RefCounted = null
+var _connected_store: RefCounted = null
 var _bound_controller: DialogueController = null
 var _we_bound_provider := false
 var _connected_controller: DialogueController = null
 var _glossary_overlay_provider: Callable = Callable()
+var _conflict_panel: ConflictPanel = null
+var _search_matches: Array[Dictionary] = []
 
 var _chapter := ""
 var _conversation := ""
@@ -48,6 +52,9 @@ func _ready() -> void:
 	visible = false
 	_ui = WorkbenchUI.build_panel(self)
 	WorkbenchUI.wire_picker_signals(self, _ui)
+	_conflict_panel = ConflictPanel.new()
+	_conflict_panel.conflict_resolved.connect(_on_conflict_resolved)
+	add_child(_conflict_panel)
 	_viewport_connected = get_viewport()
 	if _viewport_connected != null and not _viewport_connected.size_changed.is_connected(_fit_panel):
 		_viewport_connected.size_changed.connect(_fit_panel)
@@ -161,6 +168,9 @@ func _fit_panel() -> void:
 
 func cleanup_hooks() -> void:
 	_disconnect_controller()
+	if _connected_store != null and _connected_store.has_signal("workspace_changed") and _connected_store.is_connected("workspace_changed", _on_workspace_changed):
+		_connected_store.disconnect("workspace_changed", _on_workspace_changed)
+	_connected_store = null
 	if _we_bound_provider and is_instance_valid(_bound_controller):
 		_bound_controller.set_author_graph_provider(Callable())
 	_we_bound_provider = false
@@ -170,6 +180,12 @@ func cleanup_hooks() -> void:
 func _ensure_store_and_hooks() -> void:
 	if _store == null:
 		_store = Bootstrap.shared_live_workspace()
+	if _store != null and _store != _connected_store:
+		if _connected_store != null and _connected_store.has_signal("workspace_changed") and _connected_store.is_connected("workspace_changed", _on_workspace_changed):
+			_connected_store.disconnect("workspace_changed", _on_workspace_changed)
+		_connected_store = _store
+		if _store.has_signal("workspace_changed") and not _store.is_connected("workspace_changed", _on_workspace_changed):
+			_store.connect("workspace_changed", _on_workspace_changed)
 	var ctrl := _controller()
 	if ctrl != null and not ctrl._author_graph.is_valid():
 		ctrl.set_author_graph_provider(_store.graph_override)
@@ -182,6 +198,45 @@ func _ensure_store_and_hooks() -> void:
 			ctrl.line_presented.connect(_on_live_line_presented)
 		if not ctrl.author_line_refreshed.is_connected(_on_author_line_refreshed):
 			ctrl.author_line_refreshed.connect(_on_author_line_refreshed)
+
+
+func _on_workspace_changed() -> void:
+	if not visible or _is_saving or is_confirm_open():
+		return
+	if has_unsaved_changes():
+		WorkbenchState.apply_edit_lock_state(_ui, _store, _choice_editors)
+		_update_status_layers()
+		_set_notice("检测到外部工作区更新，已保留当前未保存输入。", true)
+	else:
+		_refresh_view()
+
+
+func open_conflict_recovery() -> void:
+	_ensure_store_and_hooks()
+	if _conflict_panel != null:
+		_conflict_panel.open_for_store(_store)
+
+
+func _on_conflict_resolved(action: String, _result: Dictionary) -> void:
+	var ctrl := _controller()
+	if ctrl != null:
+		DialogueAuthorMode.refresh_live_workbench(ctrl)
+	_refresh_view()
+	_set_notice("安全迁移已完成，编辑已恢复。" if action == "migrate" else "已备份并丢弃冲突草稿，编辑已恢复。", false)
+
+
+func search_story(query: String, limit: int = 24) -> Array[Dictionary]:
+	_ensure_store_and_hooks()
+	_search_matches = _store.call("find_fields", query, limit)
+	WorkbenchState.populate_search_results(_ui.get("search_results") as ItemList, _ui.get("search_input") as LineEdit, _search_matches, query)
+	return _search_matches.duplicate()
+
+
+func _on_search_result_selected(idx: int) -> void:
+	if idx < 0 or idx >= _search_matches.size():
+		return
+	var m: Dictionary = _search_matches[idx]
+	select_address(String(m.get("chapter", "")), String(m.get("conversation", "")), String(m.get("node", "")))
 
 
 func _disconnect_controller() -> void:
@@ -396,24 +451,11 @@ func _run_single(mode: String, choice_id: String, value: Variant, extra: Variant
 	return out
 
 
-func save_body_text(new_text: String) -> Dictionary:
-	return _run_single("body", "", new_text, "", ["body"])
-
-
-func save_choice_text(choice_id: String, new_text: String) -> Dictionary:
-	return _run_single("choice_text", choice_id, new_text, "", ["choice:" + choice_id])
-
-
-func add_choice_live(text: String, target_node: String) -> String:
-	return String(_run_single("choice_add", "", text, target_node, ["new_choice"]).get("id", ""))
-
-
-func delete_choice_live(choice_id: String) -> bool:
-	return bool(_run_single("choice_delete", "", choice_id, "", ["choice:" + choice_id]).get("ok", false))
-
-
-func move_choice_live(choice_id: String, delta: int) -> bool:
-	return bool(_run_single("choice_move", "", choice_id, delta, []).get("ok", false))
+func save_body_text(new_text: String) -> Dictionary: return _run_single("body", "", new_text, "", ["body"])
+func save_choice_text(choice_id: String, new_text: String) -> Dictionary: return _run_single("choice_text", choice_id, new_text, "", ["choice:" + choice_id])
+func add_choice_live(text: String, target_node: String) -> String: return String(_run_single("choice_add", "", text, target_node, ["new_choice"]).get("id", ""))
+func delete_choice_live(choice_id: String) -> bool: return bool(_run_single("choice_delete", "", choice_id, "", ["choice:" + choice_id]).get("ok", false))
+func move_choice_live(choice_id: String, delta: int) -> bool: return bool(_run_single("choice_move", "", choice_id, delta, []).get("ok", false))
 
 
 func jump_to_selected_node() -> bool:
@@ -545,18 +587,13 @@ func _update_dirty_indicators() -> void:
 	var body_edit := _ui.get("body_edit") as TextEdit
 	_body_dirty = body_edit != null and body_edit.text != _body_original
 	WorkbenchUI.update_dirty_badges(dirty, _ui["dirty_label"] as Label, _ui["save_all_btn"] as Button, _is_saving, _choice_tags)
+	WorkbenchState.apply_edit_lock_state(_ui, _store, _choice_editors)
 	_update_status_layers(dirty.size())
-
 
 func _update_status_layers(dirty_count_override: int = -1) -> void:
 	if _store != null:
 		var count := dirty_count_override if dirty_count_override >= 0 else get_dirty_fields().size()
-		(_ui["status_layers"] as Label).text = WorkbenchUI.format_status_layers(_store, count, _last_patch_path, _last_patch_error)
+		(_ui["status_layers"] as Label).text = WorkbenchState.format_status_layers(_store, count, _last_patch_path, _last_patch_error)
 
-
-func _copy_patch_path() -> void:
-	WorkbenchUI.copy_patch_path(_ui, _last_patch_path)
-
-
-func _set_notice(text: String, is_warn: bool = false) -> void:
-	WorkbenchUI.set_notice(_ui, text, is_warn)
+func _copy_patch_path() -> void: WorkbenchUI.copy_patch_path(_ui, _last_patch_path)
+func _set_notice(text: String, is_warn: bool = false) -> void: WorkbenchUI.set_notice(_ui, text, is_warn)

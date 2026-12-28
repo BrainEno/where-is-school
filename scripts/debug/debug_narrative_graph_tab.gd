@@ -7,6 +7,7 @@ extends VBoxContainer
 signal open_in_workbench_requested(chapter: String, conv_id: String, node_id: String)
 signal node_selected_for_sync(chapter: String, conv_id: String, node_id: String)
 signal jump_to_node_requested(conv_id: String, node_id: String)
+signal resolve_conflict_requested
 signal status_message(msg: String)
 
 const GraphModel := preload("res://scripts/debug/debug_narrative_graph_model.gd")
@@ -42,6 +43,8 @@ var _conv_pick: OptionButton
 var _entry_pick: OptionButton
 var _search_input: LineEdit
 var _search_count_lbl: Label
+var _data_source_lbl: Label
+var _resolve_conflict_btn: Button
 var _zoom_lbl: Label
 var _canvas: GraphCanvasScript
 var _side_tabs: TabContainer
@@ -65,20 +68,10 @@ func _ready() -> void:
 	_build_ui()
 
 
-func bind_controller_provider(provider: Callable) -> void:
-	_controller_provider = provider
-
-
-func get_graph_canvas() -> Control:
-	return _canvas
-
-
-func get_snapshot() -> Dictionary:
-	return _snapshot
-
-
-func get_audit() -> Dictionary:
-	return _snapshot.get("audit", {}) if _snapshot.get("audit") is Dictionary else {}
+func bind_controller_provider(provider: Callable) -> void: _controller_provider = provider
+func get_graph_canvas() -> Control: return _canvas
+func get_snapshot() -> Dictionary: return _snapshot
+func get_audit() -> Dictionary: return _snapshot.get("audit", {}) if _snapshot.get("audit") is Dictionary else {}
 
 
 func refresh_from_live(preserve_selection: bool = true) -> void:
@@ -207,19 +200,21 @@ func _rebuild_graph(entry_override: String, keep_node: String, fit_view: bool) -
 		_chapter = String(resolved["chapter"])
 	var raw_nodes: Dictionary = resolved.get("raw_nodes", {}) if resolved.get("raw_nodes") is Dictionary else {}
 	var ctx := GraphModel.collect_runtime_context(ctrl, _conv_id, conv)
+	var banner := GraphModel.format_data_source_banner(resolved)
 	var opts := {
-		"chapter": _chapter,
-		"conversation_id": _conv_id,
-		"raw_nodes": raw_nodes,
-		"active_conv": ctx["active_conv"],
-		"active_node": ctx["active_node"],
-		"visited_nodes": ctx["visited_nodes"],
-		"chosen_choices": ctx["chosen_choices"],
+		"chapter": _chapter, "conversation_id": _conv_id, "raw_nodes": raw_nodes,
+		"active_conv": ctx["active_conv"], "active_node": ctx["active_node"],
+		"visited_nodes": ctx["visited_nodes"], "chosen_choices": ctx["chosen_choices"],
 		"resolved_checks": ctx["resolved_checks"],
+		"data_source": String(resolved.get("data_source", "shipped")),
+		"data_source_label": String(banner["text"]),
+		"chapter_has_conflict": bool(resolved.get("chapter_has_conflict", false)),
+		"conflict_reason": String(resolved.get("conflict_reason", "")),
 	}
 	if not entry_override.is_empty():
 		opts["entry_id"] = entry_override
 	_snapshot = GraphModel.build_snapshot(conv, opts)
+	_apply_source_banner(banner)
 	_entry_id = String(_snapshot.get("entry_id", ""))
 	_suppress_pickers = true
 	_fill_entry_picker(_snapshot.get("node_order", []), _entry_id)
@@ -230,6 +225,15 @@ func _rebuild_graph(entry_override: String, keep_node: String, fit_view: bool) -
 		var active_nid := String(_snapshot.get("active_node_id", ""))
 		target_node = active_nid if not active_nid.is_empty() and nodes.has(active_nid) else _entry_id
 	_apply_snapshot(target_node, fit_view)
+
+
+func _apply_source_banner(banner: Dictionary) -> void:
+	if _data_source_lbl != null:
+		_data_source_lbl.text = String(banner["text"])
+		var tint := Palette.WARN if bool(banner["is_warn"]) else (Palette.LOOK_GREEN if bool(banner["is_draft"]) else Palette.DEBUG_STRIP)
+		_data_source_lbl.add_theme_color_override(&"font_color", tint)
+	if _resolve_conflict_btn != null:
+		_resolve_conflict_btn.visible = bool(banner["has_conflict"])
 
 
 func _apply_snapshot(target_node: String, fit_view: bool) -> void:
@@ -411,6 +415,21 @@ func _build_ui() -> void:
 	legend.add_theme_font_size_override(&"font_size", 11)
 	legend.add_theme_color_override(&"font_color", Palette.MUTED)
 	add_child(legend)
+	var src_row := HBoxContainer.new()
+	src_row.name = "GraphDataSourceBar"
+	src_row.add_theme_constant_override(&"separation", 6)
+	add_child(src_row)
+	_data_source_lbl = Label.new()
+	_data_source_lbl.name = "GraphDataSourceLabel"
+	_data_source_lbl.text = "数据来源：游戏原始剧情"
+	_data_source_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_data_source_lbl.add_theme_font_size_override(&"font_size", 11)
+	_data_source_lbl.add_theme_color_override(&"font_color", Palette.DEBUG_STRIP)
+	src_row.add_child(_data_source_lbl)
+	_resolve_conflict_btn = _btn("GraphResolveConflictButton", "处理草稿冲突", func() -> void: resolve_conflict_requested.emit())
+	_resolve_conflict_btn.add_theme_color_override(&"font_color", Palette.WARN)
+	_resolve_conflict_btn.hide()
+	src_row.add_child(_resolve_conflict_btn)
 
 	var split := HSplitContainer.new()
 	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -525,9 +544,8 @@ func _step_search() -> void:
 
 
 func _update_search_label() -> void:
-	if _search_count_lbl == null:
-		return
-	_search_count_lbl.text = "" if _search_matches.is_empty() else "%d/%d" % [_search_idx + 1, _search_matches.size()]
+	if _search_count_lbl != null:
+		_search_count_lbl.text = "" if _search_matches.is_empty() else "%d/%d" % [_search_idx + 1, _search_matches.size()]
 
 
 func _fill_conv_picker(prefer: String) -> void:
