@@ -110,6 +110,7 @@ func _run() -> void:
 	await _check_object_replaces_object()
 	await _check_ground_replaces_ground()
 	await _check_target_freed_and_disabled()
+	await _check_double_click_jog_and_hold_steer()
 	_free_probes()
 
 	Harness.finish(
@@ -454,6 +455,104 @@ func _check_target_freed_and_disabled() -> void:
 	await _physics_frames(20)
 	if not _activated.is_empty():
 		_failures.append("Something was activated after the targets went away: %s." % str(_activated))
+
+
+# --- case 5: double-click jog and hold-left-click continuous steer ----------
+
+
+func _check_double_click_jog_and_hold_steer() -> void:
+	await _reset_to_start()
+	_clear_events()
+	# 1. Double-click walkable ground jogs at jog_speed and resets to move_speed on arrival.
+	var first: Variant = _reachable_ground_screen(2.0, 4.0)
+	if first == null:
+		_failures.append("jog/steer: no first floor point was clickable.")
+		return
+	var first_screen: Vector2 = first
+	_navigator.click_at_screen_position(first_screen, true)
+	await _physics_frames(2)
+	if not _player.is_path_active():
+		_failures.append("jog/steer: double-click floor did not start a walk.")
+		return
+	if not is_equal_approx(_player.target_speed(), _player.jog_speed):
+		_failures.append(
+			"jog/steer: double-click floor target_speed was %.2f, expected jog_speed %.2f."
+			% [_player.target_speed(), _player.jog_speed]
+		)
+	if not await _wait_until(func() -> bool: return not _player.is_path_active(), 8.0):
+		_failures.append("jog/steer: double-click jog never arrived.")
+		return
+	if not is_equal_approx(_player.target_speed(), _player.move_speed):
+		_failures.append(
+			"jog/steer: target_speed stayed %.2f after jog arrival instead of move_speed %.2f."
+			% [_player.target_speed(), _player.move_speed]
+		)
+
+	# 2. Double-click interactable approaches at jog_speed.
+	await _reset_to_start()
+	_clear_events()
+	var probe_screen := _screen_of_target(_probe_a)
+	if probe_screen.x < 0.0:
+		_failures.append("jog/steer: could not locate probe_a on screen.")
+	else:
+		_navigator.click_at_screen_position(probe_screen, true)
+		await _physics_frames(2)
+		if not _navigator.is_approaching() or not is_equal_approx(_player.target_speed(), _player.jog_speed):
+			_failures.append(
+				"jog/steer: double-click on interactable did not approach at jog_speed (%.2f)."
+				% _player.target_speed()
+			)
+		_navigator.cancel()
+		await _physics_frames(2)
+
+	# 3. Hold left-click + drag continuously updates the ground destination.
+	await _reset_to_start()
+	_clear_events()
+	var start_screen: Variant = _reachable_ground_screen(1.8, 3.5)
+	if start_screen == null:
+		_failures.append("jog/steer: no hold-steer start point found.")
+		return
+	var start_pt: Vector3 = _navigator.get_ground_point_at(start_screen)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = start_screen
+	_navigator._unhandled_input(press)
+	await _physics_frames(4)
+	var drag_screen: Variant = _reachable_ground_screen(2.2, 4.5, start_pt)
+	if drag_screen == null:
+		_failures.append("jog/steer: no hold-steer drag point found.")
+		return
+	var drag_pt: Vector3 = _navigator.get_ground_point_at(drag_screen)
+	var drag := InputEventMouseMotion.new()
+	drag.position = drag_screen
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	_navigator._unhandled_input(drag)
+	await _physics_frames(2)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = drag_screen
+	_navigator._unhandled_input(release)
+	if not await _wait_until(func() -> bool: return not _player.is_path_active(), 8.0):
+		_failures.append("jog/steer: hold-drag walk never finished.")
+		return
+	if _flat_distance(_player.global_position, drag_pt) > 1.2:
+		_failures.append(
+			"jog/steer: hold-drag ended %.2f m from dragged point instead of steering to it."
+			% _flat_distance(_player.global_position, drag_pt)
+		)
+
+
+func _screen_of_target(target: Interactable) -> Vector2:
+	var camera := _player.get_viewport().get_camera_3d()
+	if camera != null:
+		for point: Vector3 in [target.get_marker_position(), target.global_position]:
+			if not camera.is_position_behind(point):
+				var candidate := camera.unproject_position(point)
+				if _interaction.get_target_at_screen_position(candidate, false) == target:
+					return candidate
+	return Vector2(-1.0, -1.0)
 
 
 # --- helpers ----------------------------------------------------------------

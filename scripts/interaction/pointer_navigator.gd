@@ -29,6 +29,8 @@ const GROUND_RAY_LIMIT := 12
 const UPPER_STOREY_MARGIN := 2.2
 ## Minimum elapsed time between hold-drag ground steer updates.
 const HOLD_STEER_INTERVAL := 0.08
+## Hold duration (s) before a stationary held cursor continuously steers forward.
+const HOLD_STEER_DELAY := 0.22
 ## Minimum cursor movement (px) before a hold-drag updates the ground walk.
 const HOLD_STEER_MIN_MOVE_PX := 12.0
 
@@ -56,31 +58,23 @@ var _player: PlayerController = null
 var _interaction: InteractionController = null
 var _cue: DestinationCue = null
 var _pending: Interactable = null
-## Whether `_pending` names a target we are still walking towards. Kept separately
-## because a freed object compares equal to `null`: `_pending != null` cannot tell
-## "no target" from "the target I was walking to has been deleted".
+## Kept separately because a freed `_pending` compares equal to `null`.
 var _has_pending := false
 var _approaching := false
 var _enabled := true
 var _last_click_accepted := false
-## Clicks handed to `click_at_screen_position` (tests and the capture run).
 var _click_count := 0
-## Mouse presses that actually reached the world as unhandled input. A click consumed
-## by a `Control` — a dialogue choice, an overlay — never shows up here, which is how
-## the tests prove the two input paths stay separate.
 var _world_click_events := 0
-## Best-effort point to mark when a click is refused; never used for movement.
 var _last_ground_hint: Vector3 = Vector3.ZERO
-## Why the last click did nothing, in words. A refused click is quiet on screen; this is
-## the sentence a log or a test can print instead.
 var _last_rejection: String = ""
-## Native touch only: one finger may begin a tap; a drag or second finger cancels it.
 var _fingers := {}
 var _tap_index := -1
 var _tap_start := Vector2.ZERO
 var _tap_deadzone := 16.0
-## Left mouse button hold-to-steer state (desktop pointer exploration).
 var _left_held := false
+var _hold_steering := false
+var _hold_elapsed := 0.0
+var _last_pointer_pos := Vector2.ZERO
 var _last_drag_pos := Vector2.ZERO
 var _drag_cooldown := 0.0
 var _drag_jog := false
@@ -140,11 +134,9 @@ func is_approaching() -> bool:
 	return _approaching
 
 
-## Forgets the current walk and target. Safe to call at any time.
 func cancel() -> void:
 	_tap_index = -1
-	_left_held = false
-	_drag_jog = false
+	_reset_hold_steer()
 	var abandoned := _pending
 	var had_pending := _has_pending
 	_pending = null
@@ -197,38 +189,42 @@ func can_walk_to_screen_position(screen_position: Vector2) -> bool:
 	return get_ground_point_at(screen_position) != null
 
 
-## A target freed mid-walk is noticed at once: pursuing a spot next to something that
-## no longer exists is how a click turns into a character walking at nothing.
 func _physics_process(delta: float) -> void:
 	if _drag_cooldown > 0.0:
 		_drag_cooldown = maxf(0.0, _drag_cooldown - delta)
-	if _left_held and _player != null and not _player.is_control_enabled():
-		_left_held = false
-		_drag_jog = false
+	if _left_held:
+		if _player == null or not _player.is_control_enabled():
+			_reset_hold_steer()
+		else:
+			_hold_elapsed += delta
+			if _hold_elapsed >= HOLD_STEER_DELAY and not _has_pending:
+				_hold_steering = true
+			if _hold_steering and _drag_cooldown <= 0.0:
+				_drag_cooldown = HOLD_STEER_INTERVAL
+				_steer_ground_to_screen_position(_last_pointer_pos, _drag_jog)
 	if _tap_index >= 0 and not _player.is_control_enabled():
 		_tap_index = -1
 	if not _has_pending:
 		return
-	# A target that was freed, or switched off, while the character walked towards it is
-	# no longer something to arrive at. Catching the disabled case here is the difference
-	# between "the prompt stopped offering it" and "the character keeps walking at it".
 	if is_instance_valid(_pending) and _pending.can_interact():
-		# Do not walk past a valid interaction point just because the sampled spot
-		# lies farther along the route. Clear the pending target before cancelling,
-		# so the path cancellation cannot report a second, spurious abandonment.
 		if _approaching and not _is_falling():
 			if _can_activate_now(_pending):
 				_activate_pending()
 				_player.cancel_path()
 			elif not _player.is_path_active():
-				# A path that ended during a fall must wait until recovery before it
-				# can either use the target or report an unreachable approach.
 				_last_rejection = "%s is no longer usable from here" % String(_pending.interact_id)
 				_abandon_pending()
 		return
 	_abandon_pending()
 	if _player != null:
 		_player.cancel_path()
+
+
+func _reset_hold_steer() -> void:
+	_left_held = false
+	_hold_steering = false
+	_hold_elapsed = 0.0
+	_drag_jog = false
 
 
 func _input(event: InputEvent) -> void:
@@ -252,8 +248,7 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_PAUSED]:
 		_tap_index = -1
 		_fingers.clear()
-		_left_held = false
-		_drag_jog = false
+		_reset_hold_steer()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -270,10 +265,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mouse.button_index != MOUSE_BUTTON_LEFT:
 			return
 		if not mouse.pressed:
-			_left_held = false
-			_drag_jog = false
+			_reset_hold_steer()
 			return
 		_left_held = true
+		_hold_steering = false
+		_hold_elapsed = 0.0
+		_last_pointer_pos = mouse.position
 		_last_drag_pos = mouse.position
 		_drag_cooldown = HOLD_STEER_INTERVAL
 		_drag_jog = mouse.double_click
@@ -284,10 +281,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _left_held:
 		var motion := event as InputEventMouseMotion
 		if (motion.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
-			_left_held = false
-			_drag_jog = false
+			_reset_hold_steer()
 			return
-		if _drag_cooldown <= 0.0 and motion.position.distance_to(_last_drag_pos) >= HOLD_STEER_MIN_MOVE_PX:
+		_last_pointer_pos = motion.position
+		var drag_dist := motion.position.distance_to(_last_drag_pos)
+		if drag_dist >= HOLD_STEER_MIN_MOVE_PX and (_drag_cooldown <= 0.0 or drag_dist >= HOLD_STEER_MIN_MOVE_PX * 2.0):
+			_hold_steering = true
 			_last_drag_pos = motion.position
 			_drag_cooldown = HOLD_STEER_INTERVAL
 			_steer_ground_to_screen_position(motion.position, _drag_jog)
@@ -298,8 +297,7 @@ func _steer_ground_to_screen_position(screen_position: Vector2, jog: bool = fals
 	if not _enabled or _player == null or _interaction == null:
 		return
 	if not _player.is_control_enabled():
-		_left_held = false
-		_drag_jog = false
+		_reset_hold_steer()
 		return
 	var point: Variant = _ground_point_at(screen_position)
 	if point == null:

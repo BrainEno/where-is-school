@@ -64,6 +64,7 @@ func _run() -> void:
 	_check_single_fov()
 	await _check_follows_the_body()
 	await _check_teleport_arrives_together()
+	await _check_camera_zone_offset_and_fov()
 
 	_main.queue_free()
 	await process_frame
@@ -141,6 +142,69 @@ func _check_teleport_arrives_together() -> void:
 	_expect(
 		_rig.camera.global_position.distance_to(destination + _rig.offset) < 0.05,
 		"The camera did not follow the teleport until a later frame."
+	)
+
+
+func _check_camera_zone_offset_and_fov() -> void:
+	# Enter classroom's WindowEdgeCameraZone and confirm offset + fov_override blend smoothly.
+	var window_spot := Vector3(-5.4, 0.0, -0.2)
+	_player.teleport(Transform3D(Basis.IDENTITY, window_spot))
+	await _physics_frames(2)
+	var active := _rig.get_active_zone()
+	_expect(
+		active != null and active.name == "WindowEdgeCameraZone",
+		"WindowEdgeCameraZone did not activate at %s (got %s)." % [str(window_spot), str(active)]
+	)
+	if active == null:
+		return
+	var start_fov := _rig.camera.fov
+	await _physics_frames(120)
+	_expect(
+		absf(_rig.camera.fov - active.fov_override) < 0.2,
+		"CameraZone fov_override did not settle to %.1f (got %.2f from %.2f)."
+		% [active.fov_override, _rig.camera.fov, start_fov]
+	)
+	_expect(
+		_rig.get_effective_offset().distance_to(active.camera_offset) < 0.08,
+		"CameraZone offset did not settle to %s (got %s)."
+		% [str(active.camera_offset), str(_rig.get_effective_offset())]
+	)
+	# Higher-priority overlapping zone with fov_override = 0 inherits CameraRig.fov.
+	var overlay := CameraZone.new()
+	overlay.name = "PriorityInheritZone"
+	overlay.position = Vector3(-5.4, 1.0, -0.2)
+	overlay.box_size = Vector3(2.0, 3.0, 2.0)
+	overlay.camera_offset = Vector3(3.0, 5.5, 3.0)
+	overlay.fov_override = 0.0
+	overlay.priority = 5
+	overlay.transition_seconds = 0.2
+	_main.add_child(overlay)
+	await _physics_frames(2)
+	_expect(
+		_rig.get_active_zone() == overlay,
+		"Higher-priority overlapping CameraZone did not take precedence."
+	)
+	_rig.snap_zone()
+	_rig.snap()
+	_expect(
+		is_equal_approx(_rig.camera.fov, _rig.fov),
+		"CameraZone with fov_override=0 did not inherit rig fov %.1f (got %.2f)."
+		% [_rig.fov, _rig.camera.fov]
+	)
+	overlay.queue_free()
+	await process_frame
+	# Leaving the zone restores default offset and fov.
+	_player.teleport(Transform3D(Basis.IDENTITY, Vector3(-2.5, 0.0, 1.25)))
+	_rig.snap_zone()
+	_rig.snap()
+	_expect(_rig.get_active_zone() == null, "CameraZone remained active after leaving its bounds.")
+	_expect(
+		is_equal_approx(_rig.camera.fov, _rig.fov),
+		"Camera fov did not restore to %.1f after leaving zone (got %.2f)." % [_rig.fov, _rig.camera.fov]
+	)
+	_expect(
+		_rig.get_effective_offset().distance_to(_rig.offset) < 0.05,
+		"Camera offset did not restore after leaving zone."
 	)
 
 

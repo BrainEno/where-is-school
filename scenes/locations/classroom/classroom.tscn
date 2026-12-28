@@ -1,4 +1,4 @@
-[gd_scene load_steps=123 format=3]
+[gd_scene load_steps=124 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/location_root.gd" id="1_location_root"]
 [ext_resource type="Script" path="res://scripts/world/location_navigation.gd" id="90_navigation"]
@@ -58,6 +58,7 @@
 [ext_resource type="PackedScene" path="res://scenes/environment/props/classroom_art/projector_screen.tscn" id="c_screen"]
 [ext_resource type="PackedScene" path="res://scenes/environment/props/classroom_art/ceiling_projector.tscn" id="c_projector"]
 [ext_resource type="Script" path="res://scenes/locations/classroom/classroom_screen_control.gd" id="c_screen_control"]
+[ext_resource type="Script" path="res://scripts/world/camera_zone.gd" id="c_camera_zone"]
 [ext_resource type="Resource" path="res://assets/camera/shots/q_talk.tres" id="c_shot_q"]
 [ext_resource type="Resource" path="res://assets/camera/shots/q_face.tres" id="c_insert_q"]
 [ext_resource type="Resource" path="res://assets/camera/shots/set_square_repair.tres" id="c_insert_square"]
@@ -1035,3 +1036,11 @@ script = ExtResource("c_screen_control")
 
 [node name="ChairControl" type="Node" parent="."]
 script = ExtResource("c_chair_control")
+
+[node name="WindowEdgeCameraZone" type="Node3D" parent="."]
+position = Vector3(-5.4, 1.2, -0.2)
+script = ExtResource("c_camera_zone")
+box_size = Vector3(2.2, 3, 6)
+camera_offset = Vector3(2.8, 5.2, 2.8)
+fov_override = 54.0
+transition_seconds = 0.75
