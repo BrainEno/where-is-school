@@ -46,9 +46,10 @@ class QProductionBuildTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256(self.source_bytes).hexdigest(), q.SOURCE_SHA256)
         self.assertEqual(hashlib.sha256(self.q29_bytes).hexdigest(), q.Q29_SOURCE_SHA256)
         generated = q.prepare()
-        ok, max_float_diff, diffs = q.compare_glb_semantically(self.runtime_bytes, generated)
-        self.assertTrue(
-            ok,
+        mode, max_float_diff, diffs = q.compare_glb_semantically(self.runtime_bytes, generated)
+        self.assertIn(
+            mode,
+            ("exact", "semantic"),
             f"rebuilt Q GLB diverged semantically from committed runtime GLB "
             f"(max_float_diff={max_float_diff:.3e}): {diffs[:10]}",
         )

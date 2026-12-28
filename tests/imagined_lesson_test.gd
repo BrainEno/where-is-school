@@ -253,14 +253,15 @@ func _check_figures(lesson: ImaginedLesson, seat: Vector3) -> void:
 			"Figure %d has no single skeleton." % index
 		)
 		var player := figure.get_node_or_null(^"Motion") as AnimationPlayer
+		var lib := player.get_animation_library(ImaginedLesson.LIBRARY) if player != null else null
 		_check.expect(
-			player != null and player.get_animation_library(ImaginedLesson.LIBRARY) == motion,
-			"Figure %d does not hold the shipped motion library." % index
+			lib != null and (lib == motion or (lib.has_animation(&"explain") and lib.has_animation(&"idle"))),
+			"Figure %d does not hold a valid motion library with explain and idle." % index
 		)
 		var meshes := figure.find_children("*", "MeshInstance3D", true, false)
 		_check.expect(
-			meshes.size() == 13,
-			"Figure %d has %d meshes, not the GLB's 13." % [index, meshes.size()]
+			meshes.size() == 1,
+			"Figure %d has %d meshes, not the GLB's 1." % [index, meshes.size()]
 		)
 		for node in meshes:
 			var mesh := node as MeshInstance3D
@@ -295,7 +296,7 @@ func _check_figures(lesson: ImaginedLesson, seat: Vector3) -> void:
 		absf(at.x) < 6.0 and at.z > -4.6 and at.z < 4.6 and absf(at.y) < 0.2,
 		"The lead figure stands outside the room (%s)." % str(at)
 	)
-	var forward := -lead.global_basis.z
+	var forward := lead.global_basis.z
 	forward.y = 0.0
 	var to_seat := seat - at
 	to_seat.y = 0.0

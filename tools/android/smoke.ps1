@@ -60,7 +60,16 @@ Invoke-Adb @('shell', 'am', 'force-stop', $package) | Out-Null
 $launch = @(Invoke-Adb @('shell', 'am', 'start', '-W', '-n', $component))
 $launch | Set-Content -LiteralPath (Join-Path $Output 'launch.txt') -Encoding utf8
 if (-not ($launch -match '^Status: ok\s*$')) { throw 'Android refused to launch the preview.' }
-$appPid = ((Invoke-Adb @('shell', 'pidof', $package)) -join '').Trim()
+$pidTimer = [Diagnostics.Stopwatch]::StartNew()
+$appPid = ''
+do {
+    $pidResult = & $Adb @route shell pidof $package
+    if ($LASTEXITCODE -eq 0) {
+        $appPid = ($pidResult -join '').Trim()
+        if ($appPid -match '^\d+$') { break }
+    }
+    Start-Sleep -Seconds 1
+} while ($pidTimer.Elapsed.TotalSeconds -lt 15)
 if ($appPid -notmatch '^\d+$') { throw 'The preview did not retain a running process after launch.' }
 
 # Read only this process' logs. Never clear a physical phone's log buffer.

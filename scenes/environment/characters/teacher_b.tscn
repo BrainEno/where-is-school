@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/teacher_b/teacher_b.glb" id="1_model"]
+[ext_resource type="Script" path="res://scripts/actors/character_visual_animation.gd" id="2_animation"]
+
+[node name="TeacherB" type="Node3D"]
+script = ExtResource("2_animation")
+stride_speed = 1.4
+dialogue_clip = "talk"
+authored_clip_layers = Dictionary[String, PackedStringArray]({
+"idle": PackedStringArray("TB_Idle_Breathing"),
+"talk": PackedStringArray("TB_Talk_Gesture"),
+"turn_beat": PackedStringArray("TB_Turn_Beat")
+})
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="InteractionAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
