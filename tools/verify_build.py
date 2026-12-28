@@ -223,11 +223,14 @@ CATEGORIES = (
 # (about 0.3 MiB of dense morph data) pushed the iOS pack to 40.1 MiB. The Q29
 # production Q (art/character_models/q/Q29_PRODUCTION_SPEC.md task F, geometry
 # reduction forbidden, <= 10 MiB target) adds about 7 MiB of model over the old
-# 1.2 MiB Q and measured 52.6 MiB packed, so the line moves to 58 MiB.
+# 1.2 MiB Q and measured 52.6 MiB packed, so the line moved to 58 MiB. Shipping
+# the imported textured Teacher N (11.26 MiB mesh + 4.29 MiB WebP textures) and
+# Teacher B (11.10 MiB mesh + 3.93 MiB WebP textures) models measured 78.94 MiB
+# on desktop/Android and 79.1 MiB on iOS, so the pack budget moves to 88 MiB.
 # Non-character per-file limits are unchanged; named runtime characters use their
 # separate budget.
 PACK_WARN_BYTES = 8 * MiB
-MAX_PACK_BYTES = 58 * MiB
+MAX_PACK_BYTES = 88 * MiB
 
 BY_NAME = {category.name: category for category in CATEGORIES}
 
@@ -1482,7 +1485,7 @@ def main(argv: list[str]) -> int:
     if arguments.pck is None and not blob_is_pack:
         exe_size = len(blob) / 1048576
         print(f"executable: {exe_size:.1f} MiB (pack included)")
-        if not 10 <= exe_size <= 170:
+        if not 10 <= exe_size <= 210:
             message = f"{exe_size:.1f} MiB is not a plausible size for this build"
             print(f"FAIL: {message}", file=sys.stderr)
             annotate("error", "build size", message)

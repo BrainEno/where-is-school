@@ -189,7 +189,8 @@ func _capture_under_classroom_key(stage: Stage) -> void:
 	stage.get_node("Environment").free()
 	root.add_child(room)
 	room.get_node("Help").hide()
-	room.look.blinking = false
+	if room.get_node_or_null("TeacherB/Look") != null:
+		room.get_node("TeacherB/Look").blinking = false
 	room.show_shot("face", true)
 	await _save(room, "classroom_lead")
 	room.show_shot("face")

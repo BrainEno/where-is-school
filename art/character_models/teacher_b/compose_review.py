@@ -64,18 +64,19 @@ def publish_jpeg(sheet, name, relay, title, limit):
 
 
 def motion():
-    cases = (('idle', '站立待机', '3.8 s 循环 · 呼吸与轻微转头', (0, 20, 41)),
-             ('walk', '短步行走', '2.9 s · 四步，前进 0.90 m 后站定', (0, 17, 34)),
-             ('explain', '抬手讲解', '3.2 s · 左手两次轻点，落回身侧', (0, 15, 23)))
+    cases = (('idle', '站立待机', '原生循环 · 呼吸与轻微转头'),
+             ('walk', '短步行走', '原生步态 · 迈步与摆臂循环'),
+             ('explain', '抬手讲解', '原生讲课手势 · 上身与手臂动作'))
     sheet = Image.new('RGB', (930, 747), BG)
     draw = ImageDraw.Draw(sheet)
     text(draw, (23, 16), '生物老师 B · 专属动作', 30, serif=True)
     text(draw, (23, 55), 'Godot 教室审看场  /  连续取样中的实际画面', 15, GOLD)
     movie, durations = [], []
-    for row, (clip, label, detail, selects) in enumerate(cases):
+    for row, (clip, label, detail) in enumerate(cases):
         paths = sorted((OUT / 'motion' / clip).glob('*.png'))
-        if len(paths) <= max(selects):
+        if len(paths) < 3:
             raise ValueError(f'{clip} has insufficient rendered frames: {len(paths)}')
+        selects = (0, len(paths) // 2, len(paths) - 1)
         y = 86 + 219*row
         text(draw, (23, y), f'0{row+1}  {label}     {detail}', 16, QUIET)
         for i, index in enumerate(selects):
