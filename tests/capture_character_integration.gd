@@ -430,17 +430,16 @@ func _apply_variant(variant: String) -> bool:
 			if look == null:
 				treatment = CharacterLookApplier.Treatment.ORIGINAL
 		else:
-			# A historical painted look. The textured protagonist (no blend shapes, no face
-			# channel) cannot carry it: no surface name matches, every GLB surface is kept,
-			# and the old CI leg failed on exactly that ("kept GLB materials under a painted
-			# look"). Capture the textured model with its native materials instead. Q and any
-			# other character whose model carries a face channel keep the PAINTED treatment
-			# and its kept-material check below, and the old painted look is compared against
-			# the new GLB in the compare_p dual-session (base GLB + old look vs new GLB).
-			if (variant == "before" or variant == "baseline") and not _model_has_face_channel(_cast[label]["animator"]):
+			# A historical painted look. Textured production models whose wrappers ship no
+			# CharacterLook (protagonist, Teacher N) cannot carry legacy multi-material
+			# painted looks: no surface name matches, every GLB surface is kept, and CI
+			# fails on "kept GLB materials under a painted look". Capture native materials
+			# instead while keeping the strict PAINTED kept-material check for characters
+			# that actually ship a CharacterLook (Q, classroom student).
+			if (variant == "before" or variant == "baseline" or variant == "n_woodcut") and _shipped[label] == null:
 				treatment = CharacterLookApplier.Treatment.ORIGINAL
 				_note(
-					"variant %s: %s is the textured model (no face channel); capturing native materials, not the historical painted look"
+					"variant %s: %s is a textured model (no shipped painted look); capturing native materials, not the historical painted look"
 					% [variant, label]
 				)
 			else:

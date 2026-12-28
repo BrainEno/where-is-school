@@ -103,7 +103,9 @@ class RefinedCharacterTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(self.student_source).hexdigest(), student.SOURCE_SHA256)
         self.assertEqual(hashlib.sha256(self.teacher_source).hexdigest(), teacher.SOURCE_SHA256)
         self.assertEqual(student.OUTPUT.read_bytes(), self.student_bytes)
-        self.assertEqual((ROOT / teacher.OUTPUT).read_bytes(), self.teacher_bytes)
+        shipped_teacher = (ROOT / teacher.OUTPUT).read_bytes()
+        self.assertEqual(shipped_teacher, (ROOT / teacher.IMPORTED_PRODUCTION_SOURCE).read_bytes())
+        self.assertEqual(hashlib.sha256(shipped_teacher).hexdigest(), teacher.IMPORTED_PRODUCTION_SHA256)
 
     def test_both_builds_are_deterministic(self) -> None:
         self.assertEqual(student.prepare(self.student_source), self.student_bytes)
