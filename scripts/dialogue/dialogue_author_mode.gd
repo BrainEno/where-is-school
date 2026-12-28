@@ -26,6 +26,33 @@ static func refresh_author_dialogue(c: DialogueController) -> bool:
 	return true
 
 
+## Refreshes the currently displayed conversation line and choices from the live author
+## graph provider without requiring the game tree to be paused or re-running effects.
+static func refresh_live_workbench(c: DialogueController) -> bool:
+	if c == null or c._mode != DialogueController.Mode.CONVERSATION:
+		return false
+	if c._runtime == null or not c._runtime.is_active() or not c._author_graph.is_valid():
+		return false
+	var graph := c._graph_for(c._runtime.get_active_conversation_id())
+	if not c._runtime.rebind_graph(graph, false):
+		return false
+	var line := c._runtime.get_current_line()
+	if not line.is_empty() and line.get("text") != c._current_line.get("text"):
+		c._current_line = line
+		var descriptor := c._descriptor(line)
+		c._history.update_last(descriptor)
+		if c._backlog != null:
+			c._backlog.replace_last(descriptor)
+		c._panel.update_author_body(String(line["text"]), true)
+		c._remember_line(line, String(descriptor["identity"]))
+	var choices := c._describe_choices(c._runtime.get_current_choices())
+	if choices != c._current_choices:
+		c._current_choices = choices
+		c._panel.set_choices(choices)
+	c.author_line_refreshed.emit()
+	return true
+
+
 static func author_go_back(c: DialogueController) -> String:
 	if not c._author_editing or not c.is_inside_tree() or c.get_tree() == null:
 		return "现在不能回到上一句。"

@@ -7,6 +7,7 @@ extends CanvasLayer
 ## position. The scan runs only when asked (open, refresh, search), the labels draw
 ## from one cached list on a slow timer, and nothing here walks the tree per frame.
 
+const Spatial := preload("res://scripts/debug/debug_minimap_spatial.gd")
 const ENTRY_HINT := "点选左侧列表查看该节点的分字段详情；搜索按名称、路径或 ID 过滤。"
 
 var _panel: PanelContainer
@@ -186,6 +187,7 @@ func _detail_for(node: Node) -> String:
 			"位置: (%.2f, %.2f, %.2f)"
 				% [body.global_position.x, body.global_position.y, body.global_position.z]
 		)
+	lines.append_array(Spatial.format_spatial_lines(Spatial.describe_node_spatial(node)))
 	if node is Interactable:
 		var item := node as Interactable
 		lines.append("interact_id（业务 ID）: %s" % String(item.interact_id))
@@ -337,7 +339,7 @@ func _build_ui() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "InspectorBox"
 	_panel.position = Vector2(12, 150)
-	_panel.custom_minimum_size = Vector2(470, 540)
+	_panel.custom_minimum_size = Vector2(540, 550)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
 	var column := VBoxContainer.new()
@@ -354,6 +356,11 @@ func _build_ui() -> void:
 	refresh.text = "重新扫描"
 	refresh.pressed.connect(rescan)
 	row.add_child(refresh)
+	var audit := Button.new()
+	audit.name = "AssetAuditButton"
+	audit.text = "当前地点资产自检"
+	audit.pressed.connect(run_asset_audit)
+	row.add_child(audit)
 	_labels_button = CheckButton.new()
 	_labels_button.name = "LabelsSwitch"
 	_labels_button.text = "世界标签"
@@ -373,20 +380,27 @@ func _build_ui() -> void:
 	_list = ItemList.new()
 	_list.name = "NodeList"
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.custom_minimum_size = Vector2(0, 200)
+	_list.custom_minimum_size = Vector2(0, 190)
 	_list.item_selected.connect(_on_item_selected)
 	column.add_child(_list)
 
 	column.add_child(HSeparator.new())
 
+	var detail_scroll := ScrollContainer.new()
+	detail_scroll.name = "DetailScroll"
+	detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_scroll.custom_minimum_size = Vector2(0, 190)
+	column.add_child(detail_scroll)
+
 	_detail = Label.new()
 	_detail.name = "Detail"
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_detail.add_theme_font_size_override(&"font_size", 13)
 	_detail.text = ENTRY_HINT
-	column.add_child(_detail)
+	detail_scroll.add_child(_detail)
 
 	_status = Label.new()
 	_status.name = "Status"
@@ -397,3 +411,54 @@ func _build_ui() -> void:
 	_labels.name = "WorldLabels"
 	_labels.camera_provider = _camera
 	add_child(_labels)
+
+
+## Opens the inspector, locates `target` in the live scene tree, and displays its detail card.
+func focus_node(target: Node) -> bool:
+	if target == null or not is_instance_valid(target):
+		return false
+	set_shown(true)
+	var entry_index := _find_entry_index(target)
+	if entry_index < 0:
+		rescan()
+		entry_index = _find_entry_index(target)
+	if entry_index < 0:
+		_detail.text = _detail_for(target)
+		_status.text = "已直接检视节点（未在当前场景扫描列表内）。"
+		return true
+	var list_index := _find_list_index(entry_index)
+	if list_index < 0:
+		_search.text = ""
+		_fill_list("")
+		list_index = _find_list_index(entry_index)
+	if list_index >= 0:
+		_list.select(list_index)
+		_list.ensure_current_is_visible()
+	_detail.text = _detail_for(target)
+	_status.text = "已定位节点：%s" % String(target.name)
+	return true
+
+
+## Runs an on-demand structural sanity check for the active LocationRoot.
+func run_asset_audit() -> Array[String]:
+	var scene := get_tree().current_scene if get_tree() != null else null
+	var host := MinimapSnapshot.resolve_location_host(scene) if scene != null else null
+	var location := MinimapSnapshot.get_current_location(host)
+	var lines := Spatial.audit_location_assets(location)
+	_detail.text = "\n".join(lines)
+	_status.text = "已完成当前地点资产自检。"
+	return lines
+
+
+func _find_entry_index(target: Node) -> int:
+	for i in _entries.size():
+		if _entries[i].get("node") == target:
+			return i
+	return -1
+
+
+func _find_list_index(entry_index: int) -> int:
+	for i in _list.item_count:
+		if int(_list.get_item_metadata(i)) == entry_index:
+			return i
+	return -1

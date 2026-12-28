@@ -57,13 +57,14 @@ static func get_location_id(location: LocationRoot) -> String:
 	return String(location.location_id).strip_edges()
 
 
-## Samples the player's world position, horizontal forward vector, and compass yaw.
+## Samples the player's world position, horizontal forward vector, compass yaw, and capsule radius.
 static func sample_player(scene: Node) -> Dictionary:
 	var out := {
 		"valid": false,
 		"position": Vector3.ZERO,
 		"forward_xz": Vector2(0.0, -1.0),
 		"yaw_deg": 0.0,
+		"capsule_radius": 0.35,
 	}
 	if scene == null or not is_instance_valid(scene):
 		return out
@@ -72,6 +73,8 @@ static func sample_player(scene: Node) -> Dictionary:
 		return out
 	out["valid"] = true
 	out["position"] = player.global_position
+	if player is CharacterBody3D:
+		out["capsule_radius"] = BodyStepUp.measure_capsule_radius(player as CharacterBody3D)
 	var fwd := -player.global_basis.z
 	var flat := Vector2(fwd.x, fwd.z)
 	if flat.length_squared() > 0.0001:
@@ -81,14 +84,28 @@ static func sample_player(scene: Node) -> Dictionary:
 	return out
 
 
-## Samples the viewport's active `Camera3D`, if any.
+## Samples the viewport's active `Camera3D`, including horizontal facing vector and compass yaw.
 static func sample_camera(viewport: Viewport) -> Dictionary:
+	var out := {
+		"valid": false,
+		"position": Vector3.ZERO,
+		"forward_xz": Vector2(0.0, -1.0),
+		"yaw_deg": 0.0,
+	}
 	if viewport == null or not is_instance_valid(viewport):
-		return {"valid": false, "position": Vector3.ZERO}
+		return out
 	var cam := viewport.get_camera_3d()
 	if cam == null or not is_instance_valid(cam):
-		return {"valid": false, "position": Vector3.ZERO}
-	return {"valid": true, "position": cam.global_position}
+		return out
+	out["valid"] = true
+	out["position"] = cam.global_position
+	var fwd := -cam.global_basis.z
+	var flat := Vector2(fwd.x, fwd.z)
+	if flat.length_squared() > 0.0001:
+		var norm := flat.normalized()
+		out["forward_xz"] = norm
+		out["yaw_deg"] = fposmod(rad_to_deg(atan2(norm.x, -norm.y)), 360.0)
+	return out
 
 
 ## Collects `LocationExit` markers and nearest-exit metrics via `LocationRoot.get_interactables()`.

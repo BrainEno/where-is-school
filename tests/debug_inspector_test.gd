@@ -137,6 +137,32 @@ func _run() -> void:
 		detail.text.contains("提示诊断（problems）"),
 		"The detail does not report prompt-key or interact-id problems"
 	)
+	_check.expect(
+		detail.text.contains("场景资源（scene）"),
+		"The detail hides the scene resource path"
+	)
+	_check.expect(
+		detail.text.contains("旋转角度（deg）"),
+		"The detail hides the node rotation"
+	)
+	_check.expect(
+		detail.text.contains("碰撞状态（collision）"),
+		"The detail hides the collision summary"
+	)
+	search.text = "zzzz_no_such_node"
+	search.text_changed.emit(search.text)
+	await process_frame
+	_check.expect(bool(inspector.call("focus_node", player_entry)), "focus_node failed for interactable")
+	await process_frame
+	_check.expect(
+		detail.text.contains(String(player_entry.name)),
+		"focus_node did not show the target detail"
+	)
+	var audit_lines: Array = inspector.call("run_asset_audit")
+	_check.expect(
+		not audit_lines.is_empty() and String(audit_lines[0]).contains("当前地点资产自检"),
+		"run_asset_audit returned unexpected output: %s" % str(audit_lines)
+	)
 
 	Harness.stage = "world labels exist only while the switch is on"
 	var labels := _find_node(inspector, "WorldLabels")

@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const OverlayScript := preload("res://scripts/debug/debug_glossary_overlay.gd")
+const GlossaryContext := preload("res://scripts/debug/debug_glossary_context.gd")
 ## The glossary (Phase E): edits the localization keys used by the shipped game.
 ## In a development run, changes are a live in-memory overlay and are exported to a
 ## per-session patch in user://; the game never tries to rewrite its packed res:// data.
@@ -13,6 +14,9 @@ const STATUS_HINT := "选一个键编辑；改动立即用于本次运行，保�
 var _root: String = ""
 var _panel: PanelContainer
 var _search: LineEdit
+var _location_label: Label
+var _location_filter: CheckButton
+var _key_context_label: Label
 var _list: ItemList
 var _editors: VBoxContainer
 var _undo_button: Button
@@ -26,6 +30,8 @@ var _undo_snapshot: Dictionary = {}
 var _overlay: RefCounted = null
 var _overlay_undo_snapshot: Dictionary = {}
 var _has_overlay_undo := false
+var _location_context: Dictionary = {}
+var _location_key_set: Dictionary = {}
 
 
 ## Tests point this at a private writable copy; production leaves it empty to use the patch overlay.
@@ -83,10 +89,43 @@ func _path_for(locale: String) -> String:
 	return _root.path_join(locale + ".json")
 
 
+func get_overlay() -> RefCounted:
+	if _root.is_empty():
+		_ensure_overlay()
+	return _overlay
+
+
+func location_context_keys() -> Array[String]:
+	var out: Array[String] = []
+	for k: Variant in _location_context.get("keys", []):
+		out.append(String(k))
+	return out
+
+
+func _refresh_location_context() -> void:
+	var scene := get_tree().current_scene if get_tree() != null else null
+	_location_context = GlossaryContext.collect_location_context(scene)
+	_location_key_set.clear()
+	for k: Variant in _location_context.get("keys", []):
+		_location_key_set[String(k)] = true
+	if _location_label != null:
+		var loc_id := String(_location_context.get("location_id", ""))
+		var loc_name := String(_location_context.get("location_name", ""))
+		var blds: Array = _location_context.get("buildings", [])
+		var bld_text := (" · 建筑：%s" % "、".join(blds.slice(0, 6))) if not blds.is_empty() else ""
+		_location_label.text = "当前地点：%s (%s)%s · 关联键 %d 个" % [
+			loc_name if not loc_name.is_empty() else "（未知）",
+			loc_id if not loc_id.is_empty() else "-",
+			bld_text,
+			_location_key_set.size(),
+		]
+
+
 ## Re-reads every locale file into the in-memory model and refreshes the key list.
 func reload_model() -> void:
 	if _root.is_empty():
 		_ensure_overlay()
+	_refresh_location_context()
 	_locales.clear()
 	_tables.clear()
 	var directory := DirAccess.open(_root if not _root.is_empty() else "res://data/locale")
@@ -145,10 +184,24 @@ func has_value(key: String, locale: String) -> bool:
 
 func _fill_list(filter: String) -> void:
 	var needle := filter.strip_edges().to_lower()
+	var only_local := _location_filter != null and _location_filter.button_pressed
 	_list.clear()
+	var local_keys: Array[String] = []
+	var other_keys: Array[String] = []
 	for key: String in _keys:
+		var is_local := _location_key_set.has(key)
+		if only_local and not is_local:
+			continue
 		if not needle.is_empty() and not (needle in key.to_lower()):
 			continue
+		if is_local:
+			local_keys.append(key)
+		else:
+			other_keys.append(key)
+	for key: String in local_keys:
+		var index := _list.add_item("[本地点] %s" % key)
+		_list.set_item_metadata(index, key)
+	for key: String in other_keys:
 		var index := _list.add_item(key)
 		_list.set_item_metadata(index, key)
 
@@ -164,6 +217,8 @@ func _select_key(key: String) -> void:
 		# frame, or a caller holding the previous editor would touch a dead node.
 		child.free()
 	_original.clear()
+	if _key_context_label != null:
+		_key_context_label.text = GlossaryContext.format_key_context(key, _location_context)
 	if key.is_empty():
 		return
 	_original = {}
@@ -418,11 +473,28 @@ func _build_ui() -> void:
 	close.pressed.connect(func() -> void: set_shown(false))
 	header.add_child(close)
 
+	_location_label = Label.new()
+	_location_label.name = "LocationContextLabel"
+	_location_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_location_label.add_theme_font_size_override(&"font_size", 11)
+	_location_label.add_theme_color_override(&"font_color", Palette.DEBUG_STRIP)
+	_location_label.text = "当前地点：-"
+	column.add_child(_location_label)
+
+	var filter_row := HBoxContainer.new()
+	column.add_child(filter_row)
 	_search = LineEdit.new()
 	_search.name = "Search"
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search.placeholder_text = "搜索键名，如 place. / prompt. / journal."
 	_search.text_changed.connect(_fill_list)
-	column.add_child(_search)
+	filter_row.add_child(_search)
+	_location_filter = CheckButton.new()
+	_location_filter.name = "LocationFilterToggle"
+	_location_filter.text = "仅看本地点"
+	_location_filter.button_pressed = false
+	_location_filter.toggled.connect(func(_on: bool) -> void: _fill_list(_search.text))
+	filter_row.add_child(_location_filter)
 
 	var split := HBoxContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -430,16 +502,29 @@ func _build_ui() -> void:
 
 	_list = ItemList.new()
 	_list.name = "KeyList"
-	_list.custom_minimum_size = Vector2(200, 0)
+	_list.custom_minimum_size = Vector2(220, 0)
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.item_selected.connect(_on_item_selected)
 	split.add_child(_list)
+
+	var right_col := VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_child(right_col)
+
+	_key_context_label = Label.new()
+	_key_context_label.name = "KeyContextLabel"
+	_key_context_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_key_context_label.add_theme_font_size_override(&"font_size", 11)
+	_key_context_label.add_theme_color_override(&"font_color", Palette.ACCENT)
+	_key_context_label.text = "选择键名可查看本地点关联节点与资源路径。"
+	right_col.add_child(_key_context_label)
 
 	_editors = VBoxContainer.new()
 	_editors.name = "Editors"
 	_editors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_editors.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	split.add_child(_editors)
+	right_col.add_child(_editors)
 
 	var actions := HBoxContainer.new()
 	column.add_child(actions)

@@ -15,6 +15,7 @@ signal glossary_requested
 signal navigator_requested
 signal state_requested
 signal narrative_debugger_requested
+signal story_workbench_requested
 signal recording_toggled(shown: bool)
 signal minimap_toggled(shown: bool)
 
@@ -36,15 +37,24 @@ func _ready() -> void:
 	visible = false
 	_root = PanelContainer.new()
 	_root.name = "PanelBox"
-	_root.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_root.anchor_left = 1.0
+	_root.anchor_right = 1.0
+	_root.anchor_top = 0.0
+	_root.anchor_bottom = 1.0
 	_root.offset_left = -392
 	_root.offset_right = -12
 	_root.offset_top = 12
-	_root.offset_bottom = 12
+	_root.offset_bottom = -12
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_root.add_child(scroll)
 	var column := VBoxContainer.new()
-	_root.add_child(column)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 	_header(column)
 	_story_editor_section(column)
 	_overlay_section(column)
@@ -97,6 +107,11 @@ func _story_editor_section(column: VBoxContainer) -> void:
 	button.text = "切换剧情编辑器（与 F9 同效）"
 	button.pressed.connect(_toggle_story_editor)
 	column.add_child(button)
+	var workbench := Button.new()
+	workbench.name = "StoryWorkbenchButton"
+	workbench.text = "打开剧情工作台（节点 / 选项 / 补丁）"
+	workbench.pressed.connect(func() -> void: story_workbench_requested.emit())
+	column.add_child(workbench)
 	column.add_child(HSeparator.new())
 
 

@@ -6,6 +6,7 @@ extends RefCounted
 const Patch := preload("res://scripts/story_editor/dialogue_patch.gd")
 const Journal := preload("res://scripts/story_editor/draft_journal.gd")
 const NativeChapter := preload("res://scripts/story_editor/native_chapter.gd")
+const ChoiceOps := preload("res://scripts/story_editor/choice_patch_ops.gd")
 const UNDO_LIMIT := 24
 # Leave space for escaped journal/bridge envelopes and a separate unfinished field.
 const LOG_LIMIT := 640 * 1024
@@ -380,6 +381,18 @@ func apply_live_choice_text(address: Dictionary, before: String, text: String) -
 		return false
 	return _commit(address["chapter"], {"kind": "text", "conversation": address["conversation"],
 		"node": address["node"], "choice": address["choice"], "before": before, "text": text}, true)
+
+
+func apply_live_choice_add(address: Dictionary, text: String, target: String) -> String:
+	return ChoiceOps.add_live_choice(self, address, text, target)
+
+
+func apply_live_choice_delete(address: Dictionary, choice_id: String) -> bool:
+	return ChoiceOps.delete_live_choice(self, address, choice_id)
+
+
+func apply_live_choice_move(address: Dictionary, choice_id: String, delta: int) -> bool:
+	return ChoiceOps.move_live_choice(self, address, choice_id, delta)
 
 
 func round_anchor(address: Dictionary) -> Dictionary:

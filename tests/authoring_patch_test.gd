@@ -23,6 +23,7 @@ func _run() -> void:
 	_test_store_patch()
 	_test_empty_draft_recovery()
 	_test_live_round_transaction()
+	_test_choice_delete_and_reorder()
 	for name: String in DirAccess.get_files_at(_directory):
 		DirAccess.remove_absolute(_directory.path_join(name))
 	DirAccess.remove_absolute(_directory)
@@ -235,3 +236,93 @@ func _test_live_round_transaction() -> void:
 	for name: String in DirAccess.get_files_at(directory):
 		DirAccess.remove_absolute(directory.path_join(name))
 	DirAccess.remove_absolute(directory)
+
+
+func _test_choice_delete_and_reorder() -> void:
+	const NativeChapter := preload("res://scripts/story_editor/native_chapter.gd")
+	var base := Patch.read_json(DialogueLibrary.chapter_path(Patch.LOCALE, CHAPTER))
+	var rows: Array = Patch.get_conversation(base, "student")["nodes"]
+	var hub := Patch.find_record(rows, "st_reciting")
+	var orig_choices := Patch.choices_at(hub)
+	if not _check.expect(orig_choices.size() >= 2, "Fixture st_reciting must have >= 2 choices"):
+		return
+	var first_id := String(orig_choices[0]["id"])
+	var second_id := String(orig_choices[1]["id"])
+	var reorder_op := {
+		"kind": "choice_reorder", "conversation": "student", "node": "st_reciting",
+		"choice": second_id, "to_index": 0, "before": Patch.choice_signature(hub),
+	}
+	var reordered := Patch.apply_chapter(base, CHAPTER, {"ops": [reorder_op]})
+	if not _check.expect(not reordered.has("error"), "choice_reorder failed: %s" % reordered.get("error", "")):
+		return
+	var r_hub := Patch.find_record(Patch.get_conversation(reordered["data"], "student")["nodes"], "st_reciting")
+	_check.expect(String(Patch.choices_at(r_hub)[0]["id"]) == second_id, "choice_reorder did not move choice to index 0")
+	var bad_idx := reorder_op.duplicate(true)
+	bad_idx["before"] = Patch.choice_signature(r_hub)
+	bad_idx["to_index"] = 99
+	_check.expect(Patch.apply_chapter(reordered["data"], CHAPTER, {"ops": [bad_idx]}).has("error"), "Out-of-range to_index accepted")
+	bad_idx["to_index"] = 0.5
+	_check.expect(Patch.apply_chapter(reordered["data"], CHAPTER, {"ops": [bad_idx]}).has("error"), "Non-integer to_index accepted")
+
+	# Deleting an option that leaves its target unreachable is refused by graph validation.
+	var orphan_del := {
+		"kind": "choice_delete", "conversation": "student", "node": "st_reciting",
+		"choice": first_id, "before": Patch.choice_signature(r_hub),
+	}
+	_check.expect(Patch.apply_chapter(reordered["data"], CHAPTER, {"ops": [orphan_del]}).has("error"),
+		"Deleting sole link to st_let_be must be refused")
+
+	# Adding a choice to a shared reachable node and deleting it keeps the graph valid.
+	var extra_id := Patch.new_id()
+	var add_op := {
+		"kind": "choice", "conversation": "student", "node": "st_reciting",
+		"id": extra_id, "text": "Extra option", "next": "st_1", "reply": null,
+		"before": Patch.choice_signature(r_hub),
+	}
+	var added := Patch.apply_chapter(reordered["data"], CHAPTER, {"ops": [add_op]})
+	if not _check.expect(not added.has("error"), "Adding extra choice failed: %s" % added.get("error", "")):
+		return
+	var a_hub := Patch.find_record(Patch.get_conversation(added["data"], "student")["nodes"], "st_reciting")
+	var delete_op := {
+		"kind": "choice_delete", "conversation": "student", "node": "st_reciting",
+		"choice": extra_id, "before": Patch.choice_signature(a_hub),
+	}
+	var deleted := Patch.apply_chapter(added["data"], CHAPTER, {"ops": [delete_op]})
+	if not _check.expect(not deleted.has("error"), "choice_delete failed: %s" % deleted.get("error", "")):
+		return
+	var d_hub := Patch.find_record(Patch.get_conversation(deleted["data"], "student")["nodes"], "st_reciting")
+	_check.expect(Patch.choices_at(d_hub).size() == orig_choices.size(), "choice_delete did not drop the added choice")
+
+	# Last remaining choice cannot be deleted.
+	var one_choice := {"format_version": DialogueGraph.FORMAT_VERSION, "locale": "zh-CN", "chapter": "fix",
+		"conversations": {"c": {"start": "a", "nodes": [
+			{"id": "a", "speaker": "student", "text": "A", "choices": [{"id": "only", "text": "Only", "next": "b"}]},
+			{"id": "b", "speaker": "student", "text": "B", "next": null},
+		]}}}
+	var only_hub := Patch.find_record(one_choice["conversations"]["c"]["nodes"], "a")
+	_check.expect(
+		Patch.apply_chapter(one_choice, "fix", {"ops": [{
+			"kind": "choice_delete", "conversation": "c", "node": "a",
+			"choice": "only", "before": Patch.choice_signature(only_hub),
+		}]}).has("error"),
+		"Deleting last choice must be refused"
+	)
+
+	# Refuse deleting a choice that owns an active draft followup route.
+	var store := Store.new(_directory.path_join("del_guard"), true)
+	store.load_workspace()
+	var addr := {"chapter": CHAPTER, "conversation": "student", "node": "st_reciting", "choice": "wait"}
+	var form := {"lines": [{"speaker": "student", "text": "Guard line"}], "choices": [{"text": "End guard", "next": "st_1"}]}
+	_check.expect(store.apply_live_round(addr, store.round_anchor(addr), form), "Could not seed followup guard")
+	_check.expect(not store.apply_live_choice_delete(addr, "wait"), "Deleting choice owning active followup must be refused")
+	for name: String in DirAccess.get_files_at(_directory.path_join("del_guard")):
+		DirAccess.remove_absolute(_directory.path_join("del_guard").path_join(name))
+	DirAccess.remove_absolute(_directory.path_join("del_guard"))
+
+	# NativeChapter.compile_pair() parity holds on reordered + deleted chapter.
+	var sources := {
+		Patch.LOCALE: NativeChapter.read_source(DialogueLibrary.chapter_path(Patch.LOCALE, CHAPTER)),
+		NativeChapter.ENGLISH: NativeChapter.read_source(DialogueLibrary.chapter_path(NativeChapter.ENGLISH, CHAPTER)),
+	}
+	var pair := NativeChapter.compile_pair(deleted["data"], deleted["graph"], sources)
+	_check.expect(not pair.has("error"), "NativeChapter parity failed after choice_reorder+choice_delete: %s" % pair.get("error", ""))
