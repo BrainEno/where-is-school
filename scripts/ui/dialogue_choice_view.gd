@@ -91,14 +91,18 @@ static func choice_row(panel: DialoguePanel, button: Button, choice_id: String) 
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(button)
 	if not choice_id.is_empty():
+		var disabled := bool(panel.get_meta(&"_author_disabled", false))
+		var reason := String(panel.get_meta(&"_author_disabled_reason", ""))
 		var edit := Button.new()
 		edit.name = "EditChoice"
 		edit.text = panel._edit_choice_label
-		edit.add_theme_font_size_override(&"font_size", 17)
+		edit.disabled = disabled
+		edit.tooltip_text = reason if disabled else "为这个选项接入下一轮对白"
+		edit.add_theme_font_size_override(&"font_size", 15)
 		var style := MenuStyle.panel_style()
-		style.set_content_margin_all(5.0)
+		style.set_content_margin_all(4.0)
 		edit.add_theme_stylebox_override(&"normal", style)
-		edit.custom_minimum_size = Vector2(58, 30)
+		edit.custom_minimum_size = Vector2(72, 30)
 		edit.pressed.connect(panel._edit_choice.bind(choice_id))
 		row.add_child(edit)
 		if MobileLayout.enabled:
@@ -107,11 +111,13 @@ static func choice_row(panel: DialoguePanel, button: Button, choice_id: String) 
 			var wording := Button.new()
 			wording.name = "ChoiceTextEdit"
 			wording.text = panel._edit_choice_text_label
-			wording.add_theme_font_size_override(&"font_size", 17)
+			wording.disabled = disabled
+			wording.tooltip_text = reason if disabled else "修改这个选项的文字"
+			wording.add_theme_font_size_override(&"font_size", 15)
 			var text_style := MenuStyle.panel_style()
-			text_style.set_content_margin_all(5.0)
+			text_style.set_content_margin_all(4.0)
 			wording.add_theme_stylebox_override(&"normal", text_style)
-			wording.custom_minimum_size = Vector2(58, 30)
+			wording.custom_minimum_size = Vector2(84, 30)
 			wording.pressed.connect(panel._edit_choice_text.bind(choice_id))
 			row.add_child(wording)
 			if MobileLayout.enabled:

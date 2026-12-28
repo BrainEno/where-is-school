@@ -304,16 +304,16 @@ static func commit_dirty_fields(
 		if kind == "body":
 			var addr_b := {"chapter": chapter, "conversation": conv, "node": node, "choice": ""}
 			var before_b := String(store.call("live_body_anchor", addr_b))
-			ok = bool(store.call("apply_live_text", addr_b, before_b, current))
+			ok = bool(store.call("apply_live_text", addr_b, before_b, current, false))
 		elif kind == "choice":
 			var cid := String(field.get("choice_id", ""))
 			var addr_c := {"chapter": chapter, "conversation": conv, "node": node, "choice": cid}
 			var before_c := String(store.call("editable_text", chapter, conv, node, cid))
-			ok = bool(store.call("apply_live_choice_text", addr_c, before_c, current))
+			ok = bool(store.call("apply_live_choice_text", addr_c, before_c, current, false))
 		elif kind == "new_choice":
 			var addr_n := {"chapter": chapter, "conversation": conv, "node": node, "choice": ""}
 			var tid := String(new_choice_target.get_item_metadata(new_choice_target.selected))
-			ok = not String(store.call("apply_live_choice_add", addr_n, current, tid)).is_empty()
+			ok = not String(store.call("apply_live_choice_add", addr_n, current, tid, false)).is_empty()
 		if not ok:
 			return {
 				"ok": false,
@@ -340,29 +340,29 @@ static func apply_single_mutation(
 		if L10n.current != Patch.LOCALE:
 			return {"ok": false, "id": "", "error": "剧情主稿只编辑简中（zh-CN）；请先切回简体中文再保存。", "warn": true, "msg": ""}
 		var before_b := String(store.call("live_body_anchor", addr))
-		if not bool(store.call("apply_live_text", addr, before_b, String(value))):
+		if not bool(store.call("apply_live_text", addr, before_b, String(value), false)):
 			return {"ok": false, "id": "", "error": String(store.get("error")), "warn": true, "msg": ""}
 		return {"ok": true, "id": "", "error": "", "warn": false, "msg": "正文已保存并实时应用。"}
 	if mode == "choice_text":
 		if L10n.current != Patch.LOCALE:
 			return {"ok": false, "id": "", "error": "剧情主稿只编辑简中（zh-CN）；请先切回简体中文再保存。", "warn": true, "msg": ""}
 		var before_c := String(store.call("editable_text", ch, conv, nid, cid))
-		if not bool(store.call("apply_live_choice_text", addr, before_c, String(value))):
+		if not bool(store.call("apply_live_choice_text", addr, before_c, String(value), false)):
 			return {"ok": false, "id": "", "error": String(store.get("error")), "warn": true, "msg": ""}
 		return {"ok": true, "id": cid, "error": "", "warn": false, "msg": "选项 %s 已保存并实时应用。" % cid}
 	if mode == "choice_add":
 		if L10n.current != Patch.LOCALE:
 			return {"ok": false, "id": "", "error": "剧情主稿只编辑简中（zh-CN）；请先切回简体中文再新增。", "warn": true, "msg": ""}
-		var new_id := String(store.call("apply_live_choice_add", addr, String(value), String(extra)))
+		var new_id := String(store.call("apply_live_choice_add", addr, String(value), String(extra), false))
 		if new_id.is_empty():
 			return {"ok": false, "id": "", "error": "新增失败：" + String(store.get("error")), "warn": true, "msg": ""}
 		return {"ok": true, "id": new_id, "error": "", "warn": false, "msg": "已新增选项 %s 并实时应用。" % new_id}
 	if mode == "choice_delete":
-		if not bool(store.call("apply_live_choice_delete", addr, String(value))):
+		if not bool(store.call("apply_live_choice_delete", addr, String(value), false)):
 			return {"ok": false, "id": "", "error": "删除失败：" + String(store.get("error")), "warn": true, "msg": ""}
 		return {"ok": true, "id": String(value), "error": "", "warn": false, "msg": "已删除选项 %s 并实时应用。" % String(value)}
 	if mode == "choice_move":
-		if not bool(store.call("apply_live_choice_move", addr, String(value), int(extra))):
+		if not bool(store.call("apply_live_choice_move", addr, String(value), int(extra), false)):
 			var err := String(store.get("error"))
 			return {"ok": false, "id": "", "error": ("调整顺序失败：" + err) if not err.is_empty() else "", "warn": not err.is_empty(), "msg": ""}
 		return {"ok": true, "id": String(value), "error": "", "warn": false, "msg": "已调整选项 %s 顺序并实时应用。" % String(value)}
@@ -390,6 +390,7 @@ static func build_status_summary(
 	for f: Dictionary in dirty:
 		if String(f.get("kind", "")) == "choice":
 			dirty_choices.append(String(f.get("choice_id", "")))
+	var blocked := String(store.get("blocked"))
 	return {
 		"chapter": chapter, "conversation": conv, "node": node,
 		"body_dirty": body_dirty, "has_unsaved": not dirty.is_empty(),
@@ -400,6 +401,10 @@ static func build_status_summary(
 		"patch_path": patch_path, "patch_error": patch_error,
 		"confirm_open": confirm_open,
 		"modified_chapters": Bundle.applied_chapter_ids(store),
+		"blocked": blocked,
+		"has_conflict": not blocked.is_empty(),
+		"exported_digest": String(store.get("exported_digest")),
+		"is_unexported": bool(store.call("is_unexported")),
 	}
 
 
@@ -419,3 +424,116 @@ static func clear_unsaved_inputs(
 			edit.text = String(choice_originals.get(cid, ""))
 	if new_choice_text != null:
 		new_choice_text.text = ""
+
+
+static func populate_search_results(
+	list: ItemList, search_input: LineEdit, matches: Array[Dictionary], query_override: String = ""
+) -> void:
+	if search_input != null and not query_override.is_empty() and search_input.text != query_override:
+		search_input.text = query_override
+	if list == null:
+		return
+	list.clear()
+	var query := (query_override if not query_override.is_empty() else (search_input.text if search_input != null else "")).strip_edges()
+	if query.is_empty():
+		list.hide()
+		return
+	if matches.is_empty():
+		list.add_item("未找到匹配「%s」的节点或选项。" % query)
+		list.set_item_disabled(0, true)
+		list.show()
+		return
+	for m: Dictionary in matches:
+		var ch_id := String(m.get("choice", ""))
+		var kind_lbl := ("选项 %s" % ch_id) if not ch_id.is_empty() else "正文"
+		var line := "[%s / %s / %s] (%s) %s" % [
+			String(m.get("chapter", "")), String(m.get("conversation", "")),
+			String(m.get("node", "")), kind_lbl, String(m.get("sample", "")),
+		]
+		var idx := list.add_item(line)
+		list.set_item_tooltip(idx, line)
+	list.show()
+
+
+static func apply_edit_lock_state(ui: Dictionary, store: RefCounted, choice_editors: Dictionary) -> void:
+	var blocked_msg := String(store.get("blocked")) if store != null else ""
+	var is_blocked := not blocked_msg.is_empty()
+	var wrong_locale := L10n.current != Patch.LOCALE
+	var locked := is_blocked or wrong_locale
+	var reason := blocked_msg if is_blocked else ("剧情主稿只编辑简中（zh-CN）；请先切回简体中文再编辑。" if wrong_locale else "")
+	var banner := ui.get("conflict_banner") as Control
+	if banner != null:
+		banner.visible = is_blocked
+	var c_lbl := ui.get("conflict_label") as Label
+	if c_lbl != null and is_blocked:
+		c_lbl.text = "旧草稿冲突已锁定编辑：" + blocked_msg
+	var body_edit := ui.get("body_edit") as TextEdit
+	if body_edit != null:
+		body_edit.editable = not locked
+		body_edit.tooltip_text = reason if locked else ""
+	var save_body := ui.get("save_body_btn") as Button
+	if save_body != null:
+		save_body.disabled = locked
+		save_body.tooltip_text = reason if locked else "保存当前对白并立即应用到运行时"
+	var save_all := ui.get("save_all_btn") as Button
+	if save_all != null and locked:
+		save_all.disabled = true
+		save_all.tooltip_text = reason
+	var new_text := ui.get("new_choice_text") as LineEdit
+	if new_text != null:
+		new_text.editable = not locked
+		new_text.tooltip_text = reason if locked else ""
+	var add_btn := ui.get("add_choice_btn") as Button
+	if add_btn != null and locked:
+		add_btn.disabled = true
+		add_btn.tooltip_text = reason
+	var undo_btn := ui.get("undo_btn") as Button
+	if undo_btn != null and locked:
+		undo_btn.disabled = true
+		undo_btn.tooltip_text = reason
+	for key: Variant in choice_editors.keys():
+		var edit := choice_editors[key] as LineEdit
+		if edit == null or not is_instance_valid(edit):
+			continue
+		edit.editable = not locked
+		edit.tooltip_text = reason if locked else ""
+		var row := edit.get_parent()
+		if row == null:
+			continue
+		for child: Node in row.get_children():
+			var b := child as Button
+			if b != null and b.text in ["存", "↑", "↓", "删"] and locked:
+				b.disabled = true
+				b.tooltip_text = reason
+
+
+static func format_status_layers(
+	store: RefCounted, dirty_count: int, last_patch_path: String, last_patch_error: String
+) -> String:
+	var blocked := String(store.get("blocked"))
+	var live_buf_note := "（含 F9 未应用输入）" if store.get("live_buffer") is Dictionary and not (store.get("live_buffer") as Dictionary).is_empty() else ""
+	var layer2 := (
+		"存在未解决冲突（运行时已回退至游戏原始剧情；请点击「处理草稿冲突」）"
+		if not blocked.is_empty()
+		else ("已应用 %d 项（序列 #%d · 待译 EN %d 项）" % [
+			int(store.call("change_count")),
+			int(Bundle.journal_sequence(store)),
+			int(Bundle.pending_en_count(store)),
+		])
+	)
+	var exp_state := " · 未导出" if bool(store.call("is_unexported")) else (" · 已导出" if not String(store.get("exported_digest")).is_empty() else "")
+	var patch_str := (
+		("写入失败：%s" % last_patch_error) if not last_patch_error.is_empty()
+		else (last_patch_path if not last_patch_path.is_empty() else "（保存后自动生成）")
+	)
+	return (
+		"① 未保存输入：%s%s  |  ② 运行时与本地草稿：%s\n"
+		+ "③ 已导出/待提交补丁：%s%s\n"
+		+ "④ 正式源码（res://）：未直接改写（尚未合入 Git 正式文件）"
+	) % [
+		("有（%d 项）" % dirty_count) if dirty_count > 0 else "无",
+		live_buf_note,
+		layer2,
+		patch_str,
+		exp_state,
+	]
