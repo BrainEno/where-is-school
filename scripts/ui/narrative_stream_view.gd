@@ -72,7 +72,7 @@ func _build_ui() -> void:
 	_list.name = "StreamList"
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.alignment = BoxContainer.ALIGNMENT_END
+	_list.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_list.add_theme_constant_override(&"separation", 4)
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list.sort_children.connect(func() -> void: scroll_changed.emit())
