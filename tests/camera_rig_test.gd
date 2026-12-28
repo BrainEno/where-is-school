@@ -62,14 +62,18 @@ func _run() -> void:
 
 	_check_one_camera()
 	_check_single_fov()
+	_check_diorama_lens_and_pullback()
 	await _check_follows_the_body()
 	await _check_teleport_arrives_together()
+	await _check_follow_damping_and_deadzone()
+	await _check_wheel_zoom()
+	await _check_drag_pan_and_return()
 
 	_main.queue_free()
 	await process_frame
 	Harness.finish(
 		self, _failures,
-		"one camera on a rig, one fov, the view snaps on a teleport, and a faded wall comes back."
+		"one camera on a rig, telephoto diorama fov, smooth follow/deadzone, zoom, drag pan, teleport snap and occluder restore."
 	)
 
 
@@ -107,11 +111,26 @@ func _check_single_fov() -> void:
 		)
 
 
+func _check_diorama_lens_and_pullback() -> void:
+	_expect(
+		_rig.fov >= 32.0 and _rig.fov <= 40.0,
+		"Base diorama fov (%.1f) should sit within 32..40 deg." % _rig.fov
+	)
+	_expect(
+		_rig.offset.length() > 12.0 and is_equal_approx(_rig.offset.x, _rig.offset.z),
+		"Pulled-back offset %s should keep the 45 deg isometric azimuth and telephoto distance."
+		% str(_rig.offset)
+	)
+
+
 func _check_follows_the_body() -> void:
 	_player.teleport(Transform3D(Basis.IDENTITY, Vector3(-2.5, 0.0, 1.25)))
-	await _physics_frames(3)
+	var settled := await Harness.wait_until(
+		func() -> bool: return _player.global_position.distance_to(_rig.global_position) < 0.01,
+		2.0
+	)
 	_expect(
-		_player.global_position.distance_to(_rig.global_position) < 0.01,
+		settled and _player.global_position.distance_to(_rig.global_position) < 0.01,
 		"The rig is %.2f m away from the player it frames."
 		% _player.global_position.distance_to(_rig.global_position)
 	)
@@ -142,6 +161,128 @@ func _check_teleport_arrives_together() -> void:
 		_rig.camera.global_position.distance_to(destination + _rig.offset) < 0.05,
 		"The camera did not follow the teleport until a later frame."
 	)
+
+
+## Small sub-deadzone nudges do not jitter the rig; larger moves glide smoothly and settle.
+func _check_follow_damping_and_deadzone() -> void:
+	var base := Vector3(0.0, 0.0, 0.85)
+	_player.teleport(Transform3D(Basis.IDENTITY, base))
+	await _physics_frames(2)
+	var anchor_before := _rig.global_position
+	# Micro-nudge inside the deadzone radius should keep the horizontal anchor steady.
+	_player.global_position = anchor_before + Vector3(0.05, 0.0, 0.0)
+	await _physics_frames(4)
+	_expect(
+		Vector2(_rig.global_position.x - anchor_before.x, _rig.global_position.z - anchor_before.z).length() < 0.01,
+		"Sub-deadzone nudge shifted the rig horizontally by %.3f m."
+		% _rig.global_position.distance_to(anchor_before)
+	)
+	# Larger step outside the deadzone should glide (lag behind on frame 1) then settle.
+	var goal := anchor_before + Vector3(1.2, 0.0, 0.0)
+	_player.global_position = goal
+	await _physics_frames(1)
+	var mid_gap := _rig.global_position.distance_to(goal)
+	_expect(
+		mid_gap > 0.15 and mid_gap < 1.2,
+		"Follow damping should glide smoothly instead of snapping (1-frame gap=%.3f m)." % mid_gap
+	)
+	var settled := await Harness.wait_until(
+		func() -> bool: return _rig.global_position.distance_to(_player.global_position) < 0.02,
+		2.0
+	)
+	_expect(
+		settled,
+		"Follow damping did not settle on the player (remaining gap=%.3f m)."
+		% _rig.global_position.distance_to(_player.global_position)
+	)
+
+
+## Mouse wheel zooms smoothly within [zoom_min, zoom_max] and ignores locked input.
+func _check_wheel_zoom() -> void:
+	_player.set_control_enabled(true)
+	_rig.set_zoom_scale(1.0, true)
+	var wheel_up := InputEventMouseButton.new()
+	wheel_up.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel_up.pressed = true
+	for _i in 8:
+		_rig._unhandled_input(wheel_up)
+	_expect(
+		is_equal_approx(_rig.get_zoom_target(), _rig.zoom_min),
+		"Wheel-up zoom target (%.3f) should clamp to zoom_min (%.3f)."
+		% [_rig.get_zoom_target(), _rig.zoom_min]
+	)
+	var zoomed_in := await Harness.wait_until(
+		func() -> bool: return absf(_rig.get_zoom_scale() - _rig.zoom_min) < 0.01,
+		2.0
+	)
+	_expect(zoomed_in, "Zoom did not glide smoothly to zoom_min (at %.3f)." % _rig.get_zoom_scale())
+	# Wheel down while control is locked must not change zoom target.
+	_player.set_control_enabled(false)
+	var wheel_down := InputEventMouseButton.new()
+	wheel_down.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel_down.pressed = true
+	_rig._unhandled_input(wheel_down)
+	_expect(
+		is_equal_approx(_rig.get_zoom_target(), _rig.zoom_min),
+		"Wheel input should be ignored while player control is locked."
+	)
+	# Unlock and zoom out to zoom_max.
+	_player.set_control_enabled(true)
+	for _i in 12:
+		_rig._unhandled_input(wheel_down)
+	_expect(
+		is_equal_approx(_rig.get_zoom_target(), _rig.zoom_max),
+		"Wheel-down zoom target (%.3f) should clamp to zoom_max (%.3f)."
+		% [_rig.get_zoom_target(), _rig.zoom_max]
+	)
+	_rig.set_zoom_scale(1.0, true)
+
+
+## Right/middle-click drag pans within max_pan_radius and smoothly recenters on release or move.
+func _check_drag_pan_and_return() -> void:
+	_player.set_control_enabled(true)
+	_player.teleport(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.85)))
+	await _physics_frames(2)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_RIGHT
+	press.pressed = true
+	_rig._unhandled_input(press)
+	_expect(_rig.is_panning(), "Right-click press did not start look-ahead pan.")
+	var drag := InputEventMouseMotion.new()
+	drag.relative = Vector2(-1200.0, 0.0)
+	_rig._unhandled_input(drag)
+	var panned := await Harness.wait_until(
+		func() -> bool: return _rig.get_pan_offset().length() > 1.0,
+		1.5
+	)
+	_expect(panned, "Right-click drag did not move the look-ahead pan offset.")
+	_expect(
+		_rig.get_pan_offset().length() <= _rig.max_pan_radius + 0.02,
+		"Look-ahead pan (%.2f m) exceeded max_pan_radius (%.2f m)."
+		% [_rig.get_pan_offset().length(), _rig.max_pan_radius]
+	)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_RIGHT
+	release.pressed = false
+	_rig._unhandled_input(release)
+	var returned := await Harness.wait_until(
+		func() -> bool: return _rig.get_pan_offset().length() < 0.02,
+		2.0
+	)
+	_expect(returned, "Look-ahead pan did not smoothly return to center on mouse release.")
+	# Middle-click drag should also recenter when the player starts moving.
+	var mmb := InputEventMouseButton.new()
+	mmb.button_index = MOUSE_BUTTON_MIDDLE
+	mmb.pressed = true
+	_rig._unhandled_input(mmb)
+	_rig._unhandled_input(drag)
+	await Harness.wait_until(func() -> bool: return _rig.get_pan_offset().length() > 0.6, 1.5)
+	_player.global_position += Vector3(0.4, 0.0, 0.0)
+	var move_returned := await Harness.wait_until(
+		func() -> bool: return not _rig.is_panning() and _rig.get_pan_offset().length() < 0.02,
+		2.0
+	)
+	_expect(move_returned, "Look-ahead pan did not smoothly recenter when the player moved.")
 
 
 # --- the occluder fader -----------------------------------------------------

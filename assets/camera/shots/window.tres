@@ -9,6 +9,6 @@ subject_mix = 0.55
 distance_scale = 0.82
 height_scale = 0.74
 yaw_degrees = 25.0
-fov = 49.0
+fov = 29.5
 glide_seconds = 1.0
 release_seconds = 0.8

@@ -38,7 +38,7 @@ extends Resource
 ## Swing round the view centre, degrees (positive = counter-clockwise seen from above).
 @export_range(-40.0, 40.0, 0.5) var yaw_degrees: float = 0.0
 ## The field of view while the shot holds.
-@export_range(30.0, 90.0, 0.5) var fov: float = 52.0
+@export_range(22.0, 90.0, 0.5) var fov: float = 31.5
 ## Seconds to reach the shot (about 95% of the way; critically damped, so no overshoot).
 @export_range(0.2, 3.0, 0.05) var glide_seconds: float = 0.9
 ## Seconds to give the framing back.
