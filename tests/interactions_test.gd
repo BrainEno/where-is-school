@@ -363,7 +363,25 @@ func _expect_inspection(
 	var text := String(_dialogue.get_current_line().get("text", ""))
 	if text.strip_edges().is_empty():
 		_check.fail("%s: presented an empty line." % label)
+	_check.expect(
+		_ui.inspection_popup != null and _ui.inspection_popup.visible,
+		"%s: object inspection did not open the floating InspectionPopup." % label
+	)
+	_check.expect(
+		not _ui.dialogue_panel.visible,
+		"%s: object inspection unexpectedly opened the full right-hand DialoguePanel." % label
+	)
+	if _ui.inspection_popup != null:
+		_check.expect(
+			_ui.inspection_popup.get_body_text() == text,
+			"%s: InspectionPopup body '%s' did not match presented text."
+				% [label, _ui.inspection_popup.get_body_text()]
+		)
 	await _close_presentations()
+	_check.expect(
+		_ui.inspection_popup == null or not _ui.inspection_popup.visible,
+		"%s: InspectionPopup stayed visible after closing." % label
+	)
 	if not _narrative.has_entry(record_id):
 		_check.fail("%s: the narrative never recorded '%s'." % [label, String(record_id)])
 
