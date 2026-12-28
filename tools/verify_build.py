@@ -223,11 +223,14 @@ CATEGORIES = (
 # (about 0.3 MiB of dense morph data) pushed the iOS pack to 40.1 MiB. The Q29
 # production Q (art/character_models/q/Q29_PRODUCTION_SPEC.md task F, geometry
 # reduction forbidden, <= 10 MiB target) adds about 7 MiB of model over the old
-# 1.2 MiB Q and measured 52.6 MiB packed, so the line moves to 58 MiB.
+# 1.2 MiB Q and measured 52.6 MiB packed, so the line moved to 58 MiB. Shipping
+# the imported textured Teacher N (11.26 MiB mesh + 4.29 MiB WebP textures) and
+# Teacher B (11.10 MiB mesh + 3.93 MiB WebP textures) models measured 78.94 MiB
+# on desktop/Android and 79.1 MiB on iOS, so the pack budget moves to 88 MiB.
 # Non-character per-file limits are unchanged; named runtime characters use their
 # separate budget.
 PACK_WARN_BYTES = 8 * MiB
-MAX_PACK_BYTES = 58 * MiB
+MAX_PACK_BYTES = 88 * MiB
 
 BY_NAME = {category.name: category for category in CATEGORIES}
 

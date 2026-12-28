@@ -21,7 +21,8 @@ const PLAYGROUND := "res://scenes/locations/playground/playground.tscn"
 const ORIENTATION := 3
 const COURT_COMPARE := Vector3(5.5, 0.03, -10.0)
 ## Game time per real second while the braced drop plays (see the drop in `_run`).
-const BRACE_TIME_SCALE := 0.1
+## 0.04 keeps a <=15 s software Forward+ first-draw stall inside the 0.84 s clip.
+const BRACE_TIME_SCALE := 0.04
 const RESIDENT_TIME_SCALE := 0.4
 const RESIDENT_CAPTURE_SECONDS := 12.0
 ## The doorway shot is the yard's first draw after the drop: software Forward+ compiles
@@ -107,12 +108,11 @@ func _run() -> void:
 	# Forward+ that first draw can stall one frame for longer than the clip's remaining
 	# window (the tween then jumps to its end), so the drop plays in slow time until the
 	# frame is taken. The wait below counts real time, hence the longer limit.
-	Engine.time_scale = BRACE_TIME_SCALE
 	if not await _choose(&"step"):
-		Engine.time_scale = 1.0
 		_finish(["Couldn't choose to drop after a passed check."])
 		return
-	await _capture_pose("roof_brace", 0.34, "05-roof-brace.png", -INF, INF, 60.0)
+	Engine.time_scale = BRACE_TIME_SCALE
+	await _capture_pose("roof_brace", 0.34, "05-roof-brace.png", -INF, INF, 90.0)
 	# Still the first draw of the resident's doorway shot. Give the renderer more
 	# frames over the same threshold crossing, with the same budget in game time.
 	Engine.time_scale = RESIDENT_TIME_SCALE
