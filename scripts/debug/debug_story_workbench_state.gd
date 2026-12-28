@@ -253,22 +253,30 @@ static func get_node_relations(
 				_append_unique(predecessors, "%s[%s]" % [rid, String(opt.get("id", ""))])
 		var chk: Variant = row.get("check")
 		if chk is Dictionary:
-			if String((chk as Dictionary).get("success_next", "")) == node_id:
+			var chk_d: Dictionary = chk
+			var succ := String(chk_d.get("success", chk_d.get("success_next", "")) if chk_d.get("success", chk_d.get("success_next", null)) != null else "")
+			var fail := String(chk_d.get("failure", chk_d.get("failure_next", "")) if chk_d.get("failure", chk_d.get("failure_next", null)) != null else "")
+			if succ == node_id:
 				_append_unique(predecessors, "%s (检定成功)" % rid)
-			if String((chk as Dictionary).get("failure_next", "")) == node_id:
+			if fail == node_id:
 				_append_unique(predecessors, "%s (检定失败)" % rid)
 	if not cur.is_empty():
 		var choices := Patch.choices_at(cur)
+		var cur_chk: Variant = cur.get("check")
 		if not choices.is_empty():
 			for opt: Dictionary in choices:
 				outgoing.append("[%s] → %s" % [String(opt.get("id", "")), String(opt.get("next", "结束"))])
+		elif cur_chk is Dictionary:
+			var cd: Dictionary = cur_chk
+			var succ_raw: Variant = cd.get("success", cd.get("success_next", null))
+			var fail_raw: Variant = cd.get("failure", cd.get("failure_next", null))
+			var succ_lbl := String(succ_raw) if succ_raw != null and not String(succ_raw).is_empty() else "结束"
+			var fail_lbl := String(fail_raw) if fail_raw != null and not String(fail_raw).is_empty() else "结束"
+			outgoing.append("检定成功 → %s" % succ_lbl)
+			outgoing.append("检定失败 → %s" % fail_lbl)
 		else:
 			var direct: Variant = Patch.continuation(rows, cur)
 			outgoing.append(String(direct) if direct is String and not direct.is_empty() else "（会话结束）")
-		var cur_chk: Variant = cur.get("check")
-		if cur_chk is Dictionary:
-			outgoing.append("检定成功 → %s" % String((cur_chk as Dictionary).get("success_next", "结束")))
-			outgoing.append("检定失败 → %s" % String((cur_chk as Dictionary).get("failure_next", "结束")))
 	return {"predecessors": predecessors, "outgoing": outgoing}
 
 
