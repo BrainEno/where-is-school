@@ -253,6 +253,11 @@ func _check_figures(lesson: ImaginedLesson, seat: Vector3) -> void:
 			"Figure %d has no single skeleton." % index
 		)
 		var player := figure.get_node_or_null(^"Motion") as AnimationPlayer
+		var embedded := figure.get_node_or_null(^"AnimationPlayer") as AnimationPlayer
+		_check.expect(
+			embedded == null or (not embedded.active and not embedded.is_playing()),
+			"Figure %d's embedded AnimationPlayer is still active (double-driving risk)." % index
+		)
 		var lib := player.get_animation_library(ImaginedLesson.LIBRARY) if player != null else null
 		_check.expect(
 			lib != null and (lib == motion or (lib.has_animation(&"explain") and lib.has_animation(&"idle"))),
@@ -265,22 +270,58 @@ func _check_figures(lesson: ImaginedLesson, seat: Vector3) -> void:
 		)
 		for node in meshes:
 			var mesh := node as MeshInstance3D
-			var material := mesh.material_override as ShaderMaterial
-			var ink := material.next_pass as ShaderMaterial if material != null else null
+			var array_mesh := mesh.mesh as ArrayMesh
 			_check.expect(
-				material != null and material.shader.resource_path == FIGURE_SHADER,
-				"Figure %d's %s is not drawn by the dream shader." % [index, mesh.name]
+				array_mesh != null and array_mesh.get_surface_count() > 0,
+				"Figure %d's %s has no ArrayMesh surfaces." % [index, mesh.name]
 			)
 			_check.expect(
-				ink != null and ink.shader.resource_path == INK_SHADER,
-				"Figure %d's %s has no dream ink." % [index, mesh.name]
+				mesh.material_override == null,
+				"Figure %d's %s uses material_override instead of per-surface materials." % [index, mesh.name]
 			)
-			if material == null:
-				continue
-			_check.expect(
-				is_equal_approx(_param(material, &"echo"), 1.0 if echo else 0.0),
-				"Figure %d's %s has the wrong echo setting." % [index, mesh.name]
-			)
+			if array_mesh != null:
+				_check.expect(
+					array_mesh.get_blend_shape_count() == 4,
+					"Figure %d's %s lost its 4 facial blend shapes after rest-coordinate rebuild (got %d)."
+					% [index, mesh.name, array_mesh.get_blend_shape_count()]
+				)
+				for surface_idx in array_mesh.get_surface_count():
+					var material := mesh.get_surface_override_material(surface_idx) as ShaderMaterial
+					var ink := material.next_pass as ShaderMaterial if material != null else null
+					var arrays := array_mesh.surface_get_arrays(surface_idx)
+					_check.expect(
+						arrays.size() > Mesh.ARRAY_CUSTOM0 and arrays[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array
+						and not (arrays[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).is_empty(),
+						"Figure %d's %s surface %d lost CUSTOM0 rest coordinates." % [index, mesh.name, surface_idx]
+					)
+					_check.expect(
+						material != null and material.shader.resource_path == FIGURE_SHADER,
+						"Figure %d's %s surface %d is not drawn by the dream shader." % [index, mesh.name, surface_idx]
+					)
+					_check.expect(
+						ink != null and ink.shader.resource_path == INK_SHADER,
+						"Figure %d's %s surface %d has no dream ink." % [index, mesh.name, surface_idx]
+					)
+					if material == null:
+						continue
+					if not echo:
+						_check.expect(
+							material.get_shader_parameter(&"has_albedo_texture") == true,
+							"Lead figure %s surface %d did not bind teacher_b.glb's albedo texture." % [mesh.name, surface_idx]
+						)
+						_check.expect(
+							material.get_shader_parameter(&"albedo_texture") is Texture2D,
+							"Lead figure %s surface %d is missing its albedo_texture sampler." % [mesh.name, surface_idx]
+						)
+					else:
+						_check.expect(
+							material.get_shader_parameter(&"has_albedo_texture") != true,
+							"Echo figure %d %s surface %d should remain a flat ink silhouette." % [index, mesh.name, surface_idx]
+						)
+					_check.expect(
+						is_equal_approx(_param(material, &"echo"), 1.0 if echo else 0.0),
+						"Figure %d's %s surface %d has the wrong echo setting." % [index, mesh.name, surface_idx]
+					)
 			_check.expect(
 				(mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) == echo,
 				"Figure %d's %s has the wrong shadow setting." % [index, mesh.name]
@@ -345,7 +386,12 @@ func _figure_materials(lesson: ImaginedLesson) -> Array[ShaderMaterial]:
 	var result: Array[ShaderMaterial] = []
 	for figure in lesson.get_figures():
 		for node in figure.find_children("*", "MeshInstance3D", true, false):
-			var material := (node as MeshInstance3D).material_override as ShaderMaterial
-			if material != null and not result.has(material):
-				result.append(material)
+			var mesh := node as MeshInstance3D
+			var array_mesh := mesh.mesh as ArrayMesh
+			if array_mesh == null:
+				continue
+			for surface_idx in array_mesh.get_surface_count():
+				var material := mesh.get_surface_override_material(surface_idx) as ShaderMaterial
+				if material != null and not result.has(material):
+					result.append(material)
 	return result
