@@ -7,9 +7,9 @@ render_mode unshaded, cull_front, depth_draw_opaque, shadows_disabled;
 #include "res://assets/shaders/imagined/dream_figure.gdshaderinc"
 
 uniform vec3 ink = vec3(0.07, 0.05, 0.12);
-uniform float width : hint_range(0.0, 0.06) = 0.008;
+uniform float width : hint_range(0.0, 0.06) = 0.0035;
 // How much thicker the line may swell in the dream, as a multiple of `width`.
-uniform float swell : hint_range(0.0, 4.0) = 1.8;
+uniform float swell : hint_range(0.0, 4.0) = 1.0;
 uniform float swell_scale : hint_range(1.0, 60.0) = 9.0;
 
 vec3 to_linear(vec3 c) {

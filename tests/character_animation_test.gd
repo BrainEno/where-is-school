@@ -821,6 +821,32 @@ func _check_runtime_wrapper(label: String, path: String) -> void:
 		_failures.append("%s wrapper has no runtime AnimationPlayer." % label)
 		body.queue_free()
 		return
+	if not player.active or not player.is_playing():
+		_failures.append("%s BoundAnimationPlayer is inactive or stopped on spawn (T-pose risk)." % label)
+	var active_skeleton_players := 0
+	for node in visual.find_children("*", "AnimationPlayer", true, false):
+		var anim_player := node as AnimationPlayer
+		if anim_player == null:
+			continue
+		if anim_player == player:
+			active_skeleton_players += 1
+			continue
+		if anim_player.is_playing() or not anim_player.autoplay.is_empty():
+			_failures.append(
+				"%s embedded AnimationPlayer '%s' is playing or has autoplay (double-driving risk)."
+				% [label, anim_player.name]
+			)
+		if not anim_player.active:
+			_failures.append(
+				"%s embedded AnimationPlayer '%s' was deactivated, breaking explicit morph diagnostics."
+				% [label, anim_player.name]
+			)
+	if active_skeleton_players != 1:
+		_failures.append("%s expected 1 BoundAnimationPlayer, found %d." % [label, active_skeleton_players])
+	var contacts := CharacterLimbContact.bind(visual)
+	for chain_name: String in ["foot.L", "foot.R", "hand.L", "hand.R"]:
+		if not contacts.has(chain_name):
+			_failures.append("%s is missing limb contact chain '%s'." % [label, chain_name])
 	for clip_name in CLIPS:
 		if not player.has_animation("%s/%s" % [String(CharacterAnimation.LIBRARY_NAME), clip_name]):
 			_failures.append("%s wrapper is missing the '%s' clip." % [label, clip_name])
