@@ -189,13 +189,13 @@ func _state_section(column: VBoxContainer) -> void:
 	column.add_child(button)
 	var narrative_btn := Button.new()
 	narrative_btn.name = "NarrativeDebuggerButton"
-	narrative_btn.text = "打开叙事调试器（叙事流 / 检定沙盒）"
+	narrative_btn.text = "打开叙事调试器（关系图 / 审计 / 沙盒）"
 	narrative_btn.pressed.connect(func() -> void: narrative_debugger_requested.emit())
 	column.add_child(narrative_btn)
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override(&"font_size", 13)
-	note.text = "状态检视只读；叙事调试器支持查看叙事流、检定覆盖、节点跳转与剧情图审计"
+	note.text = "状态检视只读；叙事调试器提供关系图、分支审计、检定覆盖、节点跳转并联动工作台"
 	column.add_child(note)
 	column.add_child(HSeparator.new())
 
