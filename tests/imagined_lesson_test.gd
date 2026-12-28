@@ -253,6 +253,11 @@ func _check_figures(lesson: ImaginedLesson, seat: Vector3) -> void:
 			"Figure %d has no single skeleton." % index
 		)
 		var player := figure.get_node_or_null(^"Motion") as AnimationPlayer
+		var embedded := figure.get_node_or_null(^"AnimationPlayer") as AnimationPlayer
+		_check.expect(
+			embedded == null or (not embedded.active and not embedded.is_playing()),
+			"Figure %d's embedded AnimationPlayer is still active (double-driving risk)." % index
+		)
 		var lib := player.get_animation_library(ImaginedLesson.LIBRARY) if player != null else null
 		_check.expect(
 			lib != null and (lib == motion or (lib.has_animation(&"explain") and lib.has_animation(&"idle"))),
@@ -277,6 +282,15 @@ func _check_figures(lesson: ImaginedLesson, seat: Vector3) -> void:
 			)
 			if material == null:
 				continue
+			if not echo:
+				_check.expect(
+					bool(material.get_shader_parameter(&"has_albedo_texture")),
+					"Lead figure %s did not bind teacher_b.glb's albedo texture." % mesh.name
+				)
+				_check.expect(
+					material.get_shader_parameter(&"albedo_texture") is Texture2D,
+					"Lead figure %s is missing its albedo_texture sampler." % mesh.name
+				)
 			_check.expect(
 				is_equal_approx(_param(material, &"echo"), 1.0 if echo else 0.0),
 				"Figure %d's %s has the wrong echo setting." % [index, mesh.name]

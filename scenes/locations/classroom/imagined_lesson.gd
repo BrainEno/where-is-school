@@ -32,7 +32,7 @@ const LEAD_MOTIONS: Array[StringName] = [&"explain", &"idle", &"explain"]
 const FADE_IN := 1.6
 const FADE_OUT := 0.9
 ## Her face, in the figure's own metres (+Z forward, before the dream stretches it).
-const HEAD := Vector3(0.0, 1.54, 0.12)
+const HEAD := Vector3(0.0, 1.50, 0.02)
 ## Where the swirl centres, in the figure's own metres: her chest, so the calm eye of the
 ## vortex holds the whole figure.
 const FOCUS := Vector3(0.0, 1.12, 0.05)
@@ -81,9 +81,14 @@ func set_active(active: bool) -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	if active:
+		_branch_cue = ""
+		_irony_hook = ""
 		_show(true)
 		_restart_motion()
 		_follow_focus()
+	else:
+		_branch_cue = ""
+		_irony_hook = ""
 	if not is_inside_tree():
 		_set_dream(1.0 if active else 0.0)
 		return
@@ -160,7 +165,13 @@ func _build_figure(mark: Marker3D, figure_scale: float, echo: bool, phase: float
 	material.next_pass = ink
 	for node in figure.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
-		var rest := CharacterLookApplier.rest_coordinate_mesh(mesh_instance.mesh as ArrayMesh)
+		var source_mesh := mesh_instance.mesh as ArrayMesh
+		if not echo and source_mesh != null and source_mesh.get_surface_count() > 0:
+			var source_mat := source_mesh.surface_get_material(0) as BaseMaterial3D
+			if source_mat != null and source_mat.albedo_texture != null:
+				material.set_shader_parameter(&"has_albedo_texture", true)
+				material.set_shader_parameter(&"albedo_texture", source_mat.albedo_texture)
+		var rest := CharacterLookApplier.rest_coordinate_mesh(source_mesh, true)
 		if rest != null:
 			mesh_instance.mesh = rest
 		mesh_instance.material_override = material

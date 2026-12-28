@@ -21,26 +21,27 @@
 
 uniform float dream : hint_range(0.0, 1.0) = 1.0;
 uniform float figure_height = 1.64;
-uniform vec3 head_center = vec3(0.0, 1.52, -0.09);
-uniform float head_radius = 0.16;
-uniform float head_swell : hint_range(0.0, 1.0) = 0.42;
-uniform float stretch : hint_range(0.0, 1.0) = 0.34;
-uniform float twist : hint_range(-2.0, 2.0) = 0.55;
+uniform vec3 head_center = vec3(0.0, 1.50, 0.02);
+uniform float head_radius = 0.14;
+uniform float head_swell : hint_range(0.0, 1.0) = 0.16;
+uniform float stretch : hint_range(0.0, 1.0) = 0.14;
+uniform float twist : hint_range(-2.0, 2.0) = 0.22;
 // Metres of sideways swing at the crown, and how many S-curves run up the body.
-uniform float sway : hint_range(0.0, 0.5) = 0.17;
+uniform float sway : hint_range(0.0, 0.5) = 0.10;
 uniform float sway_waves : hint_range(0.25, 4.0) = 1.3;
 uniform float sway_speed : hint_range(0.0, 4.0) = 0.9;
-// Metres the crown leans forward (towards -Z, where she looks).
-uniform float lean : hint_range(-0.8, 0.8) = 0.38;
+// Metres the crown leans forward (along forward_sign * Z: +1 for +Z teacher_b.glb).
+uniform float lean : hint_range(-0.8, 0.8) = 0.28;
+uniform float forward_sign : hint_range(-1.0, 1.0) = 1.0;
 // Offsets one figure's wave from another's.
 uniform float phase = 0.0;
 
 vec3 dream_shape(vec3 v, float t) {
 	float w = dream;
 	vec3 from_head = v - head_center;
-	float head_distance = length(from_head / vec3(1.0, 1.3, 1.0)) / (head_radius * 1.9);
+	float head_distance = length(from_head / vec3(1.0, 1.25, 1.0)) / (head_radius * 1.9);
 	float head_weight = 1.0 - smoothstep(0.35, 1.0, head_distance);
-	v += from_head * head_swell * head_weight * w * (1.0 + 0.18 * sin(t * 1.7 + phase));
+	v += from_head * head_swell * head_weight * w * (1.0 + 0.14 * sin(t * 1.7 + phase));
 
 	float waist = figure_height * 0.45;
 	v.y += max(v.y - waist, 0.0) * stretch * w;
@@ -55,7 +56,7 @@ vec3 dream_shape(vec3 v, float t) {
 	v.x += sway * w * wave * h;
 	v.z += sway * 0.35 * w * cos(h * sway_waves * PI - t * sway_speed * 0.7 + phase) * h;
 
-	v.z -= lean * w * h * h;
-	v.y -= abs(lean) * w * h * h * h * 0.25;
+	v.z += forward_sign * lean * w * h * h;
+	v.y -= abs(lean) * w * h * h * h * 0.22;
 	return v;
 }

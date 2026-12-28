@@ -25,15 +25,18 @@ render_mode unshaded, cull_back, depth_draw_opaque;
 
 #include "res://assets/shaders/imagined/dream_figure.gdshaderinc"
 
-uniform float hue_turn : hint_range(-0.5, 0.5) = 0.16;
-uniform float saturation_gain : hint_range(0.5, 4.0) = 2.2;
+uniform bool has_albedo_texture = false;
+uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
+uniform float texture_detail_preserve : hint_range(0.0, 1.0) = 0.65;
+uniform float hue_turn : hint_range(-0.5, 0.5) = 0.08;
+uniform float saturation_gain : hint_range(0.5, 4.0) = 1.35;
 // sRGB, not `source_color`: see above.
 uniform vec3 shade_color = vec3(0.12, 0.16, 0.42);
 uniform vec3 rim_color = vec3(0.93, 0.27, 0.10);
 uniform vec3 stripe_color = vec3(0.98, 0.64, 0.18);
-uniform float stripe_strength : hint_range(0.0, 1.0) = 0.42;
+uniform float stripe_strength : hint_range(0.0, 1.0) = 0.24;
 uniform float stripe_scale : hint_range(1.0, 30.0) = 7.5;
-uniform float rim_strength : hint_range(0.0, 1.0) = 0.8;
+uniform float rim_strength : hint_range(0.0, 1.0) = 0.65;
 // The painted light, in view space.
 uniform vec3 light_direction = vec3(-0.45, 0.6, 0.66);
 uniform float echo : hint_range(0.0, 1.0) = 0.0;
@@ -75,18 +78,21 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 hsv = rgb_to_hsv(to_srgb(COLOR.rgb));
+	vec3 source_srgb = has_albedo_texture ? to_srgb(texture(albedo_texture, UV).rgb) : to_srgb(COLOR.rgb);
+	vec3 hsv = rgb_to_hsv(source_srgb);
 	float turn = hue_turn * dream;
 	hsv.x = fract(hsv.x + turn);
-	hsv.y = clamp(hsv.y * mix(1.0, saturation_gain, dream) + 0.12 * dream, 0.0, 1.0);
-	hsv.z = clamp(hsv.z * mix(1.0, 1.15, dream), 0.0, 1.0);
-	vec3 base = hsv_to_rgb(hsv);
+	hsv.y = clamp(hsv.y * mix(1.0, saturation_gain, dream) + (has_albedo_texture ? 0.04 : 0.12) * dream, 0.0, 1.0);
+	hsv.z = clamp(hsv.z * mix(1.0, 1.08, dream), 0.0, 1.0);
+	vec3 shifted = hsv_to_rgb(hsv);
+	vec3 base = has_albedo_texture ? mix(shifted, source_srgb, texture_detail_preserve * 0.55) : shifted;
 
 	float ndl = dot(normalize(NORMAL), normalize(light_direction));
-	float lit = smoothstep(-0.12, -0.06, ndl);
+	float lit = has_albedo_texture ? smoothstep(-0.18, 0.08, ndl) : smoothstep(-0.12, -0.06, ndl);
 	float high = smoothstep(0.52, 0.58, ndl);
-	vec3 colour = mix(mix(shade_color, base * 0.55, 0.35), base, lit);
-	colour = mix(colour, mix(base, vec3(1.0, 0.95, 0.8), 0.25), high * 0.6);
+	vec3 shadow_mix = has_albedo_texture ? mix(shade_color, base * 0.62, 0.58) : mix(shade_color, base * 0.55, 0.35);
+	vec3 colour = mix(shadow_mix, base, lit);
+	colour = mix(colour, mix(base, vec3(1.0, 0.95, 0.8), 0.25), high * (has_albedo_texture ? 0.35 : 0.6));
 
 	float field = rest_position.y * stripe_scale
 		+ 0.35 * sin(rest_position.x * 9.0 + TIME * 0.8)
