@@ -5,6 +5,7 @@ extends RefCounted
 
 var _player: PlayerController = null
 var active: bool = false
+var pointer_jog: bool = false
 var target: Vector3 = Vector3.ZERO
 var legs: PackedVector3Array = PackedVector3Array()
 var index: int = 0
@@ -17,7 +18,7 @@ func _init(player: PlayerController) -> void:
 	_player = player
 
 
-func request_path_to(destination: Vector3) -> bool:
+func request_path_to(destination: Vector3, jog: bool = false) -> bool:
 	if not _player.is_control_enabled() or not _player._touch_move.is_zero_approx() or _player.navigation_agent == null:
 		return false
 	var map := _player.navigation_agent.get_navigation_map()
@@ -31,6 +32,7 @@ func request_path_to(destination: Vector3) -> bool:
 		return true
 	if not route_to(map, dest):
 		return false
+	pointer_jog = jog
 	_stall_repaths_left = PlayerController.STALL_REPATHS_PER_WALK
 	return true
 
@@ -53,6 +55,7 @@ func cancel_path() -> void:
 	if not active:
 		return
 	active = false
+	pointer_jog = false
 	legs = PackedVector3Array()
 	index = 0
 	_stall_repaths_left = 0
@@ -96,6 +99,7 @@ func reroute() -> bool:
 
 func finish_path() -> void:
 	active = false
+	pointer_jog = false
 	legs = PackedVector3Array()
 	index = 0
 	_stall_repaths_left = 0
@@ -106,6 +110,7 @@ func finish_path() -> void:
 
 func abort_path() -> void:
 	active = false
+	pointer_jog = false
 	legs = PackedVector3Array()
 	index = 0
 	_stall_repaths_left = 0
