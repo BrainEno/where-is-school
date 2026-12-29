@@ -15,10 +15,10 @@ The contract these tests pin (do not weaken):
   ``RESULT: PASS [strict]`` (it still exits 1 the moment a suspect appears -
   the gate itself is unchanged, only the scene state moved to clean)
 - stdout is valid UTF-8 in both environments and still carries the original
-  ``m³`` text, ``TOTAL buried: 0``, ``suspect: 0`` and ``convention: 41``
-  (43 before removing the two wall-buried outer stairwell railings
-  ``NorthStairUpperFlight/EastGuard`` and ``NorthStairLowerFlight/EastGuard``
-  in the enclosed switchback stairwell - see ``CONVENTION_COUNT``)
+  ``m³`` text, ``TOTAL buried: 0``, ``suspect: 0`` and ``convention: 0``
+  (reduced from 43 -> 41 -> 0 after fixing all remaining plinth, wall-corner,
+  stair-guard, and ground-seam overlaps in the spatial precision overhaul -
+  see ``CONVENTION_COUNT``)
 - classification itself is pinned by unit tests: every pair that used to be
   reported as a suspect still classifies as ``suspect`` (the rules were not
   relaxed to obtain a clean report), and the exact oriented-box test still
@@ -48,10 +48,11 @@ STRICT_PASS_LINE = "RESULT: PASS [strict] (0 buried points; 0 suspect pair(s) li
 
 # The expected number of convention pairs in the shipped scenes. It is a count, not a
 # threshold: ``suspect`` must stay 0 above, and every pair here is listed in the tool's
-# own convention rules. Removing the two wall-buried outer stairwell railings
-# (``NorthStairUpperFlight/EastGuard`` and ``NorthStairLowerFlight/EastGuard``) reduced
-# convention pairs from 43 -> 41.
-CONVENTION_COUNT = 41
+# own convention rules. Removing the two wall-buried outer stairwell railings reduced
+# convention pairs from 43 -> 41, and the spatial precision overhaul (issue #561)
+# eliminated the remaining 41 plinth, wall-corner, stair-guard, and ground-seam
+# overlaps in the scene builders without relaxing any detector rule (41 -> 0).
+CONVENTION_COUNT = 0
 
 
 def run_tool(overrides: dict[str, str], *args: str) -> subprocess.CompletedProcess[bytes]:

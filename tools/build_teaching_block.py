@@ -572,7 +572,7 @@ def flight(b, parent, name, origin, yaw, run, rise, width, steps, accent,
                 b.box(f"Nosing{i+1}", p, (0, top_y-0.042, z+run/steps/2+0.014),
                       (width-0.018, 0.043, 0.040), cap)
     for sign, side in ((-1, "West"), (1, "East")):
-        x = sign*(width/2+0.065)
+        x = sign*(width/2+0.08)
         # Structural concrete side stringer beneath the tread line on every flight.
         b.box(side + "Stringer", p, (sign * (width / 2 - 0.04), rise / 2 - 0.18, -run / 2),
               (0.10, 0.32, length + 0.06), "cement_dark", (pitch, 0, 0))
@@ -1006,7 +1006,7 @@ def rear_stair_and_ground_wing(b):
            panel="cement", cap="cement_dark", tread="cement", guard="wall", nosing=False)
     slab(b, s, "DownLanding", down_half_x, down_half_z, down_half_y, "folded_tile")
     guard_edges(b, s, "DownLandingRail", down_half_x, down_half_z, down_half_y,
-                {"North": [down_entry], "West": [low_track]}, "cement", "cement_dark")
+                {"North": [down_entry], "West": [low_track], "East": [down_half_z]}, "cement", "cement_dark")
     landing_support(b, s, "DownLandingPier", sum(down_half_x)/2, down_half_z[1]-0.65, down_half_y, 0.92)
     flight(b, s, "DownLowerFlight", (ground_x[1], GROUND_Y, sum(low_track)/2), -90,
            down_half_x[0]-ground_x[1], down_half_y-GROUND_Y,

@@ -53,7 +53,9 @@ extends Node3D
 @export var faded_transparency: float = 0.82
 @export var fade_speed: float = 6.0
 ## Height on the target the camera should still see.
-@export var target_eye_height: float = 1.1
+## Aligned with `CameraRig.target_height` (0.9 m) so occlusion rays and camera aim
+## target the exact same eye point (issue #562).
+@export var target_eye_height: float = 0.9
 ## How far ahead of the target its facing ray aims. 0 turns the facing ray off.
 @export var facing_reach: float = 0.9
 ## How far apart two wall bodies may be and still count as one wall. A room's wall is
