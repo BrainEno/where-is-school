@@ -75,6 +75,8 @@ var _focus_layers: Array[Dictionary] = []
 var _active_zone: CameraZone = null
 var _zone_from_offset: Vector3 = Vector3.ZERO
 var _zone_to_offset: Vector3 = Vector3.ZERO
+var _zone_from_fov: float = 60.0
+var _zone_to_fov: float = 60.0
 var _zone_weight: float = 1.0
 var _zone_velocity: float = 0.0
 var _zone_seconds: float = 0.65
@@ -84,6 +86,8 @@ var _zone_initialized: bool = false
 func _ready() -> void:
 	_zone_from_offset = offset
 	_zone_to_offset = offset
+	_zone_from_fov = fov
+	_zone_to_fov = fov
 	_zone_weight = 1.0
 	_zone_initialized = true
 	_target = get_node_or_null(target_path) as Node3D
@@ -109,8 +113,9 @@ func snap() -> void:
 		return
 	var anchor := _target.global_position
 	var base_offset := _effective_offset()
+	var base_fov := _effective_fov()
 	var camera_offset := base_offset
-	var lens := fov
+	var lens := base_fov
 	var aim := target_height
 	var total := 0.0
 	for layer: Dictionary in _focus_layers:
@@ -130,7 +135,7 @@ func snap() -> void:
 			var eye_offset: Vector3 = layer["insert_offset"] if insert else _shot_offset(shot)
 			anchor += (centre - base_anchor) * weight
 			camera_offset += (eye_offset - offset) * weight
-			lens += (shot.fov - fov) * weight
+			lens += (shot.fov - base_fov) * weight
 			if shot.look_height >= 0.0:
 				aim += (shot.look_height - target_height) * weight
 	if _frame_weight > 0.0:
@@ -356,35 +361,38 @@ func clear_focus() -> void:
 	snap()
 
 
-## Immediately matches the highest-priority `CameraZone` containing the target (no glide).
 func snap_zone() -> void:
-	if not _zone_initialized:
-		_zone_initialized = true
+	_zone_initialized = true
 	var best := _find_active_zone()
 	var target_offset := best.camera_offset if best != null else offset
+	var target_fov := best.effective_fov(fov) if best != null else fov
 	_active_zone = best
 	_zone_from_offset = target_offset
 	_zone_to_offset = target_offset
+	_zone_from_fov = target_fov
+	_zone_to_fov = target_fov
 	_zone_weight = 1.0
 	_zone_velocity = 0.0
 
 
-## The camera zone currently containing the target, or null when using default framing.
 func get_active_zone() -> CameraZone:
 	return _active_zone
 
 
-## The active camera offset after blending with any `CameraZone` (before focus shots).
 func get_effective_offset() -> Vector3:
 	return _effective_offset()
 
 
 func _effective_offset() -> Vector3:
-	if not _zone_initialized:
-		return offset
-	if _active_zone == null and _zone_weight >= 1.0:
+	if not _zone_initialized or (_active_zone == null and _zone_weight >= 1.0):
 		return offset
 	return _blend_offset(_zone_from_offset, _zone_to_offset, _zone_weight)
+
+
+func _effective_fov() -> float:
+	if not _zone_initialized or (_active_zone == null and _zone_weight >= 1.0):
+		return fov
+	return lerpf(_zone_from_fov, _zone_to_fov, _zone_weight)
 
 
 static func _blend_offset(from_offset: Vector3, to_offset: Vector3, weight: float) -> Vector3:
@@ -405,6 +413,8 @@ func _reset_zone() -> void:
 	_active_zone = null
 	_zone_from_offset = offset
 	_zone_to_offset = offset
+	_zone_from_fov = fov
+	_zone_to_fov = fov
 	_zone_weight = 1.0
 	_zone_velocity = 0.0
 
@@ -416,9 +426,7 @@ func _find_active_zone() -> CameraZone:
 	var pos := _target.global_position
 	for node: Node in get_tree().get_nodes_in_group(&"camera_zone"):
 		var zone := node as CameraZone
-		if zone == null or not zone.is_visible_in_tree():
-			continue
-		if not zone.contains_point(pos):
+		if zone == null or not zone.is_visible_in_tree() or not zone.contains_point(pos):
 			continue
 		if best == null or zone.priority > best.priority:
 			best = zone
@@ -436,17 +444,17 @@ func _step_zone(delta: float) -> void:
 		var previous := _active_zone
 		_zone_from_offset = _effective_offset()
 		_zone_to_offset = best.camera_offset if best != null else offset
-		if best != null:
-			_zone_seconds = best.transition_seconds
-		elif previous != null:
-			_zone_seconds = previous.transition_seconds
-		else:
-			_zone_seconds = 0.65
+		_zone_from_fov = _effective_fov()
+		_zone_to_fov = best.effective_fov(fov) if best != null else fov
+		_zone_seconds = best.transition_seconds if best != null else (
+			previous.transition_seconds if previous != null else 0.65
+		)
 		_active_zone = best
 		_zone_weight = 0.0
 		_zone_velocity = 0.0
 	elif _active_zone == null:
 		_zone_to_offset = offset
+		_zone_to_fov = fov
 	if _zone_weight < 1.0 and delta > 0.0:
 		var stepped := _smooth_damp(_zone_weight, 1.0, _zone_velocity, _zone_seconds, delta)
 		_zone_weight = stepped.x
