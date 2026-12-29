@@ -48,9 +48,9 @@ script = ExtResource("11_camera_rig")
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
 unique_name_in_owner = true
-position = Vector3(3.4, 6.4, 3.4)
+position = Vector3(4.32, 7.94, 4.32)
 current = true
-fov = 60.0
+fov = 48.0
 far = 120.0
 
 [node name="OcclusionFader" type="Node3D" parent="CameraRig/Camera3D"]
