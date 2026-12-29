@@ -4,8 +4,8 @@ extends Control
 ## current room while the player holds `highlight_interactables` (Tab by default).
 ##
 ## * Inspectable objects show a small `Palette.LOOK_GREEN` ring.
-## * People (`uses_talk_cue()`) show a speech bubble using `TalkBubble` geometry.
-## * Doors/stairs (`LocationExit` / `OUTLINE`) show a compact labelled pill.
+## * People (`uses_talk_cue()` / named speakers) show a speech bubble using `TalkBubble` geometry.
+## * Doors/stairs (`LocationExit`) show a compact labelled pill.
 ##
 ## Labels and icons relax via `HighlightLayout.resolve_overlaps` so neighbouring
 ## props never pile on top of each other, and draw a faint leader line back to
@@ -34,11 +34,16 @@ const LEADER_MIN_DISTANCE := 10.0
 @export var player_path: NodePath = ^"../../Player"
 @export var location_host_path: NodePath = ^"../../LocationHost"
 @export var dialogue_panel_path: NodePath = ^"../../GameUI/DialoguePanel"
+@export var game_ui_path: NodePath = ^"../../GameUI"
+@export var pause_menu_path: NodePath = ^"../../PauseMenu"
 @export_flags_3d_physics var occluder_mask: int = 9
 
 var _player: PlayerController = null
 var _location_host: Node = null
 var _dialogue_panel: Control = null
+var _game_ui: Node = null
+var _pause_menu: Node = null
+var _exit_style: StyleBoxFlat = null
 var _target_active := false
 var _override_active := false
 var _has_override := false
@@ -59,6 +64,9 @@ func _ready() -> void:
 	_player = get_node_or_null(player_path) as PlayerController
 	_location_host = get_node_or_null(location_host_path)
 	_dialogue_panel = get_node_or_null(dialogue_panel_path) as Control
+	_game_ui = get_node_or_null(game_ui_path)
+	_pause_menu = get_node_or_null(pause_menu_path)
+	_exit_style = StyleBoxFlat.new()
 	if _location_host != null and _location_host.has_signal("location_entered"):
 		_location_host.location_entered.connect(_on_location_entered)
 	set_process(true)
@@ -112,11 +120,39 @@ func _on_location_entered(_location_root: Node = null, _spawn_name: StringName =
 
 
 func _can_show() -> bool:
+	var tree := get_tree()
+	if tree != null and tree.paused:
+		return false
+	if _pause_menu != null and is_instance_valid(_pause_menu):
+		if _pause_menu.has_method("is_open") and bool(_pause_menu.call("is_open")):
+			return false
 	if _dialogue_panel != null and is_instance_valid(_dialogue_panel) and _dialogue_panel.visible:
 		return false
+	if _is_game_ui_blocked():
+		return false
+	var viewport := get_viewport()
+	if viewport != null:
+		var focus := viewport.gui_get_focus_owner()
+		if focus is LineEdit or focus is TextEdit:
+			return false
 	if _player != null and is_instance_valid(_player) and not _player.is_control_enabled():
 		return false
 	return true
+
+
+func _is_game_ui_blocked() -> bool:
+	if _game_ui == null or not is_instance_valid(_game_ui):
+		return false
+	var backlog := _game_ui.get_node_or_null(^"BacklogPanel")
+	if backlog != null and backlog.has_method("is_open") and bool(backlog.call("is_open")):
+		return true
+	if backlog is CanvasItem and (backlog as CanvasItem).visible:
+		return true
+	for child_name: String in ["EndCard", "FadeLayer", "CheckOverlay", "InspectionPopup", "CustomNameModal"]:
+		var node := _game_ui.get_node_or_null(NodePath(child_name)) as CanvasItem
+		if node != null and node.visible:
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
@@ -284,7 +320,9 @@ func _draw_exit_badge(
 	unit: float
 ) -> void:
 	var rect := Rect2(pos - badge_size * 0.5, badge_size)
-	var style := StyleBoxFlat.new()
+	if _exit_style == null:
+		_exit_style = StyleBoxFlat.new()
+	var style := _exit_style
 	style.bg_color = Color(Palette.PANEL, 0.88 * _opacity)
 	style.border_color = Color(Palette.EMBER, 0.92 * _opacity)
 	var bw := maxi(1, int(round(1.5 * unit)))

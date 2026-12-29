@@ -14,12 +14,15 @@ const DEFAULT_ITERATIONS := 8
 
 
 ## Categorises an interactable into the visual mark `HighlightOverlay` draws:
-## exits get labelled pill badges, people get speech bubbles, and everything else
-## gets the small look-green ring.
+## exits (`LocationExit`) get labelled pill badges, people get speech bubbles,
+## and everything else (including non-exit `OUTLINE` props) gets the small
+## look-green ring.
 static func classify(interactable: Interactable) -> int:
-	if interactable is LocationExit or not interactable.uses_marker_cue():
+	if interactable == null:
+		return Kind.OBJECT
+	if interactable is LocationExit:
 		return Kind.EXIT
-	if interactable.uses_talk_cue():
+	if interactable.uses_talk_cue() or not String(interactable.speaker_id).is_empty():
 		return Kind.TALK
 	return Kind.OBJECT
 

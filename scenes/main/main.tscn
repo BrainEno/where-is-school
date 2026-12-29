@@ -60,7 +60,7 @@ script = ExtResource("12_occluder")
 script = ExtResource("13_outline")
 
 [node name="HighlightOverlayLayer" type="CanvasLayer" parent="."]
-layer = 0
+layer = 1
 
 [node name="HighlightOverlay" type="Control" parent="HighlightOverlayLayer"]
 anchors_preset = 15

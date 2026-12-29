@@ -46,8 +46,13 @@ func _check_input_map() -> void:
 
 func _check_classification() -> void:
 	var obj := _make_interactable(&"desk", "Desk")
+	var outline_prop := _make_interactable(&"board", "Chalkboard")
+	outline_prop.cue_style = Interactable.CueStyle.OUTLINE
 	var npc := _make_interactable(&"q", "Talk to Q")
 	npc.speaker_id = &"q"
+	var outline_npc := _make_interactable(&"teacher", "Talk to N")
+	outline_npc.speaker_id = &"n"
+	outline_npc.cue_style = Interactable.CueStyle.OUTLINE
 	var exit_node := LocationExit.new()
 	exit_node.interact_id = &"door"
 	exit_node.prompt_text = "Door"
@@ -59,15 +64,25 @@ func _check_classification() -> void:
 		"Plain interactable should classify as OBJECT."
 	)
 	_check.expect(
+		HighlightLayout.classify(outline_prop) == HighlightLayout.Kind.OBJECT,
+		"Non-exit OUTLINE prop must classify as OBJECT, not EXIT."
+	)
+	_check.expect(
 		HighlightLayout.classify(npc) == HighlightLayout.Kind.TALK,
 		"Speaker interactable should classify as TALK."
+	)
+	_check.expect(
+		HighlightLayout.classify(outline_npc) == HighlightLayout.Kind.TALK,
+		"Speaker interactable with OUTLINE cue_style must still classify as TALK."
 	)
 	_check.expect(
 		HighlightLayout.classify(exit_node) == HighlightLayout.Kind.EXIT,
 		"LocationExit should classify as EXIT."
 	)
 	obj.free()
+	outline_prop.free()
 	npc.free()
+	outline_npc.free()
 	exit_node.free()
 
 
@@ -137,12 +152,26 @@ func _check_overlay_runtime() -> void:
 	behind_item.position = Vector3(0.0, 1.0, 10.0)
 	room.add_child(behind_item)
 
+	var fake_ui := CanvasLayer.new()
+	fake_ui.name = "GameUI"
+	stage.add_child(fake_ui)
+	var fake_dialogue := Control.new()
+	fake_dialogue.name = "DialoguePanel"
+	fake_dialogue.visible = false
+	fake_ui.add_child(fake_dialogue)
+	var fake_backlog := Control.new()
+	fake_backlog.name = "BacklogPanel"
+	fake_backlog.visible = false
+	fake_ui.add_child(fake_backlog)
+
 	var layer := CanvasLayer.new()
 	stage.add_child(layer)
 	var overlay := HighlightOverlay.new()
 	overlay.player_path = NodePath("")
 	overlay.location_host_path = NodePath("../../Room")
-	overlay.dialogue_panel_path = NodePath("")
+	overlay.dialogue_panel_path = NodePath("../../GameUI/DialoguePanel")
+	overlay.game_ui_path = NodePath("../../GameUI")
+	overlay.pause_menu_path = NodePath("")
 	overlay.occluder_mask = 0
 	layer.add_child(overlay)
 
@@ -167,6 +196,24 @@ func _check_overlay_runtime() -> void:
 	_check.expect(not ids.has("hidden"), "Hidden interactable must not be shown.")
 	_check.expect(not ids.has("disabled"), "Disabled interactable must not be shown.")
 	_check.expect(not ids.has("behind"), "Behind-camera interactable must not be shown.")
+
+	# Tab-vs-Backlog / Dialogue arbitration: opening BacklogPanel or DialoguePanel
+	# suppresses the highlight overlay even while Tab is still held.
+	fake_backlog.visible = true
+	for _i in 15:
+		await process_frame
+		overlay._process(0.03)
+	_check.expect(not overlay.is_highlight_active(), "Overlay must yield when BacklogPanel is open.")
+	_check.expect(overlay.get_opacity() <= 0.001, "Overlay must fade out when BacklogPanel opens.")
+	fake_backlog.visible = false
+	fake_dialogue.visible = true
+	overlay._process(0.03)
+	_check.expect(not overlay.is_highlight_active(), "Overlay must stay inactive while DialoguePanel is open.")
+	fake_dialogue.visible = false
+	for _i in 12:
+		await process_frame
+		overlay._process(0.03)
+	_check.expect(overlay.is_highlight_active(), "Overlay should resume once modals close while still held.")
 
 	# Releasing fades smoothly out and clears items.
 	overlay.set_active_override(false)
