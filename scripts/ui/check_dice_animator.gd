@@ -66,7 +66,7 @@ func play_roll(
 ) -> void:
 	_target_faces = _sanitize_faces(faces)
 	_success = success
-	_crit_kind = CheckDifficultyTier.detect_crit(_target_faces)
+	_crit_kind = CheckDifficultyTier.detect_crit_from_result({"dice": _target_faces, "success": _success})
 	_elapsed = 0.0
 	_flip_accum = 0.0
 	_pulse_time = 0.0
@@ -97,7 +97,7 @@ func play_roll_animated_for_test(
 ) -> void:
 	_target_faces = _sanitize_faces(faces)
 	_success = success
-	_crit_kind = CheckDifficultyTier.detect_crit(_target_faces)
+	_crit_kind = CheckDifficultyTier.detect_crit_from_result({"dice": _target_faces, "success": _success})
 	_elapsed = 0.0
 	_flip_accum = 0.0
 	_pulse_time = 0.0

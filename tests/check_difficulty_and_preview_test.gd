@@ -117,6 +117,16 @@ func _test_crit_and_margin_descriptors() -> void:
 		"[3,4] is NONE"
 	)
 	_assert(
+		CheckDifficultyTier.detect_crit_from_result({"dice": [6, 6], "success": false})
+		== CheckDifficultyTier.CritKind.NONE,
+		"failed [6,6] must not report CRITICAL_SUCCESS against CheckResolver verdict"
+	)
+	_assert(
+		CheckDifficultyTier.detect_crit_from_result({"dice": [1, 1], "success": true})
+		== CheckDifficultyTier.CritKind.NONE,
+		"succeeded [1,1] must not report CRITICAL_FAILURE against CheckResolver verdict"
+	)
+	_assert(
 		CheckDifficultyTier.margin_descriptor(0, true) == "barely_passed",
 		"margin 0 pass -> barely_passed"
 	)

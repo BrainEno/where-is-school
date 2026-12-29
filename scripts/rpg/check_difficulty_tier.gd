@@ -201,9 +201,17 @@ static func detect_crit(faces: Array) -> CritKind:
 
 static func detect_crit_from_result(result: Dictionary) -> CritKind:
 	var raw_faces: Variant = result.get("dice", [])
-	if raw_faces is Array:
-		return detect_crit(raw_faces as Array)
-	return CritKind.NONE
+	if not (raw_faces is Array):
+		return CritKind.NONE
+	var crit := detect_crit(raw_faces as Array)
+	if crit == CritKind.NONE or not result.has("success"):
+		return crit
+	var succeeded := bool(result.get("success", false))
+	if crit == CritKind.CRITICAL_SUCCESS and not succeeded:
+		return CritKind.NONE
+	if crit == CritKind.CRITICAL_FAILURE and succeeded:
+		return CritKind.NONE
+	return crit
 
 
 static func crit_label(crit: CritKind) -> String:

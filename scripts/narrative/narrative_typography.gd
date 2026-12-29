@@ -167,6 +167,22 @@ static func cadence_multiplier_for_char(text: String, char_index: int) -> float:
 	return 1.0
 
 
+## Returns the typewriter pause duration in seconds after a single punctuation
+## character, shared by `DialoguePanelInput.tick_reveal` so reveal pacing and
+## typography stay on one punctuation table.
+static func punctuation_pause_seconds(ch: String) -> float:
+	if ch.is_empty():
+		return 0.0
+	var code := ch.unicode_at(0)
+	if code == 0x2026 or code == 0x2014: # ellipsis / em-dash
+		return 0.055
+	if _is_sentence_pause(code):
+		return 0.075
+	if _is_clause_pause(code):
+		return 0.030
+	return 0.0
+
+
 ## Read-only structural span analyzer: identifies quoted speech and parenthetical
 ## stage directions without modifying the input text.
 static func analyze_spans(text: String) -> Array[Dictionary]:
