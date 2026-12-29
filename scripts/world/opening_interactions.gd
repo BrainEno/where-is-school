@@ -74,7 +74,7 @@ func activate(interactable: Interactable) -> void:
 		return
 
 	if not String(interactable.inspection_id).is_empty():
-		_dialogue.present_inspection(interactable.inspection_id)
+		_dialogue.present_inspection(interactable.inspection_id, interactable.global_position)
 		return
 
 	push_error(
@@ -127,4 +127,4 @@ func run_staged(staged: StagedInteractable) -> void:
 		_director.autosave(checkpoint)
 	var inspection := StringName(String(request.get("inspection", "")))
 	if not String(inspection).is_empty():
-		_dialogue.present_inspection(inspection)
+		_dialogue.present_inspection(inspection, staged.global_position)

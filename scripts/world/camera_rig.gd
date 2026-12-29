@@ -138,7 +138,6 @@ func _apply_pose() -> void:
 	var anchor := _motion.follow_anchor if _motion.follow_initialized else _target.global_position
 	var base_offset := _effective_offset()
 	var base_fov := _effective_fov()
-	var aim := target_height
 	var total := 0.0
 	for layer: Dictionary in _focus_layers:
 		total += float(layer["weight"])
@@ -146,31 +145,36 @@ func _apply_pose() -> void:
 	anchor += _motion.pan_offset * free_weight
 	var effective_zoom := lerpf(_motion.zoom_scale, 1.0, minf(total, 1.0))
 	var zoomed_offset := base_offset * effective_zoom
-	var camera_offset := zoomed_offset
-	var lens := base_fov
-	if total > 0.0:
-		var share := 1.0 / maxf(total, 1.0)
-		var base_anchor := anchor
-		for layer: Dictionary in _focus_layers:
-			var weight := float(layer["weight"]) * share
-			if weight <= 0.0:
-				continue
-			var shot := layer["shot"] as CameraShot
-			var point := _focus_point(layer, base_anchor)
-			var insert := layer.has("insert_anchor")
-			var centre := point if insert else base_anchor.lerp(point, shot.subject_mix)
-			var eye_offset: Vector3 = layer["insert_offset"] if insert else _shot_offset(shot)
-			anchor += (centre - base_anchor) * weight
-			camera_offset += (eye_offset - zoomed_offset) * weight
-			lens += (shot.fov - base_fov) * weight
-			if shot.look_height >= 0.0:
-				aim += (shot.look_height - target_height) * weight
+	var resolved_layers: Array[Dictionary] = []
+	for layer: Dictionary in _focus_layers:
+		var weight := float(layer["weight"])
+		if weight <= 0.0:
+			continue
+		var shot := layer["shot"] as CameraShot
+		var point := _focus_point(layer, anchor)
+		var insert := layer.has("insert_anchor")
+		var centre := point if insert else anchor.lerp(point, shot.subject_mix)
+		var eye_offset: Vector3 = layer["insert_offset"] if insert else _shot_offset(shot, base_offset)
+		resolved_layers.append({
+			"weight": weight,
+			"centre": centre,
+			"eye_offset": eye_offset,
+			"fov": shot.fov,
+			"look_height": shot.look_height,
+		})
+	var composed := CameraPrecisionMath.compose_focus_layers(
+		anchor, zoomed_offset, base_fov, target_height, resolved_layers
+	)
+	anchor = composed["anchor"]
+	var camera_offset: Vector3 = composed["camera_offset"]
+	var lens := float(composed["fov"])
+	var aim := float(composed["aim"])
 	if _frame_weight > 0.0:
 		anchor = anchor.lerp(_frame_point, _frame_weight)
 	global_position = anchor
 	camera.position = camera_offset
 	camera.fov = lens
-	camera.look_at(anchor + Vector3(0.0, aim, 0.0), Vector3.UP)
+	CameraPrecisionMath.apply_safe_look_at(camera, anchor + Vector3(0.0, aim, 0.0), Vector3.UP)
 	if not is_zero_approx(_roll_degrees):
 		camera.rotate_object_local(Vector3(0.0, 0.0, 1.0), deg_to_rad(_roll_degrees))
 	if is_inside_tree():
@@ -272,23 +276,28 @@ func _set_frame_weight(weight: float) -> void:
 func planar_right() -> Vector3:
 	if camera == null:
 		return Vector3.RIGHT
-	var right := _default_basis().x
-	right.y = 0.0
-	return right.normalized()
+	return CameraPrecisionMath.planar_axes_from_basis(_default_basis())["right"]
 
 
 func planar_forward() -> Vector3:
 	if camera == null:
 		return Vector3.FORWARD
-	var forward := -_default_basis().z
-	forward.y = 0.0
-	return forward.normalized()
+	return CameraPrecisionMath.planar_axes_from_basis(_default_basis())["forward"]
 
 
+## Current horizontal look azimuth in degrees [0, 360) for the active effective offset.
+func get_look_azimuth_degrees() -> float:
+	return CameraPrecisionMath.look_azimuth_degrees(_effective_offset())
+
+
+## The camera's orientation with no focus and no framed point: looking from `offset` at
+## the eye, with the current roll. Uses `CameraPrecisionMath.safe_look_at_basis` to guard
+## against vertical collinearity / zenith singularities (issue #562).
 func _default_basis() -> Basis:
 	var active_offset := _effective_offset()
-	var look := Vector3(0.0, target_height, 0.0) - active_offset
-	var view := Basis.looking_at(look, Vector3.UP)
+	var view := CameraPrecisionMath.safe_look_at_basis(
+		active_offset, Vector3(0.0, target_height, 0.0), Vector3.UP
+	)
 	if not is_zero_approx(_roll_degrees):
 		view = view * Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(_roll_degrees))
 	return global_basis * view
@@ -384,7 +393,7 @@ func get_effective_offset() -> Vector3:
 func _effective_offset() -> Vector3:
 	if not _zone_initialized or (_active_zone == null and _zone_weight >= 1.0):
 		return offset
-	return CameraRigMotion.blend_offset(_zone_from_offset, _zone_to_offset, _zone_weight)
+	return _blend_offset(_zone_from_offset, _zone_to_offset, _zone_weight)
 
 
 func _effective_fov() -> float:
@@ -393,6 +402,8 @@ func _effective_fov() -> float:
 	return lerpf(_zone_from_fov, _zone_to_fov, _zone_weight)
 
 
+static func _blend_offset(from_offset: Vector3, to_offset: Vector3, weight: float) -> Vector3:
+	return CameraPrecisionMath.blend_offset_cylindrical(from_offset, to_offset, weight)
 func _reset_zone() -> void:
 	_active_zone = null
 	_zone_from_offset = offset
@@ -527,7 +538,11 @@ func _sample_insert(layer: Dictionary, shot: CameraShot) -> void:
 	layer["insert_offset"] = anchor.global_basis.orthonormalized() * shot.insert_eye_offset + height
 
 
-func _shot_offset(shot: CameraShot) -> Vector3:
-	var swung := offset.rotated(Vector3.UP, deg_to_rad(shot.yaw_degrees)) * shot.distance_scale
-	swung.y *= shot.height_scale
-	return swung
+## The camera's offset from the view centre under a shot, relative to the active base
+## offset (including any active `CameraZone` blend) rather than the static default `offset`
+## (issue #558).
+func _shot_offset(shot: CameraShot, base_offset: Vector3 = Vector3.INF) -> Vector3:
+	var anchor_offset := _effective_offset() if base_offset == Vector3.INF else base_offset
+	return CameraPrecisionMath.compose_shot_offset(
+		anchor_offset, shot.yaw_degrees, shot.distance_scale, shot.height_scale
+	)

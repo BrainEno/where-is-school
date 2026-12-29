@@ -603,9 +603,17 @@ func _check_seated(label: String) -> void:
 
 
 func _phase(clip: String, phase: float) -> bool:
-	return await _wait(func() -> bool:
-		return _animator.get_current_clip() == clip and _animator.get_action_progress() >= phase,
-		"%.2f of %s" % [phase, clip]
+	# Seat transfers and sampled staged actions advance in _physics_process; poll on
+	# physics_frame so slow software renderers do not skip multiple physics ticks
+	# past the target phase between rendered frames.
+	var deadline := Time.get_ticks_msec() + 9000
+	while Time.get_ticks_msec() < deadline:
+		if _animator.get_current_clip() == clip and _animator.get_action_progress() >= phase:
+			return true
+		await physics_frame
+	return _check.expect(
+		_animator.get_current_clip() == clip and _animator.get_action_progress() >= phase,
+		"Timed out waiting for %.2f of %s." % [phase, clip]
 	)
 
 

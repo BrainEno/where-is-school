@@ -338,10 +338,12 @@ func _run() -> void:
 		var gate := corridor.find_interactable(&"teaching_entrance_to_street")
 		if gate != null:
 			await _wait_for_free(60.0)
-			_teleport(Vector3(-17.65, -3.4, 13.3), 180.0)
+			var gate_pos := gate.global_position
+			_teleport(Vector3(gate_pos.x - 0.95, gate_pos.y - 0.9, gate_pos.z), -90.0)
 			await _wait(0.6)
 			await _shot("13b_glass_doors", "The 01 glass doors from inside: a closed pair, the way out to the front yard.")
-			await _wait_for_target(&"teaching_entrance_to_street", 30.0)
+			if not await _wait_for_target(&"teaching_entrance_to_street", 30.0):
+				_failures.append("The 01 glass doors exit was never offered.")
 			await _press(KEY_E)
 			# Out of the teaching block into the front yard, then out of the gate's side door.
 			if await _wait_for_location("front_yard", 40.0):
@@ -579,12 +581,22 @@ func _capture_free_period() -> void:
 	)
 	# And back in, so the rest of the walkthrough keeps its original order.
 	await _wait_for_free(45.0)
-	_teleport(Vector3(-3.0, 0, -18.2), 1.0)
+	var playground := _host.get_current()
+	var back_door := playground.find_interactable(&"pg_to_corridor") if playground != null else null
+	if back_door != null:
+		var back_pos := back_door.global_position
+		_teleport(Vector3(back_pos.x - 1.3, 0.0, back_pos.z), -90.0)
+	else:
+		_teleport(Vector3(17.9, 0.0, 1.5), -90.0)
 	if await _wait_for_target(&"pg_to_corridor", 12.0):
 		await _press(KEY_E)
 		if await _wait_for_location("corridor", 45.0):
 			await _wait(0.8)
 			await _shot("13g_back_in_the_walkway", "Back inside the walkway through the fire door.")
+		else:
+			_failures.append("The yard fire door did not return the player to the walkway.")
+	else:
+		_failures.append("The yard fire door prompt (pg_to_corridor) never appeared.")
 
 
 # --- the alley and the yard -------------------------------------------------
@@ -669,7 +681,12 @@ func _capture_yard_checks() -> void:
 		_failures.append("The hoop was never offered as a target.")
 
 	await _wait_for_free(45.0)
-	_teleport(Vector3(4.8, 0, -13.45), 0.0)  # round 20: the shed in the north-east corner, door south
+	var shed_door := location.find_interactable(&"pg_shed_door")
+	if shed_door != null:
+		var shed_pos := shed_door.global_position
+		_teleport(Vector3(shed_pos.x, 0.0, shed_pos.z + 0.85), 0.0)
+	else:
+		_teleport(Vector3(15.5, 0.0, -8.8), 0.0)  # north-east shed, south-facing door
 	if not await _wait_for_target(&"pg_shed_door", 30.0):
 		_failures.append("The shed door was never offered as a target.")
 	else:
@@ -913,8 +930,18 @@ func _capture_n_walking(n_actor: NpcActor) -> void:
 	# The aisle runs along the +X wall, so the room is towards −X of N.
 	var room_side := Vector3.LEFT - forward * forward.dot(Vector3.LEFT)
 	room_side = room_side.normalized() if room_side.length() > 0.1 else Vector3.ZERO
+	var eye := at + forward * 2.7 + room_side * 0.9 + Vector3(0.0, 1.3, 0.0)
+	# When N is on the north-bound FrontAisle -> BesideLectern leg, `at + forward * 2.7`
+	# crosses behind WallNorth (z = -4.9) and occludes N 100%. Keep the camera inside
+	# the classroom interior, viewing N three-quarter on from the open front aisle.
+	if eye.z < -4.2 or absf(eye.x) > 6.0 or eye.z > 4.2:
+		eye = Vector3(
+			clampf(at.x + 2.0, -5.5, 5.5),
+			at.y + 1.35,
+			clampf(maxf(at.z + 2.0, -2.2), -4.2, 4.2)
+		)
 	await _shot_from_camera(
-		at + forward * 2.7 + room_side * 0.9 + Vector3(0.0, 1.3, 0.0),
+		eye,
 		at + Vector3(0.0, 1.0, 0.0),
 		"11c_n_walks_in",
 		"Substitute teacher N walking in along NEntryPath during the substitute beat, wearing "

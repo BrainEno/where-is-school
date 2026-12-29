@@ -68,7 +68,9 @@ func sample_stand(t: float) -> void:
 	# The feet stay by the knees until the body has come over them; unload IK into
 	# the neutral feet only while the stand straightens all the way.
 	_plant(near_foot, far_foot, (1.0 - smoothstep(0.74, 1.0, t)), 0.12)
-	_hold_chair(smoothstep(0.03, 0.20, t) * (1.0 - smoothstep(0.43, 0.66, t)))
+	# Keep the bracing hand on the seat corner through the active push phase
+	# (chair slides through t=0.68) so the hand never lets go mid-push.
+	_hold_chair(smoothstep(0.03, 0.20, t) * (1.0 - smoothstep(0.56, 0.74, t)))
 
 
 ## A standing actor reaches from the flank, not from inside the tucked chair.

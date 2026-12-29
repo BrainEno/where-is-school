@@ -72,16 +72,16 @@ size = Vector3(0.5, 4.0, 8)
 size = Vector3(0.5, 4.0, 8)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_7"]
-size = Vector3(5.0, 4.0, 0.5)
+size = Vector3(4.0, 4.0, 0.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_7"]
-size = Vector3(5.0, 4.0, 0.5)
+size = Vector3(4.0, 4.0, 0.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_8"]
-size = Vector3(5.0, 4.0, 0.5)
+size = Vector3(4.0, 4.0, 0.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_8"]
-size = Vector3(5.0, 4.0, 0.5)
+size = Vector3(4.0, 4.0, 0.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_9"]
 size = Vector3(5.0, 0.2, 8.4)
@@ -171,16 +171,16 @@ size = Vector3(0.2, 2.4, 0.2)
 size = Vector3(1.1, 2.1, 0.08)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_30"]
-size = Vector3(1.6, 4.0, 0.5)
+size = Vector3(1.25, 4.0, 0.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_30"]
-size = Vector3(1.6, 4.0, 0.5)
+size = Vector3(1.25, 4.0, 0.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_31"]
-size = Vector3(1.6, 4.0, 0.5)
+size = Vector3(1.25, 4.0, 0.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_31"]
-size = Vector3(1.6, 4.0, 0.5)
+size = Vector3(1.25, 4.0, 0.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_32"]
 size = Vector3(4.8, 0.6, 0.5)
@@ -348,7 +348,7 @@ mesh = SubResource("BoxMesh_6")
 material_override = ExtResource("art_alley_wall")
 
 [node name="BayNorthWall" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(-6.2, 2.0, -16.2)
+position = Vector3(-6.15, 2.0, -16.2)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="BayNorthWall"]
 shape = SubResource("BoxShape3D_7")
@@ -358,7 +358,7 @@ mesh = SubResource("BoxMesh_7")
 material_override = ExtResource("art_alley_wall")
 
 [node name="BaySouthWall" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(-6.2, 2.0, -7.8)
+position = Vector3(-6.15, 2.0, -7.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="BaySouthWall"]
 shape = SubResource("BoxShape3D_8")
@@ -513,7 +513,7 @@ mesh = SubResource("BoxMesh_29")
 material_override = ExtResource("art_metal_ink")
 
 [node name="MouthPierWest" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(-3.2, 2.0, 14.8)
+position = Vector3(-3.025, 2.0, 14.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="MouthPierWest"]
 shape = SubResource("BoxShape3D_30")
@@ -523,7 +523,7 @@ mesh = SubResource("BoxMesh_30")
 material_override = ExtResource("art_alley_wall")
 
 [node name="MouthPierEast" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(3.2, 2.0, 14.8)
+position = Vector3(3.025, 2.0, 14.8)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="MouthPierEast"]
 shape = SubResource("BoxShape3D_31")

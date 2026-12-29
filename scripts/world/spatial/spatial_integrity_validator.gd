@@ -4,7 +4,7 @@ extends RefCounted
 ## Verifies zero same-floor room/corridor overlap, valid floor elevations,
 ## stair link endpoint existence, and full teaching-block room reachability.
 
-const OVERLAP_EPSILON := 0.05
+const OVERLAP_EPSILON := 0.01
 
 
 static func validate(blueprint: CampusBlueprintData) -> PackedStringArray:
