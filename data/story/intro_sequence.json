@@ -1,0 +1,100 @@
+{
+  "format_version": 1,
+  "default_chars_per_second": 26.0,
+  "flash_duration_seconds": 0.3,
+  "transition_line": {
+    "conversation_id": "q_wake",
+    "node_id": "q_1",
+    "text": "醒醒。刚才睡得挺爽啊？"
+  },
+  "segments": [
+    {
+      "id": "intro_01",
+      "text": "你是一个失败的中年人。\n没有工作。没有收入。你每天把自己锁在家里，对着空白的屏幕，徒劳地尝试写作。",
+      "chars_per_second": 26.0,
+      "post_pause": 0.25,
+      "events": [],
+      "fx": []
+    },
+    {
+      "id": "intro_02",
+      "text": "但最近，你被一种无处不在的噪音彻底困住了。",
+      "chars_per_second": 24.0,
+      "post_pause": 0.2,
+      "events": [],
+      "fx": []
+    },
+    {
+      "id": "intro_03",
+      "text": "你找不到源头。你知道它就在那儿。\n你有失眠的毛病，可那个声音偏偏总在你意识即将沉入黑暗、马上就要入睡的那一秒，准时响起。",
+      "chars_per_second": 26.0,
+      "post_pause": 0.25,
+      "events": [],
+      "fx": []
+    },
+    {
+      "id": "intro_04",
+      "text": "咚。咚。咚。\n沉闷的敲击声，夹杂着突如其来的、剧烈的摔门声。",
+      "chars_per_second": 22.0,
+      "post_pause": 0.3,
+      "events": ["thud_and_slam"],
+      "fx": ["light_shake"]
+    },
+    {
+      "id": "intro_05",
+      "text": "到了清晨，头顶又会滚过细碎的、仿佛小钢珠或玻璃球砸向地面的脆响。\n你甚至产生过念头——找到那个制造噪音的混蛋，狠狠报复他。",
+      "chars_per_second": 26.0,
+      "post_pause": 0.25,
+      "events": ["marbles_rolling"],
+      "fx": []
+    },
+    {
+      "id": "intro_06",
+      "text": "白天也不安生。每当你试图在键盘上敲下几个字，头顶就会传来转椅拖拽的摩擦声，和细微的、像是扫帚刮过地板的沙沙声。",
+      "chars_per_second": 26.0,
+      "post_pause": 0.25,
+      "events": ["chair_and_sweep"],
+      "fx": []
+    },
+    {
+      "id": "intro_07",
+      "text": "你的神经已经绷到了极点，接近崩溃的边缘。你对任何动静都异常敏感，耳膜深处开始时不时泛起尖锐的耳鸣。",
+      "chars_per_second": 25.0,
+      "post_pause": 0.3,
+      "events": ["tinnitus_fade_in"],
+      "fx": ["subtle_grain"]
+    },
+    {
+      "id": "intro_08",
+      "text": "到了深夜，你躺在床上，却像一头受惊的野兽，竖起耳朵在黑暗里死死捕捉着那声必然会降临的动静。",
+      "chars_per_second": 25.0,
+      "post_pause": 0.25,
+      "events": [],
+      "fx": []
+    },
+    {
+      "id": "intro_09",
+      "text": "连续第五个晚上。它果然又来了。\n熟悉的摔门声。紧接着，是高频而冰冷的敲击声，像是高跟鞋一下一下踩在地板上，直接踩在你的神经上。",
+      "chars_per_second": 24.0,
+      "post_pause": 0.3,
+      "events": ["door_slam_and_heels"],
+      "fx": ["medium_shake"]
+    },
+    {
+      "id": "intro_10",
+      "text": "你把头死死夹在两个枕头中间，用被子把自己裹成一具窒息的蚕茧。",
+      "chars_per_second": 23.0,
+      "post_pause": 0.35,
+      "events": ["muffle_audio_lowpass"],
+      "fx": ["muffle_vignette"]
+    },
+    {
+      "id": "intro_11",
+      "text": "直到第二天早上——\n又是那种熟悉的、令人发狂的咚咚声，把你从浅薄的昏迷里硬生生拽了出来。\n你忍无可忍了。你需要找到点什么人，把胸腔里积攒了太久的怒火彻底发泄出去。",
+      "chars_per_second": 28.0,
+      "post_pause": 0.2,
+      "events": ["wake_up_knock_loop"],
+      "fx": ["vignette_pulse"]
+    }
+  ]
+}

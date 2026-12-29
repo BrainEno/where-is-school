@@ -30,6 +30,7 @@ extends SceneTree
 const Harness = preload("res://tests/test_harness.gd")
 
 const MAIN_SCENE := "res://scenes/main/main.tscn"
+const INTRO_SCENE := "res://scenes/ui/intro_scene.tscn"
 const TITLE_SCENE := "res://scenes/ui/title_screen.tscn"
 const SESSION_SCRIPT := "res://scripts/ui/game_session.gd"
 const SETTINGS_SCRIPT := "res://scripts/autoload/settings_manager.gd"
@@ -139,7 +140,7 @@ func _run() -> void:
 	await _check_title_discard_failure()
 
 	_save.set("io", null)
-	_session.set("world_scene", MAIN_SCENE)
+	_session.set("world_scene", INTRO_SCENE)
 	_session.set("_starting", false)
 	paused = false
 	await _free_current_scene()
@@ -283,7 +284,7 @@ func _check_pause_menu_scene_failure() -> void:
 	_session.set("world_scene", MISSING_SCENE)
 	await _pad(JOY_BUTTON_A)
 	var title := await _wait_for_title(previous_id)
-	_session.set("world_scene", MAIN_SCENE)
+	_session.set("world_scene", INTRO_SCENE)
 	if title == null:
 		return
 	_expect(not is_instance_valid(world), "%s: the old world is still alive." % _case)
@@ -729,10 +730,11 @@ func _wait_for_world(previous_id: int) -> Node:
 	for _index in 300:
 		await process_frame
 		if current_scene != null and current_scene.get_instance_id() != previous_id \
-				and current_scene.scene_file_path == MAIN_SCENE:
+				and (current_scene.scene_file_path == INTRO_SCENE
+					or current_scene.scene_file_path == MAIN_SCENE):
 			await _frames(3)
 			return current_scene
-	_failures.append("%s: the game never entered main.tscn." % _case)
+	_failures.append("%s: the game never entered intro_scene.tscn or main.tscn." % _case)
 	return null
 
 

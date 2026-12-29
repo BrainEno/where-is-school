@@ -10,7 +10,7 @@
         {
           "id": "q_1",
           "speaker": "q",
-          "text": "Did you get a good nap just now? Any sweet dreams?",
+          "text": "Wake up. Enjoyed your nap just now?",
           "next": "p_who",
           "effects": [
             {
