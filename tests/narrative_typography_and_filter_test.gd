@@ -168,6 +168,98 @@ func _test_stream_view_filter_and_dimming() -> void:
 	await process_frame
 	_assert(view.get_rendered_count() == 7, "new entry appended to stream view")
 
+	# Opt-in StreamFilterBar UI verification (hidden by default so existing layouts stay intact)
+	_assert(not view.is_filter_bar_visible(), "filter bar defaults to hidden")
+	view.set_filter_bar_visible(true)
+	_assert(view.is_filter_bar_visible(), "set_filter_bar_visible(true) shows filter bar")
+	var bar := view.get_filter_bar()
+	_assert(bar != null, "get_filter_bar() returns filter HBoxContainer")
+
+	var cat_btn := bar.get_node("FilterCategory") as OptionButton
+	var spk_btn := bar.get_node("FilterSpeaker") as OptionButton
+	var search_edit := bar.get_node("FilterSearch") as LineEdit
+	var clear_btn := bar.get_node("FilterClear") as Button
+
+	# Filter by category VOICES via UI control -> 1 visible entry, underlying stream untouched (7)
+	var voices_idx := -1
+	for i in range(cat_btn.item_count):
+		if cat_btn.get_item_id(i) == NarrativeStreamFilter.Category.VOICES:
+			voices_idx = i
+			break
+	_assert(voices_idx >= 0, "FilterCategory contains VOICES option")
+	cat_btn.select(voices_idx)
+	cat_btn.item_selected.emit(voices_idx)
+	_assert(view.get_visible_rendered_count() == 1, "UI category filter isolates VOICES entry")
+	_assert(stream.get_entries().size() == 7, "UI filtering never mutates underlying NarrativeStream")
+
+	# Clear via UI button restores all 7
+	clear_btn.pressed.emit()
+	_assert(view.get_visible_rendered_count() == 7, "UI Clear button restores all 7 visible entries")
+
+	# Keyword search via UI LineEdit
+	search_edit.text = "chalk"
+	search_edit.text_changed.emit("chalk")
+	_assert(view.get_visible_rendered_count() == 1, "UI search isolates 'chalk' entry")
+	clear_btn.pressed.emit()
+	_assert(view.get_visible_rendered_count() == 7, "Clear button clears search and restores all entries")
+
+	# Dynamic speaker filter via UI OptionButton (speaker 'q' appears twice: n2 and n7)
+	var q_idx := -1
+	for i in range(spk_btn.item_count):
+		if spk_btn.get_item_text(i) == "Q":
+			q_idx = i
+			break
+	_assert(q_idx > 0, "FilterSpeaker populates dynamic speaker 'Q'")
+	if q_idx > 0:
+		spk_btn.select(q_idx)
+		spk_btn.item_selected.emit(q_idx)
+		_assert(view.get_visible_rendered_count() == 2, "UI speaker filter isolates speaker Q's 2 entries")
+	clear_btn.pressed.emit()
+
+	# Locale switch refreshes filter bar labels
+	L10n.set_locale("zh-CN")
+	view.refresh_static_text()
+	_assert(clear_btn.text == "清除", "zh-CN locale updates FilterClear label")
+	_assert(cat_btn.get_item_text(0) == "全部", "zh-CN locale updates FilterCategory ALL label")
+	_assert(search_edit.placeholder_text.contains("搜索"), "zh-CN locale updates FilterSearch placeholder")
+	L10n.reset_for_tests()
+
+	# NarrativeEntryRenderer uses NarrativeTypography.top_spacing_for()
+	var prev_entry := {
+		"entry_type": NarrativeStream.EntryType.DIALOGUE,
+		"speaker_id": &"q",
+		"metadata": {"conversation_id": "hallway"},
+	}
+	var cont_entry := {
+		"entry_type": NarrativeStream.EntryType.DIALOGUE,
+		"speaker_id": &"q",
+		"text": "Still talking.",
+		"metadata": {"conversation_id": "hallway"},
+	}
+	var switch_entry := {
+		"entry_type": NarrativeStream.EntryType.DIALOGUE,
+		"speaker_id": &"protagonist",
+		"text": "New scene.",
+		"metadata": {"conversation_id": "yard"},
+	}
+	var cont_box := NarrativeEntryRenderer.build_entry_control(cont_entry, 24, 18, 13, false, false, prev_entry)
+	var switch_box := NarrativeEntryRenderer.build_entry_control(switch_entry, 24, 18, 13, false, false, prev_entry)
+	var cont_style := cont_box.get_theme_stylebox(&"panel") as StyleBoxFlat
+	var switch_style := switch_box.get_theme_stylebox(&"panel") as StyleBoxFlat
+	var cont_top := int(cont_style.content_margin_top) if cont_style != null else -1
+	var switch_top := int(switch_style.content_margin_top) if switch_style != null else -1
+	_assert(
+		cont_top == int(NarrativeTypography.top_spacing_for(prev_entry, cont_entry)),
+		"NarrativeEntryRenderer applies NarrativeTypography.top_spacing_for on continuation"
+	)
+	_assert(
+		switch_top == int(NarrativeTypography.top_spacing_for(prev_entry, switch_entry)),
+		"NarrativeEntryRenderer applies NarrativeTypography.top_spacing_for on scene switch"
+	)
+	_assert(cont_top < switch_top, "rendered continuation top margin is tighter than scene switch")
+	cont_box.free()
+	switch_box.free()
+
 	root.remove_child(view)
 	view.free()
 

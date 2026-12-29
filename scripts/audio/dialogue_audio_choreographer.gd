@@ -225,6 +225,10 @@ func set_silent(value: bool) -> void:
 	_silent = value
 	if not value:
 		return
+	stop_all_voices()
+
+
+func stop_all_voices() -> void:
 	for kind: StringName in _players.keys():
 		for voice: AudioStreamPlayer in (_players[kind] as Array):
 			voice.stop()

@@ -121,7 +121,32 @@ static func tier_label(tier: Tier) -> String:
 
 
 static func tier_short_label(tier: Tier) -> String:
+	var key := "check.tier_short.%s" % tier_key(tier)
+	if L10n.has_key(key):
+		return L10n.t(key)
 	return String(TIER_SHORT_LABELS.get(tier, "MED"))
+
+
+static func check_type_tag(check_type: String) -> String:
+	var clean := check_type.strip_edges().to_lower()
+	var key := "check.type.generic"
+	var fallback := "CHECK"
+	match clean:
+		"white":
+			key = "check.type.white"
+			fallback = "WHITE"
+		"red":
+			key = "check.type.red"
+			fallback = "RED"
+		"passive":
+			key = "check.type.passive"
+			fallback = "PASSIVE"
+		_:
+			if not clean.is_empty():
+				fallback = clean.to_upper()
+	if L10n.has_key(key):
+		return L10n.t(key)
+	return fallback
 
 
 static func tier_color(tier: Tier) -> Color:
@@ -310,8 +335,8 @@ static func build_profile(
 	}
 
 
-## Formats a compact ASCII preview tag suitable for dialogue choice badges:
-## e.g. "[WHITE | SCRUTINY | MED 72%]" or "[RED | INFERENCE | FORM 28% +2]"
+## Formats a compact localized preview tag suitable for dialogue choice badges:
+## e.g. "[WHITE | Scrutiny | MED 72%]" or "[白检 | 审视 | 中等 72% +2]"
 static func format_compact_tag(
 	check_type: String,
 	ability_label: String,
@@ -319,9 +344,7 @@ static func format_compact_tag(
 	percent: int,
 	modifier: int = 0
 ) -> String:
-	var kind_tag := check_type.strip_edges().to_upper()
-	if kind_tag.is_empty():
-		kind_tag = "CHECK"
+	var kind_tag := check_type_tag(check_type)
 	var tier := classify_difficulty(difficulty)
 	var mod_part := ""
 	if modifier > 0:

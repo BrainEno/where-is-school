@@ -37,7 +37,8 @@ static func set_choices(panel: DialoguePanel, choices: Array) -> void:
 			var suffix := "  [%s: %s]" % [lock_tag, reason] if not reason.is_empty() else "  [%s]" % lock_tag
 			button.text = "×  %s%s" % [String(choice.get("text", "")), suffix]
 			button.disabled = true
-			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.mouse_filter = Control.MOUSE_FILTER_STOP
+			button.gui_input.connect(panel._on_locked_choice_gui_input)
 		else:
 			unlocked_num += 1
 			var base_label := "%d.  %s" % [unlocked_num, String(choice.get("text", ""))]
@@ -72,6 +73,7 @@ static func set_choices(panel: DialoguePanel, choices: Array) -> void:
 		button.add_theme_stylebox_override("focus", panel._style_normal)
 		button.add_theme_stylebox_override("disabled", panel._style_normal)
 		if not locked:
+			button.mouse_entered.connect(panel._on_choice_hovered)
 			button.pressed.connect(panel._on_choice_button_pressed.bind(action_index))
 		var row := choice_row(panel, button, String(choice.get("choice_id", "")))
 		panel._choices_container.add_child(row)
@@ -154,7 +156,10 @@ static func set_choice_cursor(panel: DialoguePanel, index: int) -> void:
 	if panel._choice_buttons.is_empty():
 		panel._choice_cursor = -1
 		return
+	var prev_cursor := panel._choice_cursor
 	panel._choice_cursor = clampi(index, 0, panel._choice_buttons.size() - 1)
+	if prev_cursor >= 0 and panel._choice_cursor != prev_cursor:
+		panel._on_choice_hovered()
 	for i in panel._choice_buttons.size():
 		var button := panel._choice_buttons[i]
 		if not is_instance_valid(button):

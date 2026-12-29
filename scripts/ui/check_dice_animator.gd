@@ -13,6 +13,7 @@ extends Control
 ## reused recorded check), `play_roll()` settles synchronously in the same call
 ## so existing CheckOverlay tests see final faces and settled state immediately.
 
+signal roll_started
 signal die_locked(die_index: int, face_value: int)
 signal roll_settled(faces: Array[int], success: bool, crit_kind: int)
 
@@ -89,6 +90,7 @@ func play_roll(
 	_phase = Phase.TUMBLING
 	set_process(true)
 	queue_redraw()
+	roll_started.emit()
 
 
 ## Deterministic test hook: runs the animated state machine even in headless mode.
@@ -108,6 +110,7 @@ func play_roll_animated_for_test(
 	_display_faces = [_rng.randi_range(1, 6), _rng.randi_range(1, 6)]
 	_phase = Phase.TUMBLING
 	queue_redraw()
+	roll_started.emit()
 
 
 func reset() -> void:
