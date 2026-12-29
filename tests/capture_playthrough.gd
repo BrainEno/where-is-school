@@ -892,7 +892,7 @@ func _capture_imported_models() -> void:
 # --- substitute teacher N ------------------------------------------------------
 
 
-## N is inside the room and walking: past the doorway on the first leg of `NEntryPath`.
+## N is inside the room and walking: past the east doorway along `NEntryPath`.
 func _n_is_walking_in(n_actor: NpcActor) -> bool:
 	if not n_actor.visible:
 		return false
@@ -901,20 +901,27 @@ func _n_is_walking_in(n_actor: NpcActor) -> bool:
 		return false
 	return (
 		animator.get_locomotion_state() == CharacterVisualAnimation.STATE_WALK
+		and n_actor.global_position.x < 5.2
 		and n_actor.global_position.z < 2.3
 	)
 
 
-## N mid-walk, from ahead of it and a little to the room side, so the walk is seen
-## three-quarter on and the aisle wall is behind it rather than in front of the lens.
+## N mid-walk, from ahead of it and a little to the room side, kept inside the classroom
+## walls so the north/east walls never occlude the lens.
 func _capture_n_walking(n_actor: NpcActor) -> void:
 	var at := n_actor.global_position
 	var forward := _planar_forward(n_actor)
-	# The aisle runs along the +X wall, so the room is towards −X of N.
 	var room_side := Vector3.LEFT - forward * forward.dot(Vector3.LEFT)
 	room_side = room_side.normalized() if room_side.length() > 0.1 else Vector3.ZERO
+	var cam_pos := at + forward * 2.7 + room_side * 0.9 + Vector3(0.0, 1.3, 0.0)
+	if cam_pos.z < -4.1 or cam_pos.x > 5.4 or cam_pos.x < -5.4:
+		cam_pos = Vector3(
+			clampf(at.x - 1.4, -5.0, 5.0),
+			at.y + 1.3,
+			clampf(at.z + 2.5, -3.8, 3.8)
+		)
 	await _shot_from_camera(
-		at + forward * 2.7 + room_side * 0.9 + Vector3(0.0, 1.3, 0.0),
+		cam_pos,
 		at + Vector3(0.0, 1.0, 0.0),
 		"11c_n_walks_in",
 		"Substitute teacher N walking in along NEntryPath during the substitute beat, wearing "

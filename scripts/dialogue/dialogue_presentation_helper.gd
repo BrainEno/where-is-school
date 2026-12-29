@@ -67,6 +67,7 @@ static func initialize(ctrl: DialogueController) -> void:
 	ctrl._panel.skip_requested.connect(ctrl._on_skip_requested)
 	if ctrl._inspection_popup != null:
 		ctrl._inspection_popup.advance_requested.connect(ctrl._on_advance_requested)
+		ctrl._inspection_popup.backlog_requested.connect(ctrl._on_backlog_requested)
 		ctrl._inspection_popup.refresh_static_text()
 	if ctrl._read_log == null:
 		ctrl._read_log = ReadLog.shared()
