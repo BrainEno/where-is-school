@@ -284,7 +284,7 @@ size = Vector3(12.19, 5.18, 2.44)
 size = Vector3(12.19, 5.18, 2.44)
 
 [sub_resource type="BoxShape3D" id="Shape_TyreFlightA_Ramp"]
-size = Vector3(1, 0.3, 7.6021)
+size = Vector3(1, 0.3, 6.7821)
 
 [sub_resource type="BoxShape3D" id="Shape_TyreFlightB_Ramp"]
 size = Vector3(5.056, 0.3, 1)
@@ -979,7 +979,7 @@ mesh = ExtResource("mesh_tyre_stack7")
 material_override = SubResource("rubber")
 
 [node name="Ramp" type="CollisionShape3D" parent="TyreFlightA"]
-position = Vector3(0, 1.1641, 2.9985)
+position = Vector3(0, 1.3049, 2.6134)
 rotation_degrees = Vector3(20.0797, 0, 0)
 shape = SubResource("Shape_TyreFlightA_Ramp")
 

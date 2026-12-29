@@ -1,22 +1,9 @@
 extends CharacterBody3D
 class_name PlayerController
-## Camera-relative movement for the 2.5D presentation.
+## Camera-relative 2.5D movement controller.
 ##
-## The body never rotates: the camera keeps its authored angle and the visual
-## pivot turns to face the direction of travel. Movement can be locked by the
-## sequence director (during the wake beat and while dialogue is open) without
-## the player losing their physical position.
-##
-## There is **one** movement implementation. Manual (WASD) and automatic
-## (click-to-move) input both end up in `_apply_movement()`: same acceleration, same
-## `move_and_slide()`, same facing. Automatic movement only decides which direction to
-## ask for, by following the `NavigationAgent3D` path this body owns.
-##
-## Animation follows from that, not alongside it: the protagonist model carries a
-## `CharacterVisualAnimation`, and this body hands itself to it in `_ready()`. The animator
-## reads the velocity `_apply_movement()` leaves behind, so WASD and click-to-move walk with
-## the same clip for the same reason — the body moved — and the animator never writes a
-## transform, so the facing below stays this controller's alone.
+## Manual (WASD) and click-to-move paths share `_apply_movement()` and `move_and_slide()`.
+## `CharacterVisualAnimation` reads resulting velocity directly without mutating transforms.
 
 signal path_finished
 signal path_cancelled
@@ -43,13 +30,7 @@ const STALL_REPATHS_PER_WALK := 1
 @export_range(1.0, 30.0, 0.5) var gravity: float = 9.8
 ## How quickly the visual turns toward the movement direction.
 @export_range(1.0, 30.0, 0.5) var turn_speed: float = 12.0
-## How tall a step the body can walk up. `CharacterBody3D` treats every box as a wall,
-## so without this a kerb stops the character dead and a click across the street walks
-## into it and grinds. Kept equal to the navigation mesh's `agent_max_climb`, because the
-## two have to agree: a mesh that promises a taller step than this produces routes the
-## character walks into and grinds against, and a mesh that promises less produces routes
-## around a kerb the player could have stepped over. The mesh bakes on a 0.25 m grid, so
-## the only values that survive the bake are multiples of it, and 0.25 m is one voxel.
+## Step height kept equal to the navmesh `agent_max_climb` (0.25 m = one bake voxel).
 @export_range(0.0, 0.6, 0.01) var max_step_height: float = 0.25
 
 @export_category("Camera")
@@ -117,6 +98,8 @@ var _seat: PlayerSeatHandler = null
 var _body_radius: float = 0.4
 var _facing_direction: Vector3 = Vector3(0.0, 0.0, -1.0)
 var _path: PlayerPathFollower = null
+## Stabilizes camera-relative WASD heading across `CameraZone` transitions (issue #559).
+var _basis_latch: CameraBasisLatch = null
 ## The protagonist model's idle/walk animator, found under `%Visual`.
 var _character_animator: CharacterVisualAnimation = null
 ## How the sprint input works (`Settings.SPRINT_MODES`): "hold" (the default; jog while it
@@ -137,6 +120,7 @@ var _wake_seated: bool:
 func _ready() -> void:
 	_seat = PlayerSeatHandler.new(self)
 	_path = PlayerPathFollower.new(self)
+	_basis_latch = CameraBasisLatch.new()
 	_body_radius = BodyStepUp.measure_capsule_radius(self)
 	_character_animator = _find_character_animator()
 	if _character_animator != null:
@@ -197,11 +181,14 @@ func _physics_process(delta: float) -> void:
 
 	var move_direction := Vector3.ZERO
 	if is_path_active():
+		reset_camera_basis_latch()
 		move_direction = _path_direction(delta)
 	elif input_vector.length_squared() > 0.0001:
-		move_direction = _camera_relative(input_vector)
+		move_direction = _camera_relative(input_vector, delta)
 		if from_touch:
 			move_direction *= input_vector.length()
+	else:
+		_camera_relative(Vector2.ZERO, delta)
 
 	_apply_movement(move_direction, delta)
 
@@ -321,15 +308,25 @@ func _on_setting_changed(key: StringName) -> void:
 			set_sprint_mode(StringName(settings.call("get_sprint_mode")))
 
 
-## Turns stick input into a camera-relative world direction.
-func _camera_relative(input_vector: Vector2) -> Vector3:
+## Turns stick input into a camera-relative world direction, stabilizing the horizontal
+## control basis across `CameraZone` transitions via `CameraBasisLatch` (issue #559).
+func _camera_relative(input_vector: Vector2, delta: float = 0.0) -> Vector3:
+	if _basis_latch == null:
+		_basis_latch = CameraBasisLatch.new()
 	var camera_right := camera_rig.planar_right() if camera_rig != null else Vector3.RIGHT
 	var camera_forward := camera_rig.planar_forward() if camera_rig != null else Vector3.FORWARD
+	return _basis_latch.resolve_direction(input_vector, camera_right, camera_forward, delta)
 
-	var direction := (camera_right * input_vector.x + camera_forward * -input_vector.y)
-	if direction.length_squared() > 0.0001:
-		return direction.normalized()
-	return Vector3.ZERO
+
+func get_camera_basis_latch() -> CameraBasisLatch:
+	if _basis_latch == null:
+		_basis_latch = CameraBasisLatch.new()
+	return _basis_latch
+
+
+func reset_camera_basis_latch() -> void:
+	if _basis_latch != null:
+		_basis_latch.reset()
 
 
 ## How far the body travels between footfalls. The stride is measured against distance
@@ -495,6 +492,7 @@ func set_control_enabled(enabled: bool) -> void:
 		# progress must not resume afterwards.
 		set_touch_move(Vector2.ZERO)
 		cancel_path()
+		reset_camera_basis_latch()
 
 
 func is_control_enabled() -> bool:
