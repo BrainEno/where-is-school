@@ -12,6 +12,8 @@ extends Node3D
 @export var box_size: Vector3 = Vector3(2.8, 2.7, 7.2)
 ## Desired `CameraRig` offset (world axes, metres) while the target is inside.
 @export var camera_offset: Vector3 = Vector3(-1.8, 3.8, -3.2)
+## Optional local field of view (degrees) while inside; <= 0 inherits `CameraRig.fov`.
+@export_range(0.0, 90.0, 0.5) var fov_override: float = 0.0
 ## Seconds for the critically damped glide into and out of this zone.
 @export_range(0.1, 3.0, 0.05) var transition_seconds: float = 0.65
 ## Higher values win when two zones overlap.
@@ -20,6 +22,10 @@ extends Node3D
 
 func _ready() -> void:
 	add_to_group(&"camera_zone")
+
+
+func effective_fov(default_fov: float) -> float:
+	return fov_override if fov_override > 0.0 else default_fov
 
 
 func contains_point(world_point: Vector3) -> bool:

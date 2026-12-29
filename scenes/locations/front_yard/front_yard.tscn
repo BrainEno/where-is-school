@@ -1,4 +1,4 @@
-[gd_scene load_steps=337 format=3]
+[gd_scene load_steps=338 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/location_root.gd" id="1_location_root"]
 [ext_resource type="StandardMaterial3D" path="res://assets/materials/paper_pale.tres" id="4_paper"]
@@ -7,6 +7,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/room_tone_walkway.wav" id="9_ambience"]
 [ext_resource type="Script" path="res://scripts/world/ambience_player.gd" id="10_ambience_player"]
 [ext_resource type="Script" path="res://scripts/world/location_navigation.gd" id="12_navigation"]
+[ext_resource type="Script" path="res://scripts/world/camera_zone.gd" id="fy_camera_zone"]
 [ext_resource type="PackedScene" path="res://scenes/environment/props/teaching_block_entrance.tscn" id="13_prop"]
 [ext_resource type="PackedScene" path="res://scenes/environment/props/teaching_block_north_door.tscn" id="14_prop"]
 
@@ -3684,3 +3685,11 @@ material_override = ExtResource("art_metal_ink")
 position = Vector3(0, 1.75, 1.74)
 mesh = SubResource("BoxMesh_art108")
 material_override = ExtResource("art_metal_ink")
+
+[node name="OpenYardCameraZone" type="Node3D" parent="."]
+position = Vector3(1.5, 1.2, 6)
+script = ExtResource("fy_camera_zone")
+box_size = Vector3(16, 4, 14)
+camera_offset = Vector3(4.2, 7.8, 4.2)
+fov_override = 55.0
+transition_seconds = 0.9

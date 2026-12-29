@@ -68,6 +68,8 @@ func _run() -> void:
 	await _check_follow_damping_and_deadzone()
 	await _check_wheel_zoom()
 	await _check_drag_pan_and_return()
+	await _check_camera_zone_offset_and_fov()
+	await _check_zone_and_motion_interaction()
 
 	_main.queue_free()
 	await process_frame
@@ -113,12 +115,12 @@ func _check_single_fov() -> void:
 
 func _check_diorama_lens_and_pullback() -> void:
 	_expect(
-		_rig.fov >= 32.0 and _rig.fov <= 40.0,
-		"Base diorama fov (%.1f) should sit within 32..40 deg." % _rig.fov
+		_rig.fov >= 32.0 and _rig.fov <= 50.0,
+		"Base diorama fov (%.1f) should sit within 32..50 deg." % _rig.fov
 	)
 	_expect(
-		_rig.offset.length() > 12.0 and is_equal_approx(_rig.offset.x, _rig.offset.z),
-		"Pulled-back offset %s should keep the 45 deg isometric azimuth and telephoto distance."
+		_rig.offset.length() >= 10.0 and _rig.offset.length() <= 12.0 and is_equal_approx(_rig.offset.x, _rig.offset.z),
+		"Pulled-back offset %s should keep the 45 deg isometric azimuth and stay within 10..12 m."
 		% str(_rig.offset)
 	)
 
@@ -283,6 +285,100 @@ func _check_drag_pan_and_return() -> void:
 		2.0
 	)
 	_expect(move_returned, "Look-ahead pan did not smoothly recenter when the player moved.")
+
+
+func _check_camera_zone_offset_and_fov() -> void:
+	# Enter classroom's WindowEdgeCameraZone and confirm offset + fov_override blend smoothly.
+	var window_spot := Vector3(-5.4, 0.0, -0.2)
+	_player.teleport(Transform3D(Basis.IDENTITY, window_spot))
+	await _physics_frames(2)
+	var active := _rig.get_active_zone()
+	_expect(
+		active != null and active.name == "WindowEdgeCameraZone",
+		"WindowEdgeCameraZone did not activate at %s (got %s)." % [str(window_spot), str(active)]
+	)
+	if active == null:
+		return
+	var start_fov := _rig.camera.fov
+	await _physics_frames(120)
+	_expect(
+		absf(_rig.camera.fov - active.fov_override) < 0.2,
+		"CameraZone fov_override did not settle to %.1f (got %.2f from %.2f)."
+		% [active.fov_override, _rig.camera.fov, start_fov]
+	)
+	_expect(
+		_rig.get_effective_offset().distance_to(active.camera_offset) < 0.08,
+		"CameraZone offset did not settle to %s (got %s)."
+		% [str(active.camera_offset), str(_rig.get_effective_offset())]
+	)
+	# Higher-priority overlapping zone with fov_override = 0 inherits CameraRig.fov.
+	var overlay := CameraZone.new()
+	overlay.name = "PriorityInheritZone"
+	overlay.position = Vector3(-5.4, 1.0, -0.2)
+	overlay.box_size = Vector3(2.0, 3.0, 2.0)
+	overlay.camera_offset = Vector3(3.0, 5.5, 3.0)
+	overlay.fov_override = 0.0
+	overlay.priority = 5
+	overlay.transition_seconds = 0.2
+	_main.add_child(overlay)
+	await _physics_frames(2)
+	_expect(
+		_rig.get_active_zone() == overlay,
+		"Higher-priority overlapping CameraZone did not take precedence."
+	)
+	_rig.snap_zone()
+	_rig.snap()
+	_expect(
+		is_equal_approx(_rig.camera.fov, _rig.fov),
+		"CameraZone with fov_override=0 did not inherit rig fov %.1f (got %.2f)."
+		% [_rig.fov, _rig.camera.fov]
+	)
+	overlay.queue_free()
+	await process_frame
+	# Leaving the zone restores default offset and fov.
+	_player.teleport(Transform3D(Basis.IDENTITY, Vector3(-2.5, 0.0, 1.25)))
+	_rig.snap_zone()
+	_rig.snap()
+	_expect(_rig.get_active_zone() == null, "CameraZone remained active after leaving its bounds.")
+	_expect(
+		is_equal_approx(_rig.camera.fov, _rig.fov),
+		"Camera fov did not restore to %.1f after leaving zone (got %.2f)." % [_rig.fov, _rig.camera.fov]
+	)
+	_expect(
+		_rig.get_effective_offset().distance_to(_rig.offset) < 0.05,
+		"Camera offset did not restore after leaving zone."
+	)
+
+
+## CameraZone offset/FOV and CameraRigMotion zoom/pan compose cleanly without fighting each other.
+func _check_zone_and_motion_interaction() -> void:
+	_player.set_control_enabled(true)
+	_rig.set_zoom_scale(0.85, true)
+	var window_spot := Vector3(-5.4, 0.0, -0.2)
+	_player.teleport(Transform3D(Basis.IDENTITY, window_spot))
+	_rig.snap_zone()
+	_rig.snap()
+	var active := _rig.get_active_zone()
+	_expect(
+		active != null and active.name == "WindowEdgeCameraZone",
+		"Zone+motion check did not activate WindowEdgeCameraZone."
+	)
+	if active != null:
+		var zoomed_offset := active.camera_offset * _rig.get_zoom_scale()
+		_expect(
+			_rig.camera.global_position.distance_to(window_spot + zoomed_offset) < 0.08,
+			"Zoom scale did not compose with active CameraZone offset (cam=%s, expected=%s)."
+			% [str(_rig.camera.global_position), str(window_spot + zoomed_offset)]
+		)
+		_expect(
+			absf(_rig.camera.fov - active.fov_override) < 0.2,
+			"Active CameraZone fov_override (%.1f) was disturbed by zoom (got %.2f)."
+			% [active.fov_override, _rig.camera.fov]
+		)
+	_rig.set_zoom_scale(1.0, true)
+	_player.teleport(Transform3D(Basis.IDENTITY, Vector3(-2.5, 0.0, 1.25)))
+	_rig.snap_zone()
+	_rig.snap()
 
 
 # --- the occluder fader -----------------------------------------------------

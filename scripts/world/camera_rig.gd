@@ -2,23 +2,21 @@ class_name CameraRig
 extends Node3D
 ## The camera as an object of its own, instead of a child of the player.
 ##
-## The rig owns the camera, offset, telephoto field of view, roll, smooth follow damping
-## (`CameraRigMotion`), wheel zoom and drag look-ahead pan. It follows the target's
-## *position* (never rotation) once per physics frame, while `snap()` jumps immediately on
-## boot, teleport and room transitions.
+## The rig owns the camera, offset, telephoto field of view, roll, scene `CameraZone`
+## blends (offset + optional `fov_override`), `CameraShot` focus layers (plus 3D dialogue
+## inserts), and `frame_point` glides. Player-facing camera feel (smooth follow damping,
+## deadzone, wheel zoom and look-ahead drag pan) is delegated to `CameraRigMotion`.
 ##
-## A beat can borrow framing via `frame_point` / `release_frame`, and `CameraFocusDirector`
-## drives composable `CameraShot` focus layers (plus 3D dialogue inserts) with critically
-## damped springs. Movement axes (`planar_right` / `planar_forward`) always read the
-## default framing so focus shots never turn controls.
+## Movement axes (`planar_right` / `planar_forward`) always read the default framing so
+## focus shots never turn controls.
 
 ## What the rig frames. The player, in the game scene.
 @export var target_path: NodePath = ^"../Player"
 ## Where the camera sits, relative to the target, in world axes.
-## Pulled back proportionally with the 37 deg telephoto lens to keep diorama scale.
-@export var offset: Vector3 = Vector3(5.87, 11.04, 5.87)
+## Pulled back proportionally with the 48 deg telephoto lens to keep diorama scale and clear interior sightlines.
+@export var offset: Vector3 = Vector3(4.32, 7.94, 4.32)
 ## The one field of view in the project. Any other `fov` is a bug.
-@export_range(24.0, 90.0, 1.0) var fov: float = 37.0
+@export_range(24.0, 90.0, 1.0) var fov: float = 48.0
 ## Height above the target's origin the camera looks at.
 @export var target_height: float = 0.9
 
@@ -38,27 +36,17 @@ extends Node3D
 var _target: Node3D = null
 var _motion := CameraRigMotion.new()
 var _roll_degrees: float = 0.0
-## How many times the roll has been taken over. A `settle_roll()` tween captures this and
-## stops writing once it changes, which is how `set_roll()` and `clear_framing()` take the
-## roll back from a glide that is still running - without killing the tween, because a
-## killed tween never emits `finished` and the call awaiting it would hang.
 var _roll_generation := 0
-## Where a beat wants the view centred, and how far the view has moved there from the
-## target (0 = on the target, the normal state; 1 = on the point).
 var _frame_point := Vector3.ZERO
 var _frame_weight := 0.0
-## The newest glide's tween, or null once it has arrived or been cut. Older glides keep
-## running to their own end so the call awaiting them is released, but they stop writing
-## (`_frame_generation`), which is why a superseded glide cannot fight the new one.
 var _frame_tween: Tween = null
 var _frame_generation := 0
-## Each layer holds a subject, shot, last look point and spring state. Inserts also keep
-## their resolved anchor, optional bone binding and last eye offset, so a removed subject
-## fades from the last pose instead of snapping to the interaction sphere.
 var _focus_layers: Array[Dictionary] = []
 var _active_zone: CameraZone = null
 var _zone_from_offset: Vector3 = Vector3.ZERO
 var _zone_to_offset: Vector3 = Vector3.ZERO
+var _zone_from_fov: float = 48.0
+var _zone_to_fov: float = 48.0
 var _zone_weight: float = 1.0
 var _zone_velocity: float = 0.0
 var _zone_seconds: float = 0.65
@@ -67,9 +55,7 @@ var _zone_initialized: bool = false
 
 func _ready() -> void:
 	_sync_motion_config()
-	_zone_from_offset = offset
-	_zone_to_offset = offset
-	_zone_weight = 1.0
+	_reset_zone()
 	_zone_initialized = true
 	_target = get_node_or_null(target_path) as Node3D
 	if _target == null:
@@ -96,9 +82,8 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _target == null or camera == null:
 		return
-	if _motion.handle_unhandled_input(
-		event, _can_player_adjust_camera(), _can_player_adjust_camera(), planar_right(), planar_forward()
-	):
+	var allowed := _can_player_adjust_camera()
+	if _motion.handle_unhandled_input(event, allowed, allowed, planar_right(), planar_forward()):
 		get_viewport().set_input_as_handled()
 
 
@@ -110,8 +95,7 @@ func _can_player_adjust_camera() -> bool:
 	return true
 
 
-## What the rig follows (the player in the game). Scenery that has no collider - and so
-## is invisible to the occluder fader - can ask whose view it might be blocking.
+## What the rig follows (the player in the game).
 func get_target() -> Node3D:
 	return _target
 
@@ -144,6 +128,7 @@ func snap() -> void:
 	if _target == null or camera == null:
 		return
 	_motion.snap(_target.global_position, true)
+	snap_zone()
 	_apply_pose()
 
 
@@ -152,7 +137,7 @@ func _apply_pose() -> void:
 		return
 	var anchor := _motion.follow_anchor if _motion.follow_initialized else _target.global_position
 	var base_offset := _effective_offset()
-	var lens := fov
+	var base_fov := _effective_fov()
 	var aim := target_height
 	var total := 0.0
 	for layer: Dictionary in _focus_layers:
@@ -162,8 +147,8 @@ func _apply_pose() -> void:
 	var effective_zoom := lerpf(_motion.zoom_scale, 1.0, minf(total, 1.0))
 	var zoomed_offset := base_offset * effective_zoom
 	var camera_offset := zoomed_offset
+	var lens := base_fov
 	if total > 0.0:
-		# Cross-fading layers can briefly add up past 1; they then share the full move.
 		var share := 1.0 / maxf(total, 1.0)
 		var base_anchor := anchor
 		for layer: Dictionary in _focus_layers:
@@ -177,7 +162,7 @@ func _apply_pose() -> void:
 			var eye_offset: Vector3 = layer["insert_offset"] if insert else _shot_offset(shot)
 			anchor += (centre - base_anchor) * weight
 			camera_offset += (eye_offset - zoomed_offset) * weight
-			lens += (shot.fov - fov) * weight
+			lens += (shot.fov - base_fov) * weight
 			if shot.look_height >= 0.0:
 				aim += (shot.look_height - target_height) * weight
 	if _frame_weight > 0.0:
@@ -193,9 +178,7 @@ func _apply_pose() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# The body moves in its own `_physics_process`, which runs first because the rig
-	# is a later sibling. Following here therefore reads this frame's position, not
-	# the previous one, and the rendered frame is the one the player is standing in.
+	_sync_motion_config()
 	_step_zone(delta)
 	_step_focus(delta)
 	if _target != null:
@@ -205,12 +188,9 @@ func _physics_process(delta: float) -> void:
 
 ## Roll in degrees around the view axis, used by the wake beat.
 func set_roll(degrees: float) -> void:
-	# Whoever sets the roll owns it: a settle still gliding towards the old angle must not
-	# keep pushing the view back towards it, which is what left a doorway taken during a
-	# staged fall visibly tilted for the rest of the minute.
 	_roll_generation += 1
 	_roll_degrees = degrees
-	snap()
+	_apply_pose()
 
 
 func get_roll() -> float:
@@ -226,21 +206,18 @@ func settle_roll(duration: float) -> void:
 	var generation := _roll_generation
 	var tween := create_tween()
 	tween.tween_method(func(degrees: float) -> void:
-		# A roll somebody else took over mid-glide is not written again: the tween still
-		# runs to its end (so this coroutine is released), it just stops being the owner.
 		if generation != _roll_generation:
 			return
 		_roll_degrees = degrees
-		snap()
+		_apply_pose()
 	, _roll_degrees, 0.0, duration)
 	await tween.finished
 
 
-## Glides the view off the target until it is centred on `point` (a floor point; the
-## usual `target_height` is added), over `duration` seconds. Awaitable. The target is
-## still followed underneath, so the view comes back to wherever it is now.
+## Glides the view off the target until it is centred on `point`, over `duration` seconds.
 func frame_point(point: Vector3, duration: float) -> void:
 	_frame_point = point
+	_motion.end_pan()
 	await _glide_frame(1.0, duration)
 
 
@@ -249,22 +226,15 @@ func release_frame(duration: float) -> void:
 	await _glide_frame(0.0, duration)
 
 
-## 0 while the camera is on its target, 1 while a beat holds it on a point.
 func get_frame_weight() -> float:
 	return _frame_weight
 
 
-## True while a glide between the target and a framed point is running (`frame_point` or
-## `release_frame` still on its way). A framed point that has arrived reads false.
 func is_frame_gliding() -> bool:
 	return _frame_tween != null and _frame_tween.is_valid()
 
 
-## Everything a room change owns, put back at once: the framed point, every focus layer
-## and the roll, which are all shots taken in the room the player is leaving. `duration`
-## is 0 for the cut a doorway deserves; a beat that is still inside the old room can ask
-## for a glide. Callers holding the focus layers (`CameraFocusDirector`) clear their own
-## record first; this only touches the rig's half.
+## Resets framed point, focus layers, roll, pan and active zone on a room change.
 func clear_framing(duration: float = 0.0) -> void:
 	_focus_layers.clear()
 	_motion.clear_pan()
@@ -275,11 +245,6 @@ func clear_framing(duration: float = 0.0) -> void:
 
 
 func _glide_frame(weight: float, duration: float) -> void:
-	# Superseding a glide is a generation bump, not a `Tween.kill()`. A killed tween never
-	# emits `finished`, so the call awaiting the superseded glide - `ExitWatch`, a staged
-	# fall, any beat that framed a point - would stay suspended for the rest of the
-	# session, and a beat that never resumes never releases the player's lock. The old
-	# tween is therefore left to finish on its own and merely stops writing.
 	_frame_generation += 1
 	var generation := _frame_generation
 	if duration <= 0.0 or not is_inside_tree():
@@ -295,21 +260,15 @@ func _glide_frame(weight: float, duration: float) -> void:
 		_set_frame_weight(value)
 	, _frame_weight, weight, duration)
 	await tween.finished
-	# Only the newest glide clears the handle; an older one finishing later must not hide
-	# a glide that is still running.
 	if _frame_tween == tween:
 		_frame_tween = null
 
 
 func _set_frame_weight(weight: float) -> void:
 	_frame_weight = clampf(weight, 0.0, 1.0)
-	snap()
+	_apply_pose()
 
 
-## The horizontal axis the camera shows as "right" in the default framing, which is the
-## axis player movement is expressed in (a focus swing does not turn it). Falls back to
-## world axes when the rig has no camera, so a scene that instantiates the player without
-## one still moves.
 func planar_right() -> Vector3:
 	if camera == null:
 		return Vector3.RIGHT
@@ -318,8 +277,6 @@ func planar_right() -> Vector3:
 	return right.normalized()
 
 
-## The horizontal axis the camera shows as "forward" (away from the viewer), in the
-## default framing.
 func planar_forward() -> Vector3:
 	if camera == null:
 		return Vector3.FORWARD
@@ -328,8 +285,6 @@ func planar_forward() -> Vector3:
 	return forward.normalized()
 
 
-## The camera's orientation with no focus and no framed point: looking from `offset` at
-## the eye, with the current roll.
 func _default_basis() -> Basis:
 	var active_offset := _effective_offset()
 	var look := Vector3(0.0, target_height, 0.0) - active_offset
@@ -342,8 +297,6 @@ func _default_basis() -> Basis:
 # --- Focus on important interactions ---------------------------------------------------
 
 
-## Glides to a shot and cross-fades any other layers. A missing insert anchor leaves the
-## current shot alone and returns false, so the director can use the ordinary framing.
 func focus_on(subject: Node3D, shot: CameraShot) -> bool:
 	if not is_instance_valid(subject) or shot == null:
 		release_focus()
@@ -364,12 +317,10 @@ func focus_on(subject: Node3D, shot: CameraShot) -> bool:
 		_focus_layers.append(requested)
 	for layer: Dictionary in _focus_layers:
 		layer["target"] = 1.0 if is_same(layer, requested) else 0.0
+	_motion.end_pan()
 	return true
 
 
-## Resolve the bone once when the shot is requested, not by walking the model every tick.
-## Its local aim is derived from the model-space rest point, so head axes don't have to be
-## guessed in a shot resource and the point follows rotations as well as translations.
 func _bind_insert(layer: Dictionary, subject: Node3D, shot: CameraShot) -> bool:
 	var anchor := subject.get_node_or_null(shot.insert_anchor_path) as Node3D
 	if anchor == null or not anchor.is_visible_in_tree() or shot.insert_eye_offset.length() <= 0.08:
@@ -393,54 +344,61 @@ func _bind_insert(layer: Dictionary, subject: Node3D, shot: CameraShot) -> bool:
 	return true
 
 
-## Glides the view back to the default framing.
 func release_focus() -> void:
 	for layer: Dictionary in _focus_layers:
 		layer["target"] = 0.0
 
 
-## Back to the default framing at once (a location change: nothing to glide from).
 func clear_focus() -> void:
 	_focus_layers.clear()
+	_motion.clear_pan()
 	snap_zone()
 	snap()
 
 
-## Immediately matches the highest-priority `CameraZone` containing the target (no glide).
+# --- Camera zones ----------------------------------------------------------------------
+
+
 func snap_zone() -> void:
-	if not _zone_initialized:
-		_zone_initialized = true
+	_zone_initialized = true
 	var best := _find_active_zone()
 	var target_offset := best.camera_offset if best != null else offset
+	var target_fov := best.effective_fov(fov) if best != null else fov
 	_active_zone = best
 	_zone_from_offset = target_offset
 	_zone_to_offset = target_offset
+	_zone_from_fov = target_fov
+	_zone_to_fov = target_fov
 	_zone_weight = 1.0
 	_zone_velocity = 0.0
 
 
-## The camera zone currently containing the target, or null when using default framing.
 func get_active_zone() -> CameraZone:
 	return _active_zone
 
 
-## The active camera offset after blending with any `CameraZone` (before focus shots).
 func get_effective_offset() -> Vector3:
 	return _effective_offset()
 
 
 func _effective_offset() -> Vector3:
-	if not _zone_initialized:
-		return offset
-	if _active_zone == null and _zone_weight >= 1.0:
+	if not _zone_initialized or (_active_zone == null and _zone_weight >= 1.0):
 		return offset
 	return CameraRigMotion.blend_offset(_zone_from_offset, _zone_to_offset, _zone_weight)
+
+
+func _effective_fov() -> float:
+	if not _zone_initialized or (_active_zone == null and _zone_weight >= 1.0):
+		return fov
+	return lerpf(_zone_from_fov, _zone_to_fov, _zone_weight)
 
 
 func _reset_zone() -> void:
 	_active_zone = null
 	_zone_from_offset = offset
 	_zone_to_offset = offset
+	_zone_from_fov = fov
+	_zone_to_fov = fov
 	_zone_weight = 1.0
 	_zone_velocity = 0.0
 
@@ -452,9 +410,7 @@ func _find_active_zone() -> CameraZone:
 	var pos := _target.global_position
 	for node: Node in get_tree().get_nodes_in_group(&"camera_zone"):
 		var zone := node as CameraZone
-		if zone == null or not zone.is_visible_in_tree():
-			continue
-		if not zone.contains_point(pos):
+		if zone == null or not zone.is_visible_in_tree() or not zone.contains_point(pos):
 			continue
 		if best == null or zone.priority > best.priority:
 			best = zone
@@ -472,24 +428,23 @@ func _step_zone(delta: float) -> void:
 		var previous := _active_zone
 		_zone_from_offset = _effective_offset()
 		_zone_to_offset = best.camera_offset if best != null else offset
-		if best != null:
-			_zone_seconds = best.transition_seconds
-		elif previous != null:
-			_zone_seconds = previous.transition_seconds
-		else:
-			_zone_seconds = 0.65
+		_zone_from_fov = _effective_fov()
+		_zone_to_fov = best.effective_fov(fov) if best != null else fov
+		_zone_seconds = best.transition_seconds if best != null else (
+			previous.transition_seconds if previous != null else 0.65
+		)
 		_active_zone = best
 		_zone_weight = 0.0
 		_zone_velocity = 0.0
 	elif _active_zone == null:
 		_zone_to_offset = offset
+		_zone_to_fov = fov
 	if _zone_weight < 1.0 and delta > 0.0:
 		var stepped := CameraRigMotion.smooth_damp(_zone_weight, 1.0, _zone_velocity, _zone_seconds, delta)
 		_zone_weight = stepped.x
 		_zone_velocity = stepped.y
 
 
-## How far the view is in a focus: 0 = the default framing, 1 = fully in a shot.
 func get_focus_weight() -> float:
 	var total := 0.0
 	for layer: Dictionary in _focus_layers:
@@ -497,7 +452,6 @@ func get_focus_weight() -> float:
 	return minf(total, 1.0)
 
 
-## The subject the view is gliding to or holding (null while none, or while releasing).
 func get_focus_subject() -> Node3D:
 	for layer: Dictionary in _focus_layers:
 		if float(layer["target"]) > 0.0 and _has_live_subject(layer):
@@ -505,8 +459,6 @@ func get_focus_subject() -> Node3D:
 	return null
 
 
-## The authored backdrop of the insert being approached or held. It is allowed to
-## occlude the followed body in this composition, but it is still solid to movement and LOS.
 func get_insert_backdrop() -> Node3D:
 	for layer: Dictionary in _focus_layers:
 		var backdrop: Variant = layer.get("insert_backdrop")
@@ -516,9 +468,8 @@ func get_insert_backdrop() -> Node3D:
 	return null
 
 
-## The lens the camera is drawing with right now (`fov` unless a shot narrows it).
 func get_effective_fov() -> float:
-	return camera.fov if camera != null else fov
+	return camera.fov if camera != null else _effective_fov()
 
 
 func _step_focus(delta: float) -> void:
@@ -528,7 +479,6 @@ func _step_focus(delta: float) -> void:
 	for layer: Dictionary in _focus_layers:
 		var shot := layer["shot"] as CameraShot
 		if not _has_live_subject(layer):
-			# A detached or freed subject fades from the last point in its old room.
 			layer["target"] = 0.0
 		var target := float(layer["target"])
 		var seconds := shot.glide_seconds if target > 0.0 else shot.release_seconds
@@ -551,8 +501,6 @@ func _has_live_subject(layer: Dictionary) -> bool:
 	return true
 
 
-## A regular shot rests on the player's floor. An insert aims at its full 3D point.
-## Remember the pose so a released or detached subject can glide back without a jump.
 func _focus_point(layer: Dictionary, base_anchor: Vector3) -> Vector3:
 	var shot := layer["shot"] as CameraShot
 	if layer.has("insert_anchor"):
@@ -574,14 +522,11 @@ func _sample_insert(layer: Dictionary, shot: CameraShot) -> void:
 		var skeleton := layer["insert_skeleton"] as Skeleton3D
 		var pose := skeleton.get_bone_global_pose(layer["insert_bone"])
 		aim = skeleton.to_global(pose * layer["insert_rest_point"])
-	# Both wide shots and inserts give snap() a centre and an eye offset. Evade the
-	# normal eye-height lift here so the lens really looks at the local aim point.
 	var height := Vector3.UP * target_height
 	layer["point"] = aim - height
 	layer["insert_offset"] = anchor.global_basis.orthonormalized() * shot.insert_eye_offset + height
 
 
-## The camera's offset from the view centre under a shot.
 func _shot_offset(shot: CameraShot) -> Vector3:
 	var swung := offset.rotated(Vector3.UP, deg_to_rad(shot.yaw_degrees)) * shot.distance_scale
 	swung.y *= shot.height_scale
