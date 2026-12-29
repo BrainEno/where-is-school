@@ -595,6 +595,7 @@ jobs:
           run_check camera_continuity 300 godot --headless --path . --script res://tests/camera_continuity_test.gd || status=1
           run_check camera_transition_sequence 420 godot --headless --path . --script res://tests/camera_transition_sequence_test.gd || status=1
           run_check outline_swap 300 godot --headless --path . --script res://tests/outline_swap_test.gd || status=1
+          run_check highlight_interactables 180 godot --headless --resolution 1600x900 --path . --script res://tests/highlight_interactables_test.gd || status=1
           run_check arrival_direction 240 godot --headless --path . --script res://tools/arrival_direction_audit.gd || status=1
           run_check arrival_heading 240 godot --headless --path . --script res://tests/arrival_heading_test.gd || status=1
           run_check concussion_view 200 godot --headless --path . --script res://tests/concussion_view_test.gd || status=1
