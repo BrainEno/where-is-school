@@ -73,6 +73,7 @@ func _run() -> void:
 	await _check_coverage()
 	await _check_prompt_consistency()
 	await _check_repeat_safety()
+	await _check_inspection_popup()
 
 	Engine.time_scale = 1.0
 	await _free_world()
@@ -340,6 +341,97 @@ func _check_repeat_safety() -> void:
 	_notes.append("repeat: clock and bag show their short repeat; q_waiting ran twice with control back")
 
 
+## INSPECTION-POPUP: verifies non-pollution of NarrativeStream, in-place locale refresh,
+## emulated-mouse deduplication, viewport clamping for off-screen anchors, and control return.
+func _check_inspection_popup() -> void:
+	var popup := _ui.inspection_popup
+	if popup == null:
+		_check.fail("popup: GameUI.inspection_popup is null.")
+		return
+	var stream_before := _dialogue.get_narrative_stream().get_entries().size()
+	var backlog_before := _ui.backlog.get_entry_count()
+	var bag := _find(&"schoolbag")
+	var anchor: Variant = bag.global_position if bag != null else Vector3(0.0, 0.0, 0.0)
+	var inspection_id: StringName = bag.inspection_id if bag != null else &"classroom_clock"
+	_check.expect(
+		_dialogue.present_inspection(inspection_id, anchor),
+		"popup: could not present schoolbag inspection."
+	)
+	await _frames(3)
+	_check.expect(
+		popup.visible and not _ui.dialogue_panel.visible,
+		"popup: inspection did not open InspectionPopup exclusively."
+	)
+	_check.expect(
+		_dialogue.get_narrative_stream().get_entries().size() == stream_before,
+		"popup: object inspection polluted NarrativeStream."
+	)
+	_check.expect(
+		_ui.backlog.get_entry_count() == backlog_before + 1,
+		"popup: object inspection did not record exactly one backlog entry."
+	)
+	var prev_locale := L10n.current
+	var other_locale := "en" if prev_locale == "zh-CN" else "zh-CN"
+	var before_text := popup.get_body_text()
+	L10n.set_locale(other_locale)
+	_dialogue.apply_locale(other_locale)
+	await _frames(2)
+	var after_text := popup.get_body_text()
+	_check.expect(
+		not after_text.is_empty() and after_text != before_text,
+		"popup: locale switch did not refresh InspectionPopup body in place."
+	)
+	_check.expect(
+		_ui.backlog.get_entry_count() == backlog_before + 1,
+		"popup: locale switch duplicated a backlog entry."
+	)
+	L10n.set_locale(prev_locale)
+	_dialogue.apply_locale(prev_locale)
+	await _frames(2)
+
+	# Emulated mouse-from-touch must be ignored so a single tap cannot double-advance.
+	var emulated := InputEventMouseButton.new()
+	emulated.button_index = MOUSE_BUTTON_LEFT
+	emulated.pressed = true
+	emulated.device = InputEvent.DEVICE_ID_EMULATION
+	popup._gui_input(emulated)
+	await _frames(2)
+	_check.expect(
+		popup.visible and _dialogue.is_busy(),
+		"popup: emulated mouse event closed the popup instead of being deduplicated."
+	)
+
+	# Far behind-camera / off-screen anchor must still clamp inside the viewport.
+	var prev_size := root.size
+	root.size = Vector2i(1280, 720)
+	popup.show_line({"title": "Test", "text": "Behind camera fallback"}, Vector3(9999.0, 9999.0, 9999.0))
+	await _frames(3)
+	var vp := popup.get_viewport_rect().size
+	var rect := popup.get_card_rect()
+	_check.expect(
+		rect.position.x >= 0.0 and rect.position.y >= 0.0
+		and rect.end.x <= vp.x + 1.0 and rect.end.y <= vp.y + 1.0,
+		"popup: off-screen anchor card rect %s escaped viewport %s." % [str(rect), str(vp)]
+	)
+	root.size = prev_size
+
+	# A real click closes the popup and returns control to the player.
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	popup._gui_input(click)
+	await _frames(4)
+	_check.expect(
+		not popup.visible and not _dialogue.is_busy(),
+		"popup: left click did not close the inspection popup."
+	)
+	_check.expect(
+		_player != null and _player.is_control_enabled(),
+		"popup: closing the inspection popup did not restore player control."
+	)
+	_notes.append("popup: stream clean, locale refresh in-place, touch dedup, viewport clamp, control restored")
+
+
 # --- Helpers ----------------------------------------------------------------
 
 
@@ -363,7 +455,25 @@ func _expect_inspection(
 	var text := String(_dialogue.get_current_line().get("text", ""))
 	if text.strip_edges().is_empty():
 		_check.fail("%s: presented an empty line." % label)
+	_check.expect(
+		_ui.inspection_popup != null and _ui.inspection_popup.visible,
+		"%s: object inspection did not open the floating InspectionPopup." % label
+	)
+	_check.expect(
+		not _ui.dialogue_panel.visible,
+		"%s: object inspection unexpectedly opened the full right-hand DialoguePanel." % label
+	)
+	if _ui.inspection_popup != null:
+		_check.expect(
+			_ui.inspection_popup.get_body_text() == text,
+			"%s: InspectionPopup body '%s' did not match presented text."
+				% [label, _ui.inspection_popup.get_body_text()]
+		)
 	await _close_presentations()
+	_check.expect(
+		_ui.inspection_popup == null or not _ui.inspection_popup.visible,
+		"%s: InspectionPopup stayed visible after closing." % label
+	)
 	if not _narrative.has_entry(record_id):
 		_check.fail("%s: the narrative never recorded '%s'." % [label, String(record_id)])
 

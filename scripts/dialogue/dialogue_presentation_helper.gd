@@ -18,6 +18,7 @@ static func initialize(ctrl: DialogueController) -> void:
 	if ctrl._panel == null:
 		push_error("DialogueController: dialogue panel not found at '%s'." % ctrl.panel_path)
 		return
+	ctrl._inspection_popup = ctrl.get_node_or_null(ctrl.inspection_popup_path) as InspectionPopup
 	ctrl._backlog = ctrl.get_node_or_null(ctrl.backlog_path) as BacklogPanel
 	if ctrl._backlog == null:
 		push_error("DialogueController: backlog panel not found at '%s'." % ctrl.backlog_path)
@@ -64,6 +65,10 @@ static func initialize(ctrl: DialogueController) -> void:
 	ctrl._panel.backlog_requested.connect(ctrl._on_backlog_requested)
 	ctrl._panel.auto_toggle_requested.connect(ctrl._on_auto_toggle_requested)
 	ctrl._panel.skip_requested.connect(ctrl._on_skip_requested)
+	if ctrl._inspection_popup != null:
+		ctrl._inspection_popup.advance_requested.connect(ctrl._on_advance_requested)
+		ctrl._inspection_popup.backlog_requested.connect(ctrl._on_backlog_requested)
+		ctrl._inspection_popup.refresh_static_text()
 	if ctrl._read_log == null:
 		ctrl._read_log = ReadLog.shared()
 	ctrl._playback.mode_changed.connect(ctrl._on_playback_mode_changed)
@@ -90,11 +95,17 @@ static func present_line(ctrl: DialogueController, line: Dictionary, republished
 	ctrl._history.record(descriptor)
 	apply_line_state(ctrl, line)
 	ctrl._remember_line(line, String(descriptor.get("identity", "")))
-	var stream := ctrl.get_narrative_stream()
-	var stream_entry := stream.append_from_line(line, descriptor, ctrl._abilities)
-	if ctrl._panel.has_method("set_active_stream_entry"):
-		ctrl._panel.set_active_stream_entry(String(stream_entry.get("entry_id", "")))
-	ctrl._panel.show_line(line)
+	var use_inspection_popup := (
+		ctrl._mode == DialogueController.Mode.INSPECTION and ctrl._inspection_popup != null
+	)
+	if use_inspection_popup:
+		ctrl._inspection_popup.show_line(line, ctrl._active_inspection_anchor, false)
+	else:
+		var stream := ctrl.get_narrative_stream()
+		var stream_entry := stream.append_from_line(line, descriptor, ctrl._abilities)
+		if ctrl._panel.has_method("set_active_stream_entry"):
+			ctrl._panel.set_active_stream_entry(String(stream_entry.get("entry_id", "")))
+		ctrl._panel.show_line(line)
 	ctrl._commit_read_if_shown()
 	if ctrl._backlog != null:
 		ctrl._backlog.add_entry(descriptor)
@@ -109,9 +120,12 @@ static func publish_again(ctrl: DialogueController, line: Dictionary) -> void:
 	ctrl._current_line = line
 	var descriptor := ctrl._descriptor(line)
 	ctrl._history.update_last(descriptor)
-	var stream := ctrl.get_narrative_stream()
 	var identity := String(descriptor.get("identity", ""))
-	if not identity.is_empty():
+	var use_inspection_popup := (
+		ctrl._mode == DialogueController.Mode.INSPECTION and ctrl._inspection_popup != null
+	)
+	if not use_inspection_popup and not identity.is_empty():
+		var stream := ctrl.get_narrative_stream()
 		var speaker_id := String(line.get("speaker_id", ""))
 		var role := String(line.get("speaker_role", ""))
 		if not speaker_id.is_empty() and L10n.has_key("role.%s" % speaker_id):
@@ -129,7 +143,10 @@ static func publish_again(ctrl: DialogueController, line: Dictionary) -> void:
 		"locale": L10n.current,
 		"text": String(line.get("text", "")),
 	}
-	ctrl._panel.show_line(line, true)
+	if use_inspection_popup:
+		ctrl._inspection_popup.show_line(line, ctrl._active_inspection_anchor, true)
+	else:
+		ctrl._panel.show_line(line, true)
 	ctrl._commit_read_if_shown()
 	if ctrl._backlog != null:
 		ctrl._backlog.replace_last(descriptor)
@@ -178,7 +195,10 @@ static func close_presentation(ctrl: DialogueController) -> void:
 	ctrl._mode = DialogueController.Mode.NONE
 	ctrl._active_inspection_id = &""
 	ctrl._active_inspection_variant = ""
+	ctrl._active_inspection_anchor = null
 	ctrl._panel.close()
+	if ctrl._inspection_popup != null:
+		ctrl._inspection_popup.close()
 	if ctrl._subjective:
 		ctrl._subjective = false
 		ctrl.subjective_changed.emit(false)

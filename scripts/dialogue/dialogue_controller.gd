@@ -32,6 +32,7 @@ signal author_line_refreshed
 enum Mode { NONE, CONVERSATION, INSPECTION }
 
 @export var panel_path: NodePath = ^"../GameUI/DialoguePanel"
+@export var inspection_popup_path: NodePath = ^"../GameUI/InspectionPopup"
 @export var backlog_path: NodePath = ^"../GameUI/BacklogPanel"
 @export var check_overlay_path: NodePath = ^"../GameUI/CheckOverlay"
 
@@ -42,6 +43,7 @@ var _library: DialogueLibrary = null
 var _inspections: InspectionLibrary = null
 var _runtime: DialogueRuntime = null
 var _panel: DialoguePanel = null
+var _inspection_popup: InspectionPopup = null
 var _backlog: BacklogPanel = null
 var _overlay: CheckOverlay = null
 var _abilities: InnerAbilities = null
@@ -53,6 +55,7 @@ var _subjective: bool = false
 ## Which inspection line is on screen, so a language switch can rebuild it.
 var _active_inspection_id: StringName = &""
 var _active_inspection_variant: String = ""
+var _active_inspection_anchor: Variant = null
 ## The line the panel is showing right now, whatever produced it.
 var _current_line: Dictionary = {}
 ## Every event the player has read, identified by content ids rather than by text.
@@ -289,6 +292,8 @@ func apply_locale(locale: String) -> bool:
 	_republishing = false
 	if _panel != null:
 		_panel.refresh_static_text()
+	if _inspection_popup != null:
+		_inspection_popup.refresh_static_text()
 	if _backlog != null:
 		_backlog.rebuild()
 	var stream := get_narrative_stream()
@@ -340,7 +345,7 @@ func play_conversation(conversation_id: StringName) -> bool:
 ## Shows an inspectable object. The first read applies its effects, records its
 ## knowledge entry, and may add a separate recollection line; later reads show
 ## only the repeat text and change nothing.
-func present_inspection(inspection_id: StringName) -> bool:
+func present_inspection(inspection_id: StringName, world_anchor: Variant = null) -> bool:
 	if is_busy():
 		return false
 	if _inspections == null:
@@ -361,6 +366,7 @@ func present_inspection(inspection_id: StringName) -> bool:
 		else:
 			_play_world_sound(&"play_paper")
 
+	_active_inspection_anchor = world_anchor
 	_mode = Mode.INSPECTION
 	_set_active(true)
 	_present_next_queued_line()
@@ -527,12 +533,8 @@ func _remember_line(line: Dictionary, identity: String) -> void:
 	_playback.begin_line(identity, text.length(), _current_was_read, locale)
 
 
-## Records the waiting line once the panel has finished typing it: at once with instant text,
-## otherwise on the frame the last character appears (or the player completes it).
 func _commit_read_if_shown() -> void:
-	if _author_editing or _pending_read.is_empty() or not is_instance_valid(_panel) or _panel.is_revealing():
-		return
-	_commit_read()
+	DialogueReadTracker.commit_read_if_shown(self)
 
 
 func _commit_read() -> void:

@@ -60,22 +60,45 @@ static func choice_identity(runtime: DialogueRuntime, choice: Dictionary) -> Str
 	)
 
 
+static func commit_read_if_shown(c: DialogueController) -> void:
+	if c._author_editing or c._pending_read.is_empty():
+		return
+	if c._mode == DialogueController.Mode.INSPECTION and c._inspection_popup != null:
+		if not is_instance_valid(c._inspection_popup) or c._inspection_popup.is_revealing():
+			return
+	elif not is_instance_valid(c._panel) or c._panel.is_revealing():
+		return
+	c._commit_read()
+
+
 static func tick_playback(c: DialogueController, delta: float) -> void:
 	if c._panel == null:
 		return
 	c._commit_read_if_shown()
 	if c._playback.is_holding_skip() and not Input.is_action_pressed(&"dialogue_skip"):
 		c._playback.release_skip()
+	var is_inspection_popup := (
+		c._mode == DialogueController.Mode.INSPECTION and c._inspection_popup != null
+	)
+	var presenting := (
+		c._inspection_popup.visible if is_inspection_popup else (c._mode != DialogueController.Mode.NONE and c._panel.visible)
+	)
+	var revealing := (
+		c._inspection_popup.is_revealing() if is_inspection_popup else c._panel.is_revealing()
+	)
 	var view := {
-		"presenting": c._mode != DialogueController.Mode.NONE and c._panel.visible,
-		"revealing": c._panel.is_revealing(),
-		"choices": c._panel.has_choices(),
+		"presenting": presenting,
+		"revealing": revealing,
+		"choices": false if is_inspection_popup else c._panel.has_choices(),
 		"blocked": c._app_suspended or not c._window_focused or (c._backlog != null and c._backlog.is_open()),
 		"check": c._overlay != null and c._overlay.visible,
 	}
 	match c._playback.tick(delta, view):
 		DialoguePlayback.COMPLETE:
-			c._panel.complete_reveal()
+			if is_inspection_popup:
+				c._inspection_popup.complete_reveal()
+			else:
+				c._panel.complete_reveal()
 		DialoguePlayback.ADVANCE:
 			c._on_advance_requested()
 
