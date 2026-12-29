@@ -221,7 +221,11 @@ func _run() -> void:
 	for stand: Array in stands:
 		_player.teleport(Transform3D(Basis(), stand[1] as Vector3))
 		_rig.snap()
-		await _physics(20)
+		# Give CameraOccluderFader enough physics time and process frames to finish
+		# fading/restoring after teleporting before probing visibility on slow software renderers.
+		await _physics(45)
+		for _frame in 12:
+			await process_frame
 		var probe := await _read(_rig.camera)
 		var hidden := _hidden_hands(probe)
 		if hidden.is_empty():
@@ -289,7 +293,9 @@ func _read(camera: Camera3D) -> Dictionary:
 	return result
 
 
-## Which hands are not seen whole in a reading ("the minute hand, 0% of it visible").
+## Which hands are not clearly seen whole in a reading ("the minute hand, 0% of it visible").
+## Rejects both hard occlusion (visible < MIN_VISIBLE) and semi-transparent faded-occluder
+## veiling (contrast < MIN_CONTRAST) so the aisle probe picks a genuinely unobstructed spot.
 func _hidden_hands(read: Dictionary) -> Array[String]:
 	var hidden: Array[String] = []
 	if not bool(read.get("ok", false)):
@@ -298,8 +304,11 @@ func _hidden_hands(read: Dictionary) -> Array[String]:
 	for entry: Array in [["hour", read["hour"]], ["minute", read["minute"]]]:
 		var measured: Dictionary = entry[1]
 		var seen := float(measured.get("visible", 0.0))
+		var contrast := float(measured.get("contrast", 0.0))
 		if not bool(measured.get("ok", false)) or seen < MIN_VISIBLE:
 			hidden.append("the %s hand, %.0f%% of its length visible" % [entry[0], seen * 100.0])
+		elif contrast < MIN_CONTRAST:
+			hidden.append("the %s hand veiled to %.2f contrast (needs %.2f)" % [entry[0], contrast, MIN_CONTRAST])
 	return hidden
 
 
