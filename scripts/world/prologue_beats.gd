@@ -87,6 +87,19 @@ func set_intro_flash_handoff(enabled: bool) -> void:
 	_intro_flash_handoff = enabled
 
 
+## Configures the wake initial fade and pose, consuming `Session`'s intro flash flag when present.
+func prepare_wake(session: Node) -> void:
+	var from_flash := session != null and session.has_method("consume_intro_flash") \
+		and bool(session.call("consume_intro_flash"))
+	_intro_flash_handoff = from_flash
+	if from_flash:
+		_ui.fade.set_opaque_white()
+	else:
+		_ui.fade.set_opaque()
+	_player.set_wake_pose(1.0)
+	_player.set_camera_roll(_player.wake_camera_roll)
+
+
 func _hud() -> GameHud:
 	return _ui.hud if _ui != null else null
 
