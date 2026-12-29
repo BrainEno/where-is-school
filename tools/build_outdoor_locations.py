@@ -108,9 +108,9 @@ GROVE_RAIL_H_LEN = 23.6         # the south railing run, corner post to the west
 BLEACHER_TIERS = 4
 BLEACHER_RISE = 0.45
 BLEACHER_RUN = 0.9
-BLEACHER_C_X = 8.0
+BLEACHER_C_X = 1.5
 BLEACHER_WIDTH = 10.4
-BLEACHER_Z0 = -29.0
+BLEACHER_Z0 = -1.0
 # A crown box on its own layer: in the camera_occluder group so the fader finds it, but on
 # a layer neither the bake (mask 25) nor the body (mask 5) reads - a crown that fades
 # without sealing the strip the route has to weave through.
@@ -469,27 +469,27 @@ def build_street():
 
     # ground and pavements
     s.box("Road", (0, -0.1, -8), (22, 0.2, 56), "asphalt")
-    s.box("PavementEast", (13, 0.075, -8), (8, 0.15, 56), "concrete")
+    s.box("PavementEast", (13.0375, 0.075, -8), (7.925, 0.15, 56), "concrete")
     s.box("KerbEast", (8.9, 0.12, -8), (0.35, 0.24, 56), "concrete")
-    s.box("PavementWest", (-10.5, 0.075, -8), (1.0, 0.15, 56), "concrete")
+    s.box("PavementWest", (-10.4875, 0.075, -8), (0.825, 0.15, 56), "concrete")
     s.box("KerbWest", (-9.9, 0.12, -8), (0.35, 0.24, 56), "concrete")
     # The west side is the school wall (围墙), not the school: the teaching block stands back
     # behind it across the front yard (前操场), painted by the stage pass and out of reach.
     # The gate (校门) is in the wall at the south end: the retractable gate, shut, and beside
     # it the side door (小门) that goes back in. docs/GLOSSARY.md has the names.
     _school_wall(s, SCHOOL_WALL_X, (-36.0, 19.6), 1)
-    # the wall's ivory foot along the street, where the receipt hatch is set
-    s.box("SchoolWallDado", (-11.15, 0.6, (-36.0 + STREET_GATE_Z[0] - GATE_PIER) / 2),
-          (0.5, 1.2, STREET_GATE_Z[0] - GATE_PIER + 36.0), "concrete")
+    # the wall's ivory foot along the street, flush against the east face of SchoolWall
+    s.box("SchoolWallDado", (-10.95, 0.6, (-36.0 + STREET_GATE_Z[0] - GATE_PIER) / 2),
+          (0.1, 1.2, STREET_GATE_Z[0] - GATE_PIER + 36.0), "concrete")
     # the camera on a bracket that the school wall conversation points out, on the gate's
     # north pier, looking down past the gate at the foot of the wall
     pier_z = STREET_GATE_Z[0] - GATE_PIER / 2
     s.box("WallCameraBracket", (-10.62, 2.9, pier_z), (0.46, 0.06, 0.06), "metal", None, False)
     s.box("WallCamera", (-10.36, 2.82, pier_z), (0.3, 0.16, 0.18), "metal", None, False)
-    # east side buildings
-    s.box("FlatBlockA", (17, 5.5, 6), (10, 11, 16), "brick", ["camera_occluder"])
-    s.box("FlatBlockB", (16, 7.0, -12), (8, 14, 14), "brick", ["camera_occluder"])
-    s.box("ShopBlock", (14, 3.6, -24), (8, 7.2, 10), "concrete", ["camera_occluder"])
+    # east side buildings (seated cleanly on PavementEast top y = 0.15)
+    s.box("FlatBlockA", (17, 5.575, 6), (10, 10.85, 16), "brick", ["camera_occluder"])
+    s.box("FlatBlockB", (16, 7.075, -12), (8, 13.85, 14), "brick", ["camera_occluder"])
+    s.box("ShopBlock", (14, 3.675, -24), (8, 7.05, 10), "concrete", ["camera_occluder"])
     s.box("ShopShutter", (9.85, 1.6, -24), (0.2, 3.2, 6), "shutter", ["camera_occluder"])
     # windows (dark glass) on the west faces of the blocks
     for i, z in enumerate((12.5, 9.5, 6.5, 3.5, 0.5)):
@@ -632,7 +632,7 @@ def build_street():
     # exit is the doorway itself; the passage behind it stays scenery, its walls, ceiling
     # and back are camera occluders like the flats' front, and a click into it snaps back
     # to the landing's nav mesh.
-    s.box("PassageFloor", (10.5, 0.8, -39.3), (3.8, 1.6, 4.2), "concrete")
+    s.box("PassageFloor", (10.5, 0.9, -39.4), (3.8, 1.4, 4.0), "concrete")
     s.box("PassageWallWest", (8.5, 3.0, -39.3), (0.2, 2.8, 4.2), "brick", ["camera_occluder"])
     s.box("PassageWallEast", (12.5, 3.0, -39.3), (0.2, 2.8, 4.2), "brick", ["camera_occluder"])
     s.box("PassageCeiling", (10.5, 4.5, -39.3), (4.2, 0.2, 4.2), "concrete", ["camera_occluder"], True)
@@ -643,11 +643,11 @@ def build_street():
     # back closes the block, so the street's north end reads as a building. The school
     # grounds' back wall carries on north from the street run to the flats' west face,
     # and the ground under it all catches a fall (the road ends at the stair).
-    s.box("FlatsSideWest", (2.75, 3.8, -39.95), (2.5, 7.6, 5.1), "brick", ["camera_occluder"])
-    s.box("FlatsSideEast", (18.25, 3.8, -39.95), (2.5, 7.6, 5.1), "brick", ["camera_occluder"])
-    s.box("FlatsBack", (10.5, 3.8, -42.7), (18.0, 7.6, 0.4), "brick", ["camera_occluder"])
-    s.box("SchoolWallNorth", (-4.75, 1.3, -39.45), (12.5, 2.6, 6.9), "wall", ["camera_occluder"])
-    s.box("NorthGround", (4.25, 0.1, -39.45), (30.5, 0.2, 6.9), "concrete")
+    s.box("FlatsSideWest", (2.75, 3.9, -39.95), (2.5, 7.4, 5.1), "brick", ["camera_occluder"])
+    s.box("FlatsSideEast", (18.25, 3.9, -39.95), (2.5, 7.4, 5.1), "brick", ["camera_occluder"])
+    s.box("FlatsBack", (10.5, 3.9, -42.7), (18.0, 7.4, 0.4), "brick", ["camera_occluder"])
+    s.box("SchoolWallNorth", (-4.75, 1.4, -39.45), (12.5, 2.4, 6.9), "wall", ["camera_occluder"])
+    s.box("NorthGround", (4.25, 0.1, -39.95), (30.5, 0.2, 5.9), "concrete")
     # the sliver of ground between the front's foot and the pavements' north end, flush
     # with the pavement top so the fall catch reads as one surface
     s.box("FlatsFrontBand", (15.25, 0.075, -36.5), (8.5, 0.15, 1.0), "concrete")
@@ -787,11 +787,11 @@ def _teaching_front(s):
     occ = ["camera_occluder"]
     z_school = sum(STREET_SCHOOL_Z) / 2
     length = STREET_SCHOOL_Z[1] - STREET_SCHOOL_Z[0]
-    s.box("SchoolBlock", (-16, 6.5, z_school), (10, 13, length), "wall", occ)
+    s.box("SchoolBlock", (-16, 7.1, z_school), (10, 11.8, length), "wall", occ)
     s.box("SchoolPlinth", (-16, 0.6, z_school), (10.2, 1.2, length), "concrete")
     z_south = sum(SCHOOL_SOUTH_Z) / 2
     south = SCHOOL_SOUTH_Z[1] - SCHOOL_SOUTH_Z[0]
-    s.box("SchoolBlockSouth", (-16, 6.5, z_south), (10, 13, south), "wall", occ)
+    s.box("SchoolBlockSouth", (-16, 7.1, z_south), (10, 11.8, south), "wall", occ)
     s.box("SchoolPlinthSouth", (-16, 0.6, z_south), (10.2, 1.2, south), "concrete")
     # Keep a shallow recess behind the shared glass entrance instead of putting a doorway
     # over the side of the solid school block. Round 25: the doors stand on the porch
@@ -897,7 +897,7 @@ def build_front_yard():
     s.box("SchoolWallNorthEast", (8.1, SCHOOL_WALL_H / 2, -20.7), (14.4, SCHOOL_WALL_H, 0.3), "wall", occ)
     # T-shape north horizontal bar extending east from the main vertical block, with the
     # block's north door (北门) opening SOUTH onto the front dirt yard plaza.
-    s.box("SchoolBlockNorthArm", (-3.0, 6.5, -11.15), (16.0, 13.0, 5.7), "wall", occ)
+    s.box("SchoolBlockNorthArm", (-3.0, 7.1, -11.15), (16.0, 11.8, 5.7), "wall", occ)
     s.box("SchoolPlinthNorthArm", (-3.0, 0.6, -11.15), (16.2, 1.2, 5.9), "concrete", occ)
     # Narrow fenced lane east of the T-arm leading north to the raised flowerbed / north_grove.
     s.box("FlowerbedVaultCurb", (7.0, 0.16, -20.65), (2.1, 0.32, 0.26), "concrete", occ)
@@ -932,16 +932,16 @@ def build_front_yard():
     # owner's to write (data/inspections/*/front_yard.json). The stage pass dresses the
     # gym's windows and shut doors and lines up the distant rows south
     # (build_stage_art.py, FRONT_YARD).
-    s.box("EquipmentRoom", (10.5, 1.9, -5.9), (4.2, 3.8, 3.4), "wall", occ)
-    s.box("EquipmentRoomPlinth", (10.5, 0.6, -5.9), (4.4, 1.2, 3.6), "concrete", occ)
+    s.box("EquipmentRoom", (10.5, 2.5, -5.9), (4.2, 2.6, 3.4), "wall", occ)
+    s.box("EquipmentRoomPlinth", (10.5, 0.6, -5.9), (4.4, 1.2, 3.4), "concrete", occ)
     s.box("EquipmentRoomDoor", (10.5, 2.35, -4.16), (1.3, 2.3, 0.08), "metal", ["camera_occluder"])
     s.box("EquipmentRoomLintel", (10.5, 3.65, -4.14), (1.6, 0.3, 0.14), "concrete")
     # Round 29: the sketch's changing room (更衣室) directly south of it, the same shell:
     # teal room on an ivory plinth, a shut iron door on the south face under a lintel, the
     # stage pass framing the door (build_stage_art.py). Nothing walkable - the room's own
     # text is the owner's to write (data/inspections/*/front_yard.json).
-    s.box("ChangingRoom", (10.5, 1.9, -2.5), (4.2, 3.8, 3.4), "wall", occ)
-    s.box("ChangingRoomPlinth", (10.5, 0.6, -2.5), (4.4, 1.2, 3.6), "concrete", occ)
+    s.box("ChangingRoom", (10.5, 2.5, -2.5), (4.2, 2.6, 3.4), "wall", occ)
+    s.box("ChangingRoomPlinth", (10.5, 0.6, -2.5), (4.4, 1.2, 3.4), "concrete", occ)
     s.box("ChangingRoomDoor", (10.5, 2.35, -0.76), (1.3, 2.3, 0.08), "metal", ["camera_occluder"])
     s.box("ChangingRoomLintel", (10.5, 3.65, -0.74), (1.6, 0.3, 0.14), "concrete")
     s.box("HoopBoard0", (8.15, 0.08, -5.3), (1.8, 0.16, 1.1), "concrete")
@@ -949,7 +949,7 @@ def build_front_yard():
     s.box("HoopPole0", (9.6, 0.06, -5.55), (3.2, 0.12, 0.12), "metal")
     s.box("HoopPole1", (9.6, 0.18, -5.55), (3.2, 0.12, 0.12), "metal")
     s.box("BallCart", (11.5, 0.28, -3.7), (0.9, 0.55, 0.6), "metal")
-    s.box("Gym", (7.6, 4.3, 26.5), (14.0, 8.6, 9.0), "wall", occ)
+    s.box("Gym", (7.6, 4.9, 26.5), (14.0, 7.4, 9.0), "wall", occ)
     s.box("GymPlinth", (7.6, 0.6, 26.5), (14.4, 1.2, 9.4), "concrete", occ)
 
     # The block's north door (北门) stands in the south wall of the east T-arm (z=-8.3),
@@ -1153,8 +1153,8 @@ def build_residential():
     s.box("AlleyWallEast", (9.0, 2.0, -29.0), (0.4, 4.0, 14.0), "brick", ["camera_occluder"])
     # The lane goes on: the back wall is two piers and a lintel with the lane's continuation
     # behind them, lit at its far end, instead of a blank wall the exit was pinned to.
-    s.box("AlleyBackPierWest", (3.8, 2.0, -35.8), (2.0, 4.0, 0.4), "brick", ["camera_occluder"])
-    s.box("AlleyBackPierEast", (8.2, 2.0, -35.8), (2.0, 4.0, 0.4), "brick", ["camera_occluder"])
+    s.box("AlleyBackPierWest", (4.0, 2.0, -35.8), (1.6, 4.0, 0.4), "brick", ["camera_occluder"])
+    s.box("AlleyBackPierEast", (8.0, 2.0, -35.8), (1.6, 4.0, 0.4), "brick", ["camera_occluder"])
     s.box("AlleyBackLintel", (6.0, 3.5, -35.8), (2.4, 1.0, 0.4), "brick", None, False)
     s.box("AlleyBeyondGround", (6.0, -0.05, -37.6), (2.4, 0.1, 3.2), "asphalt")
     s.box("AlleyBeyondWallWest", (4.7, 1.5, -37.6), (0.2, 3.0, 3.2), "brick", ["camera_occluder"])
@@ -1261,8 +1261,8 @@ def build_alley():
     s.box("WallCopingEast", (3.9, 4.1, -4), (0.7, 0.2, 38), "concrete", None, False)
     # one bay on the west side: wider than the lane, so the space opens once
     s.box("BayBackWall", (-8.4, 2.0, -12), (0.5, 4.0, 8), "brick", ["camera_occluder"])
-    s.box("BayNorthWall", (-6.2, 2.0, -16.2), (5.0, 4.0, 0.5), "brick", ["camera_occluder"])
-    s.box("BaySouthWall", (-6.2, 2.0, -7.8), (5.0, 4.0, 0.5), "brick", ["camera_occluder"])
+    s.box("BayNorthWall", (-6.15, 2.0, -16.2), (4.0, 4.0, 0.5), "brick", ["camera_occluder"])
+    s.box("BaySouthWall", (-6.15, 2.0, -7.8), (4.0, 4.0, 0.5), "brick", ["camera_occluder"])
     s.box("BayGround", (-6.2, -0.09, -12), (5.0, 0.2, 8.4), "concrete")
     # service door and its plaque
     s.box("ServiceDoor", (-8.1, 1.2, -12), (0.15, 2.4, 1.2), "metal", None, False)
@@ -1287,8 +1287,8 @@ def build_alley():
     s.box("GateLeaf", (-0.55, 1.05, -22.4), (1.1, 2.1, 0.08), "metal", None, False)
     # The way back: the arch out of the north block, seen from the lane side. The lane used
     # to stop at a ground edge with nothing on it, and the exit there was a prompt in the air.
-    s.box("MouthPierWest", (-3.2, 2.0, 14.8), (1.6, 4.0, 0.5), "brick", ["camera_occluder"])
-    s.box("MouthPierEast", (3.2, 2.0, 14.8), (1.6, 4.0, 0.5), "brick", ["camera_occluder"])
+    s.box("MouthPierWest", (-3.025, 2.0, 14.8), (1.25, 4.0, 0.5), "brick", ["camera_occluder"])
+    s.box("MouthPierEast", (3.025, 2.0, 14.8), (1.25, 4.0, 0.5), "brick", ["camera_occluder"])
     s.box("MouthLintel", (0.0, 3.7, 14.8), (4.8, 0.6, 0.5), "brick", None, False)
     s.box("MouthThreshold", (0.0, 0.02, 14.6), (4.8, 0.04, 0.3), "concrete", None, False)
     s.box("MouthCourtyardLight", (0.0, 1.7, 15.3), (4.8, 3.4, 0.1), "dusk", ["camera_occluder"])
@@ -1389,7 +1389,7 @@ def build_playground(for_courtyard_view: bool = False):
     # Teaching block back wall on the EAST side (X=21.0) running N-S, terminating at Z=-14.0
     # so the NE passage to ToContainerYard and ToNorthGrove is unobstructed.
     s.box("SchoolBackWall", (21.0, 6.0, 3.0), (2.0, 12, 34), "wall", ["camera_occluder"])
-    s.box("SchoolPlinth", (19.9, 0.6, 3.0), (0.4, 1.2, 34), "concrete", ["camera_occluder"])
+    s.box("SchoolPlinth", (19.8, 0.6, 3.0), (0.4, 1.2, 34), "concrete", ["camera_occluder"])
     for i, z in enumerate((-12.0, -4.0, 8.0)):
         for j, y in enumerate((3.2, 6.2)):
             s.box(f"BackWindow_{i}_{j}", (19.85, y, z), (0.14, 1.4, 2.2), "glass", None, False)
@@ -1404,7 +1404,7 @@ def build_playground(for_courtyard_view: bool = False):
 
     # south side: the fence the gate comes through, and the estate behind it
     s.box("SouthFenceWest", (-12.5, 1.1, 19.6), (21, 2.2, 0.16), "metal", ["camera_occluder"])
-    s.box("SouthFenceEast", (12.5, 1.1, 19.6), (21, 2.2, 0.16), "metal", ["camera_occluder"])
+    s.box("SouthFenceEast", (11.0, 1.1, 19.6), (18, 2.2, 0.16), "metal", ["camera_occluder"])
     s.box("EstateBlockSouth", (0, 5.0, 26), (46, 10, 8), "brick", ["camera_occluder"])
     # the estate gate the alley comes in through: posts, a bar over it, and the lane's light
     # beyond, so the gap in the fence reads as a way through and not as a missing panel
@@ -1665,7 +1665,7 @@ def build_north_grove():
           shape_size=(2.2, 2.6, 0.30), shape_pos=(0.0, 0.72, 0.0))
     s.box("FlowerbedVaultRailWest", (GROVE_WEST_X - 0.85, 0.425, -18.85), (0.10, 0.85, 2.1), "metal", occ)
     # Teaching block north T-bar facade behind the south railing, carrying the hidden iron door.
-    s.box("GroveBlockFacade", (-27.75, 6.5, -16.85), (10.0, 13, 0.4), "wall", occ)
+    s.box("GroveBlockFacade", (-27.75, 7.1, -16.85), (10.0, 11.8, 0.4), "wall", occ)
     s.box("GroveBlockPlinth", (-27.75, 0.6, -16.85), (10.2, 1.2, 0.6), "concrete", occ)
     s.box("HiddenGroveDoor", (-10.0, 1.1, -16.85), (1.5, 2.2, 0.16), "metal", occ)
     s.box("HiddenGroveWall", (-10.0, 1.5, -16.55), (2.6, 3.0, 0.4), "wall", occ)
@@ -1924,38 +1924,38 @@ def build_gym():
     s.sun = {'rotation': (-14, 38, 0), 'color': 'Color(1, 0.72, 0.5, 1)', 'energy': 1.6}
     s.ambience = {'volume': -20.0, 'target': -27.0}
     occ = ["camera_occluder"]
-    # The room, standing on the plinth: the floor box is the bounds (a third kind keeps
-    # the nav bake inside and the player on the ground); the walls are camera occluders.
-    # The south face carries the door bay (x 5.7..7.3), split round it, its head filled.
-    s.box("GymFloor", (6.5, 1.05, -28.0), (13.8, 0.3, 8.8), "floor")
-    s.box("GymCeiling", (6.5, 8.45, -28.0), (14.4, 0.3, 9.4), "concrete", occ)
-    s.box("GymWallSouthWest", (2.5, 4.825, -23.65), (6.4, 7.25, 0.3), "wall", occ)
-    s.box("GymWallSouthEast", (10.5, 4.825, -23.65), (6.4, 7.25, 0.3), "wall", occ)
-    s.box("GymDoorHead", (6.5, 6.075, -23.65), (1.6, 4.75, 0.3), "wall", occ)
-    s.box("GymWallNorth", (6.5, 4.825, -32.35), (14.0, 7.25, 0.3), "wall", occ)
-    s.box("GymWallWest", (-0.35, 4.825, -28.0), (0.3, 7.25, 9.0), "wall", occ)
-    s.box("GymWallEast", (13.35, 4.825, -28.0), (0.3, 7.25, 9.0), "wall", occ)
+    # The room, normalized to the local origin (floor top Y = 0.00 m, center (0, 0, 0);
+    # issue #560) with zero wall-corner or ceiling interpenetration (issue #561).
+    # The south face carries the door bay (x -0.8..+0.8), split round it, its head filled.
+    s.box("GymFloor", (0.0, -0.15, 0.0), (13.8, 0.3, 8.8), "floor")
+    s.box("GymCeiling", (0.0, 7.40, 0.0), (14.4, 0.3, 9.4), "concrete", occ)
+    s.box("GymWallSouthWest", (-3.9, 3.625, 4.35), (6.2, 7.25, 0.3), "wall", occ)
+    s.box("GymWallSouthEast", (3.9, 3.625, 4.35), (6.2, 7.25, 0.3), "wall", occ)
+    s.box("GymDoorHead", (0.0, 4.875, 4.35), (1.6, 4.75, 0.3), "wall", occ)
+    s.box("GymWallNorth", (0.0, 3.625, -4.35), (14.0, 7.25, 0.3), "wall", occ)
+    s.box("GymWallWest", (-6.85, 3.625, 0.0), (0.3, 7.25, 8.4), "wall", occ)
+    s.box("GymWallEast", (6.85, 3.625, 0.0), (0.3, 7.25, 8.4), "wall", occ)
     # The steel double doors, shut and clickable (the way out): the same leaves the yard
     # paints on the face outside, flush with the room's side of the wall.
-    s.box("GymDoorWest", (6.14, 2.45, -23.86), (0.72, 2.5, 0.12), "metal", occ)
-    s.box("GymDoorEast", (6.86, 2.45, -23.86), (0.72, 2.5, 0.12), "metal", occ)
+    s.box("GymDoorWest", (-0.36, 1.25, 4.14), (0.72, 2.5, 0.12), "metal", occ)
+    s.box("GymDoorEast", (0.36, 1.25, 4.14), (0.72, 2.5, 0.12), "metal", occ)
     # The bleacher tiers (看台), four steps rising north on the north wall's foot.
     for i in range(BLEACHER_TIERS):
         step = (i + 1) * BLEACHER_RISE
-        s.box(f"Bleacher{i}", (BLEACHER_C_X, 1.2 + step / 2, BLEACHER_Z0 - i * BLEACHER_RUN),
+        s.box(f"Bleacher{i}", (BLEACHER_C_X, step / 2, BLEACHER_Z0 - i * BLEACHER_RUN),
               (BLEACHER_WIDTH, step, BLEACHER_RUN), "wood", occ)
     # The stage platform (舞台, the Deck) against the west wall, mid court. Its name
     # avoids the Stage prefix: the dressing pass recycles every Stage* node it finds.
-    s.box("Deck", (1.05, 1.65, -28.0), (2.5, 0.9, 5.0), "wood", occ)
+    s.box("Deck", (-5.45, 0.45, 0.0), (2.5, 0.9, 5.0), "wood", occ)
     # The stacked mats (垫子) and the ball cage (球架) in the court's east corner.
-    s.box("MatStack", (11.9, 1.7, -24.8), (1.9, 1.0, 1.3), "trim", occ)
-    s.box("MatStack2", (11.95, 2.4, -24.75), (1.5, 0.4, 1.1), "trim", occ)
-    s.box("BallCage", (9.1, 1.95, -24.5), (2.2, 1.5, 1.2), "metal", occ)
+    s.box("MatStack", (5.4, 0.5, 3.2), (1.9, 1.0, 1.3), "trim", occ)
+    s.box("MatStack2", (5.45, 1.2, 3.25), (1.5, 0.4, 1.1), "trim", occ)
+    s.box("BallCage", (2.6, 0.75, 3.5), (2.2, 1.5, 1.2), "metal", occ)
     # The scoreboard (记分牌) hangs off the east wall, mid court.
-    s.box("Scoreboard", (13.05, 4.6, -28.0), (0.24, 1.5, 3.0), "metal", occ)
+    s.box("Scoreboard", (6.55, 3.4, 0.0), (0.24, 1.5, 3.0), "metal", occ)
     s.exits = [
         # Out through the steel double doors back to the front dirt yard plaza (SE corner).
-        {"name": "ToFrontYard", "pos": (6.5, 2.1, -24.2), "id": "gym_to_front_yard",
+        {"name": "ToFrontYard", "pos": (0.0, 0.9, 3.8), "id": "gym_to_front_yard",
          "prompt_key": "prompt.gate", "radius": 1.25,
          "outline": ("GymDoorWest", "GymDoorEast"),
          "support": ("../../GymDoorWest", "../../GymDoorEast"),
@@ -1964,18 +1964,18 @@ def build_gym():
     ]
     s.spawns = [
         # In from the front yard, just inside the doors, walking north up the court's mid line.
-        ("FromFrontYard", (6.5, 1.2, -25.2), {"rotation": (0, 0, 0), "entry_facing": True, "entry_walk": 2.8}),
+        ("FromFrontYard", (0.0, 0.0, 2.8), {"rotation": (0, 0, 0), "entry_facing": True, "entry_walk": 2.8}),
     ]
     s.interactables = [
         # One look for now; the gym's own texts are the owner's to write
         # (data/inspections/*/gym.json).
-        {"name": "ScoreboardLook", "pos": (12.0, 3.8, -28.0), "id": "gym_scoreboard",
+        {"name": "ScoreboardLook", "pos": (5.5, 2.6, 0.0), "id": "gym_scoreboard",
          "inspection": "gym_scoreboard", "radius": 1.7,
          "support": ("../../Scoreboard",), "outline": ("Scoreboard",)},
-        {"name": "MatStackLook", "pos": (11.0, 1.7, -24.8), "id": "gym_mat_stack",
+        {"name": "MatStackLook", "pos": (4.5, 0.5, 3.2), "id": "gym_mat_stack",
          "inspection": "gym_mat_stack", "radius": 1.4,
          "support": ("../../MatStack",), "outline": ("MatStack", "MatStack2")},
-        {"name": "BallCageLook", "pos": (8.2, 1.95, -24.5), "id": "gym_ball_cage",
+        {"name": "BallCageLook", "pos": (1.7, 0.75, 3.5), "id": "gym_ball_cage",
          "inspection": "gym_ball_cage", "radius": 1.3,
          "support": ("../../BallCage",), "outline": ("BallCage",)},
     ]

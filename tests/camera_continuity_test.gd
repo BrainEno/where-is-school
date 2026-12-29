@@ -94,7 +94,7 @@ func _run() -> void:
 	Harness.stage = "focus state across a doorway"
 	await _check_focus_record_survives_nothing()
 	Harness.stage = "a freed subject drops its layer"
-	_check_a_freed_subject_drops_its_layer()
+	await _check_a_freed_subject_drops_its_layer()
 	Harness.stage = "a superseded glide releases its caller"
 	await _check_superseded_glide_releases_the_caller()
 	Harness.stage = "the default framing is the same in every room"
@@ -254,8 +254,10 @@ func _check_superseded_glide_releases_the_caller() -> void:
 		await _rig.frame_point(point, GLIDE_SECONDS)
 		resumed[0] = true
 	waiter.call()
-	await _frames(2)
-	if _rig.get_frame_weight() <= 0.0:
+	var started := await Harness.wait_until(
+		func() -> bool: return _rig.get_frame_weight() > 0.0, SETTLE_LIMIT
+	)
+	if not started:
 		_check.fail("The framed point never started moving, so this check proves nothing.")
 		return
 	# Something else wants the view back before the first glide has arrived.

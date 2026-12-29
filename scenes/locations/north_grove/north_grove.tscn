@@ -102,10 +102,10 @@ size = Vector3(0.1, 0.85, 2.1)
 size = Vector3(0.1, 0.85, 2.1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_9"]
-size = Vector3(10.0, 13, 0.4)
+size = Vector3(10.0, 11.8, 0.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_9"]
-size = Vector3(10.0, 13, 0.4)
+size = Vector3(10.0, 11.8, 0.4)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_10"]
 size = Vector3(10.2, 1.2, 0.6)
@@ -753,7 +753,7 @@ mesh = SubResource("BoxMesh_8")
 material_override = ExtResource("art_metal_ink")
 
 [node name="GroveBlockFacade" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(-27.75, 6.5, -16.85)
+position = Vector3(-27.75, 7.1, -16.85)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="GroveBlockFacade"]
 shape = SubResource("BoxShape3D_9")
@@ -2856,7 +2856,7 @@ material_override = ExtResource("art_dry_grass")
 cast_shadow = 0
 
 [node name="Tuft52" type="Node3D" parent="StageArt/Ground"]
-position = Vector3(-6.65, 0, -18.2)
+position = Vector3(-9.15, 0, -20.4)
 rotation_degrees = Vector3(0, 104, 0)
 
 [node name="Card0" type="MeshInstance3D" parent="StageArt/Ground/Tuft52"]
@@ -2874,7 +2874,7 @@ material_override = ExtResource("art_dry_grass")
 cast_shadow = 0
 
 [node name="Tuft53" type="Node3D" parent="StageArt/Ground"]
-position = Vector3(-7.6, 0, -17.4)
+position = Vector3(-10.1, 0, -19.6)
 rotation_degrees = Vector3(0, 151, 0)
 
 [node name="Card0" type="MeshInstance3D" parent="StageArt/Ground/Tuft53"]

@@ -138,7 +138,9 @@ jobs:
           python3 tools/build_teaching_block.py --check
           python3 tools/campus_spatial_blueprint.py --check
           python3 tools/check_spatial_overlap.py --strict
+          python3 tools/spatial_precision_report.py --strict
           python3 tests/campus_spatial_blueprint_test.py
+          python3 tests/spatial_precision_tooling_test.py
 
       - name: Check the entry walks have room to walk
         shell: bash
@@ -591,10 +593,15 @@ jobs:
             run_check import 420 godot --headless --path . --import || true
           fi
           run_check camera_rig 240 godot --headless --path . --script res://tests/camera_rig_test.gd || status=1
+          run_check camera_precision_math 120 godot --headless --path . --script res://tests/camera_precision_math_test.gd || status=1
+          run_check camera_basis_latch 120 godot --headless --path . --script res://tests/camera_basis_latch_test.gd || status=1
+          run_check spatial_precision_auditor 120 godot --headless --path . --script res://tests/spatial_precision_auditor_test.gd || status=1
+          run_check spatial_camera_precision 240 godot --headless --path . --script res://tests/spatial_camera_precision_test.gd || status=1
           run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
           run_check camera_continuity 300 godot --headless --path . --script res://tests/camera_continuity_test.gd || status=1
           run_check camera_transition_sequence 420 godot --headless --path . --script res://tests/camera_transition_sequence_test.gd || status=1
           run_check outline_swap 300 godot --headless --path . --script res://tests/outline_swap_test.gd || status=1
+          run_check highlight_interactables 180 godot --headless --resolution 1600x900 --path . --script res://tests/highlight_interactables_test.gd || status=1
           run_check arrival_direction 240 godot --headless --path . --script res://tools/arrival_direction_audit.gd || status=1
           run_check arrival_heading 240 godot --headless --path . --script res://tests/arrival_heading_test.gd || status=1
           run_check concussion_view 200 godot --headless --path . --script res://tests/concussion_view_test.gd || status=1

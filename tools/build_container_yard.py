@@ -834,7 +834,9 @@ def build() -> Scene:
     s.node("TyreFlightA", root, "StaticBody3D", position=v3((FLIGHT_A_X, 0, face_a + TYRE_R + 0.03)),
            collision_layer="1", collision_mask="0")
     flight_a = flight(s, "TyreFlightA", tyre_stacks, range(1, 8), 1.0, "z", rubber_mat)
-    ramp(s, "TyreFlightA", "Ramp", (0.0, 0.0, 6.0 + TYRE_R + 0.15), (0.0, CH + 0.02, -TYRE_R - 0.05), 1.0, "z")
+    # trim_low: pull the buried tail out of YardGround to >= 1 cm clearance (issue #561).
+    ramp(s, "TyreFlightA", "Ramp", (0.0, 0.0, 6.0 + TYRE_R + 0.15), (0.0, CH + 0.02, -TYRE_R - 0.05), 1.0, "z",
+         trim_low=0.82)
 
     c4_west = COLS[4] - L20 / 2
     c4_east = COLS[4] + L20 / 2

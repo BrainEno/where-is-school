@@ -197,10 +197,10 @@ size = Vector3(21, 2.2, 0.16)
 size = Vector3(21, 2.2, 0.16)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_31"]
-size = Vector3(21, 2.2, 0.16)
+size = Vector3(18, 2.2, 0.16)
 
 [sub_resource type="BoxMesh" id="BoxMesh_31"]
-size = Vector3(21, 2.2, 0.16)
+size = Vector3(18, 2.2, 0.16)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_32"]
 size = Vector3(46, 10, 8)
@@ -714,7 +714,7 @@ mesh = SubResource("BoxMesh_10")
 material_override = ExtResource("art_school_wall")
 
 [node name="SchoolPlinth" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(19.9, 0.6, 3.0)
+position = Vector3(19.8, 0.6, 3.0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SchoolPlinth"]
 shape = SubResource("BoxShape3D_11")
@@ -835,7 +835,7 @@ mesh = SubResource("BoxMesh_30")
 material_override = ExtResource("art_fence_panel_tall")
 
 [node name="SouthFenceEast" type="StaticBody3D" parent="." groups=["camera_occluder"]]
-position = Vector3(12.5, 1.1, 19.6)
+position = Vector3(11.0, 1.1, 19.6)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SouthFenceEast"]
 shape = SubResource("BoxShape3D_31")
