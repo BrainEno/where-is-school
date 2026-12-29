@@ -1,0 +1,40 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/intro_scene.gd" id="1_intro"]
+[ext_resource type="Script" path="res://scripts/ui/display_mode.gd" id="2_display_mode"]
+
+[node name="IntroScene" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_intro")
+
+[node name="DisplayMode" type="Node" parent="."]
+script = ExtResource("2_display_mode")
+
+[node name="Audio" type="Node" parent="."]
+
+[node name="ThudAndSlam" type="AudioStreamPlayer" parent="Audio"]
+volume_db = -4.0
+bus = &"IntroSFX"
+
+[node name="MarblesRolling" type="AudioStreamPlayer" parent="Audio"]
+volume_db = -6.0
+bus = &"IntroSFX"
+
+[node name="ChairAndSweep" type="AudioStreamPlayer" parent="Audio"]
+volume_db = -8.0
+bus = &"IntroSFX"
+
+[node name="Tinnitus" type="AudioStreamPlayer" parent="Audio"]
+volume_db = -14.0
+bus = &"IntroSFX"
+
+[node name="DoorSlamAndHeels" type="AudioStreamPlayer" parent="Audio"]
+volume_db = -4.0
+bus = &"IntroSFX"
+
+[node name="WakeUpKnock" type="AudioStreamPlayer" parent="Audio"]
+volume_db = -2.0
+bus = &"IntroSFX"

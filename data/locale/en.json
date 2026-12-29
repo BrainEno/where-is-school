@@ -76,6 +76,8 @@
     "hud.minimap.west": "W",
     "hud.noted": "Noted in notebook    [{key}] open",
     "hud.noted_touch": "Noted in notebook    Open Notebook from Pause",
+    "intro.hint_advance": "Click / Space / Enter to continue",
+    "intro.skip": "Skip",
     "journal.caveat.all": "Notes filed by place as the run unfolds.",
     "journal.caveat.compare": "Read two related notes together. Neither settles the question by itself.",
     "journal.caveat.stereotypes": "First impressions of people around the school; struck lines show what turned out otherwise.",

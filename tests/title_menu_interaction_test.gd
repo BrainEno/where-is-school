@@ -34,6 +34,7 @@ extends SceneTree
 
 const Harness = preload("res://tests/test_harness.gd")
 const TITLE := "res://scenes/ui/title_screen.tscn"
+const INTRO := "res://scenes/ui/intro_scene.tscn"
 const MAIN := "res://scenes/main/main.tscn"
 const SAVE_PATH := "user://save.json"
 const BROKEN_PATH := "user://save.broken.json"
@@ -312,8 +313,22 @@ func _click_and_start(button: Button, title: TitleScreen, tag: String) -> void:
 func _wait_for_start(before: int, tag: String) -> void:
 	for _i in 300:
 		await process_frame
-		if current_scene != null and current_scene.scene_file_path == MAIN:
+		if current_scene != null and (
+			current_scene.scene_file_path == INTRO or current_scene.scene_file_path == MAIN
+		):
 			break
+	if current_scene == null:
+		_fail("%s: the game did not reach %s or %s (current none)" % [tag, INTRO, MAIN])
+		return
+	if current_scene.scene_file_path == INTRO:
+		var intro := current_scene as IntroScene
+		_expect(intro != null, "%s: intro scene did not use IntroScene" % tag)
+		if intro != null and intro.get_skip_button() != null:
+			await _click(intro.get_skip_button())
+		for _i in 300:
+			await process_frame
+			if current_scene != null and current_scene.scene_file_path == MAIN:
+				break
 	if current_scene == null or current_scene.scene_file_path != MAIN:
 		_fail("%s: the game did not reach %s (current %s)" % [
 			tag, MAIN, current_scene.scene_file_path if current_scene != null else "none"

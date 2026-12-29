@@ -63,6 +63,14 @@ func _collect(title: TitleScreen) -> void:
 		return
 	title.focus_entry(&"new_game")
 	await _tap(KEY_ENTER)
+	if not checks.expect(await Harness.wait_until(func() -> bool:
+		return current_scene != null and (
+			current_scene.scene_file_path == SessionScript.INTRO_SCENE
+			or current_scene.scene_file_path == SessionScript.MAIN_SCENE
+		) and not _session.is_starting_new_game(), 18.0), "Start did not enter the intro or game world."):
+		return
+	if current_scene is IntroScene:
+		(current_scene as IntroScene).skip_intro()
 	if not checks.expect(await Harness.wait_until(_world_ready, 18.0), "Start did not enter the actual game world."):
 		return
 	var host := current_scene.get_node("LocationHost") as LocationHost

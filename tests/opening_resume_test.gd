@@ -1166,12 +1166,22 @@ func _check_broken_save_new_game() -> void:
 
 
 ## Waits for the session's report and for the fresh world to become the current scene.
+## When a new game enters `IntroScene` first, skip through it so the opening assertions
+## inspect `main.tscn` at `wake` just as before.
 func _wait_for_world(reports: Array) -> Node:
 	for _index in 240:
 		await process_frame
-		if not reports.is_empty() and current_scene != null \
-				and current_scene.get_node_or_null("OpeningSequence") != null:
+		if not reports.is_empty() and current_scene != null and (
+			current_scene is IntroScene
+			or current_scene.get_node_or_null("OpeningSequence") != null
+		):
 			break
+	if current_scene is IntroScene:
+		(current_scene as IntroScene).skip_intro()
+		for _index in 240:
+			await process_frame
+			if current_scene != null and current_scene.get_node_or_null("OpeningSequence") != null:
+				break
 	await _frames(3)
 	_expect(not reports.is_empty(), "%s: the session never reported a new game." % _case_label)
 	var world := current_scene

@@ -76,6 +76,8 @@
     "hud.minimap.west": "西",
     "hud.noted": "已记入笔记本    [{key}] 翻开",
     "hud.noted_touch": "已记入笔记本    在暂停菜单中查看",
+    "intro.hint_advance": "点击 / 空格 / 回车 继续",
+    "intro.skip": "跳过",
     "journal.caveat.all": "按地点与经过记下的内容，随时可以翻看对照。",
     "journal.caveat.compare": "把两条相关记录放在一起读，先不急着判断。",
     "journal.caveat.stereotypes": "你对校内人物留下的第一印象；划掉的条目表示后来发现并非如此。",

@@ -95,6 +95,7 @@ Profile 只描述「画面应该是什么样」，控制器只写自己负责的
 | `MinimapCoordinateHud` | [`scripts/ui/minimap_coordinate_hud.gd`](../scripts/ui/minimap_coordinate_hud.gd) | Toggleable N/S/E/W minimap and live coordinate clipboard copy HUD. |
 | `ImaginationOverlay` | [`scripts/ui/imagination_overlay.gd`](../scripts/ui/imagination_overlay.gd) | Mark subjective beats visibly as imagined, not observed world events. |
 | `InputHint` | [`scripts/ui/input_hint.gd`](../scripts/ui/input_hint.gd) | Localized action labels from the active device and live bindings; do not hard-code key names in another UI. |
+| `IntroScene` | [`scripts/ui/intro_scene.gd`](../scripts/ui/intro_scene.gd) | Black-screen opening monologue with timed audio hooks, `IntroSFX` low-pass muffle, and white-flash handoff into the classroom. |
 | `InspectionPopup` | [`scripts/ui/inspection_popup.gd`](../scripts/ui/inspection_popup.gd) | Lightweight floating description card for inspecting world props without opening the full right-hand `DialoguePanel`. |
 | `JournalEntryRenderer` | [`scripts/ui/journal_entry_renderer.gd`](../scripts/ui/journal_entry_renderer.gd) | Format notebook entries, route badges, and pair comparisons for `JournalPanel`; no knowledge-store ownership. |
 | `JournalPanel` | [`scripts/ui/journal_panel.gd`](../scripts/ui/journal_panel.gd) | Render the notebook from existing knowledge, routes and reading progress; do not create a second knowledge store. |
