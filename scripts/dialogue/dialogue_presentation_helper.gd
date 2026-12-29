@@ -49,6 +49,8 @@ static func initialize(ctrl: DialogueController) -> void:
 	ctrl._overlay = ctrl.get_node_or_null(ctrl.check_overlay_path) as CheckOverlay
 	if ctrl._overlay == null:
 		push_error("DialogueController: check overlay not found at '%s'." % ctrl.check_overlay_path)
+	elif ctrl._panel.has_method("get_audio_choreographer"):
+		ctrl._overlay.set_audio_choreographer(ctrl._panel.get_audio_choreographer())
 
 	ctrl._runtime = DialogueRuntime.new(
 		ctrl._game_state, ctrl._narrative_state, ctrl._characters, ctrl._abilities, ctrl._resolver
@@ -245,6 +247,10 @@ static func jump_to_node_debug(
 static func handle_check_resolved(ctrl: DialogueController, result: Dictionary) -> void:
 	ctrl.check_resolved.emit(result)
 	if String(result.get("kind", "visible")) != "visible":
+		if result.get("success", false) == true and ctrl._panel != null and ctrl._panel.has_method("get_audio_choreographer"):
+			var audio: DialogueAudioChoreographer = ctrl._panel.get_audio_choreographer()
+			if audio != null and is_instance_valid(audio):
+				audio.play_passive_chime()
 		return
 	var ability_id := StringName(String(result.get("ability", "")))
 	var ability_name := ""
@@ -253,6 +259,8 @@ static func handle_check_resolved(ctrl: DialogueController, result: Dictionary) 
 	ctrl.get_narrative_stream().append_skill_check(ability_id, ability_name, result)
 	if ctrl._overlay != null:
 		ctrl._overlay.present(ability_id, ability_name, result)
+	if ctrl._panel != null and ctrl._panel.has_method("notify_check_resolved"):
+		ctrl._panel.notify_check_resolved(result)
 
 
 static func handle_choice_selected(ctrl: DialogueController, index: int) -> void:

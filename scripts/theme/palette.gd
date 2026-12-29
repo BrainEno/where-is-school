@@ -88,3 +88,15 @@ const STREAM_NARRATION_HISTORY_INK := Color(0.41, 0.37, 0.33, 0.80)
 const STREAM_NARRATION_RULE := Color(0.56, 0.50, 0.43, 0.48)
 const STREAM_VOICE_BG := Color(0.86, 0.81, 0.72, 0.40)
 
+## Tactile skill-check dice, world barks, callouts, and inner-voice emblems.
+const DICE_PAPER := Color(0.955, 0.922, 0.848, 1.0)
+const DICE_PIP_INK := Color(0.118, 0.098, 0.125, 1.0)
+const DICE_BORDER := Color(0.412, 0.355, 0.298, 0.88)
+const CRIT_GOLD := Color(0.796, 0.612, 0.176, 1.0)
+const CRIT_CRIMSON := Color(0.745, 0.125, 0.165, 1.0)
+const BARK_BG := Color(0.086, 0.094, 0.102, 0.91)
+const BARK_BORDER := Color(0.678, 0.615, 0.514, 0.72)
+const CALLOUT_VISITED := Color(0.518, 0.562, 0.525, 0.85)
+const EMBLEM_RING := Color(0.692, 0.548, 0.382, 0.82)
+
+

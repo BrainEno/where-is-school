@@ -311,6 +311,13 @@ author key: `hotkey_pressed()` says what counts as a press, `hotkey_allowed()` w
 | `PrologueRhizomeState` | [`scripts/narrative/prologue_rhizome_state.gd`](../scripts/narrative/prologue_rhizome_state.gd) | Validated facade over GameState for prologue rhizome flags. |
 | `StereotypeLedger` | [`scripts/narrative/stereotype_ledger.gd`](../scripts/narrative/stereotype_ledger.gd) | Catalog loader and state helpers for NPC stereotype impressions (active/struck). |
 | `TerminalUpdateCascade` | [`scenes/locations/computer_room/terminal_update_cascade.gd`](../scenes/locations/computer_room/terminal_update_cascade.gd) | 2000s Windows / Dreamcore CRT endless update popup cascade with dual-interrupt exit. |
+| `CheckDifficultyTier` | [`scripts/rpg/check_difficulty_tier.gd`](../scripts/rpg/check_difficulty_tier.gd) | Nine-tier Disco skill-check difficulty classifier, exact 2d6 probability math, crit detection, and margin descriptors. |
+| `ChoiceCheckPreview` | [`scripts/dialogue/choice_check_preview.gd`](../scripts/dialogue/choice_check_preview.gd) | Lookahead dialogue choice analyzer exposing live visible check odds, modifiers, and retry status without leaking hidden checks. |
+| `CheckDiceAnimator` | [`scripts/ui/check_dice_animator.gd`](../scripts/ui/check_dice_animator.gd) | Procedural `_draw()` 2d6 paper-and-ink dice roll animator with headless synchronous settle contract. |
+| `NarrativeTypography` | [`scripts/narrative/narrative_typography.gd`](../scripts/narrative/narrative_typography.gd) | Recency dimming curve, speaker-turn spacing rhythm, scene divider detection, CJK+Latin reading-time estimator, and read-only span analysis. |
+| `NarrativeStreamFilter` | [`scripts/narrative/narrative_stream_filter.gd`](../scripts/narrative/narrative_stream_filter.gd) | Category/speaker/scene filtering, case-insensitive excerpt search, scene bucketing, and session telemetry over `NarrativeStream`. |
+| `PortraitMoodDirector` | [`scripts/ui/portrait_mood_director.gd`](../scripts/ui/portrait_mood_director.gd) | Reactive portrait mood border overlay, check-outcome flashes, and procedural geometric emblems for the six inner voices. |
+| `DialogueAudioChoreographer` | [`scripts/audio/dialogue_audio_choreographer.gd`](../scripts/audio/dialogue_audio_choreographer.gd) | Pure procedural additive-synth dialogue, choice, dice, check-outcome, passive-chime, and bark audio engine with `AudioRelease` teardown. |
 
 <!-- class-name-index:end -->
 
