@@ -126,6 +126,10 @@ dialogue_skip={
 "deadzone": 0.5,
 "events": [Object(InputEventKey, "physical_keycode": 70), Object(InputEventJoypadMotion, "device": -1, "axis": 4, "axis_value": 1.0)]
 }
+highlight_interactables={
+"deadzone": 0.2,
+"events": [Object(InputEventKey, "physical_keycode": 4194306)]
+}
 
 [gui]
 
