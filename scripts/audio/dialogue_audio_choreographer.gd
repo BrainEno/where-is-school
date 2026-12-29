@@ -343,3 +343,27 @@ func _encode_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	wav.stereo = false
 	wav.data = data
 	return wav
+
+
+static func sync_with_settings(
+	choreographer: DialogueAudioChoreographer,
+	settings: Object,
+	preview_only: bool,
+	key: StringName
+) -> void:
+	if choreographer == null or not is_instance_valid(choreographer):
+		return
+	if not (key in [&"all", &"volume_sfx", &"volume_master"]):
+		return
+	var master_pct := int(settings.call("get_volume", &"master"))
+	var sfx_pct := int(settings.call("get_volume", &"sfx"))
+	var muted := (
+		preview_only
+		or DisplayServer.get_name() == "headless"
+		or master_pct <= 0
+		or sfx_pct <= 0
+	)
+	choreographer.set_silent(muted)
+	if not muted and AudioServer.get_bus_index(&"SFX") == -1:
+		choreographer.set_gain_db(linear_to_db(float(sfx_pct) / 100.0))
+
