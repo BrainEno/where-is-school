@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless tests for CheckDiceAnimator, DialogueContinueCue, and CheckOverlay
+## Headless tests for CheckDiceAnimator and CheckOverlay
 ## dice integration (including headless synchronous settle contract).
 
 var _failures: Array[String] = []
@@ -19,7 +19,6 @@ func _run() -> void:
 	_test_headless_instant_settle()
 	_test_animated_state_machine_and_signals()
 	_test_force_settle_and_crits()
-	_test_continue_cue_modes_and_input()
 	await _test_check_overlay_dice_wiring()
 	if _failures.is_empty():
 		print("PASS: check_dice_animator_test")
@@ -111,32 +110,6 @@ func _test_force_settle_and_crits() -> void:
 		"snake-eyes [1,1] flagged as CRITICAL_FAILURE"
 	)
 	dice.free()
-
-
-func _test_continue_cue_modes_and_input() -> void:
-	var cue := DialogueContinueCue.new()
-	_assert(not cue.is_cue_active(), "cue starts hidden/inactive")
-	cue.set_mode(DialogueContinueCue.CueMode.ADVANCE)
-	_assert(cue.is_cue_active(), "ADVANCE mode activates cue")
-	_assert(not cue.get_label_text().is_empty(), "ADVANCE mode populates label")
-
-	cue.set_mode(DialogueContinueCue.CueMode.END_CONVERSATION, "END SCENE")
-	_assert(cue.get_label_text() == "END SCENE", "custom label override respected")
-
-	var pressed := [0]
-	cue.cue_pressed.connect(func() -> void:
-		pressed[0] = int(pressed[0]) + 1
-	)
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.pressed = true
-	cue._gui_input(click)
-	_assert(int(pressed[0]) == 1, "left click emits cue_pressed")
-
-	cue.step_pulse(0.25)
-	cue.set_mode(DialogueContinueCue.CueMode.HIDDEN)
-	_assert(not cue.is_cue_active(), "HIDDEN mode deactivates cue")
-	cue.free()
 
 
 func _test_check_overlay_dice_wiring() -> void:

@@ -107,13 +107,7 @@ static func reveal_speed_multiplier(entry_type: int, char_count: int) -> float:
 
 
 static func punctuation_pause(ch: String) -> float:
-	if ch in ["。", "！", "？", ".", "!", "?"]:
-		return 0.075
-	if ch in ["…", "—"]:
-		return 0.055
-	if ch in ["，", "、", "；", "：", ",", ";", ":"]:
-		return 0.030
-	return 0.0
+	return NarrativeTypography.punctuation_pause_seconds(ch)
 
 
 static func tick_reveal(panel: DialoguePanel, delta: float) -> void:

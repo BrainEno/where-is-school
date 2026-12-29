@@ -109,6 +109,7 @@ func _build() -> void:
 	_streams[KIND_PASSIVE_CHIME] = _synth_chord([523.25, 783.99], 0.28, 0.10, 0.15)
 	_streams[KIND_BARK_WHISPER] = _synth_tone(700.0, 0.065, 0.020, 0.28, 0.12)
 
+	var target_bus: StringName = &"SFX" if AudioServer.get_bus_index(&"SFX") != -1 else &"Master"
 	for kind: StringName in ALL_KINDS:
 		_counts[kind] = 0
 		var voices: Array[AudioStreamPlayer] = []
@@ -117,7 +118,7 @@ func _build() -> void:
 			player.name = "%s_%d" % [String(kind), i]
 			player.stream = _streams[kind]
 			player.volume_db = float(VOLUME_DB.get(kind, -24.0)) + _gain_db
-			player.bus = &"Master"
+			player.bus = target_bus
 			add_child(player)
 			voices.append(player)
 		_players[kind] = voices
