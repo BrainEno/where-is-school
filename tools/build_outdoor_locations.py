@@ -933,7 +933,7 @@ def build_front_yard():
     # gym's windows and shut doors and lines up the distant rows south
     # (build_stage_art.py, FRONT_YARD).
     s.box("EquipmentRoom", (10.5, 1.9, -5.9), (4.2, 3.8, 3.4), "wall", occ)
-    s.box("EquipmentRoomPlinth", (10.5, 0.6, -5.9), (4.4, 1.2, 3.6), "concrete", occ)
+    s.box("EquipmentRoomPlinth", (10.5, 0.6, -5.95), (4.4, 1.2, 3.5), "concrete", occ)
     s.box("EquipmentRoomDoor", (10.5, 2.35, -4.16), (1.3, 2.3, 0.08), "metal", ["camera_occluder"])
     s.box("EquipmentRoomLintel", (10.5, 3.65, -4.14), (1.6, 0.3, 0.14), "concrete")
     # Round 29: the sketch's changing room (更衣室) directly south of it, the same shell:
@@ -941,7 +941,7 @@ def build_front_yard():
     # stage pass framing the door (build_stage_art.py). Nothing walkable - the room's own
     # text is the owner's to write (data/inspections/*/front_yard.json).
     s.box("ChangingRoom", (10.5, 1.9, -2.5), (4.2, 3.8, 3.4), "wall", occ)
-    s.box("ChangingRoomPlinth", (10.5, 0.6, -2.5), (4.4, 1.2, 3.6), "concrete", occ)
+    s.box("ChangingRoomPlinth", (10.5, 0.6, -2.45), (4.4, 1.2, 3.5), "concrete", occ)
     s.box("ChangingRoomDoor", (10.5, 2.35, -0.76), (1.3, 2.3, 0.08), "metal", ["camera_occluder"])
     s.box("ChangingRoomLintel", (10.5, 3.65, -0.74), (1.6, 0.3, 0.14), "concrete")
     s.box("HoopBoard0", (8.15, 0.08, -5.3), (1.8, 0.16, 1.1), "concrete")
@@ -1026,7 +1026,7 @@ def build_front_yard():
                  {"rotation": (0, -90, 0), "entry_facing": True, "entry_walk": 3.0}),
                 ("FromStreet", (12.0, 0, d_mid),
                  {"rotation": (0, 90, 0), "entry_facing": True, "entry_walk": 2.4}),
-                ("FromGrove", (7.0, 0.21, -19.5),
+                ("FromGrove", (7.0, 0.20, -19.5),
                  {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 2.4}),
                 ("FromBlockNorth", (-3.0, 0.06, -6.6),
                  {"rotation": (0, 180, 0), "entry_facing": True, "entry_walk": 1.8}),

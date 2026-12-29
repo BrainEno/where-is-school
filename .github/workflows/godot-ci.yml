@@ -591,6 +591,7 @@ jobs:
             run_check import 420 godot --headless --path . --import || true
           fi
           run_check camera_rig 240 godot --headless --path . --script res://tests/camera_rig_test.gd || status=1
+          run_check spatial_camera_precision 240 godot --headless --path . --script res://tests/spatial_camera_precision_test.gd || status=1
           run_check camera_transition_framing 240 godot --headless --path . --script res://tests/camera_transition_framing_test.gd || status=1
           run_check camera_continuity 300 godot --headless --path . --script res://tests/camera_continuity_test.gd || status=1
           run_check camera_transition_sequence 420 godot --headless --path . --script res://tests/camera_transition_sequence_test.gd || status=1

@@ -321,6 +321,8 @@ func _on_setting_changed(key: StringName) -> void:
 
 ## Turns stick input into a camera-relative world direction.
 func _camera_relative(input_vector: Vector2) -> Vector3:
+	if camera_rig != null:
+		camera_rig.set_movement_input_active(input_vector.length_squared() > 0.0001)
 	var camera_right := camera_rig.planar_right() if camera_rig != null else Vector3.RIGHT
 	var camera_forward := camera_rig.planar_forward() if camera_rig != null else Vector3.FORWARD
 

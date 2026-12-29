@@ -79,6 +79,11 @@ var _zone_weight: float = 1.0
 var _zone_velocity: float = 0.0
 var _zone_seconds: float = 0.65
 var _zone_initialized: bool = false
+## Control basis latch: prevents mid-walk WASD reversal when crossing a CameraZone boundary
+## while movement input is held; releases automatically as soon as input returns to zero.
+var _movement_input_active: bool = false
+var _control_basis_latched: bool = false
+var _latched_control_basis: Basis = Basis.IDENTITY
 
 
 func _ready() -> void:
@@ -129,7 +134,7 @@ func snap() -> void:
 			var centre := point if insert else base_anchor.lerp(point, shot.subject_mix)
 			var eye_offset: Vector3 = layer["insert_offset"] if insert else _shot_offset(shot)
 			anchor += (centre - base_anchor) * weight
-			camera_offset += (eye_offset - offset) * weight
+			camera_offset += (eye_offset - base_offset) * weight
 			lens += (shot.fov - fov) * weight
 			if shot.look_height >= 0.0:
 				aim += (shot.look_height - target_height) * weight
@@ -138,7 +143,13 @@ func snap() -> void:
 	global_position = anchor
 	camera.position = camera_offset
 	camera.fov = lens
-	camera.look_at(anchor + Vector3(0.0, aim, 0.0), Vector3.UP)
+	var aim_target := anchor + Vector3(0.0, aim, 0.0)
+	var look_dir := aim_target - camera.global_position
+	if look_dir.length_squared() > 1e-8:
+		var up_vec := Vector3.UP
+		if absf(look_dir.normalized().dot(Vector3.UP)) > 0.999:
+			up_vec = Vector3.FORWARD
+		camera.look_at(aim_target, up_vec)
 	if not is_zero_approx(_roll_degrees):
 		camera.rotate_object_local(Vector3(0.0, 0.0, 1.0), deg_to_rad(_roll_degrees))
 	if is_inside_tree():
@@ -256,6 +267,18 @@ func _set_frame_weight(weight: float) -> void:
 	snap()
 
 
+## Called by PlayerController each frame with whether directional input is currently held.
+## Releases any latched CameraZone control basis as soon as movement input stops.
+func set_movement_input_active(active: bool) -> void:
+	_movement_input_active = active
+	if not active:
+		_control_basis_latched = false
+
+
+func is_control_basis_latched() -> bool:
+	return _control_basis_latched
+
+
 ## The horizontal axis the camera shows as "right" in the default framing, which is the
 ## axis player movement is expressed in (a focus swing does not turn it). Falls back to
 ## world axes when the rig has no camera, so a scene that instantiates the player without
@@ -263,7 +286,7 @@ func _set_frame_weight(weight: float) -> void:
 func planar_right() -> Vector3:
 	if camera == null:
 		return Vector3.RIGHT
-	var right := _default_basis().x
+	var right := _control_basis().x
 	right.y = 0.0
 	return right.normalized()
 
@@ -273,9 +296,15 @@ func planar_right() -> Vector3:
 func planar_forward() -> Vector3:
 	if camera == null:
 		return Vector3.FORWARD
-	var forward := -_default_basis().z
+	var forward := -_control_basis().z
 	forward.y = 0.0
 	return forward.normalized()
+
+
+func _control_basis() -> Basis:
+	if _control_basis_latched:
+		return _latched_control_basis
+	return _default_basis()
 
 
 ## The camera's orientation with no focus and no framed point: looking from `offset` at
@@ -283,7 +312,12 @@ func planar_forward() -> Vector3:
 func _default_basis() -> Basis:
 	var active_offset := _effective_offset()
 	var look := Vector3(0.0, target_height, 0.0) - active_offset
-	var view := Basis.looking_at(look, Vector3.UP)
+	if look.length_squared() <= 1e-8:
+		return global_basis
+	var up_vec := Vector3.UP
+	if absf(look.normalized().dot(Vector3.UP)) > 0.999:
+		up_vec = Vector3.FORWARD
+	var view := Basis.looking_at(look, up_vec)
 	if not is_zero_approx(_roll_degrees):
 		view = view * Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(_roll_degrees))
 	return global_basis * view
@@ -407,6 +441,7 @@ func _reset_zone() -> void:
 	_zone_to_offset = offset
 	_zone_weight = 1.0
 	_zone_velocity = 0.0
+	_control_basis_latched = false
 
 
 func _find_active_zone() -> CameraZone:
@@ -433,6 +468,9 @@ func _step_zone(delta: float) -> void:
 		_zone_initialized = true
 	var best := _find_active_zone()
 	if best != _active_zone:
+		if _movement_input_active and not _control_basis_latched:
+			_latched_control_basis = _default_basis()
+			_control_basis_latched = true
 		var previous := _active_zone
 		_zone_from_offset = _effective_offset()
 		_zone_to_offset = best.camera_offset if best != null else offset

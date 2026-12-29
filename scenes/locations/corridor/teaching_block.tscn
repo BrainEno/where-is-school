@@ -16222,28 +16222,6 @@ mesh = SubResource("BoxMesh_art426")
 material_override = SubResource("Mat_cement_dark")
 cast_shadow = 0
 
-[node name="DownLandingRailEast0" type="StaticBody3D" parent="RearStair" groups=["camera_occluder"]]
-position = Vector3(-2.2, -1.7, 12.625)
-rotation_degrees = Vector3(0, 0, 0)
-collision_layer = 1
-collision_mask = 0
-
-[node name="Guard" type="CollisionShape3D" parent="RearStair/DownLandingRailEast0"]
-position = Vector3(0, 0.55, 0)
-shape = SubResource("BoxShape3D_art427")
-
-[node name="Panel" type="MeshInstance3D" parent="RearStair/DownLandingRailEast0"]
-position = Vector3(0, 0.5, 0)
-mesh = SubResource("BoxMesh_art428")
-material_override = SubResource("Mat_cement")
-cast_shadow = 0
-
-[node name="Cap" type="MeshInstance3D" parent="RearStair/DownLandingRailEast0"]
-position = Vector3(0, 1.04, 0)
-mesh = SubResource("BoxMesh_art429")
-material_override = SubResource("Mat_cement_dark")
-cast_shadow = 0
-
 [node name="DownLandingPier" type="MeshInstance3D" parent="RearStair"]
 position = Vector3(-3.625, -2.67, 13.75)
 mesh = SubResource("BoxMesh_art430")
