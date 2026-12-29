@@ -399,7 +399,7 @@ def front_yard_nodes() -> Builder:
     z0, z1 = FRONT_YARD_Z
     b.flat("NorthGround", beyond, yard.plane(b, 70.0, 34.0), "yard_dirt", (2.0, -0.005, z0 - 17.0))
     b.flat("SouthGround", beyond, yard.plane(b, 70.0, 30.0), "yard_dirt", (2.0, -0.005, z1 + 15.0))
-    far = [(-2.5, -14.5, "b", 0), (10.5, -22.5, "a", 90), (-8.0, -25.0, "c", 180), (15.0, -12.5, "c", 270),
+    far = [(-2.5, -17.0, "b", 0), (10.5, -22.5, "a", 90), (-8.0, -25.0, "c", 180), (15.0, -12.5, "c", 270),
            (2.5, -31.0, "a", 0), (-4.0, 39.5, "a", 180), (8.0, 44.0, "b", 0), (17.0, 40.0, "c", 90)]
     for i, (x, z, variant, yaw_) in enumerate(far):
         dead_tree(b, beyond, f"Tree{i}", (x, 0.0, z), variant, yaw_)
@@ -606,14 +606,14 @@ def gym_nodes() -> Builder:
     b.nodes.append(MARKER + "\n")
     # The painted distance: a sky floor 1.4 m under the hall floor (its top must sit a
     # metre below the floor box's underside, the lowest box bottom in the room).
-    distance(b, A, "gym", "gym_distance", -0.2)
-    # The court's lines on the parquet (GymFloor's top, y 1.2): the border and the mid line.
+    distance(b, A, "gym", "gym_distance", -1.4)
+    # The court's lines on the parquet (GymFloor's top, y 0.0): the border and the mid line.
     b.node("Court", A)
-    b.flat("LineNorth", f"{A}/Court", yard.plane(b, 13.0, 0.06), "court_line", (6.5, 1.206, -31.9))
-    b.flat("LineSouth", f"{A}/Court", yard.plane(b, 13.0, 0.06), "court_line", (6.5, 1.206, -24.1))
-    b.flat("LineWest", f"{A}/Court", yard.plane(b, 0.06, 7.9), "court_line", (2.36, 1.206, -28.0))
-    b.flat("LineEast", f"{A}/Court", yard.plane(b, 0.06, 7.9), "court_line", (13.0, 1.206, -28.0))
-    b.flat("LineMid", f"{A}/Court", yard.plane(b, 0.06, 2.2), "court_line", (6.5, 1.206, -25.2))
+    b.flat("LineNorth", f"{A}/Court", yard.plane(b, 13.0, 0.06), "court_line", (0.0, 0.006, -3.9))
+    b.flat("LineSouth", f"{A}/Court", yard.plane(b, 13.0, 0.06), "court_line", (0.0, 0.006, 3.9))
+    b.flat("LineWest", f"{A}/Court", yard.plane(b, 0.06, 7.9), "court_line", (-4.14, 0.006, 0.0))
+    b.flat("LineEast", f"{A}/Court", yard.plane(b, 0.06, 7.9), "court_line", (6.5, 0.006, 0.0))
+    b.flat("LineMid", f"{A}/Court", yard.plane(b, 0.06, 2.2), "court_line", (0.0, 0.006, 2.8))
     # The bleacher seats' painted boards (children of the tiers, so they fade with them).
     for i in range(BLEACHER_TIERS):
         b.flat(f"StageSeat{i}", f"Bleacher{i}", yard.plane(b, BLEACHER_WIDTH - 0.1, BLEACHER_RUN - 0.05),

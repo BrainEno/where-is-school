@@ -49,11 +49,11 @@ const TEXTURE_MAX_SIDE := 2048
 const SOLIDS := {
 	"YardGround": [Vector3(0, -0.1, 0), Vector3(46, 0.2, 40)],
 	"SchoolBackWall": [Vector3(21.0, 6.0, 3.0), Vector3(2.0, 12, 34)],
-	"SchoolPlinth": [Vector3(19.9, 0.6, 3.0), Vector3(0.4, 1.2, 34)],
+	"SchoolPlinth": [Vector3(19.8, 0.6, 3.0), Vector3(0.4, 1.2, 34)],
 	"FencePostGapWest": [Vector3(-8.4, 1.1, -18.6), Vector3(0.16, 2.2, 0.2)],
 	"FencePostGapEast": [Vector3(-19.4, 1.1, -18.6), Vector3(0.16, 2.2, 0.2)],
 	"SouthFenceWest": [Vector3(-12.5, 1.1, 19.6), Vector3(21, 2.2, 0.16)],
-	"SouthFenceEast": [Vector3(12.5, 1.1, 19.6), Vector3(21, 2.2, 0.16)],
+	"SouthFenceEast": [Vector3(11.0, 1.1, 19.6), Vector3(18, 2.2, 0.16)],
 	"EstateBlockSouth": [Vector3(0, 5.0, 26), Vector3(46, 10, 8)],
 	"HoopNearPole": [Vector3(-8.0, 1.6, 7.5), Vector3(0.18, 3.2, 0.18)],
 	"HoopNearRim": [Vector3(-8.0, 2.6, 7.2), Vector3(0.05, 0.05, 0.45)],
@@ -131,9 +131,8 @@ const SPAWNS := {
 	"FromGrove": Vector3(18.6, 0.0, -17.9),
 }
 ## Godot 4.7.2 bake with the smaller shed, no return-board posts, the razor-wire edges,
-## the alley threshold, the skipping girl's box, and SchoolBackWall/SchoolPlinth ending
-## cleanly at the x = 10.0 east gable.
-const NAV_POLYGONS := 153
+## the alley threshold, the skipping girl's box, and overlap-free flush SchoolPlinth/SouthFenceEast.
+const NAV_POLYGONS := 151
 
 ## [focus material, backdrop material, why]; separation in value or colourfulness.
 const HIERARCHY_PAIRS := [
