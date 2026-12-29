@@ -1,4 +1,4 @@
-[gd_scene load_steps=242 format=3]
+[gd_scene load_steps=243 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/location_root.gd" id="1_location_root"]
 [ext_resource type="PackedScene" path="res://scenes/interaction/interactable.tscn" id="12_interactable"]
@@ -6,6 +6,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/room_tone_walkway.wav" id="14_ambience"]
 [ext_resource type="Script" path="res://scripts/world/ambience_player.gd" id="15_ambience_player"]
 [ext_resource type="Script" path="res://scripts/world/location_navigation.gd" id="17_navigation"]
+[ext_resource type="Script" path="res://scripts/world/camera_zone.gd" id="p_camera_zone"]
 [ext_resource type="PackedScene" path="res://scenes/environment/props/playground_bench.tscn" id="18_prop"]
 [ext_resource type="PackedScene" path="res://scenes/environment/props/playground_art/noodle_wrapper.tscn" id="19_prop"]
 [ext_resource type="PackedScene" path="res://scenes/environment/props/playground_art/container.tscn" id="20_prop"]
@@ -2087,3 +2088,11 @@ stream = ExtResource("14_ambience")
 volume_db = -17.0
 script = ExtResource("15_ambience_player")
 target_db = -25.0
+
+[node name="OpenFieldCameraZone" type="Node3D" parent="."]
+position = Vector3(-4, 1.2, 0)
+script = ExtResource("p_camera_zone")
+box_size = Vector3(24, 4, 22)
+camera_offset = Vector3(4.5, 8.4, 4.5)
+fov_override = 54.0
+transition_seconds = 1.0
