@@ -676,6 +676,7 @@ func _check_motion_profiles() -> void:
 			_failures.append("%s: only %d bones carry the profile's posture in the standing pose." % [label, moved])
 		if entry[0] == "protagonist":
 			_check_protagonist_walk_reach(player, bare_model, bare_player, profile, resolved)
+			_check_protagonist_upright_posture(player, skeleton, resolved)
 		bare_model.queue_free()
 		model.queue_free()
 		await process_frame
@@ -754,6 +755,49 @@ func _walk_reach(player: AnimationPlayer, resolved: Dictionary) -> Vector4:
 			high[i] = maxf(high[i], depth)
 	player.stop()
 	return high - low
+
+
+## The protagonist GLB rest pose leans forward; verify the motion profile keeps the
+## head stacked upright over the pelvis during idle/walk and lightly angled in jog.
+func _check_protagonist_upright_posture(
+	player: AnimationPlayer, rig: Skeleton3D, resolved: Dictionary
+) -> void:
+	var model := player.get_parent() as Node3D
+	var head_bone := rig.find_bone(String(resolved.get("head", "")))
+	var hips_bone := rig.find_bone(String(resolved.get("hips", "")))
+	if head_bone < 0 or hips_bone < 0:
+		_failures.append("Protagonist upright posture check could not resolve head/hips bones.")
+		return
+	var limits := {
+		"idle": Vector2(-0.05, 0.06),
+		"walk": Vector2(-0.05, 0.06),
+		"jog": Vector2(-0.03, 0.09),
+	}
+	for clip_name: String in ["idle", "walk", "jog"]:
+		if not CharacterAnimation.play(player, clip_name):
+			_failures.append("Cannot play protagonist '%s' for upright posture check." % clip_name)
+			continue
+		var animation := player.get_animation("%s/%s" % [String(CharacterAnimation.LIBRARY_NAME), clip_name])
+		var low := INF
+		var high := -INF
+		for step in 17:
+			player.seek(animation.length * step / 16.0, true)
+			var head_z := model.to_local(rig.to_global(rig.get_bone_global_pose(head_bone).origin)).z
+			var hips_z := model.to_local(rig.to_global(rig.get_bone_global_pose(hips_bone).origin)).z
+			var offset := head_z - hips_z
+			low = minf(low, offset)
+			high = maxf(high, offset)
+		player.stop()
+		var bound: Vector2 = limits[clip_name]
+		_notes.append(
+			"Protagonist %s head-over-hips Z: [%.3f, %.3f] m (allowed [%.2f, %.2f] m)"
+			% [clip_name, low, high, bound.x, bound.y]
+		)
+		if low < bound.x or high > bound.y:
+			_failures.append(
+				"Protagonist '%s' leans out of upright posture range: head-over-hips Z [%.3f, %.3f] m."
+				% [clip_name, low, high]
+			)
 
 
 func _check_bound_loop(label: String, clip_name: String, animation: Animation) -> void:
