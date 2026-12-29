@@ -41,6 +41,8 @@ var _body_font: Font = null
 var _animate_entries: bool = true
 var _scroll_tween: Tween = null
 var _entry_tweens: Array[Tween] = []
+var _active_filter: NarrativeStreamFilter.FilterQuery = null
+var _filter_ui: Dictionary = {}
 
 func _init() -> void:
 	name = "NarrativeStreamView"
@@ -87,33 +89,25 @@ func _build_ui() -> void:
 	_empty_label.text = _t("ui.narrative_idle_empty", "The page is still blank.")
 	_empty_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list.add_child(_empty_label)
+	_new_pill = NarrativeStreamFilter.build_new_pill(self, jump_to_bottom)
+	_filter_ui = NarrativeStreamFilter.build_filter_bar(
+		self, _on_filter_control_changed, _on_filter_search_changed, clear_filter
+	)
 
-	_new_pill = Button.new()
-	_new_pill.name = "NewEntriesPill"
-	_new_pill.text = _t("ui.narrative_new_entries", "↓ New entries")
-	_new_pill.focus_mode = Control.FOCUS_NONE
-	_new_pill.visible = false
-	_new_pill.anchor_left = 1.0
-	_new_pill.anchor_right = 1.0
-	_new_pill.anchor_top = 1.0
-	_new_pill.anchor_bottom = 1.0
-	_new_pill.offset_left = -140.0
-	_new_pill.offset_right = -16.0
-	_new_pill.offset_top = -34.0
-	_new_pill.offset_bottom = -6.0
-	_new_pill.add_theme_font_size_override(&"font_size", 13)
-	_new_pill.add_theme_color_override(&"font_color", Palette.PAPER)
-	_new_pill.add_theme_color_override(&"font_hover_color", Palette.PAGE_LIT)
-	var pill_style := StyleBoxFlat.new()
-	pill_style.bg_color = Palette.STREAM_NEW_PILL_BG
-	pill_style.set_corner_radius_all(12)
-	pill_style.set_content_margin_all(4.0)
-	pill_style.content_margin_left = 12.0
-	pill_style.content_margin_right = 12.0
-	for state_name: StringName in [&"normal", &"hover", &"pressed"]:
-		_new_pill.add_theme_stylebox_override(state_name, pill_style)
-	_new_pill.pressed.connect(jump_to_bottom)
-	add_child(_new_pill)
+func set_filter_bar_visible(shown: bool) -> void:
+	NarrativeStreamFilter.set_bar_visible(_filter_ui, _scroll, _entries_cache, shown)
+
+func is_filter_bar_visible() -> bool:
+	var bar := get_filter_bar()
+	return bar != null and bar.visible
+
+func get_filter_bar() -> HBoxContainer: return _filter_ui.get("bar") as HBoxContainer
+func _on_filter_control_changed(_index: int) -> void: _apply_filter_from_controls()
+func _on_filter_search_changed(_new_text: String) -> void: _apply_filter_from_controls()
+func _apply_filter_from_controls() -> void:
+	var query := NarrativeStreamFilter.query_from_bar(_filter_ui)
+	if query.is_default(): clear_filter()
+	else: apply_filter(query)
 
 func bind_stream(stream: NarrativeStream) -> void:
 	if _stream == stream:
@@ -199,6 +193,7 @@ func refresh_static_text() -> void:
 		_new_pill.text = _t("ui.narrative_new_entries", "↓ New entries")
 	if _empty_label != null:
 		_empty_label.text = _t("ui.narrative_idle_empty", "The page is still blank.")
+	NarrativeStreamFilter.refresh_bar_labels(_filter_ui)
 
 func set_hide_empty_placeholder(hidden: bool) -> void:
 	_hide_empty_placeholder = hidden
@@ -349,6 +344,11 @@ func append_entry(entry: Dictionary) -> void:
 	if last_visible != null:
 		NarrativeEntryRenderer.set_current_emphasis(last_visible, false)
 	var node := _mount_entry_node(entry, prev_entry, true)
+	if _active_filter != null and not _active_filter.is_default():
+		node.visible = NarrativeStreamFilter.matches_entry(entry, _active_filter) and not is_ephemeral()
+	if is_filter_bar_visible():
+		NarrativeStreamFilter.refresh_bar_speakers(_filter_ui, _entries_cache)
+	_apply_recency_dimming()
 	if is_ephemeral():
 		return
 	_animate_new_node(node)
@@ -389,6 +389,10 @@ func rebuild_from_stream() -> void:
 	for i in entries.size():
 		_mount_entry_node(entries[i], prev_entry, i == active_idx)
 		prev_entry = entries[i]
+	if is_filter_bar_visible():
+		NarrativeStreamFilter.refresh_bar_speakers(_filter_ui, _entries_cache)
+	if _active_filter != null and not _active_filter.is_default():
+		NarrativeStreamFilter.apply_filter_to_nodes(_rendered_nodes, _entries_cache, _active_filter, is_ephemeral())
 	if is_ephemeral():
 		return
 	if was_scrolled_up:
@@ -461,6 +465,17 @@ func has_unread_pill() -> bool:
 
 func get_rendered_count() -> int:
 	return _rendered_nodes.size()
+
+func apply_filter(query: NarrativeStreamFilter.FilterQuery) -> int:
+	_active_filter = query
+	return NarrativeStreamFilter.apply_filter_to_nodes(_rendered_nodes, _entries_cache, query, is_ephemeral())
+func clear_filter() -> void:
+	_active_filter = null
+	NarrativeStreamFilter.reset_bar_controls(_filter_ui)
+	NarrativeStreamFilter.apply_filter_to_nodes(_rendered_nodes, _entries_cache, null, is_ephemeral())
+func get_active_filter() -> NarrativeStreamFilter.FilterQuery: return _active_filter
+func _apply_recency_dimming() -> void:
+	NarrativeStreamFilter.apply_recency_to_nodes(_rendered_nodes, _active_entry_index())
 
 func get_scroll_container() -> ScrollContainer:
 	return _scroll
@@ -556,16 +571,11 @@ func _scroll_to_bottom(animated: bool = false) -> void:
 	_apply_scroll(ceilf(max_scroll), true)
 
 func _on_vbar_changed() -> void:
-	if _user_scrolled_up or is_ephemeral() or _pending_animated_scroll:
-		return
-	if _scroll_tween != null and _scroll_tween.is_valid():
+	if _user_scrolled_up or is_ephemeral() or _pending_animated_scroll or (_scroll_tween != null and _scroll_tween.is_valid()):
 		return
 	var vbar := _scroll.get_v_scroll_bar() if _scroll != null else null
-	if vbar == null:
-		return
-	var max_scroll := maxf(0.0, vbar.max_value - vbar.page)
-	if max_scroll - vbar.value > 0.5:
-		_apply_scroll(ceilf(max_scroll), true)
+	if vbar != null and maxf(0.0, vbar.max_value - vbar.page) - vbar.value > 0.5:
+		_apply_scroll(ceilf(maxf(0.0, vbar.max_value - vbar.page)), true)
 
 func _restore_scroll(value: int) -> void:
 	var vbar := _scroll.get_v_scroll_bar() if _scroll != null else null
@@ -582,11 +592,8 @@ func _on_scroll_value_changed(value: float) -> void:
 	if vbar == null:
 		return
 	var max_scroll := maxf(0.0, vbar.max_value - vbar.page)
-	if max_scroll <= 1.0 or max_scroll - value <= BOTTOM_THRESHOLD_PX:
-		_user_scrolled_up = false
+	_user_scrolled_up = not (max_scroll <= 1.0 or max_scroll - value <= BOTTOM_THRESHOLD_PX)
+	if not _user_scrolled_up:
 		_new_pill.visible = false
-	else:
-		_user_scrolled_up = true
 
-static func _t(key: String, fallback: String) -> String:
-	return L10n.t(key) if L10n.has_key(key) else fallback
+static func _t(key: String, fallback: String) -> String: return L10n.t(key) if L10n.has_key(key) else fallback

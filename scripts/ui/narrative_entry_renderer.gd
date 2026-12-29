@@ -148,10 +148,6 @@ static func _build_prose_entry(
 		NarrativeStream.EntryType.NARRATION,
 		NarrativeStream.EntryType.OBSERVATION,
 	]
-	var prev_is_narration := int(prev_entry.get("entry_type", -1)) in [
-		NarrativeStream.EntryType.NARRATION,
-		NarrativeStream.EntryType.OBSERVATION,
-	]
 	var is_voice := entry_type in [
 		NarrativeStream.EntryType.CONSCIOUSNESS_VOICE,
 		NarrativeStream.EntryType.INNER_MONOLOGUE,
@@ -162,13 +158,14 @@ static func _build_prose_entry(
 	outer.set_meta(&"accent_color", accent)
 
 	var style := StyleBoxFlat.new()
+	var top_spacing := NarrativeTypography.top_spacing_for(prev_entry, entry)
 	if is_narration:
 		style.bg_color = Color(Palette.NOTEBOOK_PAPER, 0.0)
 		style.border_width_left = 2
 		style.border_color = Color(Palette.STREAM_NARRATION_RULE, 0.65 if is_current else 0.38)
 		style.content_margin_left = 18.0
 		style.content_margin_right = 8.0
-		style.content_margin_top = 4.0 if prev_is_narration else 10.0
+		style.content_margin_top = top_spacing
 		style.content_margin_bottom = 5.0
 	elif is_voice:
 		style.bg_color = Palette.STREAM_VOICE_BG if is_current else Color(Palette.STREAM_VOICE_BG, 0.16)
@@ -176,14 +173,14 @@ static func _build_prose_entry(
 		style.border_color = Color(accent, 0.85 if is_current else 0.45)
 		style.content_margin_left = 14.0
 		style.content_margin_right = 10.0
-		style.content_margin_top = 6.0
+		style.content_margin_top = clampf(top_spacing, 6.0, 14.0)
 		style.content_margin_bottom = 6.0
 	else:
 		style.bg_color = Color(Palette.NOTEBOOK_PAPER, 0.0)
 		style.border_width_left = 0
 		style.content_margin_left = 4.0
 		style.content_margin_right = 8.0
-		style.content_margin_top = 1.0 if suppress_speaker_header else 11.0
+		style.content_margin_top = top_spacing
 		style.content_margin_bottom = 3.0
 	outer.add_theme_stylebox_override(&"panel", style)
 
@@ -248,8 +245,17 @@ static func _build_check_card(
 	var result: Dictionary = meta.get("result", {})
 	var check_type := String(result.get("check_type", meta.get("check_type", "red")))
 	var success := bool(result.get("success", meta.get("success", false)))
-	var verdict_color := Palette.STREAM_CHECK_PASS if success else Palette.STREAM_CHECK_FAIL
-	var border_color := _check_type_color(check_type)
+	var crit := CheckDifficultyTier.detect_crit_from_result(result)
+	var verdict_color := (
+		CheckDifficultyTier.crit_color(crit)
+		if crit != CheckDifficultyTier.CritKind.NONE
+		else (Palette.STREAM_CHECK_PASS if success else Palette.STREAM_CHECK_FAIL)
+	)
+	var border_color := (
+		CheckDifficultyTier.crit_color(crit)
+		if crit != CheckDifficultyTier.CritKind.NONE
+		else _check_type_color(check_type)
+	)
 
 	var card := PanelContainer.new()
 	card.name = String(entry.get("entry_id", "SkillCheckEntry"))
@@ -290,7 +296,17 @@ static func _build_check_card(
 	top.add_child(ability_label)
 
 	var type_badge := Label.new()
-	type_badge.text = _check_type_label(check_type)
+	var difficulty_val := int(result.get("difficulty", 0))
+	var tier_short := (
+		CheckDifficultyTier.tier_short_label(CheckDifficultyTier.classify_difficulty(difficulty_val))
+		if difficulty_val > 0
+		else ""
+	)
+	type_badge.text = (
+		"%s / %s" % [_check_type_label(check_type), tier_short]
+		if not tier_short.is_empty()
+		else _check_type_label(check_type)
+	)
 	type_badge.size_flags_vertical = Control.SIZE_SHRINK_END
 	type_badge.add_theme_font_size_override(&"font_size", maxi(meta_size - 1, 10))
 	type_badge.add_theme_color_override(&"font_color", Palette.NOTEBOOK_MUTED)

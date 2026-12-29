@@ -36,6 +36,14 @@ static func show_line(panel: DialoguePanel, line: Dictionary, keep_state: bool =
 		panel._stream_view.visible = true
 
 	panel._resolve_portrait(line)
+	if panel._portrait_mood != null and is_instance_valid(panel._portrait_mood):
+		var speaker_id := StringName(String(line.get("speaker_id", "")))
+		var is_voice := panel._reveal_entry_type == NarrativeStream.EntryType.CONSCIOUSNESS_VOICE
+		var is_subj := (
+			bool(line.get("subjective", false))
+			or panel._reveal_entry_type == NarrativeStream.EntryType.INNER_MONOLOGUE
+		)
+		panel._portrait_mood.apply_line_context(speaker_id, is_voice, is_subj, panel._accent)
 	var safe: Rect2 = canvas["safe"] if not canvas.is_empty() else MobileLayout.safe_rect(panel)
 	if canvas.is_empty() and panel._preview_bounds.has_area():
 		safe = safe.intersection(panel._preview_bounds)
@@ -102,13 +110,7 @@ static func reveal_speed_multiplier(entry_type: int, char_count: int) -> float:
 
 
 static func punctuation_pause(ch: String) -> float:
-	if ch in ["。", "！", "？", ".", "!", "?"]:
-		return 0.075
-	if ch in ["…", "—"]:
-		return 0.055
-	if ch in ["，", "、", "；", "：", ",", ";", ":"]:
-		return 0.030
-	return 0.0
+	return NarrativeTypography.punctuation_pause_seconds(ch)
 
 
 static func tick_reveal(panel: DialoguePanel, delta: float) -> void:
@@ -145,6 +147,10 @@ static func tick_reveal(panel: DialoguePanel, delta: float) -> void:
 	var next_shown := mini(int(panel._reveal_progress), total)
 	if next_shown > prev_shown:
 		body.visible_characters = next_shown
+		if panel._audio_choreographer != null and is_instance_valid(panel._audio_choreographer):
+			panel._audio_choreographer.play_typewriter_tick(
+				panel._reveal_entry_type, StringName(String(panel._line.get("speaker_id", "")))
+			)
 		if not fast and next_shown < total:
 			var parsed := body.get_parsed_text()
 			if next_shown - 1 < parsed.length():
@@ -341,6 +347,7 @@ static func handle_unhandled_input(panel: DialoguePanel, event: InputEvent) -> v
 		var index := digit_from_event(event)
 		if index >= 0 and index < panel._choice_buttons.size():
 			panel.get_viewport().set_input_as_handled()
+			panel._play_choice_select_audio()
 			panel.choice_selected.emit(index)
 		elif is_pressed(panel, event, [&"ui_up", &"move_forward"]):
 			panel.get_viewport().set_input_as_handled()
@@ -350,6 +357,7 @@ static func handle_unhandled_input(panel: DialoguePanel, event: InputEvent) -> v
 			panel._move_choice_cursor(1)
 		elif panel._choice_cursor >= 0 and is_pressed(panel, event, [&"dialogue_advance", &"ui_accept"]):
 			panel.get_viewport().set_input_as_handled()
+			panel._play_choice_select_audio()
 			panel.choice_selected.emit(panel._choice_cursor)
 		return
 
@@ -390,6 +398,13 @@ static func initialize(panel: DialoguePanel) -> void:
 	panel._remember_base_type()
 	if panel._portrait.material != null:
 		panel._portrait.material = panel._portrait.material.duplicate()
+	panel._portrait_mood = PortraitMoodDirector.new()
+	panel._portrait_mood.name = "PortraitMoodDirector"
+	panel._portrait.add_child(panel._portrait_mood)
+	panel._audio_choreographer = DialogueAudioChoreographer.new()
+	panel._audio_choreographer.name = "DialogueAudioChoreographer"
+	panel._audio_choreographer.set_silent(panel.preview_only or DisplayServer.get_name() == "headless")
+	panel.add_child(panel._audio_choreographer)
 	panel._stream_view = NarrativeStreamView.new()
 	panel._stream_view.set_hide_empty_placeholder(true)
 	panel._stream_view.visible = true
@@ -472,3 +487,30 @@ static func replace_body_text(panel: DialoguePanel, text: String) -> bool:
 	panel._reveal_state = DialoguePanel.RevealState.READY_TO_ADVANCE
 	panel._revealing = false
 	return true
+
+
+static func notify_check_resolved(panel: DialoguePanel, result: Dictionary) -> void:
+	if panel._portrait_mood != null and is_instance_valid(panel._portrait_mood):
+		panel._portrait_mood.apply_check_result(result)
+	if panel._audio_choreographer != null and is_instance_valid(panel._audio_choreographer):
+		panel._audio_choreographer.play_check_outcome(result)
+
+
+static func close_panel(panel: DialoguePanel) -> void:
+	panel.hide()
+	panel._body_touch = -1
+	panel._line = {}
+	panel._revealing = false
+	panel._reveal_state = DialoguePanel.RevealState.IDLE
+	panel._reveal_pause = 0.0
+	panel._reveal_enter_timer = 0.0
+	panel._active_stream_entry_id = ""
+	if panel._stream_view != null:
+		panel._stream_view.reset_on_close()
+	panel.set_choices([])
+	if panel._portrait_mood != null and is_instance_valid(panel._portrait_mood):
+		panel._portrait_mood.clear_mood()
+	if panel._audio_choreographer != null and is_instance_valid(panel._audio_choreographer):
+		panel._audio_choreographer.stop_all_voices()
+	panel._clear_portrait()
+

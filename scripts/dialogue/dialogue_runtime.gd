@@ -245,9 +245,11 @@ func get_current_line() -> Dictionary:
 func get_current_choices() -> Array:
 	if _node == null or not _awaiting_choice:
 		return []
-	return DialogueRuntimeHelper.build_presented_choices(
+	var choices := DialogueRuntimeHelper.build_presented_choices(
 		_conversation.conversation_id, _node, Callable(self, "_get_flag"), Callable(self, "_flag_is_set")
 	)
+	var state := _game_state as GameState
+	return ChoiceCheckPreview.annotate_choices(_conversation, choices, state, _abilities)
 
 
 ## Evaluates every choice on the current node with full condition trace for Debug Mode.

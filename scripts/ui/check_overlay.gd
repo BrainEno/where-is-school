@@ -35,11 +35,14 @@ const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 var _ability_id: StringName = &""
 var _result: Dictionary = {}
 var _ability_name: String = ""
+var _dice_animator: CheckDiceAnimator = null
+var _audio_choreographer: DialogueAudioChoreographer = null
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
+	_ensure_dice_animator()
 	var loc := get_node_or_null(^"/root/Loc")
 	if loc != null and loc.has_signal("locale_changed"):
 		loc.locale_changed.connect(_on_locale_changed)
@@ -97,6 +100,12 @@ func present(ability_id: StringName, ability_name: String, result: Dictionary) -
 	_ability_id = ability_id
 	_ability_name = ability_name
 	_result = result.duplicate(true)
+	_ensure_dice_animator()
+	if _dice_animator != null:
+		var faces: Array = _result.get("dice", [])
+		var success: bool = _result.get("success", false) == true
+		var reused: bool = _result.get("reused", false) == true
+		_dice_animator.play_roll(faces, success, reused)
 	_render()
 	_fit_layout()
 	show()
@@ -105,6 +114,43 @@ func present(ability_id: StringName, ability_name: String, result: Dictionary) -
 func hide_check() -> void:
 	hide()
 	_result = {}
+	if _dice_animator != null:
+		_dice_animator.reset()
+
+
+func get_dice_animator() -> CheckDiceAnimator:
+	_ensure_dice_animator()
+	return _dice_animator
+
+
+func set_audio_choreographer(choreographer: DialogueAudioChoreographer) -> void:
+	_audio_choreographer = choreographer
+
+
+func _ensure_dice_animator() -> void:
+	if _dice_animator != null and is_instance_valid(_dice_animator):
+		return
+	if _detail == null:
+		return
+	var parent := _detail.get_parent()
+	if parent == null:
+		return
+	_dice_animator = CheckDiceAnimator.new()
+	_dice_animator.name = "CheckDiceAnimator"
+	_dice_animator.roll_started.connect(_on_dice_roll_started)
+	_dice_animator.die_locked.connect(_on_dice_locked)
+	parent.add_child(_dice_animator)
+	parent.move_child(_dice_animator, _detail.get_index())
+
+
+func _on_dice_roll_started() -> void:
+	if _audio_choreographer != null and is_instance_valid(_audio_choreographer):
+		_audio_choreographer.play_dice_rattle()
+
+
+func _on_dice_locked(die_index: int, _face_value: int) -> void:
+	if _audio_choreographer != null and is_instance_valid(_audio_choreographer):
+		_audio_choreographer.play_dice_lock(die_index)
 
 
 func get_result() -> Dictionary:
@@ -139,10 +185,14 @@ func _render() -> void:
 	_detail.text = detail
 	_detail.add_theme_color_override("font_color", detail_color)
 	var success: bool = _result.get("success", false) == true
-	_verdict.text = L10n.t("check.success" if success else "check.failure")
-	_verdict.add_theme_color_override(
-		"font_color", success_color if success else failure_color
-	)
+	var crit := CheckDifficultyTier.detect_crit_from_result(_result)
+	var verdict_text := L10n.t("check.success" if success else "check.failure")
+	var verdict_col := success_color if success else failure_color
+	if crit != CheckDifficultyTier.CritKind.NONE:
+		verdict_text = "%s - %s" % [verdict_text, CheckDifficultyTier.crit_label(crit)]
+		verdict_col = CheckDifficultyTier.crit_color(crit)
+	_verdict.text = verdict_text
+	_verdict.add_theme_color_override("font_color", verdict_col)
 	if _result.get("reused", false) == true:
 		# A repeated attempt does not pretend to roll again: it says so.
 		_verdict.text = "%s · %s" % [_verdict.text, L10n.t("check.reused")]
