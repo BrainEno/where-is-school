@@ -494,3 +494,23 @@ static func notify_check_resolved(panel: DialoguePanel, result: Dictionary) -> v
 		panel._portrait_mood.apply_check_result(result)
 	if panel._audio_choreographer != null and is_instance_valid(panel._audio_choreographer):
 		panel._audio_choreographer.play_check_outcome(result)
+
+
+static func close_panel(panel: DialoguePanel) -> void:
+	panel.hide()
+	panel._body_touch = -1
+	panel._line = {}
+	panel._revealing = false
+	panel._reveal_state = DialoguePanel.RevealState.IDLE
+	panel._reveal_pause = 0.0
+	panel._reveal_enter_timer = 0.0
+	panel._active_stream_entry_id = ""
+	if panel._stream_view != null:
+		panel._stream_view.reset_on_close()
+	panel.set_choices([])
+	if panel._portrait_mood != null and is_instance_valid(panel._portrait_mood):
+		panel._portrait_mood.clear_mood()
+	if panel._audio_choreographer != null and is_instance_valid(panel._audio_choreographer):
+		panel._audio_choreographer.stop_all_voices()
+	panel._clear_portrait()
+

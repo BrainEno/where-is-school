@@ -339,3 +339,187 @@ static func _build_excerpt(text: String, pos: int, match_len: int, radius: int) 
 	var prefix := "..." if start_i > 0 else ""
 	var suffix := "..." if end_i < text.length() else ""
 	return "%s%s%s" % [prefix, slice, suffix]
+
+
+static func _bar_t(key: String, fallback: String) -> String:
+	return L10n.t(key) if L10n.has_key(key) else fallback
+
+
+## Builds the hidden-by-default StreamFilterBar UI attached to `owner` and returns control refs.
+static func build_filter_bar(
+	owner: Control, on_control_changed: Callable, on_search_changed: Callable, on_clear: Callable
+) -> Dictionary:
+	var bar := HBoxContainer.new()
+	bar.name = "StreamFilterBar"
+	bar.visible = false
+	bar.anchor_left = 0.0
+	bar.anchor_right = 1.0
+	bar.anchor_top = 0.0
+	bar.anchor_bottom = 0.0
+	bar.offset_top = 0.0
+	bar.offset_bottom = 30.0
+	bar.add_theme_constant_override(&"separation", 6)
+
+	var category := OptionButton.new()
+	category.name = "FilterCategory"
+	category.focus_mode = Control.FOCUS_NONE
+	category.add_theme_font_size_override(&"font_size", 13)
+	category.item_selected.connect(on_control_changed)
+	bar.add_child(category)
+
+	var speaker := OptionButton.new()
+	speaker.name = "FilterSpeaker"
+	speaker.focus_mode = Control.FOCUS_NONE
+	speaker.add_theme_font_size_override(&"font_size", 13)
+	speaker.item_selected.connect(on_control_changed)
+	bar.add_child(speaker)
+
+	var search := LineEdit.new()
+	search.name = "FilterSearch"
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search.add_theme_font_size_override(&"font_size", 13)
+	search.text_changed.connect(on_search_changed)
+	bar.add_child(search)
+
+	var clear_btn := Button.new()
+	clear_btn.name = "FilterClear"
+	clear_btn.focus_mode = Control.FOCUS_NONE
+	clear_btn.add_theme_font_size_override(&"font_size", 13)
+	clear_btn.pressed.connect(on_clear)
+	bar.add_child(clear_btn)
+
+	owner.add_child(bar)
+	var refs := {
+		"bar": bar,
+		"category": category,
+		"speaker": speaker,
+		"search": search,
+		"clear": clear_btn,
+		"speaker_ids": [&""],
+	}
+	refresh_bar_labels(refs)
+	return refs
+
+
+static func refresh_bar_labels(refs: Dictionary) -> void:
+	var category := refs.get("category") as OptionButton
+	if category != null:
+		var prev_sel := maxi(category.selected, 0)
+		category.clear()
+		for cat: int in [
+			Category.ALL,
+			Category.DIALOGUE,
+			Category.NARRATION,
+			Category.VOICES,
+			Category.CHECKS,
+			Category.CHOICES,
+			Category.SYSTEM,
+		]:
+			category.add_item(category_label(cat as Category), cat)
+		category.select(clampi(prev_sel, 0, category.item_count - 1))
+	var speaker := refs.get("speaker") as OptionButton
+	if speaker != null and speaker.item_count > 0:
+		speaker.set_item_text(0, _bar_t("ui.narrative_filter_speaker_all", "All speakers"))
+	var search := refs.get("search") as LineEdit
+	if search != null:
+		search.placeholder_text = _bar_t("ui.narrative_filter_search", "Search log...")
+	var clear_btn := refs.get("clear") as Button
+	if clear_btn != null:
+		clear_btn.text = _bar_t("ui.narrative_filter_clear", "Clear")
+
+
+static func refresh_bar_speakers(refs: Dictionary, entries: Array[Dictionary]) -> void:
+	var speaker := refs.get("speaker") as OptionButton
+	if speaker == null:
+		return
+	var speaker_ids: Array = refs.get("speaker_ids", [&""])
+	var selected_id := &""
+	if speaker.selected > 0 and speaker.selected < speaker_ids.size():
+		selected_id = StringName(speaker_ids[speaker.selected])
+	speaker.clear()
+	speaker_ids = [&""]
+	speaker.add_item(_bar_t("ui.narrative_filter_speaker_all", "All speakers"), 0)
+	var restore_idx := 0
+	for entry: Dictionary in list_speakers(entries):
+		var sid := StringName(String(entry.get("speaker_id", "")))
+		var label := String(entry.get("display_name", String(sid)))
+		var idx := speaker_ids.size()
+		speaker_ids.append(sid)
+		speaker.add_item(label, idx)
+		if sid == selected_id:
+			restore_idx = idx
+	refs["speaker_ids"] = speaker_ids
+	speaker.select(restore_idx)
+
+
+static func query_from_bar(refs: Dictionary) -> FilterQuery:
+	var query := FilterQuery.new()
+	var category := refs.get("category") as OptionButton
+	if category != null and category.selected >= 0:
+		query.category = category.get_item_id(category.selected) as Category
+	var speaker := refs.get("speaker") as OptionButton
+	var speaker_ids: Array = refs.get("speaker_ids", [])
+	if speaker != null and speaker.selected > 0 and speaker.selected < speaker_ids.size():
+		query.speaker_id = StringName(speaker_ids[speaker.selected])
+	var search := refs.get("search") as LineEdit
+	if search != null:
+		query.search_text = search.text
+	return query
+
+
+static func reset_bar_controls(refs: Dictionary) -> void:
+	var category := refs.get("category") as OptionButton
+	if category != null and category.item_count > 0:
+		category.select(0)
+	var speaker := refs.get("speaker") as OptionButton
+	if speaker != null and speaker.item_count > 0:
+		speaker.select(0)
+	var search := refs.get("search") as LineEdit
+	if search != null and not search.text.is_empty():
+		search.text = ""
+
+
+static func set_bar_visible(
+	refs: Dictionary, scroll: ScrollContainer, entries: Array[Dictionary], shown: bool
+) -> void:
+	var bar := refs.get("bar") as HBoxContainer
+	if bar == null:
+		return
+	bar.visible = shown
+	if scroll != null:
+		scroll.offset_top = 34.0 if shown else 0.0
+	if shown:
+		refresh_bar_speakers(refs, entries)
+		refresh_bar_labels(refs)
+
+
+static func build_new_pill(owner: Control, on_jump_bottom: Callable) -> Button:
+	var pill := Button.new()
+	pill.name = "NewEntriesPill"
+	pill.text = _bar_t("ui.narrative_new_entries", "↓ New entries")
+	pill.focus_mode = Control.FOCUS_NONE
+	pill.visible = false
+	pill.anchor_left = 1.0
+	pill.anchor_right = 1.0
+	pill.anchor_top = 1.0
+	pill.anchor_bottom = 1.0
+	pill.offset_left = -140.0
+	pill.offset_right = -16.0
+	pill.offset_top = -34.0
+	pill.offset_bottom = -6.0
+	pill.add_theme_font_size_override(&"font_size", 13)
+	pill.add_theme_color_override(&"font_color", Palette.PAPER)
+	pill.add_theme_color_override(&"font_hover_color", Palette.PAGE_LIT)
+	var pill_style := StyleBoxFlat.new()
+	pill_style.bg_color = Palette.STREAM_NEW_PILL_BG
+	pill_style.set_corner_radius_all(12)
+	pill_style.set_content_margin_all(4.0)
+	pill_style.content_margin_left = 12.0
+	pill_style.content_margin_right = 12.0
+	for state_name: StringName in [&"normal", &"hover", &"pressed"]:
+		pill.add_theme_stylebox_override(state_name, pill_style)
+	pill.pressed.connect(on_jump_bottom)
+	owner.add_child(pill)
+	return pill
+
+
