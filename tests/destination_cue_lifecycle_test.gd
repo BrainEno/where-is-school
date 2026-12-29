@@ -779,6 +779,14 @@ func _free_probe(probe: Interactable) -> void:
 ## A click on an object, at a screen position where the pointer is actually over it.
 func _click_target(target: Interactable) -> bool:
 	var rect := _player.get_viewport().get_visible_rect().size
+	var camera := _player.get_viewport().get_camera_3d()
+	if camera != null and not camera.is_position_behind(target.global_position):
+		var anchor_screen := camera.unproject_position(target.global_position)
+		if anchor_screen.x >= 0.0 and anchor_screen.x <= rect.x \
+				and anchor_screen.y >= 0.0 and anchor_screen.y <= rect.y \
+				and _interaction.get_target_at_screen_position(anchor_screen, false) == target:
+			_navigator.click_at_screen_position(anchor_screen)
+			return _navigator.was_last_click_accepted()
 	for x_step in 24:
 		for y_step in 16:
 			var screen := Vector2(
