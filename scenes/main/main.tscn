@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/actors/player/player.tscn" id="1_player"]
 [ext_resource type="Script" path="res://scripts/world/location_host.gd" id="2_location_host"]
@@ -28,6 +28,7 @@
 [ext_resource type="Resource" path="res://assets/rendering/quality/high_quality.tres" id="26_tier_high"]
 [ext_resource type="Resource" path="res://assets/rendering/quality/balanced.tres" id="27_tier_balanced"]
 [ext_resource type="Resource" path="res://assets/rendering/quality/performance.tres" id="28_tier_performance"]
+[ext_resource type="Script" path="res://scripts/interaction/highlight_overlay.gd" id="29_highlight_overlay"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_concussion"]
 shader = ExtResource("18_concussion_collage")
@@ -57,6 +58,18 @@ script = ExtResource("12_occluder")
 
 [node name="OutlineOverlay" type="CanvasLayer" parent="."]
 script = ExtResource("13_outline")
+
+[node name="HighlightOverlayLayer" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="HighlightOverlay" type="Control" parent="HighlightOverlayLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("29_highlight_overlay")
 
 [node name="ConcussionView" type="CanvasLayer" parent="." groups=["world_filter"]]
 layer = -2

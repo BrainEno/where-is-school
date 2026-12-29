@@ -640,27 +640,29 @@ func _return_during_dialogue() -> void:
 	await _tap_control(use, 3)
 	_touch(center, false)
 	var presented := await Harness.wait_until(func() -> bool:
-		return controller.is_busy() and _ui.dialogue_panel.visible and _return_button().is_visible_in_tree(), 8.0)
+		return (
+			controller.is_busy()
+			and _ui.inspection_popup != null
+			and _ui.inspection_popup.visible
+			and not _ui.dialogue_panel.visible
+			and _return_button().is_visible_in_tree()
+		), 8.0)
 	if not _check.expect(activations == [&"schoolbag"] and presented,
 			"The second finger did not use the schoolbag exactly once: %s" % [activations]):
 		return
-	var panel := _ui.dialogue_panel
-	var line := panel.get_body_text()
+	var popup := _ui.inspection_popup
+	var line := popup.get_body_text()
 	_check.expect(not _stick().is_visible_in_tree() and _return_button().is_visible_in_tree(),
-		"The dialogue obscured Return or left the joystick over the text")
+		"The inspection popup obscured Return or left the joystick over the text")
 	await _tap_control(_return_button())
 	var prompt := _pause.get_confirm()
 	_check.expect(paused and prompt.visible and root.gui_get_focus_owner() == prompt.get_cancel_button(),
 		"Return did not pause on the safe answer")
 	_check.expect(prompt.get_message().contains(L10n.t("place.corridor")), "Return did not name the prior checkpoint")
 	await _tap_control(prompt.get_cancel_button())
-	_check.expect(not paused and controller.is_busy() and panel.get_body_text() == line,
-		"Keep playing interrupted or advanced the live conversation")
+	_check.expect(not paused and controller.is_busy() and popup.visible and popup.get_body_text() == line,
+		"Keep playing interrupted or advanced the live inspection")
 	_check.expect(FileAccess.get_file_as_bytes(SAVE_PATH) == checkpoint, "Opening/canceling Return wrote a save")
-	var advance := panel.find_child("TouchReading", true, false).get_node(^"Continue") as Button
-	if panel.is_revealing():
-		await _tap_control(advance)
-		_check.expect(not panel.is_revealing() and controller.is_busy(), "The resumed line could not finish revealing")
 	# Leave this presentation before advancing; it is deliberately absent from the save.
 	var old_world: WeakRef = weakref(_main)
 	var old_dialogue: WeakRef = weakref(controller)
