@@ -13,6 +13,7 @@ signal intro_event(event_name: StringName)
 signal segment_presented(index: int, segment: Dictionary)
 signal intro_finished(skipped: bool)
 
+const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
 const INTRO_BUS := &"IntroSFX"
 const FALLBACK_AUDIO_DIR := "res://assets/audio/intro/"
 const ATMOSPHERE_SHADER_PATH := "res://assets/shaders/ui/intro_atmosphere.gdshader"
@@ -97,6 +98,7 @@ func _ready() -> void:
 		settings.connect("setting_changed", _on_setting_changed)
 
 	resized.connect(_layout_columns)
+	MobileLayout.watch(self, _layout_columns)
 	_refresh_localized_labels()
 	_layout_columns()
 
@@ -386,22 +388,26 @@ func _build_ui() -> void:
 func _layout_columns() -> void:
 	if _reading_column == null or _margin_rule == null or _skip_button == null:
 		return
-	var view := size
+	var safe := MobileLayout.safe_rect(self)
+	var view := safe.size
 	if view.x <= 0.0 or view.y <= 0.0:
 		return
 
 	var col_width: float
 	var col_left: float
-	if view.x >= 960.0:
+	if view.x >= 960.0 and not MobileLayout.enabled:
 		col_width = clampf(view.x * 0.40, 440.0, 620.0)
-		col_left = clampf(view.x * 0.48, 32.0, view.x - col_width - 56.0)
+		col_left = safe.position.x + clampf(view.x * 0.48, 32.0, view.x - col_width - 56.0)
+	elif MobileLayout.enabled:
+		col_width = clampf(view.x * 0.62, 320.0, 720.0)
+		col_left = safe.position.x + (view.x - col_width) * 0.5
 	else:
 		col_width = maxf(280.0, view.x - 84.0)
-		col_left = (view.x - col_width) * 0.5
+		col_left = safe.position.x + (view.x - col_width) * 0.5
 
-	var col_top := clampf(view.y * 0.14, 56.0, 140.0)
-	var col_bottom := view.y - clampf(view.y * 0.11, 52.0, 108.0)
-	var col_height := maxf(200.0, col_bottom - col_top)
+	var col_top := safe.position.y + clampf(view.y * 0.14, 48.0 if MobileLayout.enabled else 56.0, 140.0)
+	var col_bottom := safe.end.y - clampf(view.y * 0.11, 32.0 if MobileLayout.enabled else 52.0, 108.0)
+	var col_height := maxf(180.0, col_bottom - col_top)
 
 	_reading_column.position = Vector2(col_left, col_top)
 	_reading_column.size = Vector2(col_width, col_height)
@@ -409,9 +415,13 @@ func _layout_columns() -> void:
 	_margin_rule.position = Vector2(col_left - 22.0, col_top + 6.0)
 	_margin_rule.size = Vector2(2.0, col_height - 46.0)
 
+	if MobileLayout.enabled:
+		MobileLayout.enlarge(_skip_button)
 	var skip_size := _skip_button.get_combined_minimum_size()
 	_skip_button.size = Vector2(maxf(skip_size.x + 16.0, 64.0), maxf(skip_size.y + 8.0, 32.0))
-	_skip_button.position = Vector2(view.x - _skip_button.size.x - 32.0, 26.0)
+	var pad_right := 16.0 if MobileLayout.enabled else 32.0
+	var pad_top := 12.0 if MobileLayout.enabled else 26.0
+	_skip_button.position = Vector2(safe.end.x - _skip_button.size.x - pad_right, safe.position.y + pad_top)
 
 
 func _on_skip_hover(hovered: bool) -> void:
@@ -622,6 +632,15 @@ func _run_climax_transition() -> void:
 func _enter_world(with_flash: bool) -> void:
 	var session := get_node_or_null(^"/root/Session")
 	if session != null and session.has_method("enter_world_from_intro"):
+		# Wait briefly if Session.start_new_game() is still finishing its commit frames
+		# so an immediate Skip click never gets dropped with ERR_BUSY.
+		var attempts := 0
+		while session.has_method("is_starting_new_game") \
+				and bool(session.call("is_starting_new_game")) and attempts < 30:
+			attempts += 1
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
 		session.call("enter_world_from_intro", with_flash)
 		return
 	var err := get_tree().change_scene_to_file(next_scene_path)

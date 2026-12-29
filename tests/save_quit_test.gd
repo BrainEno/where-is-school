@@ -415,10 +415,23 @@ func _wait_for_title() -> TitleScreen:
 func _wait_for_world() -> Node:
 	for _index in 240:
 		await process_frame
-		if current_scene != null and current_scene.scene_file_path == MAIN_SCENE \
-				and current_scene.get_node_or_null("OpeningSequence") != null:
-			await _frames(3)
-			return current_scene
+		if current_scene != null and (
+			(current_scene is IntroScene and not _session.is_starting_new_game())
+			or (current_scene.scene_file_path == MAIN_SCENE
+				and current_scene.get_node_or_null("OpeningSequence") != null)
+		):
+			break
+	if current_scene is IntroScene:
+		(current_scene as IntroScene).skip_intro()
+		for _index in 240:
+			await process_frame
+			if current_scene != null and current_scene.scene_file_path == MAIN_SCENE \
+					and current_scene.get_node_or_null("OpeningSequence") != null:
+				break
+	if current_scene != null and current_scene.scene_file_path == MAIN_SCENE \
+			and current_scene.get_node_or_null("OpeningSequence") != null:
+		await _frames(3)
+		return current_scene
 	_failures.append("%s: the game never entered main.tscn." % _case)
 	return null
 

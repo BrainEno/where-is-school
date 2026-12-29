@@ -20,7 +20,7 @@ const EXPECTED_EVENTS: Array[StringName] = [
 
 const EXPECTED_TRANSITION_LINE := "醒醒。刚才睡得挺爽啊？"
 
-var _failures: Array[String] = []
+var _checks := Harness.Checker.new()
 
 
 func _initialize() -> void:
@@ -53,49 +53,49 @@ func _run() -> void:
 		await process_frame
 	Harness.clear_session_state(self)
 	Harness.finish(
-		self, _failures,
+		self, _checks.failures,
 		"IntroScene data, audio hooks, low-pass muffle, input stepping, skip, and white-flash handoff to q_wake verified."
 	)
 
 
 func _check_data_file() -> void:
-	_expect(FileAccess.file_exists(DATA_PATH), "Missing intro sequence JSON at %s." % DATA_PATH)
+	_checks.expect(FileAccess.file_exists(DATA_PATH), "Missing intro sequence JSON at %s." % DATA_PATH)
 	var file := FileAccess.open(DATA_PATH, FileAccess.READ)
 	if file == null:
-		_fail("Failed to open %s." % DATA_PATH)
+		_checks.fail("Failed to open %s." % DATA_PATH)
 		return
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
 	if not (parsed is Dictionary):
-		_fail("Root JSON in %s must be a Dictionary." % DATA_PATH)
+		_checks.fail("Root JSON in %s must be a Dictionary." % DATA_PATH)
 		return
 	var data := parsed as Dictionary
 	var segments: Variant = data.get("segments", [])
 	if not (segments is Array):
-		_fail("'segments' must be an Array in %s." % DATA_PATH)
+		_checks.fail("'segments' must be an Array in %s." % DATA_PATH)
 		return
 	var seg_list := segments as Array
-	_expect(seg_list.size() == 11, "Expected 11 intro segments, got %d." % seg_list.size())
+	_checks.expect(seg_list.size() == 11, "Expected 11 intro segments, got %d." % seg_list.size())
 	var line_meta: Dictionary = data.get("transition_line", {})
-	_expect(
+	_checks.expect(
 		String(line_meta.get("text", "")) == EXPECTED_TRANSITION_LINE,
 		"transition_line text mismatch: %s" % str(line_meta.get("text", ""))
 	)
 	var seen_events: Dictionary = {}
 	for i in seg_list.size():
 		var seg: Dictionary = seg_list[i]
-		_expect(not String(seg.get("text", "")).is_empty(), "Segment %d has empty text." % i)
+		_checks.expect(not String(seg.get("text", "")).is_empty(), "Segment %d has empty text." % i)
 		for ev: Variant in seg.get("events", []):
 			seen_events[StringName(String(ev))] = true
 	for ev_name: StringName in EXPECTED_EVENTS:
-		_expect(seen_events.has(ev_name), "Data file missing expected event '%s'." % String(ev_name))
+		_checks.expect(seen_events.has(ev_name), "Data file missing expected event '%s'." % String(ev_name))
 
 
 func _check_intro_playback_and_events() -> void:
 	var err := change_scene_to_file(INTRO_SCENE)
-	_expect(err == OK, "Failed to change scene to IntroScene (error %d)." % err)
+	_checks.expect(err == OK, "Failed to change scene to IntroScene (error %d)." % err)
 	if not await Harness.wait_until(func() -> bool: return current_scene is IntroScene, 5.0):
-		_fail("IntroScene did not become current_scene.")
+		_checks.fail("IntroScene did not become current_scene.")
 		return
 
 	var intro := current_scene as IntroScene
@@ -105,16 +105,16 @@ func _check_intro_playback_and_events() -> void:
 	intro.flash_in_seconds = 0.04
 	intro.flash_hold_seconds = 0.02
 
-	_expect(intro.get_segment_count() == 11, "IntroScene loaded %d segments, expected 11." % intro.get_segment_count())
-	_expect(intro.get_current_index() == 0, "IntroScene should start at segment 0.")
-	_expect(intro.is_revealing(), "First segment should begin in revealing state.")
+	_checks.expect(intro.get_segment_count() == 11, "IntroScene loaded %d segments, expected 11." % intro.get_segment_count())
+	_checks.expect(intro.get_current_index() == 0, "IntroScene should start at segment 0.")
+	_checks.expect(intro.is_revealing(), "First segment should begin in revealing state.")
 
 	# Audio players exist and use IntroSFX (or SFX/Master fallback).
 	for ev_name: StringName in IntroScene.AUDIO_NODE_MAP:
 		var player := intro.get_audio_player(ev_name)
-		_expect(player != null, "Missing AudioStreamPlayer for event '%s'." % String(ev_name))
+		_checks.expect(player != null, "Missing AudioStreamPlayer for event '%s'." % String(ev_name))
 		if player != null:
-			_expect(
+			_checks.expect(
 				player.bus == &"IntroSFX" or player.bus == &"SFX" or player.bus == &"Master",
 				"AudioStreamPlayer for '%s' uses unexpected bus '%s'." % [String(ev_name), String(player.bus)]
 			)
@@ -125,21 +125,21 @@ func _check_intro_playback_and_events() -> void:
 	# First Space completes typing reveal without advancing the segment index.
 	_send_key(KEY_SPACE)
 	await process_frame
-	_expect(not intro.is_revealing(), "Space did not finish revealing segment 0.")
-	_expect(intro.get_current_index() == 0, "Completing reveal should stay on segment 0.")
+	_checks.expect(not intro.is_revealing(), "Space did not finish revealing segment 0.")
+	_checks.expect(intro.get_current_index() == 0, "Completing reveal should stay on segment 0.")
 
 	# Second Space advances to segment 1.
 	_send_key(KEY_SPACE)
 	await process_frame
-	_expect(intro.get_current_index() == 1, "Second Space did not advance to segment 1.")
+	_checks.expect(intro.get_current_index() == 1, "Second Space did not advance to segment 1.")
 
 	# Enter completes reveal, left click advances to segment 2.
 	_send_key(KEY_ENTER)
 	await process_frame
-	_expect(not intro.is_revealing(), "Enter did not finish revealing segment 1.")
+	_checks.expect(not intro.is_revealing(), "Enter did not finish revealing segment 1.")
 	_send_left_click(Vector2(300.0, 300.0))
 	await process_frame
-	_expect(intro.get_current_index() == 2, "Left click did not advance to segment 2.")
+	_checks.expect(intro.get_current_index() == 2, "Left click did not advance to segment 2.")
 
 	# Walk through remaining segments up to the end (segment 10).
 	for _step in 32:
@@ -155,16 +155,16 @@ func _check_intro_playback_and_events() -> void:
 					return intro.is_lowpass_enabled() and hz >= 400.0 and hz <= 600.0,
 				2.0
 			)
-			_expect(intro.is_lowpass_enabled(), "Low-pass filter was not enabled by muffle_audio_lowpass.")
+			_checks.expect(intro.is_lowpass_enabled(), "Low-pass filter was not enabled by muffle_audio_lowpass.")
 			var cutoff := intro.get_lowpass_cutoff_hz()
-			_expect(
+			_checks.expect(
 				cutoff >= 400.0 and cutoff <= 600.0,
 				"Low-pass cutoff %.1f Hz is outside [400, 600] Hz." % cutoff
 			)
 
-	_expect(intro.get_current_index() == 10, "Did not reach final segment 10 (at %d)." % intro.get_current_index())
+	_checks.expect(intro.get_current_index() == 10, "Did not reach final segment 10 (at %d)." % intro.get_current_index())
 	for ev_name: StringName in EXPECTED_EVENTS:
-		_expect(
+		_checks.expect(
 			seen_signals.has(ev_name),
 			"Signal intro_event was not emitted for '%s' (got %s)." % [String(ev_name), str(seen_signals)]
 		)
@@ -176,21 +176,21 @@ func _check_intro_playback_and_events() -> void:
 		finished_flags["skipped"] = skipped
 	)
 	intro.advance_or_complete()
-	_expect(
+	_checks.expect(
 		await Harness.wait_until(func() -> bool: return bool(finished_flags["done"]), 3.0),
 		"Climax transition did not emit intro_finished(false)."
 	)
-	_expect(not bool(finished_flags["skipped"]), "Climax transition should report skipped=false.")
-	_expect(not intro.is_lowpass_enabled(), "Low-pass filter stayed enabled after climax transition.")
-	_expect(intro.get_lowpass_cutoff_hz() >= 20000.0, "Low-pass cutoff was not restored after climax.")
+	_checks.expect(not bool(finished_flags["skipped"]), "Climax transition should report skipped=false.")
+	_checks.expect(not intro.is_lowpass_enabled(), "Low-pass filter stayed enabled after climax transition.")
+	_checks.expect(intro.get_lowpass_cutoff_hz() >= 20000.0, "Low-pass cutoff was not restored after climax.")
 
 
 func _check_climax_flash_handoff(session: Node) -> void:
 	Harness.clear_session_state(self)
 	var err := change_scene_to_file(INTRO_SCENE)
-	_expect(err == OK, "Failed to reload IntroScene for handoff test.")
+	_checks.expect(err == OK, "Failed to reload IntroScene for handoff test.")
 	if not await Harness.wait_until(func() -> bool: return current_scene is IntroScene, 5.0):
-		_fail("IntroScene did not reload for handoff test.")
+		_checks.fail("IntroScene did not reload for handoff test.")
 		return
 
 	var intro := current_scene as IntroScene
@@ -206,7 +206,7 @@ func _check_climax_flash_handoff(session: Node) -> void:
 			break
 		await process_frame
 
-	_expect(
+	_checks.expect(
 		await Harness.wait_until(
 			func() -> bool: return current_scene != null and current_scene.scene_file_path == MAIN_SCENE,
 			8.0
@@ -218,7 +218,7 @@ func _check_climax_flash_handoff(session: Node) -> void:
 
 	var main := current_scene
 	var dialogue := main.get_node_or_null(^"DialogueController") as DialogueController
-	_expect(dialogue != null, "Main scene missing DialogueController.")
+	_checks.expect(dialogue != null, "Main scene missing DialogueController.")
 	if dialogue == null:
 		return
 	var got_line := await Harness.wait_until(
@@ -227,15 +227,15 @@ func _check_climax_flash_handoff(session: Node) -> void:
 			return dialogue.is_busy() and not String(line.get("text", "")).is_empty(),
 		5.0
 	)
-	_expect(got_line, "Classroom did not open Q's first line immediately after the white flash.")
+	_checks.expect(got_line, "Classroom did not open Q's first line immediately after the white flash.")
 	if got_line:
 		var line := dialogue.get_current_line()
-		_expect(
+		_checks.expect(
 			String(line.get("text", "")) == EXPECTED_TRANSITION_LINE,
 			"Opening classroom line was '%s', expected '%s'." % [String(line.get("text", "")), EXPECTED_TRANSITION_LINE]
 		)
 	if session != null:
-		_expect(not bool(session.call("consume_intro_flash")), "Pending intro flash flag was not consumed.")
+		_checks.expect(not bool(session.call("consume_intro_flash")), "Pending intro flash flag was not consumed.")
 
 
 func _check_skip_handoff(session: Node) -> void:
@@ -249,16 +249,16 @@ func _check_skip_handoff(session: Node) -> void:
 		await process_frame
 
 	var err := change_scene_to_file(INTRO_SCENE)
-	_expect(err == OK, "Failed to reload IntroScene for skip test.")
+	_checks.expect(err == OK, "Failed to reload IntroScene for skip test.")
 	if not await Harness.wait_until(func() -> bool: return current_scene is IntroScene, 5.0):
-		_fail("IntroScene did not reload for skip test.")
+		_checks.fail("IntroScene did not reload for skip test.")
 		return
 
 	var intro := current_scene as IntroScene
 	var skip_btn := intro.get_skip_button()
-	_expect(skip_btn != null, "IntroScene is missing its Skip button.")
-	_expect(skip_btn.focus_mode == Control.FOCUS_NONE, "Skip button must not steal Space/Enter focus.")
-	_expect(skip_btn.modulate.a < 0.5, "Skip button should stay low-opacity at rest (alpha=%.2f)." % skip_btn.modulate.a)
+	_checks.expect(skip_btn != null, "IntroScene is missing its Skip button.")
+	_checks.expect(skip_btn.focus_mode == Control.FOCUS_NONE, "Skip button must not steal Space/Enter focus.")
+	_checks.expect(skip_btn.modulate.a < 0.5, "Skip button should stay low-opacity at rest (alpha=%.2f)." % skip_btn.modulate.a)
 
 	var skipped := {"done": false, "value": false}
 	intro.intro_finished.connect(func(flag: bool) -> void:
@@ -266,8 +266,8 @@ func _check_skip_handoff(session: Node) -> void:
 		skipped["value"] = flag
 	)
 	skip_btn.pressed.emit()
-	_expect(bool(skipped["done"]) and bool(skipped["value"]), "Skip did not emit intro_finished(true).")
-	_expect(
+	_checks.expect(bool(skipped["done"]) and bool(skipped["value"]), "Skip did not emit intro_finished(true).")
+	_checks.expect(
 		await Harness.wait_until(
 			func() -> bool: return current_scene != null and current_scene.scene_file_path == MAIN_SCENE,
 			8.0
@@ -275,7 +275,7 @@ func _check_skip_handoff(session: Node) -> void:
 		"Skip button did not transition to %s." % MAIN_SCENE
 	)
 	if session != null:
-		_expect(not bool(session.call("consume_intro_flash")), "Skip should not arm the climax white flash.")
+		_checks.expect(not bool(session.call("consume_intro_flash")), "Skip should not arm the climax white flash.")
 
 
 func _send_key(keycode: Key) -> void:
@@ -293,13 +293,3 @@ func _send_left_click(pos: Vector2) -> void:
 	ev.position = pos
 	ev.global_position = pos
 	root.push_input(ev, true)
-
-
-func _expect(condition: bool, message: String) -> void:
-	if not condition:
-		_fail(message)
-
-
-func _fail(message: String) -> void:
-	_failures.append(message)
-	printerr("FAIL: ", message)
