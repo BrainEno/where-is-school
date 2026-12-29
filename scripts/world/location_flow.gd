@@ -97,7 +97,7 @@ func get_exit_watch() -> ExitWatch:
 ## refused. Callers that do not care (the interaction handler) simply drop it.
 func handle_exit(exit: LocationExit) -> void:
 	if not String(exit.blocked_inspection_id).is_empty() and not exit.is_open():
-		_dialogue.present_inspection(exit.blocked_inspection_id)
+		_dialogue.present_inspection(exit.blocked_inspection_id, exit.global_position)
 		# Same frame as the text: whoever it says is watching is seen to be.
 		if _watch != null:
 			_watch.begin(exit, _locations.get_current() if _locations != null else null)
