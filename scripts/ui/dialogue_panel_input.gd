@@ -39,7 +39,10 @@ static func show_line(panel: DialoguePanel, line: Dictionary, keep_state: bool =
 	if panel._portrait_mood != null and is_instance_valid(panel._portrait_mood):
 		var speaker_id := StringName(String(line.get("speaker_id", "")))
 		var is_voice := panel._reveal_entry_type == NarrativeStream.EntryType.CONSCIOUSNESS_VOICE
-		var is_subj := bool(line.get("subjective", false))
+		var is_subj := (
+			bool(line.get("subjective", false))
+			or panel._reveal_entry_type == NarrativeStream.EntryType.INNER_MONOLOGUE
+		)
 		panel._portrait_mood.apply_line_context(speaker_id, is_voice, is_subj, panel._accent)
 	var safe: Rect2 = canvas["safe"] if not canvas.is_empty() else MobileLayout.safe_rect(panel)
 	if canvas.is_empty() and panel._preview_bounds.has_area():
@@ -344,6 +347,7 @@ static func handle_unhandled_input(panel: DialoguePanel, event: InputEvent) -> v
 		var index := digit_from_event(event)
 		if index >= 0 and index < panel._choice_buttons.size():
 			panel.get_viewport().set_input_as_handled()
+			panel._play_choice_select_audio()
 			panel.choice_selected.emit(index)
 		elif is_pressed(panel, event, [&"ui_up", &"move_forward"]):
 			panel.get_viewport().set_input_as_handled()
@@ -353,6 +357,7 @@ static func handle_unhandled_input(panel: DialoguePanel, event: InputEvent) -> v
 			panel._move_choice_cursor(1)
 		elif panel._choice_cursor >= 0 and is_pressed(panel, event, [&"dialogue_advance", &"ui_accept"]):
 			panel.get_viewport().set_input_as_handled()
+			panel._play_choice_select_audio()
 			panel.choice_selected.emit(panel._choice_cursor)
 		return
 

@@ -206,8 +206,16 @@ func get_stream_view() -> NarrativeStreamView:
 
 func get_stream_scroll() -> ScrollContainer:
 	return _stream_view.get_scroll_container() if _stream_view != null else null
-func get_portrait_mood_director() -> PortraitMoodDirector: return _portrait_mood
-func get_audio_choreographer() -> DialogueAudioChoreographer: return _audio_choreographer
+
+
+func get_portrait_mood_director() -> PortraitMoodDirector:
+	return _portrait_mood
+
+
+func get_audio_choreographer() -> DialogueAudioChoreographer:
+	return _audio_choreographer
+
+
 func notify_check_resolved(result: Dictionary) -> void:
 	DialoguePanelInput.notify_check_resolved(self, result)
 
@@ -273,6 +281,19 @@ func _on_setting_changed(key: StringName) -> void:
 		set_text_scale(UiTextScale.current(self))
 	if not preview_only and (key == &"all" or key == &"text_speed"):
 		set_reveal_speed(float(settings.call("reveal_characters_per_second")))
+	if _audio_choreographer != null and is_instance_valid(_audio_choreographer):
+		if key in [&"all", &"volume_sfx", &"volume_master"]:
+			var master_pct := int(settings.call("get_volume", &"master"))
+			var sfx_pct := int(settings.call("get_volume", &"sfx"))
+			var muted := (
+				preview_only
+				or DisplayServer.get_name() == "headless"
+				or master_pct <= 0
+				or sfx_pct <= 0
+			)
+			_audio_choreographer.set_silent(muted)
+			if not muted and AudioServer.get_bus_index(&"SFX") == -1:
+				_audio_choreographer.set_gain_db(linear_to_db(float(sfx_pct) / 100.0))
 
 
 func _on_input_device_changed(_device: StringName) -> void:
@@ -329,6 +350,8 @@ func close() -> void:
 	set_choices([])
 	if _portrait_mood != null and is_instance_valid(_portrait_mood):
 		_portrait_mood.clear_mood()
+	if _audio_choreographer != null and is_instance_valid(_audio_choreographer):
+		_audio_choreographer.stop_all_voices()
 	_clear_portrait()
 
 
@@ -479,7 +502,26 @@ func _request_advance() -> void:
 
 func _on_choice_button_pressed(index: int) -> void:
 	if not _edit_line.is_valid():
+		_play_choice_select_audio()
 		choice_selected.emit(index)
+
+
+func _on_choice_hovered() -> void:
+	if _audio_choreographer != null and is_instance_valid(_audio_choreographer):
+		_audio_choreographer.play_choice_hover()
+
+
+func _play_choice_select_audio() -> void:
+	if _audio_choreographer != null and is_instance_valid(_audio_choreographer):
+		_audio_choreographer.play_choice_select()
+
+
+func _on_locked_choice_gui_input(event: InputEvent) -> void:
+	var mouse := event as InputEventMouseButton
+	if mouse != null and mouse.button_index == MOUSE_BUTTON_LEFT and mouse.pressed:
+		if _audio_choreographer != null and is_instance_valid(_audio_choreographer):
+			_audio_choreographer.play_choice_locked()
+		accept_event()
 
 
 func _on_viewport_resized() -> void:
@@ -529,13 +571,33 @@ func get_playback_notice() -> String:
 	return _playback_notice
 
 
-func get_hint_text() -> String: return _hint_label.text if _hint_label != null else ""
-func get_mode_bar() -> DialogueModeBar: return _mode_bar
-func _build_mode_bar() -> void: DialoguePanelStyle.build_mode_bar(self)
-func _refresh_mode_bar() -> void: DialoguePanelStyle.refresh_mode_bar(self)
-func _fit_mode_bar() -> void: DialoguePanelStyle.fit_mode_bar(self)
-func _build_touch_footer() -> void: DialogueChoiceView.build_touch_footer(self)
-func _refresh_touch_footer() -> void: DialogueChoiceView.refresh_touch_footer(self)
+func get_hint_text() -> String:
+	return _hint_label.text if _hint_label != null else ""
+
+
+func get_mode_bar() -> DialogueModeBar:
+	return _mode_bar
+
+
+func _build_mode_bar() -> void:
+	DialoguePanelStyle.build_mode_bar(self)
+
+
+func _refresh_mode_bar() -> void:
+	DialoguePanelStyle.refresh_mode_bar(self)
+
+
+func _fit_mode_bar() -> void:
+	DialoguePanelStyle.fit_mode_bar(self)
+
+
+func _build_touch_footer() -> void:
+	DialogueChoiceView.build_touch_footer(self)
+
+
+func _refresh_touch_footer() -> void:
+	DialogueChoiceView.refresh_touch_footer(self)
+
 
 func set_preview_bounds(bounds: Rect2) -> void:
 	if _preview_bounds == bounds:
@@ -544,27 +606,66 @@ func set_preview_bounds(bounds: Rect2) -> void:
 	_queue_fit()
 
 
-func _settle_layout() -> void: DialoguePanelLayout.settle_layout(self)
-func get_layout_report() -> Dictionary: return DialoguePanelLayout.get_layout_report(self)
-func get_portrait_report() -> Dictionary: return DialoguePortraitView.get_portrait_report(self)
-func _resolve_portrait(line: Dictionary) -> void: DialoguePortraitView.resolve_portrait(self, line)
+func _settle_layout() -> void:
+	DialoguePanelLayout.settle_layout(self)
+
+
+func get_layout_report() -> Dictionary:
+	return DialoguePanelLayout.get_layout_report(self)
+
+
+func get_portrait_report() -> Dictionary:
+	return DialoguePortraitView.get_portrait_report(self)
+
+
+func _resolve_portrait(line: Dictionary) -> void:
+	DialoguePortraitView.resolve_portrait(self, line)
+
+
 func _plan_portrait(band_width: float, band_left: float, safe: Rect2) -> Dictionary:
 	return DialoguePortraitView.plan_portrait(self, band_width, band_left, safe)
-func _place_portrait(plan: Dictionary) -> void: DialoguePortraitView.place_portrait(self, plan)
-func _clear_portrait() -> void: DialoguePortraitView.clear_portrait(self)
-func _speaker_text(line: Dictionary) -> String: return DialoguePanelStyle.speaker_text(line)
-func _role_text(line: Dictionary) -> String: return DialoguePanelStyle.role_text(line)
-func _speaker_color(line: Dictionary) -> Color: return DialoguePanelStyle.speaker_color(line)
-static func _ink_for(accent: Color) -> Color: return DialoguePanelStyle.ink_for(accent)
-func _accent_for(line: Dictionary) -> Color: return DialoguePanelStyle.accent_for(line)
-func _apply_accent(accent: Color) -> void: DialoguePanelStyle.apply_accent(self, accent)
+
+
+func _place_portrait(plan: Dictionary) -> void:
+	DialoguePortraitView.place_portrait(self, plan)
+
+
+func _clear_portrait() -> void:
+	DialoguePortraitView.clear_portrait(self)
+
+
+func _speaker_text(line: Dictionary) -> String:
+	return DialoguePanelStyle.speaker_text(line)
+
+
+func _role_text(line: Dictionary) -> String:
+	return DialoguePanelStyle.role_text(line)
+
+
+func _speaker_color(line: Dictionary) -> Color:
+	return DialoguePanelStyle.speaker_color(line)
+
+
+static func _ink_for(accent: Color) -> Color:
+	return DialoguePanelStyle.ink_for(accent)
+
+
+func _accent_for(line: Dictionary) -> Color:
+	return DialoguePanelStyle.accent_for(line)
+
+
+func _apply_accent(accent: Color) -> void:
+	DialoguePanelStyle.apply_accent(self, accent)
+
 
 func is_choice_marked_chosen(index: int) -> bool:
 	if index < 0 or index >= _choice_buttons.size() or not is_instance_valid(_choice_buttons[index]):
 		return false
 	return bool(_choice_buttons[index].get_meta(&"chosen_before", false))
 
-func _build_choice_styles() -> void: DialogueChoiceView.build_choice_styles(self)
+
+func _build_choice_styles() -> void:
+	DialogueChoiceView.build_choice_styles(self)
 
 func _update_hint_visibility() -> void:
 	_hint_label.visible = visible and not _edit_line.is_valid() and (_touch_footer == null or not _playback_notice.is_empty())

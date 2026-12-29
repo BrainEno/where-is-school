@@ -36,6 +36,7 @@ var _ability_id: StringName = &""
 var _result: Dictionary = {}
 var _ability_name: String = ""
 var _dice_animator: CheckDiceAnimator = null
+var _audio_choreographer: DialogueAudioChoreographer = null
 
 
 func _ready() -> void:
@@ -122,6 +123,10 @@ func get_dice_animator() -> CheckDiceAnimator:
 	return _dice_animator
 
 
+func set_audio_choreographer(choreographer: DialogueAudioChoreographer) -> void:
+	_audio_choreographer = choreographer
+
+
 func _ensure_dice_animator() -> void:
 	if _dice_animator != null and is_instance_valid(_dice_animator):
 		return
@@ -132,8 +137,20 @@ func _ensure_dice_animator() -> void:
 		return
 	_dice_animator = CheckDiceAnimator.new()
 	_dice_animator.name = "CheckDiceAnimator"
+	_dice_animator.roll_started.connect(_on_dice_roll_started)
+	_dice_animator.die_locked.connect(_on_dice_locked)
 	parent.add_child(_dice_animator)
 	parent.move_child(_dice_animator, _detail.get_index())
+
+
+func _on_dice_roll_started() -> void:
+	if _audio_choreographer != null and is_instance_valid(_audio_choreographer):
+		_audio_choreographer.play_dice_rattle()
+
+
+func _on_dice_locked(die_index: int, _face_value: int) -> void:
+	if _audio_choreographer != null and is_instance_valid(_audio_choreographer):
+		_audio_choreographer.play_dice_lock(die_index)
 
 
 func get_result() -> Dictionary:

@@ -22,6 +22,7 @@ func _run() -> void:
 	_test_hidden_check_stays_secret()
 	_test_recorded_white_and_red_retry_states()
 	_test_runtime_choice_annotation()
+	_test_l10n_zh_cn_and_locale_parity()
 	if _failures.is_empty():
 		print("PASS: check_difficulty_and_preview_test")
 		quit(0)
@@ -334,3 +335,68 @@ func _build_test_graph() -> DialogueGraph:
 		},
 	}
 	return DialogueGraph.load_from_data(data, "memory://test_check_preview.json")
+
+
+func _test_l10n_zh_cn_and_locale_parity() -> void:
+	L10n.reset_for_tests()
+	var errs := L10n.errors()
+	_assert(errs.is_empty(), "L10n en/zh-CN key parity has zero errors: %s" % ", ".join(errs))
+
+	# Switch to zh-CN and verify localized difficulty tiers, check types, compact tags, and previews
+	L10n.set_locale("zh-CN")
+	for tier_val: int in CheckDifficultyTier.TIER_KEYS.keys():
+		var t := tier_val as CheckDifficultyTier.Tier
+		var lbl := CheckDifficultyTier.tier_label(t)
+		var short_lbl := CheckDifficultyTier.tier_short_label(t)
+		_assert(not lbl.is_empty() and not lbl.begins_with("[["), "zh-CN tier_label valid for %d" % tier_val)
+		_assert(
+			lbl != String(CheckDifficultyTier.TIER_LABELS.get(t, "")),
+			"zh-CN tier_label localized (not English fallback): %s" % lbl
+		)
+		_assert(
+			short_lbl != String(CheckDifficultyTier.TIER_SHORT_LABELS.get(t, "")),
+			"zh-CN tier_short_label localized (not English fallback): %s" % short_lbl
+		)
+
+	_assert(CheckDifficultyTier.check_type_tag("white") == "白检", "zh-CN white check tag")
+	_assert(CheckDifficultyTier.check_type_tag("red") == "红检", "zh-CN red check tag")
+	_assert(CheckDifficultyTier.check_type_tag("passive") == "被动", "zh-CN passive check tag")
+
+	var zh_tag := CheckDifficultyTier.format_compact_tag("white", "审视", 10, 72, 2)
+	_assert(zh_tag.contains("白检") and zh_tag.contains("中等") and zh_tag.contains("72%") and zh_tag.contains("+2"),
+		"zh-CN compact tag localized: %s" % zh_tag)
+
+	var abilities := InnerAbilities.load_all()
+	var state: Node = preload("res://scripts/autoload/game_state.gd").new()
+	state.set_flag(&"clue_chalk", true)
+	var graph := _build_test_graph()
+	var conv := graph.get_conversation(&"test_conv")
+	var start_node: DialogueGraph.DialogueNode = conv.nodes[&"start"]
+	var white_choice: DialogueGraph.DialogueChoice = start_node.choices[0]
+	var red_choice: DialogueGraph.DialogueChoice = start_node.choices[2]
+
+	var zh_preview := ChoiceCheckPreview.analyze_choice(conv, white_choice, state, abilities)
+	_assert(zh_preview.badge_text.contains("白检"), "zh-CN preview badge contains 白检: %s" % zh_preview.badge_text)
+	_assert(not zh_preview.badge_text.contains("WHITE"), "zh-CN preview badge has no English WHITE leakage")
+	_assert(zh_preview.tooltip_text.contains("成功率"), "zh-CN tooltip contains 成功率: %s" % zh_preview.tooltip_text)
+
+	var white_key := StoryFlags.check_record_flag(&"test_conv", &"check_white")
+	state.set_flag(white_key, {"success": false, "ability_value": 2})
+	var zh_retry := ChoiceCheckPreview.analyze_choice(conv, white_choice, state, abilities)
+	_assert(zh_retry.badge_text.contains("[可重试]"), "zh-CN retry badge shows [可重试]: %s" % zh_retry.badge_text)
+
+	var red_key := StoryFlags.check_record_flag(&"test_conv", &"check_red")
+	state.set_flag(red_key, {"success": false, "ability_value": 2})
+	var zh_failed := ChoiceCheckPreview.analyze_choice(conv, red_choice, state, abilities)
+	_assert(zh_failed.badge_text.contains("[已失败]"), "zh-CN failed red badge shows [已失败]: %s" % zh_failed.badge_text)
+
+	# Switch back to en and verify runtime locale switch restores English
+	L10n.set_locale("en")
+	var en_retry := ChoiceCheckPreview.analyze_choice(conv, white_choice, state, abilities)
+	_assert(en_retry.badge_text.contains("[RETRY]") and en_retry.badge_text.contains("WHITE"),
+		"en locale switch restores WHITE and [RETRY]: %s" % en_retry.badge_text)
+	_assert(en_retry.tooltip_text.contains("Chance:"), "en locale switch restores English tooltip: %s" % en_retry.tooltip_text)
+
+	state.free()
+	L10n.reset_for_tests()
+

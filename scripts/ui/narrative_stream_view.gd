@@ -42,6 +42,12 @@ var _animate_entries: bool = true
 var _scroll_tween: Tween = null
 var _entry_tweens: Array[Tween] = []
 var _active_filter: NarrativeStreamFilter.FilterQuery = null
+var _filter_bar: HBoxContainer = null
+var _filter_category: OptionButton = null
+var _filter_speaker: OptionButton = null
+var _filter_search: LineEdit = null
+var _filter_clear: Button = null
+var _filter_speakers_ids: Array[StringName] = []
 
 func _init() -> void:
 	name = "NarrativeStreamView"
@@ -115,6 +121,138 @@ func _build_ui() -> void:
 		_new_pill.add_theme_stylebox_override(state_name, pill_style)
 	_new_pill.pressed.connect(jump_to_bottom)
 	add_child(_new_pill)
+	_build_filter_bar()
+
+
+func _build_filter_bar() -> void:
+	_filter_bar = HBoxContainer.new()
+	_filter_bar.name = "StreamFilterBar"
+	_filter_bar.visible = false
+	_filter_bar.anchor_left = 0.0
+	_filter_bar.anchor_right = 1.0
+	_filter_bar.anchor_top = 0.0
+	_filter_bar.anchor_bottom = 0.0
+	_filter_bar.offset_top = 0.0
+	_filter_bar.offset_bottom = 30.0
+	_filter_bar.add_theme_constant_override(&"separation", 6)
+
+	_filter_category = OptionButton.new()
+	_filter_category.name = "FilterCategory"
+	_filter_category.focus_mode = Control.FOCUS_NONE
+	_filter_category.add_theme_font_size_override(&"font_size", 13)
+	_filter_category.item_selected.connect(_on_filter_control_changed)
+	_filter_bar.add_child(_filter_category)
+
+	_filter_speaker = OptionButton.new()
+	_filter_speaker.name = "FilterSpeaker"
+	_filter_speaker.focus_mode = Control.FOCUS_NONE
+	_filter_speaker.add_theme_font_size_override(&"font_size", 13)
+	_filter_speaker.item_selected.connect(_on_filter_control_changed)
+	_filter_bar.add_child(_filter_speaker)
+
+	_filter_search = LineEdit.new()
+	_filter_search.name = "FilterSearch"
+	_filter_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_filter_search.add_theme_font_size_override(&"font_size", 13)
+	_filter_search.text_changed.connect(_on_filter_search_changed)
+	_filter_bar.add_child(_filter_search)
+
+	_filter_clear = Button.new()
+	_filter_clear.name = "FilterClear"
+	_filter_clear.focus_mode = Control.FOCUS_NONE
+	_filter_clear.add_theme_font_size_override(&"font_size", 13)
+	_filter_clear.pressed.connect(clear_filter)
+	_filter_bar.add_child(_filter_clear)
+
+	add_child(_filter_bar)
+	_refresh_filter_bar_labels()
+
+
+func set_filter_bar_visible(shown: bool) -> void:
+	if _filter_bar == null:
+		return
+	_filter_bar.visible = shown
+	_scroll.offset_top = 34.0 if shown else 0.0
+	if shown:
+		_refresh_filter_speakers()
+		_refresh_filter_bar_labels()
+
+
+func is_filter_bar_visible() -> bool:
+	return _filter_bar != null and _filter_bar.visible
+
+
+func get_filter_bar() -> HBoxContainer:
+	return _filter_bar
+
+
+func _refresh_filter_bar_labels() -> void:
+	if _filter_category != null:
+		var prev_sel := maxi(_filter_category.selected, 0)
+		_filter_category.clear()
+		for cat: int in [
+			NarrativeStreamFilter.Category.ALL,
+			NarrativeStreamFilter.Category.DIALOGUE,
+			NarrativeStreamFilter.Category.NARRATION,
+			NarrativeStreamFilter.Category.VOICES,
+			NarrativeStreamFilter.Category.CHECKS,
+			NarrativeStreamFilter.Category.CHOICES,
+			NarrativeStreamFilter.Category.SYSTEM,
+		]:
+			_filter_category.add_item(
+				NarrativeStreamFilter.category_label(cat as NarrativeStreamFilter.Category), cat
+			)
+		_filter_category.select(clampi(prev_sel, 0, _filter_category.item_count - 1))
+	if _filter_speaker != null and _filter_speaker.item_count > 0:
+		_filter_speaker.set_item_text(0, _t("ui.narrative_filter_speaker_all", "All speakers"))
+	if _filter_search != null:
+		_filter_search.placeholder_text = _t("ui.narrative_filter_search", "Search log...")
+	if _filter_clear != null:
+		_filter_clear.text = _t("ui.narrative_filter_clear", "Clear")
+
+
+func _refresh_filter_speakers() -> void:
+	if _filter_speaker == null:
+		return
+	var selected_id := &""
+	if _filter_speaker.selected > 0 and _filter_speaker.selected < _filter_speakers_ids.size():
+		selected_id = _filter_speakers_ids[_filter_speaker.selected]
+	_filter_speaker.clear()
+	_filter_speakers_ids = [&""]
+	_filter_speaker.add_item(_t("ui.narrative_filter_speaker_all", "All speakers"), 0)
+	var speakers := NarrativeStreamFilter.list_speakers(_entries_cache)
+	var restore_idx := 0
+	for entry: Dictionary in speakers:
+		var sid := StringName(String(entry.get("speaker_id", "")))
+		var label := String(entry.get("display_name", String(sid)))
+		var idx := _filter_speakers_ids.size()
+		_filter_speakers_ids.append(sid)
+		_filter_speaker.add_item(label, idx)
+		if sid == selected_id:
+			restore_idx = idx
+	_filter_speaker.select(restore_idx)
+
+
+func _on_filter_control_changed(_index: int) -> void:
+	_apply_filter_from_controls()
+
+
+func _on_filter_search_changed(_new_text: String) -> void:
+	_apply_filter_from_controls()
+
+
+func _apply_filter_from_controls() -> void:
+	var query := NarrativeStreamFilter.FilterQuery.new()
+	if _filter_category != null and _filter_category.selected >= 0:
+		query.category = _filter_category.get_item_id(_filter_category.selected) as NarrativeStreamFilter.Category
+	if _filter_speaker != null and _filter_speaker.selected > 0 and _filter_speaker.selected < _filter_speakers_ids.size():
+		query.speaker_id = _filter_speakers_ids[_filter_speaker.selected]
+	if _filter_search != null:
+		query.search_text = _filter_search.text
+	if query.is_default():
+		clear_filter()
+	else:
+		apply_filter(query)
 
 func bind_stream(stream: NarrativeStream) -> void:
 	if _stream == stream:
@@ -200,6 +338,7 @@ func refresh_static_text() -> void:
 		_new_pill.text = _t("ui.narrative_new_entries", "↓ New entries")
 	if _empty_label != null:
 		_empty_label.text = _t("ui.narrative_idle_empty", "The page is still blank.")
+	_refresh_filter_bar_labels()
 
 func set_hide_empty_placeholder(hidden: bool) -> void:
 	_hide_empty_placeholder = hidden
@@ -352,6 +491,8 @@ func append_entry(entry: Dictionary) -> void:
 	var node := _mount_entry_node(entry, prev_entry, true)
 	if _active_filter != null and not _active_filter.is_default():
 		node.visible = NarrativeStreamFilter.matches_entry(entry, _active_filter) and not is_ephemeral()
+	if _filter_bar != null and _filter_bar.visible:
+		_refresh_filter_speakers()
 	_apply_recency_dimming()
 	if is_ephemeral():
 		return
@@ -393,6 +534,10 @@ func rebuild_from_stream() -> void:
 	for i in entries.size():
 		_mount_entry_node(entries[i], prev_entry, i == active_idx)
 		prev_entry = entries[i]
+	if _filter_bar != null and _filter_bar.visible:
+		_refresh_filter_speakers()
+	if _active_filter != null and not _active_filter.is_default():
+		NarrativeStreamFilter.apply_filter_to_nodes(_rendered_nodes, _entries_cache, _active_filter, is_ephemeral())
 	if is_ephemeral():
 		return
 	if was_scrolled_up:
@@ -471,6 +616,12 @@ func apply_filter(query: NarrativeStreamFilter.FilterQuery) -> int:
 	return NarrativeStreamFilter.apply_filter_to_nodes(_rendered_nodes, _entries_cache, query, is_ephemeral())
 func clear_filter() -> void:
 	_active_filter = null
+	if _filter_category != null and _filter_category.item_count > 0:
+		_filter_category.select(0)
+	if _filter_speaker != null and _filter_speaker.item_count > 0:
+		_filter_speaker.select(0)
+	if _filter_search != null and not _filter_search.text.is_empty():
+		_filter_search.text = ""
 	NarrativeStreamFilter.apply_filter_to_nodes(_rendered_nodes, _entries_cache, null, is_ephemeral())
 func get_active_filter() -> NarrativeStreamFilter.FilterQuery: return _active_filter
 func _apply_recency_dimming() -> void:

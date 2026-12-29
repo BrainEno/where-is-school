@@ -49,7 +49,20 @@ class FilterQuery extends RefCounted:
 		)
 
 
+const CATEGORY_L10N_KEYS: Dictionary = {
+	Category.ALL: "ui.narrative_filter_all",
+	Category.DIALOGUE: "ui.narrative_filter_dialogue",
+	Category.NARRATION: "ui.narrative_filter_narration",
+	Category.VOICES: "ui.narrative_filter_voices",
+	Category.CHECKS: "ui.narrative_filter_checks",
+	Category.CHOICES: "ui.narrative_filter_choices",
+	Category.SYSTEM: "ui.narrative_filter_system",
+}
+
 static func category_label(category: Category) -> String:
+	var key := String(CATEGORY_L10N_KEYS.get(category, "ui.narrative_filter_all"))
+	if L10n.has_key(key):
+		return L10n.t(key)
 	return String(CATEGORY_LABELS.get(category, "All"))
 
 

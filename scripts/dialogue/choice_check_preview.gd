@@ -243,24 +243,32 @@ static func _populate_recorded_state(
 	var policy := preview.retry_policy
 	if policy == "always":
 		preview.retry_unlocked = true
-		preview.retry_hint = "Retry available"
+		preview.retry_hint = _t("check.retry.available", "Retry available")
 	elif policy == "on_ability_increase":
 		var prior_val := int(rec.get("ability_value", 0))
 		preview.retry_unlocked = preview.ability_value > prior_val
 		preview.retry_hint = (
-			"Retry unlocked"
+			_t("check.retry.unlocked", "Retry unlocked")
 			if preview.retry_unlocked
-			else "Raise %s to retry" % preview.ability_name
+			else _t(
+				"check.retry.raise_ability",
+				"Raise %s to retry" % preview.ability_name,
+				{"ability": preview.ability_name}
+			)
 		)
 	elif policy == "on_flag":
 		var retry_flag := StringName(String(node.check.get("retry_flag", "")))
 		preview.retry_unlocked = (
 			not String(retry_flag).is_empty() and state.get_flag(retry_flag, false) == true
 		)
-		preview.retry_hint = "Retry unlocked" if preview.retry_unlocked else "Find a new lead to retry"
+		preview.retry_hint = (
+			_t("check.retry.unlocked", "Retry unlocked")
+			if preview.retry_unlocked
+			else _t("check.retry.find_lead", "Find a new lead to retry")
+		)
 	else:
 		preview.retry_unlocked = false
-		preview.retry_hint = "Single attempt"
+		preview.retry_hint = _t("check.retry.single", "Single attempt")
 
 
 static func _resolve_accent_color(preview: PreviewData) -> Color:
@@ -284,40 +292,84 @@ static func _format_badge(preview: PreviewData) -> String:
 	)
 	if preview.already_recorded:
 		if preview.recorded_success:
-			return "%s [PASSED]" % base
+			return "%s [%s]" % [base, _t("check.status.passed", "PASSED")]
 		if preview.retry_unlocked:
-			return "%s [RETRY]" % base
-		return "%s [FAILED]" % base
+			return "%s [%s]" % [base, _t("check.status.retry", "RETRY")]
+		return "%s [%s]" % [base, _t("check.status.failed", "FAILED")]
 	return base
 
 
 static func _format_tooltip(preview: PreviewData) -> String:
 	var lines: PackedStringArray = []
+	var type_label := _check_type_long_label(preview.check_type)
 	lines.append(
-		"%s (%s Check) - %s (DC %d)"
-		% [
-			preview.ability_name,
-			preview.check_type.capitalize(),
-			preview.tier_label,
-			preview.difficulty,
-		]
+		_t(
+			"check.preview.header",
+			"%s (%s) - %s (DC %d)"
+			% [preview.ability_name, type_label, preview.tier_label, preview.difficulty],
+			{
+				"ability": preview.ability_name,
+				"type": type_label,
+				"tier": preview.tier_label,
+				"difficulty": preview.difficulty,
+			}
+		)
 	)
 	lines.append(
-		"Chance: %d%% (2d6 + %d%s >= %d)"
-		% [
-			preview.percent,
-			preview.ability_value,
-			_format_signed_mod(preview.modifier),
-			preview.difficulty,
-		]
+		_t(
+			"check.preview.chance",
+			"Chance: %d%% (2d6 + %d%s >= %d)"
+			% [
+				preview.percent,
+				preview.ability_value,
+				_format_signed_mod(preview.modifier),
+				preview.difficulty,
+			],
+			{
+				"percent": preview.percent,
+				"value": preview.ability_value,
+				"modifier": _format_signed_mod(preview.modifier),
+				"difficulty": preview.difficulty,
+			}
+		)
 	)
 	for entry: Dictionary in preview.modifier_sources:
 		var val := int(entry.get("value", 0))
-		var flag := String(entry.get("flag", "")).replace(":", " ").replace("_", " ")
-		lines.append("  %s%d %s" % ["+" if val > 0 else "-", absi(val), flag])
+		var raw_flag := String(entry.get("flag", ""))
+		var mod_key := "check.mod.%s" % raw_flag
+		var flag_label := (
+			L10n.t(mod_key)
+			if not raw_flag.is_empty() and L10n.has_key(mod_key)
+			else raw_flag.replace(":", " ").replace("_", " ")
+		)
+		lines.append("  %s%d %s" % ["+" if val > 0 else "-", absi(val), flag_label])
 	if not preview.retry_hint.is_empty():
-		lines.append("Status: %s" % preview.retry_hint)
+		lines.append(
+			_t(
+				"check.preview.status",
+				"Status: %s" % preview.retry_hint,
+				{"hint": preview.retry_hint}
+			)
+		)
 	return "\n".join(lines)
+
+
+static func _check_type_long_label(check_type: String) -> String:
+	match check_type.strip_edges().to_lower():
+		"white":
+			return _t("ui.narrative_check_white", "WHITE CHECK")
+		"red":
+			return _t("ui.narrative_check_red", "RED CHECK")
+		"passive":
+			return _t("ui.narrative_check_passive", "PASSIVE")
+		_:
+			return CheckDifficultyTier.check_type_tag(check_type)
+
+
+static func _t(key: String, fallback: String, params: Dictionary = {}) -> String:
+	if L10n.has_key(key):
+		return L10n.t(key, params)
+	return fallback
 
 
 static func _format_signed_mod(modifier: int) -> String:
