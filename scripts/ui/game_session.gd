@@ -143,21 +143,17 @@ func inspect_save() -> Dictionary:
 	return report
 
 
-## Enters the world from `IntroScene`. When `with_flash` is true, the opening wakes
-## through a short white-flash fade with Q's first line appearing immediately.
+## Enters `MAIN_SCENE` from `IntroScene`, optionally arming the white-flash wake.
 func enter_world_from_intro(with_flash: bool = true) -> Dictionary:
 	if is_changing_scene():
 		return {"ok": false, "error": ERR_BUSY, "scene": MAIN_SCENE}
 	_pending_intro_flash = with_flash
-	var tree := get_tree()
-	tree.paused = false
+	get_tree().paused = false
 	var error := _go_to(MAIN_SCENE, MAIN_SCENE)
 	if error != OK:
 		_pending_intro_flash = false
 	return {"ok": error == OK, "error": error, "scene": MAIN_SCENE}
 
-
-## Returns true once when `MAIN_SCENE` was entered directly from the intro climax flash.
 func consume_intro_flash() -> bool:
 	var pending := _pending_intro_flash
 	_pending_intro_flash = false
@@ -592,11 +588,7 @@ func _go_to(scene: String, what: String) -> int:
 	var error := get_tree().change_scene_to_file(scene)
 	if error != OK:
 		_pending_intro_flash = false
-		var scene_id := (
-			"world" if scene == MAIN_SCENE
-			else ("intro" if scene == INTRO_SCENE
-			else ("title" if scene == TITLE_SCENE else "other"))
-		)
+		var scene_id := GameSessionHelpers.scene_id(scene, MAIN_SCENE, INTRO_SCENE, TITLE_SCENE)
 		OfflineDiagnostics.note("session.scene_refused", {"scene": scene_id, "error_code": error})
 		push_error("Session: could not enter %s (error %d)." % [what, error])
 	return error

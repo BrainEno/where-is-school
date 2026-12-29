@@ -214,3 +214,13 @@ static func perform_rollback(
 		report["scene_error"] = error
 		rollback.append("title_entered" if error == OK else "title_failed")
 	return rollback
+
+
+static func scene_id(scene: String, main_scene: String, intro_scene: String, title_scene: String) -> String:
+	if scene == main_scene:
+		return "world"
+	if scene == intro_scene:
+		return "intro"
+	if scene == title_scene:
+		return "title"
+	return "other"

@@ -14,17 +14,9 @@ signal segment_presented(index: int, segment: Dictionary)
 signal intro_finished(skipped: bool)
 
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
-const INTRO_BUS := &"IntroSFX"
-const FALLBACK_AUDIO_DIR := "res://assets/audio/intro/"
+const IntroAudioController := preload("res://scripts/ui/intro_audio_controller.gd")
 const ATMOSPHERE_SHADER_PATH := "res://assets/shaders/ui/intro_atmosphere.gdshader"
-const AUDIO_NODE_MAP := {
-	&"thud_and_slam": "ThudAndSlam",
-	&"marbles_rolling": "MarblesRolling",
-	&"chair_and_sweep": "ChairAndSweep",
-	&"tinnitus_fade_in": "Tinnitus",
-	&"door_slam_and_heels": "DoorSlamAndHeels",
-	&"wake_up_knock_loop": "WakeUpKnock",
-}
+const AUDIO_NODE_MAP := IntroAudioController.AUDIO_NODE_MAP
 
 @export_file("*.json") var sequence_data_path: String = "res://data/story/intro_sequence.json"
 @export_file("*.tscn") var next_scene_path: String = "res://scenes/main/main.tscn"
@@ -68,16 +60,9 @@ var _atmosphere_material: ShaderMaterial = null
 var _skip_button: Button = null
 var _flash_overlay: ColorRect = null
 
-var _audio_players: Dictionary = {}
-var _audio_target_db: Dictionary = {}
-var _lowpass_bus_index: int = -1
-var _lowpass_effect_index: int = -1
-var _lowpass_effect: AudioEffectLowPassFilter = null
-var _lowpass_tween: Tween = null
-var _tinnitus_tween: Tween = null
+var _audio: IntroAudioController = null
 var _flash_tween: Tween = null
 var _hint_tween: Tween = null
-var _audio_stopped: bool = false
 
 
 func _ready() -> void:
@@ -85,10 +70,10 @@ func _ready() -> void:
 	theme = MenuStyle.page_theme()
 	_factor = MenuStyle.menu_text_scale(self)
 	_build_ui()
-	_bind_audio_players()
-	_setup_lowpass_effect()
+	_audio = IntroAudioController.new(self)
+	_audio.configure(lowpass_muffle_hz, lowpass_open_hz, lowpass_tween_seconds)
+	_audio.setup()
 	_load_sequence_data()
-	_silence_music()
 
 	var loc := get_node_or_null(^"/root/Loc")
 	if loc != null and loc.has_signal("locale_changed"):
@@ -107,17 +92,19 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_kill_tweens()
-	_restore_lowpass_immediate()
-	_stop_all_audio()
+	_cleanup()
 
 
 func _notification(what: int) -> void:
-	if what != NOTIFICATION_PREDELETE:
-		return
+	if what == NOTIFICATION_PREDELETE:
+		_cleanup()
+
+
+func _cleanup() -> void:
 	_kill_tweens()
-	_restore_lowpass_immediate()
-	_stop_all_audio()
+	if _audio != null:
+		_audio.restore_lowpass_immediate()
+		_audio.stop_all()
 
 
 func _process(delta: float) -> void:
@@ -197,29 +184,9 @@ func trigger_event(event_name: StringName) -> void:
 	_triggered_events.append(event_name)
 	print("[IntroSFX] Trigger: ", String(event_name))
 	intro_event.emit(event_name)
-
-	if event_name == &"muffle_audio_lowpass":
-		_apply_lowpass_muffle()
-		return
-
-	var player := _audio_players.get(event_name) as AudioStreamPlayer
-	if player == null:
-		return
-	if player.stream == null:
-		return
-	if event_name == &"tinnitus_fade_in":
-		_kill_tween(_tinnitus_tween)
-		var target_db := float(_audio_target_db.get(event_name, -10.0))
-		player.volume_db = -42.0
-		player.play()
-		_tinnitus_tween = create_tween()
-		_tinnitus_tween.tween_property(player, "volume_db", target_db, 2.2)
-	elif event_name == &"wake_up_knock_loop":
-		player.volume_db = float(_audio_target_db.get(event_name, 0.0))
-		player.play()
-	else:
-		player.volume_db = float(_audio_target_db.get(event_name, 0.0))
-		player.play()
+	if _audio != null:
+		_audio.configure(lowpass_muffle_hz, lowpass_open_hz, lowpass_tween_seconds)
+		_audio.trigger(event_name)
 
 
 ## Skips the intro immediately, restores audio/low-pass state, and enters the classroom.
@@ -229,8 +196,9 @@ func skip_intro() -> void:
 	_transitioning = true
 	_revealing = false
 	_kill_tweens()
-	_restore_lowpass_immediate()
-	_stop_all_audio()
+	if _audio != null:
+		_audio.restore_lowpass_immediate()
+		_audio.stop_all()
 	if not _finished_emitted:
 		_finished_emitted = true
 		intro_finished.emit(true)
@@ -240,71 +208,28 @@ func skip_intro() -> void:
 
 # --- Public inspection helpers ----------------------------------------------------
 
-func get_segment_count() -> int:
-	return _segments.size()
-
-
-func get_current_index() -> int:
-	return _current_index
-
-
-func is_revealing() -> bool:
-	return _revealing
-
-
-func is_transitioning() -> bool:
-	return _transitioning
-
-
-func get_current_text() -> String:
-	return _active_full_text
-
-
-func get_triggered_events() -> Array[StringName]:
-	return _triggered_events.duplicate()
-
-
-func get_lowpass_cutoff_hz() -> float:
-	if _lowpass_effect != null:
-		return _lowpass_effect.cutoff_hz
-	return lowpass_open_hz
-
-
-func is_lowpass_enabled() -> bool:
-	if _lowpass_bus_index != -1 and _lowpass_effect_index != -1:
-		return AudioServer.is_bus_effect_enabled(_lowpass_bus_index, _lowpass_effect_index)
-	return false
-
-
-func get_skip_button() -> Button:
-	return _skip_button
-
-
-func get_audio_player(event_name: StringName) -> AudioStreamPlayer:
-	return _audio_players.get(event_name) as AudioStreamPlayer
+func get_segment_count() -> int: return _segments.size()
+func get_current_index() -> int: return _current_index
+func is_revealing() -> bool: return _revealing
+func is_transitioning() -> bool: return _transitioning
+func get_current_text() -> String: return _active_full_text
+func get_triggered_events() -> Array[StringName]: return _triggered_events.duplicate()
+func get_lowpass_cutoff_hz() -> float: return _audio.get_lowpass_cutoff_hz() if _audio != null else lowpass_open_hz
+func is_lowpass_enabled() -> bool: return _audio.is_lowpass_enabled() if _audio != null else false
+func get_skip_button() -> Button: return _skip_button
+func get_audio_player(event_name: StringName) -> AudioStreamPlayer: return _audio.get_player(event_name) if _audio != null else null
 
 
 # --- UI construction & layout -----------------------------------------------------
 
 func _build_ui() -> void:
-	_backdrop = ColorRect.new()
-	_backdrop.name = "Backdrop"
-	_backdrop.color = Palette.INTRO_BG
-	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_backdrop)
-
+	_backdrop = _make_rect("Backdrop", Palette.INTRO_BG, self)
 	_shake_root = Control.new()
 	_shake_root.name = "ShakeRoot"
 	_shake_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shake_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_shake_root)
-
-	_margin_rule = ColorRect.new()
-	_margin_rule.name = "MarginRule"
-	_margin_rule.color = Color(Palette.EMBER, 0.42)
-	_margin_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shake_root.add_child(_margin_rule)
+	_margin_rule = _make_rect("MarginRule", Color(Palette.EMBER, 0.42), _shake_root, false)
 
 	_reading_column = VBoxContainer.new()
 	_reading_column.name = "ReadingColumn"
@@ -336,10 +261,7 @@ func _build_ui() -> void:
 	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reading_column.add_child(_hint_label)
 
-	_atmosphere_rect = ColorRect.new()
-	_atmosphere_rect.name = "AtmosphereOverlay"
-	_atmosphere_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_atmosphere_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_atmosphere_rect = _make_rect("AtmosphereOverlay", Color(0.0, 0.0, 0.0, 0.0), self)
 	if ResourceLoader.exists(ATMOSPHERE_SHADER_PATH):
 		var shader := load(ATMOSPHERE_SHADER_PATH) as Shader
 		if shader != null:
@@ -352,7 +274,6 @@ func _build_ui() -> void:
 			_atmosphere_rect.material = _atmosphere_material
 	else:
 		_atmosphere_rect.visible = false
-	add_child(_atmosphere_rect)
 
 	_skip_button = Button.new()
 	_skip_button.name = "SkipButton"
@@ -363,10 +284,8 @@ func _build_ui() -> void:
 	_skip_button.add_theme_color_override(&"font_color", Palette.INTRO_TEXT)
 	_skip_button.add_theme_color_override(&"font_hover_color", Palette.PAGE_LIT)
 	_skip_button.add_theme_color_override(&"font_pressed_color", Palette.PAGE_LIT)
-	_skip_button.add_theme_stylebox_override(&"normal", StyleBoxEmpty.new())
-	_skip_button.add_theme_stylebox_override(&"hover", StyleBoxEmpty.new())
-	_skip_button.add_theme_stylebox_override(&"pressed", StyleBoxEmpty.new())
-	_skip_button.add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())
+	for style_name: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+		_skip_button.add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
 	var skip_font := MenuStyle.serif()
 	if skip_font != null:
 		_skip_button.add_theme_font_override(&"font", skip_font)
@@ -376,13 +295,19 @@ func _build_ui() -> void:
 	_skip_button.mouse_exited.connect(_on_skip_hover.bind(false))
 	add_child(_skip_button)
 
-	_flash_overlay = ColorRect.new()
-	_flash_overlay.name = "FlashOverlay"
-	_flash_overlay.color = Color(1.0, 1.0, 1.0, 0.0)
-	_flash_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_flash_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash_overlay = _make_rect("FlashOverlay", Color(1.0, 1.0, 1.0, 0.0), self)
 	_flash_overlay.visible = false
-	add_child(_flash_overlay)
+
+
+func _make_rect(rect_name: String, fill: Color, parent: Node, full_rect: bool = true) -> ColorRect:
+	var rect := ColorRect.new()
+	rect.name = rect_name
+	rect.color = fill
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if full_rect:
+		rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(rect)
+	return rect
 
 
 func _layout_columns() -> void:
@@ -463,19 +388,11 @@ func _on_setting_changed(key: StringName) -> void:
 
 func _load_sequence_data() -> void:
 	_segments.clear()
-	if not FileAccess.file_exists(sequence_data_path):
-		push_error("IntroScene: sequence data not found at '%s'." % sequence_data_path)
+	var errors: Array[String] = []
+	var data := JsonTable.read_dict(sequence_data_path, errors)
+	if not errors.is_empty():
+		push_error("IntroScene: %s" % "; ".join(errors))
 		return
-	var file := FileAccess.open(sequence_data_path, FileAccess.READ)
-	if file == null:
-		push_error("IntroScene: failed to open '%s'." % sequence_data_path)
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	file.close()
-	if not (parsed is Dictionary):
-		push_error("IntroScene: invalid JSON root in '%s'." % sequence_data_path)
-		return
-	var data := parsed as Dictionary
 	_default_cps = maxf(1.0, float(data.get("default_chars_per_second", 26.0)))
 	var raw_segments: Variant = data.get("segments", [])
 	if not (raw_segments is Array):
@@ -605,7 +522,8 @@ func _run_climax_transition() -> void:
 		if not is_inside_tree():
 			return
 
-	_restore_lowpass_immediate()
+	if _audio != null:
+		_audio.restore_lowpass_immediate()
 	_flash_overlay.visible = true
 	_flash_overlay.color = Color(1.0, 1.0, 1.0, 0.0)
 	_kill_tween(_flash_tween)
@@ -621,7 +539,8 @@ func _run_climax_transition() -> void:
 		if not is_inside_tree():
 			return
 
-	_stop_all_audio()
+	if _audio != null:
+		_audio.stop_all()
 	if not _finished_emitted:
 		_finished_emitted = true
 		intro_finished.emit(false)
@@ -648,118 +567,9 @@ func _enter_world(with_flash: bool) -> void:
 		push_error("IntroScene: failed to enter '%s' (error %d)." % [next_scene_path, err])
 
 
-# --- Audio & low-pass filter management -------------------------------------------
-
-func _bind_audio_players() -> void:
-	_audio_players.clear()
-	_audio_target_db.clear()
-	var container := get_node_or_null(^"Audio")
-	var target_bus := _resolve_intro_bus()
-	for event_name: StringName in AUDIO_NODE_MAP:
-		var node_name := String(AUDIO_NODE_MAP[event_name])
-		var player: AudioStreamPlayer = null
-		if container != null:
-			player = container.get_node_or_null(NodePath(node_name)) as AudioStreamPlayer
-		if player == null:
-			player = AudioStreamPlayer.new()
-			player.name = node_name
-			if container != null:
-				container.add_child(player)
-			else:
-				add_child(player)
-		if player.bus == &"Master" or AudioServer.get_bus_index(player.bus) == -1:
-			player.bus = target_bus
-		if player.stream == null:
-			var auto_stream := _find_convention_stream(event_name)
-			if auto_stream != null:
-				player.stream = auto_stream
-		_audio_players[event_name] = player
-		_audio_target_db[event_name] = player.volume_db
-
-
-func _resolve_intro_bus() -> StringName:
-	if AudioServer.get_bus_index(INTRO_BUS) != -1:
-		return INTRO_BUS
-	if AudioServer.get_bus_index(&"SFX") != -1:
-		return &"SFX"
-	return &"Master"
-
-
-func _find_convention_stream(event_name: StringName) -> AudioStream:
-	var stem := String(event_name)
-	for ext: String in ["ogg", "wav"]:
-		var path := "%s%s.%s" % [FALLBACK_AUDIO_DIR, stem, ext]
-		if ResourceLoader.exists(path):
-			return load(path) as AudioStream
-	return null
-
-
-func _setup_lowpass_effect() -> void:
-	_lowpass_bus_index = AudioServer.get_bus_index(INTRO_BUS)
-	if _lowpass_bus_index == -1:
-		# Fallback if tests/tools run without default_bus_layout.tres loaded.
-		var fallback := AudioServer.get_bus_index(&"SFX")
-		_lowpass_bus_index = fallback if fallback != -1 else 0
-	var count := AudioServer.get_bus_effect_count(_lowpass_bus_index)
-	for idx in count:
-		var fx := AudioServer.get_bus_effect(_lowpass_bus_index, idx)
-		if fx is AudioEffectLowPassFilter:
-			_lowpass_effect_index = idx
-			_lowpass_effect = fx as AudioEffectLowPassFilter
-			break
-	if _lowpass_effect == null:
-		_lowpass_effect = AudioEffectLowPassFilter.new()
-		_lowpass_effect.cutoff_hz = lowpass_open_hz
-		_lowpass_effect.resonance = 0.5
-		AudioServer.add_bus_effect(_lowpass_bus_index, _lowpass_effect)
-		_lowpass_effect_index = AudioServer.get_bus_effect_count(_lowpass_bus_index) - 1
-	_lowpass_effect.cutoff_hz = lowpass_open_hz
-	AudioServer.set_bus_effect_enabled(_lowpass_bus_index, _lowpass_effect_index, false)
-
-
-func _apply_lowpass_muffle() -> void:
-	if _lowpass_bus_index == -1 or _lowpass_effect_index == -1 or _lowpass_effect == null:
-		_setup_lowpass_effect()
-	if _lowpass_effect == null:
-		return
-	AudioServer.set_bus_effect_enabled(_lowpass_bus_index, _lowpass_effect_index, true)
-	_kill_tween(_lowpass_tween)
-	var target_hz := clampf(lowpass_muffle_hz, 400.0, 600.0)
-	_lowpass_tween = create_tween()
-	_lowpass_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_lowpass_tween.tween_property(
-		_lowpass_effect, "cutoff_hz", target_hz, maxf(0.05, lowpass_tween_seconds)
-	)
-
-
-func _restore_lowpass_immediate() -> void:
-	_kill_tween(_lowpass_tween)
-	if _lowpass_effect != null:
-		_lowpass_effect.cutoff_hz = lowpass_open_hz
-	if _lowpass_bus_index != -1 and _lowpass_effect_index != -1:
-		if _lowpass_bus_index < AudioServer.get_bus_count() \
-				and _lowpass_effect_index < AudioServer.get_bus_effect_count(_lowpass_bus_index):
-			AudioServer.set_bus_effect_enabled(_lowpass_bus_index, _lowpass_effect_index, false)
-
-
-func _silence_music() -> void:
-	var music := get_node_or_null(^"/root/Music")
-	if music != null and music.has_method("stop"):
-		music.call("stop", false)
-
-
-func _stop_all_audio() -> void:
-	if _audio_stopped:
-		return
-	_audio_stopped = true
-	var players: Array = _audio_players.values()
-	if AudioRelease.stop_all(players) > 0:
-		AudioRelease.wait_for_mix()
-
-
 func _kill_tweens() -> void:
-	_kill_tween(_lowpass_tween)
-	_kill_tween(_tinnitus_tween)
+	if _audio != null:
+		_audio.kill_tweens()
 	_kill_tween(_flash_tween)
 	_kill_tween(_hint_tween)
 
