@@ -128,9 +128,7 @@ func _ready() -> void:
 
 	# Wake is only a pending step: a resumed run skips the slumped wake pose.
 	if next_step() == &"wake":
-		_ui.fade.set_opaque()
-		_player.set_wake_pose(1.0)
-		_player.set_camera_roll(_player.wake_camera_roll)
+		_beats.prepare_wake(get_node_or_null(^"/root/Session"))
 	else:
 		_prepare_resume()
 	sync_player_locks()

@@ -59,6 +59,8 @@ var _n_entry: NEntryEvent = null
 ## Story seconds of the waiting phase. A var, not the const, so a headless test or a
 ## capture run can compress the pacing without touching the authored default.
 var n_entry_delay_seconds: float = N_ENTRY_DELAY_SECONDS
+## True when the classroom was entered through the intro climax white-flash transition.
+var _intro_flash_handoff: bool = false
 
 
 func _init(director: Node, ui: GameUI, player: PlayerController, locations: LocationHost,
@@ -78,6 +80,24 @@ func _init(director: Node, ui: GameUI, player: PlayerController, locations: Loca
 ## The arrival event's state machine, for the director (and its tests) to query.
 func n_entry() -> NEntryEvent:
 	return _n_entry
+
+
+## Marks whether `wake()` and `q_wake()` should hand off from the intro white flash.
+func set_intro_flash_handoff(enabled: bool) -> void:
+	_intro_flash_handoff = enabled
+
+
+## Configures the wake initial fade and pose, consuming `Session`'s intro flash flag when present.
+func prepare_wake(session: Node) -> void:
+	var from_flash := session != null and session.has_method("consume_intro_flash") \
+		and bool(session.call("consume_intro_flash"))
+	_intro_flash_handoff = from_flash
+	if from_flash:
+		_ui.fade.set_opaque_white()
+	else:
+		_ui.fade.set_opaque()
+	_player.set_wake_pose(1.0)
+	_player.set_camera_roll(_player.wake_camera_roll)
 
 
 func _hud() -> GameHud:
@@ -130,6 +150,13 @@ func maybe_q_after_bag(b_introduced: bool, slice_finished: bool) -> void:
 ## movement is what starts the existing get-up transition.
 func wake() -> void:
 	_wake_audio.play()
+	if _intro_flash_handoff:
+		_ui.fade.fade_from_white(0.3)
+		_player.settle_wake_seated_pose(0.6)
+		_player.settle_camera_roll(0.6)
+		if _hud() != null:
+			_hud().set_objective("objective.get_bearings")
+		return
 	await _ui.fade.fade_from_black(WAKE_FADE_SECONDS)
 	var pose_tween := _player.settle_wake_seated_pose(WAKE_SETTLE_SECONDS)
 	_player.settle_camera_roll(WAKE_SETTLE_SECONDS)
@@ -146,15 +173,27 @@ func wake() -> void:
 ## never changes the protagonist's wake/seat pose, camera or location (#121).
 func q_wake() -> void:
 	if _has_flag(StoryFlags.MET_Q):
+		_intro_flash_handoff = false
 		return
+	var from_flash := _intro_flash_handoff
+	_intro_flash_handoff = false
 	# Hold the existing beat lock during the approach as well as during dialogue:
 	# an early E/click must not start a second q_wake while Q is coming over.
 	await _director.begin_beat()
 	if _has_flag(StoryFlags.MET_Q):
+		if from_flash:
+			_director.allow_player_control()
 		_director.end_beat()
 		return
-	await _director.wait_seconds(0.9)
-	if await _q_approach.run(_locations.get_current(), _player, _director):
+	var arrived := false
+	if from_flash:
+		arrived = _q_approach.place_at_landing(_locations.get_current(), _player)
+		if not arrived:
+			arrived = await _q_approach.run(_locations.get_current(), _player, _director)
+	else:
+		await _director.wait_seconds(0.9)
+		arrived = await _q_approach.run(_locations.get_current(), _player, _director)
+	if arrived:
 		await _director.play_conversation(&"q_wake")
 	# The player chose to picture B when Q described her (`q_b_looks`, `imagine_b`):
 	# the imagined lesson starts the moment Q's talk ends, inside the same beat. The choice
@@ -163,6 +202,8 @@ func q_wake() -> void:
 	# `conversation_finished` emission writes.
 	if _has_flag(StoryFlags.IMAGINE_B_CHOSEN) and not _has_flag(StoryFlags.EXPECTATION_PLAYED):
 		await _imagine_b()
+	if from_flash:
+		_director.allow_player_control()
 	_director.end_beat()
 
 

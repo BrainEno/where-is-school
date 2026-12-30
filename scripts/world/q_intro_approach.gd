@@ -77,6 +77,31 @@ func run(location: LocationRoot, player: PlayerController, clock: Node) -> bool:
 	return true
 
 
+## Immediately places Q on his opening talk spot facing the player without walking.
+## Used when entering the classroom synchronously from the intro white-flash climax.
+func place_at_landing(location: LocationRoot, player: PlayerController) -> bool:
+	var actor: NpcActor = location.find_actor(QPresence.ACTOR_ID) if location != null else null
+	var talk: Interactable = location.find_interactable(QPresence.TALK_ID) if location != null else null
+	if actor == null or talk == null or player == null:
+		return false
+	var initial := actor.global_position
+	var target := landing_target(location, player, initial)
+	var navigation := _navigation_of(location)
+	if navigation != null and navigation.is_synchronized():
+		var snapped := NavigationServer3D.map_get_closest_point(navigation.get_navigation_map(), target)
+		if Vector2(snapped.x - target.x, snapped.z - target.z).length() <= MAX_LANDING_GAP:
+			target = snapped
+	var space := actor.get_world_3d().direct_space_state
+	if space != null:
+		var ray := PhysicsRayQueryParameters3D.create(target + Vector3.UP, target + Vector3.DOWN * 2.0, 1)
+		var hit := space.intersect_ray(ray)
+		if not hit.is_empty():
+			target = hit["position"]
+	actor.place_at(target, player.global_position)
+	QPresence.carry_talk(location, actor, initial)
+	return true
+
+
 ## Where Q should end up: the room's `QOpeningTalk`, or his authored spot when it is
 ## already a close, in-front position, or `DEFAULT_REACH` in front of the player.
 static func landing_target(location: LocationRoot, player: PlayerController,

@@ -4,6 +4,7 @@ extends SceneTree
 ## same pack is placed in an IPA. Neither invocation runs on device hardware.
 
 const MobileLayout := preload("res://scripts/ui/mobile_layout.gd")
+const INTRO := "res://scenes/ui/intro_scene.tscn"
 const MAIN := "res://scenes/main/main.tscn"
 const TITLE := "res://scenes/ui/title_screen.tscn"
 const SAVE := "user://save.json"
@@ -59,9 +60,27 @@ func _run() -> void:
 		_fail("did not boot the fresh mobile title")
 		return
 	await _tap(title.get_entry(&"new_game"))
-	if not await _wait_until(func() -> bool: return current_scene != null and current_scene.scene_file_path == MAIN, 10.0):
-		_fail("tapping Start did not load the world")
+	if not await _wait_until(func() -> bool:
+		return current_scene != null and (
+			current_scene.scene_file_path == INTRO or current_scene.scene_file_path == MAIN
+		), 10.0):
+		_fail("tapping Start did not load the intro or the world")
 		return
+	if current_scene.scene_file_path == INTRO:
+		await process_frame
+		var skip_btn := current_scene.call("get_skip_button") as Button
+		if skip_btn == null or not skip_btn.is_visible_in_tree():
+			_fail("the intro scene did not expose a visible Skip button")
+			return
+		var intro_safe := MobileLayout.safe_rect(skip_btn)
+		if not intro_safe.encloses(skip_btn.get_global_rect()):
+			_fail("Skip button fell outside safe area: bounds=%s, safe=%s" % [
+				skip_btn.get_global_rect(), intro_safe])
+			return
+		await _tap(skip_btn)
+		if not await _wait_until(func() -> bool: return current_scene != null and current_scene.scene_file_path == MAIN, 10.0):
+			_fail("tapping Skip in the intro did not load the world")
+			return
 	var world := current_scene
 	var ui := world.get_node(^"GameUI") as GameUI
 	var player := world.get_node(^"Player") as PlayerController
