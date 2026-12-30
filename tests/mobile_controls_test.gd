@@ -729,13 +729,20 @@ func _return_from_corridor(title: TitleScreen) -> void:
 	await _tap_control(title_again.get_confirm().get_confirm_button())
 	var session := root.get_node(^"Session")
 	if _check.expect(await Harness.wait_until(func() -> bool:
-		return current_scene != null and current_scene.scene_file_path == MAIN_SCENE \
-			and not session.is_starting_new_game(), 8.0), "Title New game did not finish its transaction"):
-		var host_again := current_scene.get_node(^"LocationHost") as LocationHost
-		var state := root.get_node(^"GameState")
-		_check.expect(host_again.get_current().location_id == &"classroom" and not save.has_save() \
-			and not state.get_flag(StoryFlags.CLASS_DISMISSED, false) and not paused,
-			"New game carried the old location or checkpoint into its opening")
+		return current_scene != null and (
+			current_scene.scene_file_path == session.INTRO_SCENE
+			or current_scene.scene_file_path == MAIN_SCENE
+		) and not session.is_starting_new_game(), 8.0), "Title New game did not finish its transaction"):
+		if current_scene is IntroScene:
+			await _tap_control((current_scene as IntroScene).get_skip_button())
+		if _check.expect(await Harness.wait_until(func() -> bool:
+			return current_scene != null and current_scene.scene_file_path == MAIN_SCENE, 8.0),
+			"Skipping the intro did not enter the classroom"):
+			var host_again := current_scene.get_node(^"LocationHost") as LocationHost
+			var state := root.get_node(^"GameState")
+			_check.expect(host_again.get_current().location_id == &"classroom" and not save.has_save() \
+				and not state.get_flag(StoryFlags.CLASS_DISMISSED, false) and not paused,
+				"New game carried the old location or checkpoint into its opening")
 
 
 func _hold_and_release_in_corridor(stick: Control, center: Vector2) -> void:

@@ -99,4 +99,9 @@ const BARK_BORDER := Color(0.678, 0.615, 0.514, 0.72)
 const CALLOUT_VISITED := Color(0.518, 0.562, 0.525, 0.85)
 const EMBLEM_RING := Color(0.692, 0.548, 0.382, 0.82)
 
+## Disco Elysium-style black-screen intro sequence (`IntroScene`).
+const INTRO_BG := Color(0.043, 0.043, 0.051, 1.0)
+const INTRO_TEXT := Color(0.847, 0.831, 0.784, 1.0)
+const INTRO_PULSE := Color(0.32, 0.07, 0.06, 1.0)
+
 

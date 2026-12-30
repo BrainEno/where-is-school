@@ -681,11 +681,21 @@ func _check_end_card_restart() -> void:
 	if session != null:
 		session.connect("new_game_started", on_started)
 	_push_pad(JOY_BUTTON_A)
-	for _index in 240:
-		await process_frame
-		if not reports.is_empty() and current_scene != null \
-				and current_scene.get_node_or_null("OpeningSequence") != null:
-			break
+	await Harness.wait_until(
+		func() -> bool:
+			return not reports.is_empty() and current_scene != null and (
+				current_scene is IntroScene
+				or current_scene.get_node_or_null("OpeningSequence") != null
+			),
+		12.0
+	)
+	if current_scene is IntroScene:
+		(current_scene as IntroScene).skip_intro()
+		await Harness.wait_until(
+			func() -> bool:
+				return current_scene != null and current_scene.get_node_or_null("OpeningSequence") != null,
+			12.0
+		)
 	if session != null:
 		session.disconnect("new_game_started", on_started)
 	await process_frame
