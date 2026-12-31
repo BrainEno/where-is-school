@@ -18,7 +18,10 @@ func plant(sole: Vector3, bend: Vector3, weight: float = 1.0) -> void:
 
 func plant_flat(sole: Vector3, bend: Vector3, weight: float = 1.0) -> void:
 	var up_scale := skeleton.global_basis.y.length()
-	var forward := skeleton.global_basis.z.slide(Vector3.UP).normalized()
+	var forward := skeleton.global_basis.z.slide(Vector3.UP)
+	if forward.length_squared() < 0.000001:
+		forward = Vector3.FORWARD
+	forward = forward.normalized()
 	var level := Basis.looking_at(-forward, Vector3.UP)
 	var boot := skeleton.global_basis.orthonormalized().inverse() * level * rest_end.basis.orthonormalized()
 	hold_at(sole + Vector3.UP * up_scale * rest_end.origin.y, bend, weight, true, boot)
@@ -45,27 +48,58 @@ func hold_at(
 	if minf(a, b) < 0.01 or reach.length_squared() < 0.0001:
 		return
 	var axis := reach.normalized()
-	var pole := skeleton.global_basis.inverse() * bend
+	var pole := skeleton.global_basis.orthonormalized().inverse() * bend
 	var side := pole - axis * axis.dot(pole)
 	if side.length_squared() < 0.0001:
-		return
+		# Fall back to the limb's current bend plane when the pole aligns with the reach axis.
+		side = first - axis * axis.dot(first)
+		if side.length_squared() < 0.0001:
+			return
 	side = side.normalized()
 	var distance := clampf(reach.length(), absf(a - b) + 0.005, a + b - 0.005)
 	var along := (a * a - b * b + distance * distance) / (2.0 * distance)
 	var knee := axis * along + side * sqrt(maxf(0.0, a * a - along * along))
-	upper.basis = Basis(Quaternion(first.normalized(), knee.normalized())) * upper.basis
-	skeleton.set_bone_global_pose(joints.x, upper)
+	if knee.length_squared() < 0.000001:
+		return
+	# Write rotation-only bone poses so IK never mutates bone_pose_position or
+	# bone_pose_scale (AnimationPlayer tracks only drive TYPE_ROTATION_3D).
+	_set_global_rotation(
+		joints.x, Basis(Quaternion(first.normalized(), knee.normalized())) * upper.basis
+	)
 	lower = skeleton.get_bone_global_pose(joints.y)
 	tip = skeleton.get_bone_global_pose(joints.z)
-	var lower_axis := (tip.origin - lower.origin).normalized()
-	var aim := (upper.origin + axis * distance - lower.origin).normalized()
-	lower.basis = Basis(Quaternion(lower_axis, aim)) * lower.basis
-	skeleton.set_bone_global_pose(joints.y, lower)
+	var lower_vec := tip.origin - lower.origin
+	var aim_vec := upper.origin + axis * distance - lower.origin
+	if lower_vec.length_squared() >= 0.000001 and aim_vec.length_squared() >= 0.000001:
+		_set_global_rotation(
+			joints.y, Basis(Quaternion(lower_vec.normalized(), aim_vec.normalized())) * lower.basis
+		)
 	if level_boot:
 		tip = skeleton.get_bone_global_pose(joints.z)
-		var aim_basis := rest_end.basis.orthonormalized() if boot_basis == Basis() else boot_basis
-		tip.basis = tip.basis.orthonormalized().slerp(aim_basis, weight)
-		skeleton.set_bone_global_pose(joints.z, tip)
+		var aim_basis := (
+			rest_end.basis.orthonormalized()
+			if boot_basis == Basis()
+			else boot_basis.orthonormalized()
+		)
+		_set_global_rotation(
+			joints.z, tip.basis.orthonormalized().slerp(aim_basis, clampf(weight, 0.0, 1.0))
+		)
+
+
+func _set_global_rotation(bone_idx: int, desired_global_basis: Basis) -> void:
+	var clean_target := desired_global_basis.orthonormalized()
+	if not clean_target.is_finite():
+		return
+	var parent_idx := skeleton.get_bone_parent(bone_idx)
+	var parent_basis := (
+		skeleton.get_bone_global_pose(parent_idx).basis.orthonormalized()
+		if parent_idx >= 0
+		else Basis.IDENTITY
+	)
+	var local_basis := (parent_basis.inverse() * clean_target).orthonormalized()
+	if not local_basis.is_finite():
+		return
+	skeleton.set_bone_pose_rotation(bone_idx, local_basis.get_rotation_quaternion().normalized())
 
 
 static func bind(animator: CharacterVisualAnimation) -> Dictionary:

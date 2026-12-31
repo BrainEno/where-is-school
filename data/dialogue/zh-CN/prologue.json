@@ -57,20 +57,15 @@
         },
         {
           "id": "author_7a789c262993a4dfa6d838cc",
-          "speaker": "q",
+          "speaker": "protagonist",
           "text": "这是哪里？",
-          "choices": [
-            {
-              "id": "author_fcf183d15ec301a35612f8ea",
-              "text": "学校啊，还能是哪里",
-              "next": "q_who_1"
-            },
-            {
-              "id": "author_e2562ab89173d4bc3be7d0bc",
-              "text": "你把我都问懵了。",
-              "next": "q_who_1"
-            }
-          ]
+          "next": "q_where_reply"
+        },
+        {
+          "id": "q_where_reply",
+          "speaker": "q",
+          "text": "学校啊，还能是哪里？你把我都问懵了。",
+          "next": "q_who_1"
         },
         {
           "id": "p_day",
