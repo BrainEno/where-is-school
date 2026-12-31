@@ -57,20 +57,15 @@
         },
         {
           "id": "author_7a789c262993a4dfa6d838cc",
-          "speaker": "q",
+          "speaker": "protagonist",
           "text": "Where is this?",
-          "choices": [
-            {
-              "id": "author_fcf183d15ec301a35612f8ea",
-              "text": "School, obviously. Where else?",
-              "next": "q_who_1"
-            },
-            {
-              "id": "author_e2562ab89173d4bc3be7d0bc",
-              "text": "Now you’ve got me confused.",
-              "next": "q_who_1"
-            }
-          ]
+          "next": "q_where_reply"
+        },
+        {
+          "id": "q_where_reply",
+          "speaker": "q",
+          "text": "School, obviously. Where else? Now you’ve got me confused.",
+          "next": "q_who_1"
         },
         {
           "id": "p_day",
