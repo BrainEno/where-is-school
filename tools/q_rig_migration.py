@@ -36,10 +36,10 @@ WRAPPER = ROOT / "scenes/environment/characters/q.tscn"
 CLIPS_GD = ROOT / "scripts/actors/character_animation.gd"
 
 # Historic sources (fetched on demand exactly like the sculpt contract does).
-OLD_Q_COMMIT = "580f6f34d3ff4e56f3d00d67cf115a98e63cfdbf"  # last production green-uniform Q (16-bone rig)
+OLD_Q_COMMIT = "18903d23476694b1a383f1aecb9a38910e628cb6"  # last production green-uniform Q (16-bone rig)
 OLD_Q_PATH = "assets/models/q/q.glb"
 OLD_Q_SHA256 = "fa4f734489bb67f9b71d5f27e3d677999f31656a2410d7e45b771b0222e04c51"
-LEGACY29_COMMIT = "6512873d"  # the 29-bone attempt (PR #515)
+LEGACY29_COMMIT = "8b341faa"  # the 29-bone attempt (PR #515)
 LEGACY29_PATH = "assets/models/q/q_new.gltf"
 
 # Canonical semantic bones and name aliases: a Python mirror of
