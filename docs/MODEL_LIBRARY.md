@@ -24,7 +24,7 @@ draws from:
 | `corridor/` | 3 | `scenes/locations/corridor/corridor.tscn` |
 | `playground/` | 2 | `scenes/locations/playground/playground.tscn` |
 | `protagonist/` | 2 | `Protagonist_Character.glb`, the player (`player.tscn`, via `scenes/environment/characters/protagonist.tscn`); `protagonist.glb`, the former protagonist, seated in the classroom (`classroom_student.tscn`) |
-| `q/` | 1 | the NPC and companion controllers, via `scenes/environment/characters/q.tscn`; the historical authored clips live beside it as `assets/characters/q/q_legacy_motion.tres` (`legacy_motion` library, see [Q_MODEL_MIGRATION.md §10](Q_MODEL_MIGRATION.md)) |
+| `q/` | 1 | the NPC and companion controllers, via `scenes/environment/characters/q.tscn`; the historical authored clips live beside it as `assets/characters/q/q_legacy_motion.tres` (`legacy_motion` library, see [Q_MODEL_MIGRATION.md §10](archive/Q_MODEL_MIGRATION.md)) |
 | `teacher-n/` | 1 | the classroom's `Actors/N`, via `scenes/environment/characters/teacher_n.tscn`; built from the owner's export by `tools/prepare_teacher_n.py` |
 | `classmates/` | 4 | Unplaced, inspected with `scenes/dev/classmates/classmates_review.tscn`; excluded from release exports |
 | `school_desk/`, `stationery_supplies/`, `playground_bench/`, `student_backpack/` | 1 each | the wrappers in `scenes/environment/props/` |
@@ -149,7 +149,7 @@ assume, and the round that writes the wrappers should pin each one with a test t
 decided the three corridor items: the notices, the gauge and the trolley's front panel all
 face the walkway, and `tests/corridor_props_test.gd` finds those nodes in the placed models
 and fails if any of them ends up facing the wall or the parapet
-([IMPLEMENTATION_NOTES_CORRIDOR_PROPS.md](IMPLEMENTATION_NOTES_CORRIDOR_PROPS.md)).
+([IMPLEMENTATION_NOTES_CORRIDOR_PROPS.md](archive/IMPLEMENTATION_NOTES_CORRIDOR_PROPS.md)).
 
 ### 2.6 Materials: 55 names in three batches
 
@@ -190,7 +190,7 @@ wrappers as the target:
 | `classroom_window_curtains` | nothing since issue #159 — the back window's floor-to-ceiling blackout curtain is built procedurally by `WindowCurtain` (`props/classroom_art/window_curtain.tscn`), because this window-sized model cannot be stretched to 3.3 × 3.14 m without distorting its folds |
 | `classroom_ceiling_fan`, `classroom_wall_clock` | nothing |
 | `corridor_noticeboard` | **placed**: `props/corridor_noticeboard.tscn` → `corridor.tscn` `CorridorNoticeboard`, replacing the `NoticeboardFrame`/`NoticeboardCork`/`NoticePaperA`/`NoticePaperB` boxes |
-| `corridor_cleaning_trolley`, `corridor_fire_extinguisher` | **placed**: `props/corridor_cleaning_trolley.tscn` → `CorridorTrolley` (replacing `TrolleyBody`/`TrolleyLid`/`TrolleyBucket`) and `props/corridor_fire_extinguisher.tscn` → `CorridorExtinguisher` (replacing `Extinguisher`/`ExtinguisherBracket`); numbers in [IMPLEMENTATION_NOTES_CORRIDOR_PROPS.md](IMPLEMENTATION_NOTES_CORRIDOR_PROPS.md) |
+| `corridor_cleaning_trolley`, `corridor_fire_extinguisher` | **placed**: `props/corridor_cleaning_trolley.tscn` → `CorridorTrolley` (replacing `TrolleyBody`/`TrolleyLid`/`TrolleyBucket`) and `props/corridor_fire_extinguisher.tscn` → `CorridorExtinguisher` (replacing `Extinguisher`/`ExtinguisherBracket`); numbers in [IMPLEMENTATION_NOTES_CORRIDOR_PROPS.md](archive/IMPLEMENTATION_NOTES_CORRIDOR_PROPS.md) |
 | `playground_tyre_stack`, `playground_sports_duffel` | nothing (`playground.tscn` already uses the imported bench and backpack) |
 
 So the next round for any of these is the same three steps as pipeline §4: a hand-authored
@@ -277,7 +277,7 @@ with its two embedded maps extracted beside the GLB by the importer. The retired
 V2 protagonist (indexed spiky hair, head morphs, painted look) is archived under
 `art/character_models/sculpt/` — its builder, V1 source and test contract are kept
 against that archive (`tools/head_v2.py`, `tests/head_v2_test.py`). Only Q has a
-replacement continuous hair shell. The [Blender head studies](../art/character_models/sculpt/README.md)
+replacement continuous hair shell. The `Blender head studies`（已归档）
 change no registered hierarchy, embedded action or material key. Tests use both the
 exact pre-sculpt basis and the shipped first pass.
 
@@ -357,7 +357,7 @@ why the manifest was built from the `.glb` files rather than from the audits:
   not today's approved replacement. Those Q-only sources, workfiles, audit reports and
   development duplicate have been removed with the retired production model. They can be
   read at task base `580f6f34d3ff4e56f3d00d67cf115a98e63cfdbf` for historical comparison;
-  they are not a runtime fallback. See [Q_MODEL_MIGRATION.md](Q_MODEL_MIGRATION.md).
+  they are not a runtime fallback. See [Q_MODEL_MIGRATION.md](archive/Q_MODEL_MIGRATION.md).
 
 ### 5.4 Changing a character on purpose
 
