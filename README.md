@@ -66,7 +66,7 @@ that entry names; the macOS archive carries an ad-hoc-signed universal `where-is
 with an `.icns` icon and its pack in the bundle. None of the three is signed with a real
 certificate — SmartScreen and Gatekeeper both warn, and `packaging/HOW-TO-RUN.txt` says
 what a player does about it.
-`docs/IMPLEMENTATION_NOTES_BUILD.md` records why each of those decisions was made.
+`docs/archive/IMPLEMENTATION_NOTES_BUILD.md` records why each of those decisions was made.
 
 **From the editor.** Install the engine version named in `.godot-version` (4.7.2, standard,
 non-.NET; that file is the only place the version is written, and CI installs the engine
@@ -150,16 +150,16 @@ different for three of them, and a search for the wrong one finds nothing:
 
 `laboratory` is registered in the catalog and has its own scene; the corridor's
 `LaboratoryDoor` leads into it (no `required_flag`, so it opens like any other door),
-and `docs/IMPLEMENTATION_NOTES_LABORATORY.md` says what the room is for. It
+and `docs/archive/IMPLEMENTATION_NOTES_LABORATORY.md` says what the room is for. It
 is not part of the six playable locations, and it has no `objective`, no arrival
 conversation and no arrival flag, so adding it to the route is a content decision, not
 a wiring one.
 
-See [docs/IMPLEMENTATION_NOTES_NAVIGATION.md](docs/IMPLEMENTATION_NOTES_NAVIGATION.md)
+See [docs/archive/IMPLEMENTATION_NOTES_NAVIGATION.md](docs/archive/IMPLEMENTATION_NOTES_NAVIGATION.md)
 for the mouse-navigation round (click-to-move, automatic interaction, evidence and
-limitations), [docs/IMPLEMENTATION_NOTES_FREE_PERIOD.md](docs/IMPLEMENTATION_NOTES_FREE_PERIOD.md)
+limitations), [docs/archive/IMPLEMENTATION_NOTES_FREE_PERIOD.md](docs/archive/IMPLEMENTATION_NOTES_FREE_PERIOD.md)
 for the free-period milestone's decisions, and
-[docs/IMPLEMENTATION_NOTES_OPENING.md](docs/IMPLEMENTATION_NOTES_OPENING.md) for
+[docs/archive/IMPLEMENTATION_NOTES_OPENING.md](docs/archive/IMPLEMENTATION_NOTES_OPENING.md) for
 controls, architecture, and the older known limitations.
 
 Names in this repository do not always match: the walkway is `corridor`, the schoolyard is
@@ -297,12 +297,12 @@ missing.
   after it was committed, so a full clone is several hundred megabytes. `git clone
   --filter=blob:none` gives a complete working tree without fetching old file contents;
   what may be committed, and why, is in docs/adr/0007-large-binaries-and-repository-size.md.
-- docs/IMPLEMENTATION_NOTES_BUILD.md — the export preset, the font subset, what the build
+- docs/archive/IMPLEMENTATION_NOTES_BUILD.md — the export preset, the font subset, what the build
   contains and what it still does not.
 - docs/PLAYTEST_CHECKLIST.md — the ordered hands-on pass for a build, and what to write
   down.
 - export_presets.cfg — the release build definition CI exports from (Windows Desktop,
-  embedded pack). Not a local file; see `docs/IMPLEMENTATION_NOTES_BUILD.md`.
+  embedded pack). Not a local file; see `docs/archive/IMPLEMENTATION_NOTES_BUILD.md`.
 - packaging/ — `HOW-TO-RUN.txt`, the read-me that ships inside the release zip.
 - art/ — source material the engine must not import (`art/props/*.blend`,
   `art/fonts/` with the untrimmed font), each folder carrying its own `.gdignore`.
