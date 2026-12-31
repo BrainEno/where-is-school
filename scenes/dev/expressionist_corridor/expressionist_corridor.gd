@@ -8,10 +8,10 @@ extends Node3D
 
 const CORRIDOR_SCENE_PATH := "res://scenes/locations/corridor/corridor.tscn"
 const MATERIALS_SCRIPT := preload(
-	"res://scenes/dev/visual_experiments/expressionist_corridor/expressionist_materials.gd"
+	"res://scenes/dev/expressionist_corridor/expressionist_materials.gd"
 )
 const POST_SHADER := preload(
-	"res://scenes/dev/visual_experiments/expressionist_corridor/shaders/expressionist_post.gdshader"
+	"res://scenes/dev/expressionist_corridor/shaders/expressionist_post.gdshader"
 )
 
 const CAMERA_PRESETS: Array[Dictionary] = [

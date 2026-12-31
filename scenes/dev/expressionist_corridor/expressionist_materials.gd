@@ -5,8 +5,8 @@ extends RefCounted
 ## and source material name, caches original overrides, and applies painterly
 ## oil-surface or glass ShaderMaterials matching the reference palette.
 
-const OIL_SHADER_PATH := "res://scenes/dev/visual_experiments/expressionist_corridor/shaders/expressionist_oil_surface.gdshader"
-const GLASS_SHADER_PATH := "res://scenes/dev/visual_experiments/expressionist_corridor/shaders/expressionist_glass.gdshader"
+const OIL_SHADER_PATH := "res://scenes/dev/expressionist_corridor/shaders/expressionist_oil_surface.gdshader"
+const GLASS_SHADER_PATH := "res://scenes/dev/expressionist_corridor/shaders/expressionist_glass.gdshader"
 
 var _oil_shader: Shader
 var _glass_shader: Shader
