@@ -44,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from merge_q_clips import load_glb, save_glb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "scenes/dev/q_new_test/q_new.glb"
+SOURCE = ROOT / "art/character_models/q/q_new_source.glb"
 REFERENCE = ROOT / "art/character_models/q/new-Q_source.glb"
 
 # The raw q29 export is pitched forward ~13 deg around X (heels float ~5.5 cm).

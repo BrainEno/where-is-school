@@ -37,7 +37,7 @@ import q_garment
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "art/character_models/q/new-Q_source.glb"
-Q29_SOURCE = ROOT / "scenes/dev/q_new_test/q_new.glb"
+Q29_SOURCE = ROOT / "art/character_models/q/q_new_source.glb"
 OUTPUT = ROOT / "assets/models/q/new-Q.glb"
 TEX_DIR = ROOT / "assets/characters/q/textures"
 ALBEDO_TEX = TEX_DIR / "q_albedo.webp"

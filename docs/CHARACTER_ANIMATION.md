@@ -120,7 +120,7 @@ not inferred from the shared naming with the protagonist: root `Q_Armature`, 60 
 `Root → Pelvis → Spine → Spine_01 → Spine_02 → Chest`, `Chest → Clavicle_L/R → UpperArm →
 Forearm → Hand`, five three-joint fingers per hand, and `Chest → Neck → Head`. Both hands'
 30 finger joints carry weights. The source, bind/rest comparison and old-Q retirement are
-recorded in [Q_MODEL_MIGRATION.md](Q_MODEL_MIGRATION.md).
+recorded in [Q_MODEL_MIGRATION.md](archive/Q_MODEL_MIGRATION.md).
 
 The wrapper keeps the shared states and the existing `BoundAnimationPlayer` contract:
 
@@ -345,7 +345,7 @@ run's *teacher N crop* annotations (base64, in numbered parts).
 ## Check it
 
 For fixed-camera phase strips and the original viewport PNGs, use the `cast-motion` job in
-[Character integration capture](../.github/workflows/character-integration-capture.yml), or run:
+`Character integration capture`（已下线）, or run:
 
 ```bash
 xvfb-run -a --server-args="-screen 0 1600x900x24" godot --path . --resolution 1600x900 \
@@ -423,7 +423,7 @@ crop. The real routes and controller timing are asserted by the tests below.
   presentation through `main.tscn`, including talk → walk → talk → idle.
 - `tests/capture_q_migration.gd` and `q-model-capture.yml` capture actual before/after
   `main.tscn` views at the fixed task base and current head, using one camera script,
-  plus a real route walk sequence. See [Q_MODEL_MIGRATION.md](Q_MODEL_MIGRATION.md).
+  plus a real route walk sequence. See [Q_MODEL_MIGRATION.md](archive/Q_MODEL_MIGRATION.md).
 
 The Universal Animation Library (UAL), its baked library and the dedicated bake/preview
 have been retired from the current tree (#64). Neither the game nor the first-party preview

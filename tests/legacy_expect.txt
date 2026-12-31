@@ -2,7 +2,6 @@
 # Do not add entries: new tests use TestHarness.Checker; remove a row when migrated.
 tests/ability_validation_test.gd
 tests/b_reveal_timing_test.gd
-tests/biology_classroom_experiment_test.gd
 tests/camera_rig_test.gd
 tests/clock_reading_test.gd
 tests/content_load_report_test.gd
@@ -33,4 +32,3 @@ tests/save_validation_test.gd
 tests/settings_regression_test.gd
 tests/story_pause_timing_test.gd
 tests/title_menu_interaction_test.gd
-tests/visual_experiments_test.gd

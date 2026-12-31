@@ -311,7 +311,7 @@ characters — the protagonist of PR #118 and substitute teacher N — joined th
 shape as everything above — a `.glb` under `assets/models/<name>/`, a hand-authored
 wrapper under `scenes/environment/` — with the deviations in §10.2 written down instead of
 hidden. The companion record is
-[IMPLEMENTATION_NOTES_IMPORTED_MODELS.md](IMPLEMENTATION_NOTES_IMPORTED_MODELS.md), and
+[IMPLEMENTATION_NOTES_IMPORTED_MODELS.md](archive/IMPLEMENTATION_NOTES_IMPORTED_MODELS.md), and
 `tests/imported_assets_test.gd` measures every number below.
 
 ### 10.1 What is there
@@ -375,7 +375,7 @@ with it.
    include the A-pose arms; the wrapper calibrates their standing posture without scaling
    or baking the rig. `tools/prepare_q.py --check` and `tests/q_model_prepare_test.py`
    verify the exact approved source and the lossless preparation; the bone, material,
-   action and placement migration is recorded in [Q_MODEL_MIGRATION.md](Q_MODEL_MIGRATION.md).
+   action and placement migration is recorded in [Q_MODEL_MIGRATION.md](archive/Q_MODEL_MIGRATION.md).
    No old-Q fallback remains. The former protagonist's origin remains 1.7 cm above its
    sole; the production protagonist (PR #118) stands on its origin, unchanged.
 
@@ -478,5 +478,5 @@ The teacher's desk is deliberately not on that list: it is 1.9 m wide, and the s
 is not a substitute for a lectern. The room's layout, its interaction anchors and its
 navigation routes were not moved to fit the models. The numbers, the chair decision, the
 foot offsets and the two facing conventions are in
-[IMPLEMENTATION_NOTES_IMPORTED_MODELS.md](IMPLEMENTATION_NOTES_IMPORTED_MODELS.md) §5–6, and
+[IMPLEMENTATION_NOTES_IMPORTED_MODELS.md](archive/IMPLEMENTATION_NOTES_IMPORTED_MODELS.md) §5–6, and
 `tests/imported_placement_test.gd` measures them.
