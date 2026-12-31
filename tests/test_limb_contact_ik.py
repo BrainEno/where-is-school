@@ -340,6 +340,18 @@ class LimbContactIKTest(unittest.TestCase):
 		self.assertGreater(reached_buggy, 0.05,
 						  "buggy mixed-space solver must miss the mark under translation")
 
+	def test_gdscript_uses_rotation_only_bone_pose_updates(self):
+		"""CharacterLimbContact must only mutate bone_pose_rotation (never
+		set_bone_global_pose) so AnimationPlayer's rotation-only clips cannot
+		accumulate bone scale or translation drift."""
+		import pathlib
+		src = (
+			pathlib.Path(__file__).resolve().parents[1]
+			/ "scripts" / "actors" / "character_limb_contact.gd"
+		).read_text(encoding="utf-8")
+		self.assertIn("set_bone_pose_rotation(", src)
+		self.assertNotIn("set_bone_global_pose(", src)
+
 
 if __name__ == "__main__":
 	unittest.main(verbosity=2)
