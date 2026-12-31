@@ -45,6 +45,8 @@ var _model_state: Dictionary = {}
 var _pending_action: Callable = Callable()
 var _pending_focus: String = ""
 var _updating: bool = false
+var _follow_live: bool = true
+var _pending_live_target: Dictionary = {}
 
 var _widgets: DockUI.Widgets = null
 var _kind_picker: OptionButton = null
@@ -55,6 +57,7 @@ var _reload_button: Button = null
 var _save_button: Button = null
 var _discard_button: Button = null
 var _validate_button: Button = null
+var _follow_live_toggle: CheckButton = null
 var _dirty_label: Label = null
 var _parity_label: Label = null
 var _file_label: Label = null
@@ -68,6 +71,8 @@ var _preview_panel: Control = null
 var _structure_box: TextEdit = null
 var _guard_panel: PanelContainer = null
 var _guard_label: Label = null
+var _live_sync_panel: PanelContainer = null
+var _live_sync_label: Label = null
 var _status_label: Label = null
 var _status_text: TextEdit = null
 
@@ -104,6 +109,10 @@ func _build_ui() -> void:
 		"on_guard_save": _on_guard_save,
 		"on_guard_discard": _on_guard_discard,
 		"on_guard_cancel": _on_guard_cancel,
+		"on_follow_live_toggled": _on_follow_live_toggled,
+		"on_live_sync_save_jump": _on_live_sync_save_jump,
+		"on_live_sync_discard_jump": _on_live_sync_discard_jump,
+		"on_live_sync_ignore": _on_live_sync_ignore,
 		"on_id_picked": _on_id_picked,
 		"on_node_picked": _on_node_picked,
 	}
@@ -116,6 +125,7 @@ func _build_ui() -> void:
 	_save_button = _widgets.save_button
 	_discard_button = _widgets.discard_button
 	_validate_button = _widgets.validate_button
+	_follow_live_toggle = _widgets.follow_live_toggle
 	_dirty_label = _widgets.dirty_label
 	_parity_label = _widgets.parity_label
 	_file_label = _widgets.file_label
@@ -129,6 +139,8 @@ func _build_ui() -> void:
 	_structure_box = _widgets.structure_box
 	_guard_panel = _widgets.guard_panel
 	_guard_label = _widgets.guard_label
+	_live_sync_panel = _widgets.live_sync_panel
+	_live_sync_label = _widgets.live_sync_label
 	_status_label = _widgets.status_label
 	_status_text = _widgets.status_text
 	if _preview_panel != null:
@@ -660,3 +672,164 @@ func search_for(query: String) -> void:
 func refresh() -> void:
 	_refresh_dirty()
 	_refresh_current()
+
+
+# --- live game debugger sync ------------------------------------------------
+
+
+func is_follow_live_enabled() -> bool:
+	return _follow_live
+
+
+func set_follow_live(enabled: bool) -> void:
+	_follow_live = enabled
+	if _follow_live_toggle != null and _follow_live_toggle.button_pressed != enabled:
+		_follow_live_toggle.set_pressed_no_signal(enabled)
+	if not enabled and _live_sync_panel != null:
+		_live_sync_panel.visible = false
+		_pending_live_target.clear()
+
+
+func _on_follow_live_toggled(pressed: bool) -> void:
+	_follow_live = pressed
+	if not pressed and _live_sync_panel != null:
+		_live_sync_panel.visible = false
+		_pending_live_target.clear()
+
+
+## Entry point for `NarrativeDebuggerBridge` (`wis_narrative:focus`).
+## When `reveal` is true (explicit click/button in game), jumps even if auto-follow is off.
+func on_live_focus_message(
+	unit_kind: String, chapter: String, entry_id: String, node_id: String = "", reveal: bool = false
+) -> bool:
+	if not reveal and not _follow_live:
+		return false
+	return focus_live_target(unit_kind, chapter, entry_id, node_id, reveal)
+
+
+## Navigates the dock to a specific running dialogue node or inspection entry.
+## Respects unsaved edits by showing a non-blocking banner instead of discarding work.
+func focus_live_target(
+	unit_kind: String, chapter: String, entry_id: String, node_id: String = "", _reveal: bool = false
+) -> bool:
+	if unit_kind.is_empty() or entry_id.is_empty():
+		return false
+	if store.is_dirty():
+		_pending_live_target = {
+			"kind": unit_kind,
+			"chapter": chapter,
+			"entry_id": entry_id,
+			"node_id": node_id,
+		}
+		if _live_sync_label != null and _live_sync_panel != null:
+			var target_desc := "%s / %s" % [chapter, entry_id]
+			if not node_id.is_empty():
+				target_desc += " / %s" % node_id
+			_live_sync_label.text = "游戏已定位到 %s（当前有 %d 处未保存修改）" % [target_desc, store.edit_count()]
+			_live_sync_panel.visible = true
+		return false
+	return _apply_live_target(unit_kind, chapter, entry_id, node_id)
+
+
+func _apply_live_target(unit_kind: String, chapter: String, entry_id: String, node_id: String) -> bool:
+	_pending_live_target.clear()
+	if _live_sync_panel != null:
+		_live_sync_panel.visible = false
+	if not _hits.is_empty() or (_search_box != null and not _search_box.text.is_empty()):
+		_updating = true
+		if _search_box != null:
+			_search_box.text = ""
+		_updating = false
+		_hits.clear()
+	if _kind != unit_kind or (unit_kind != "abilities" and _chapter != chapter):
+		var chapters := store.available_chapters(unit_kind)
+		if unit_kind != "abilities" and not chapter.is_empty() and chapter not in chapters:
+			_set_status("实时定位失败：未找到章节 %s。" % chapter, false)
+			return false
+		show_kind(unit_kind, chapter)
+	var id_index := _ids.find(entry_id)
+	if id_index < 0:
+		_set_status("实时定位失败：未找到条目 %s。" % entry_id, false)
+		return false
+	var target_node_index := 0
+	if unit_kind == "dialogue":
+		var rows := store.node_entries(entry_id)
+		if not node_id.is_empty():
+			var found := -1
+			for i in rows.size():
+				if String(rows[i].get("id", "")) == node_id:
+					found = i
+					break
+			if found >= 0:
+				target_node_index = found
+	show_entry(entry_id, target_node_index)
+	if _id_list != null:
+		_id_list.ensure_current_is_visible()
+	if unit_kind == "dialogue" and _node_list != null:
+		_node_list.ensure_current_is_visible()
+	var label := "%s / %s" % [_chapter, entry_id]
+	if unit_kind == "dialogue" and not node_id.is_empty():
+		label += " / %s" % node_id
+	_set_status("已随游戏定位：%s" % label, true)
+	return true
+
+
+func _on_live_sync_save_jump() -> void:
+	if _pending_live_target.is_empty():
+		return
+	var target := _pending_live_target.duplicate()
+	if not _save_now():
+		return
+	_apply_live_target(
+		String(target.get("kind", "")),
+		String(target.get("chapter", "")),
+		String(target.get("entry_id", "")),
+		String(target.get("node_id", ""))
+	)
+
+
+func _on_live_sync_discard_jump() -> void:
+	if _pending_live_target.is_empty():
+		return
+	var target := _pending_live_target.duplicate()
+	store.discard_edits()
+	_refresh_dirty()
+	_apply_live_target(
+		String(target.get("kind", "")),
+		String(target.get("chapter", "")),
+		String(target.get("entry_id", "")),
+		String(target.get("node_id", ""))
+	)
+
+
+func _on_live_sync_ignore() -> void:
+	_pending_live_target.clear()
+	if _live_sync_panel != null:
+		_live_sync_panel.visible = false
+
+
+## Called when the in-game Debug Story Workbench wrote chapters back to `res://data/`.
+## Reloads cleanly from disk if the currently open chapter was updated and has no unsaved edits.
+func on_repo_updated(chapters: Array) -> bool:
+	if _kind != "dialogue" or _chapter.is_empty():
+		return false
+	var matched := false
+	for ch: Variant in chapters:
+		if String(ch) == _chapter:
+			matched = true
+			break
+	if not matched:
+		return false
+	if store.is_dirty():
+		_set_status("检测到游戏工作台写回了 %s，因插件有未保存修改未自动重载；可点「重新载入」。" % _chapter, false)
+		return false
+	if not store.reload():
+		_show_errors("工作台写回后重新读取失败：")
+		return false
+	_ids = store.list_ids()
+	_hits.clear()
+	_fill_id_list()
+	_refresh_dirty()
+	_refresh_current()
+	_set_status("已自动同步工作台写回的最新 %s 章节。" % _chapter, true)
+	return true
