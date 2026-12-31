@@ -480,7 +480,7 @@ donors' blink rims and animated smile corners, Q's smile, B's age and all origin
 offsets remain. Only the protagonist's `walk` upper and lower arm amplitudes are reduced;
 the leg curves, cadence, other animation states and shared binder are unchanged.
 
-See the [editable sources and matched Blender review commands](../art/character_models/sculpt/README.md).
+See the `editable sources and matched Blender review commands`（已归档）.
 `character_sculpt_test.py` checks both the original basis and the first-pass exports, including
 which surfaces are allowed to move and the inherited face-key triangles at sampled weights.
 The `refinement-protagonist` capture uses the actual base/current GLB, look and motion

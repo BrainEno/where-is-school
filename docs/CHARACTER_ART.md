@@ -121,7 +121,7 @@ the patch follows the raised face, both hands omit the large hull that would mer
 and the head's shared skin/hair surfaces are outlined selectively. Breathing/lean and
 hand/finger gestures now use Q's own supplied motion rather than a held old forearm.
 The complete structural comparison, reproducible source preparation, actual-engine evidence
-and remaining visual review are in [Q_MODEL_MIGRATION.md](Q_MODEL_MIGRATION.md).
+and remaining visual review are in [Q_MODEL_MIGRATION.md](archive/Q_MODEL_MIGRATION.md).
 Do not restart the rejected Character Art Review experiments to evaluate this migration.
 
 ## 1. What was wrong

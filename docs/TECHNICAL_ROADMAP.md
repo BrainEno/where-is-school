@@ -424,7 +424,7 @@ from the polygons it still holds — the room that has just been freed. `is_rout
 yes about that floor, which is why the old health check could not see it. `LocationNavigation`
 now asks whether the map can answer for *its own* geometry (`map_knows_geometry()`), hands the
 mesh over again while it cannot, and records a bake error after six frames rather than
-pretending. See [IMPLEMENTATION_NOTES_NAVIGATION.md](IMPLEMENTATION_NOTES_NAVIGATION.md) §4b.
+pretending. See [IMPLEMENTATION_NOTES_NAVIGATION.md](archive/IMPLEMENTATION_NOTES_NAVIGATION.md) §4b.
 
 **The build has a budget per kind of asset.** `tools/verify_build.py` classifies every
 packed file as a model, font, texture, audio, scene, text or other, and measures it against
