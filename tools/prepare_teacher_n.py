@@ -125,7 +125,7 @@ from character_sculpt import apply
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = "art/character_models/teacher-n/teacher-n_source.glb"
 OUTPUT = "assets/models/teacher-n/teacher-n.glb"
-IMPORTED_PRODUCTION_SOURCE = "scenes/dev/teacher_n_new_test/teacher_n_new.glb"
+IMPORTED_PRODUCTION_SOURCE = "assets/models/teacher-n/teacher-n.glb"
 IMPORTED_PRODUCTION_SHA256 = "b3dc84963331f12ee4aa84a3b4ab9761d5b7f3b374792c0dbe20822da5c1f21a"
 SOURCE_SHA256 = "f2d8247f2367567a8ed64d0201d322602c0ff933b23c54f1846033d8418994b0"
 SOURCE_BYTES = 2990912
