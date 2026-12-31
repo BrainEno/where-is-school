@@ -427,7 +427,7 @@ def repository_engine_version() -> None:
               f"{use.path}:{use.line} still writes the engine version inline")
     sources = {u.path for u in installs}
     for name in ("godot-ci.yml", "playthrough-capture.yml", "release.yml",
-                 "engine-hygiene-audit.yml", "laboratory-capture.yml"):
+                 "engine-hygiene-audit.yml", "location-art-capture.yml"):
         check(f".github/workflows/{name}" in sources, f"{name} does not install the engine")
         check(f".github/workflows/{name}" in workflows, f"{name} was not scanned")
 
