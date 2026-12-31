@@ -29,6 +29,9 @@ class Widgets extends RefCounted:
 	var structure_box: TextEdit = null
 	var guard_panel: PanelContainer = null
 	var guard_label: Label = null
+	var live_sync_panel: PanelContainer = null
+	var live_sync_label: Label = null
+	var follow_live_toggle: CheckButton = null
 	var status_label: Label = null
 	var status_text: TextEdit = null
 
@@ -45,6 +48,7 @@ static func build_ui(
 	parent.add_child(root)
 	root.add_child(_build_toolbar(w, kind_entries, callbacks))
 	root.add_child(_build_status_strip(w))
+	root.add_child(_build_live_sync_banner(w, callbacks))
 	root.add_child(_build_guard_banner(w, callbacks))
 	var columns := HSplitContainer.new()
 	columns.name = "Columns"
@@ -111,6 +115,15 @@ static func _build_toolbar(
 	w.discard_button.disabled = true
 	w.discard_button.pressed.connect(callbacks["on_discard_pressed"])
 	bar.add_child(w.discard_button)
+
+	w.follow_live_toggle = CheckButton.new()
+	w.follow_live_toggle.name = "FollowLiveToggle"
+	w.follow_live_toggle.text = "跟随游戏"
+	w.follow_live_toggle.tooltip_text = "开启后，运行游戏推进对白或点击对白时自动跳转到对应节点"
+	w.follow_live_toggle.button_pressed = true
+	if callbacks.has("on_follow_live_toggled"):
+		w.follow_live_toggle.toggled.connect(callbacks["on_follow_live_toggled"])
+	bar.add_child(w.follow_live_toggle)
 	return bar
 
 
@@ -132,6 +145,36 @@ static func _build_status_strip(w: Widgets) -> Control:
 	w.file_label.add_theme_font_size_override("font_size", 14)
 	strip.add_child(w.file_label)
 	return strip
+
+
+static func _build_live_sync_banner(w: Widgets, callbacks: Dictionary) -> Control:
+	w.live_sync_panel = PanelContainer.new()
+	w.live_sync_panel.name = "LiveSyncBanner"
+	w.live_sync_panel.visible = false
+	var row := HBoxContainer.new()
+	w.live_sync_label = Label.new()
+	w.live_sync_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(w.live_sync_label)
+	var save_jump := Button.new()
+	save_jump.name = "LiveSyncSaveJumpButton"
+	save_jump.text = "保存并跳转"
+	if callbacks.has("on_live_sync_save_jump"):
+		save_jump.pressed.connect(callbacks["on_live_sync_save_jump"])
+	row.add_child(save_jump)
+	var discard_jump := Button.new()
+	discard_jump.name = "LiveSyncDiscardJumpButton"
+	discard_jump.text = "放弃并跳转"
+	if callbacks.has("on_live_sync_discard_jump"):
+		discard_jump.pressed.connect(callbacks["on_live_sync_discard_jump"])
+	row.add_child(discard_jump)
+	var ignore := Button.new()
+	ignore.name = "LiveSyncIgnoreButton"
+	ignore.text = "忽略"
+	if callbacks.has("on_live_sync_ignore"):
+		ignore.pressed.connect(callbacks["on_live_sync_ignore"])
+	row.add_child(ignore)
+	w.live_sync_panel.add_child(row)
+	return w.live_sync_panel
 
 
 static func _build_guard_banner(w: Widgets, callbacks: Dictionary) -> Control:
